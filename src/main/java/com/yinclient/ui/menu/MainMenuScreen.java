@@ -13,6 +13,7 @@ import com.yinclient.ui.Motion;
 import com.yinclient.ui.account.AccountsScreen;
 import com.yinclient.util.Desktops;
 import com.yinclient.ui.clickgui.ClickGuiScreen;
+import com.yinclient.ui.clickgui.CosmeticsScreen;
 import com.yinclient.ui.widget.Canvas;
 import com.yinclient.ui.widget.Focus;
 import net.minecraft.client.audio.PositionedSoundRecord;
@@ -43,7 +44,8 @@ public class MainMenuScreen extends GuiScreen {
     private static final long ENTRANCE = 420;
     private static final long STAGGER = 45;
     /** Uma chave estável por botão, para animar o destaque sob o cursor. */
-    private static final Object[] KEYS = {new Object(), new Object(), new Object(), new Object(), new Object()};
+    private static final Object[] KEYS = {new Object(), new Object(), new Object(), new Object(), new Object(),
+            new Object()};
 
     private final SocialLinks social = SocialLinks.load();
     private Canvas canvas;
@@ -111,15 +113,17 @@ public class MainMenuScreen extends GuiScreen {
         y += step;
         button(2, layout.left + slide(3), y, layout.width, "Mods do Yin Client", true, this::openMods);
         y += step;
+        button(5, layout.left + slide(4), y, layout.width, "Cosméticos", false, this::openCosmetics);
+        y += step;
         int half = (layout.width - MainMenuLayout.SPACING) / 2;
-        int rowX = layout.left + slide(4);
+        int rowX = layout.left + slide(5);
         button(3, rowX, y, half, "Opções", false,
                 () -> mc.displayGuiScreen(new GuiOptions(this, mc.gameSettings)));
         button(4, rowX + half + MainMenuLayout.SPACING, y, layout.width - half - MainMenuLayout.SPACING, "Sair",
                 false, () -> mc.shutdown());
         y += step + 2;
 
-        int linkX = layout.left + slide(5);
+        int linkX = layout.left + slide(6);
         linkX += link(linkX, y, "Idioma",
                 () -> mc.displayGuiScreen(new GuiLanguage(this, mc.gameSettings, mc.getLanguageManager())));
         linkX += link(linkX + 10, y, "Mods Forge", () -> mc.displayGuiScreen(new GuiModList(this))) + 10;
@@ -295,6 +299,11 @@ public class MainMenuScreen extends GuiScreen {
     private void openMods() {
         ClientCore core = ClientCore.getInstance();
         mc.displayGuiScreen(new ClickGuiScreen(core.getModules(), core.getProfiles(), this));
+    }
+
+    private void openCosmetics() {
+        ClientCore core = ClientCore.getInstance();
+        mc.displayGuiScreen(new CosmeticsScreen(core.getProfiles(), this, this));
     }
 
     private void click() {

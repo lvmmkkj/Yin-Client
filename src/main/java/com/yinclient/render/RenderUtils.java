@@ -1,11 +1,15 @@
 package com.yinclient.render;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.WorldRenderer;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
+import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
+
+import java.nio.FloatBuffer;
 
 public final class RenderUtils {
 
@@ -27,6 +31,17 @@ public final class RenderUtils {
     }
 
     private RenderUtils() {
+    }
+
+    private static final FloatBuffer MODELVIEW = BufferUtils.createFloatBuffer(16);
+
+    /** Quantos pixels da tela vale hoje uma unidade de desenho, contando as escalas aplicadas. */
+    public static float pixelsPerUnit() {
+        MODELVIEW.clear();
+        GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, MODELVIEW);
+        double zoom = Math.sqrt(MODELVIEW.get(0) * MODELVIEW.get(0) + MODELVIEW.get(1) * MODELVIEW.get(1)
+                + MODELVIEW.get(2) * MODELVIEW.get(2));
+        return (float) zoom * Screen.of(Minecraft.getMinecraft()).getScaleFactor();
     }
 
     public static void rect(int x, int y, int width, int height, int color) {

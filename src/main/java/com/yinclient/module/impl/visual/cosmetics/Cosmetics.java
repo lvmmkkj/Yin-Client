@@ -94,6 +94,8 @@ public class Cosmetics extends Module {
         this.access = access;
     }
 
+    private Mannequin mannequin;
+
     public CosmeticAccess access() {
         return access;
     }
@@ -393,14 +395,18 @@ public class Cosmetics extends Module {
     }
 
     /**
-     * Desenha o próprio jogador com os cosméticos, com os pés em (x, bottom).
-     *
-     * @return falso fora de um mundo, quando não há personagem para mostrar
+     * Desenha o próprio personagem com os cosméticos, com os pés em (x, bottom). Fora de um
+     * mundo não há jogador, e um manequim com a pele da conta ocupa o lugar.
      */
-    public boolean drawModel(int x, int bottom, int size, float turn) {
+    public void drawModel(int x, int bottom, int size, float turn) {
         Minecraft mc = Minecraft.getMinecraft();
         if (mc.thePlayer == null) {
-            return false;
+            if (mannequin == null) {
+                mannequin = new Mannequin();
+            }
+            float time = System.currentTimeMillis() % 3600000 / 50.0F;
+            mannequin.draw(isSuspended() ? new Loadout() : own(), x, bottom, size, turn, time, animated(time));
+            return;
         }
         attach();
         previewing = true;
@@ -409,7 +415,6 @@ public class Cosmetics extends Module {
         } finally {
             previewing = false;
         }
-        return true;
     }
 
     /** Desenha o próprio jogador girando, e devolve a rotação original em seguida. */

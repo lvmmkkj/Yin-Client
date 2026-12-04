@@ -5,8 +5,8 @@ final class MainMenuLayout {
 
     static final int BUTTON_HEIGHT = 22;
     static final int SPACING = 4;
-    /** Marca, nome, quatro linhas de botões e os atalhos. */
-    static final int HEIGHT = 46 + 4 * (BUTTON_HEIGHT + SPACING) + 16;
+    /** Marca, nome, cinco linhas de botões e os atalhos. */
+    static final int HEIGHT = 46 + 5 * (BUTTON_HEIGHT + SPACING) + 16;
     private static final int EMBLEM_SPACE = 130;
 
     final int left;

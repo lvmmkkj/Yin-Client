@@ -19,7 +19,6 @@ import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 
 import java.io.IOException;
-import java.util.List;
 
 /** Tela própria dos cosméticos: um palco grande para o personagem e o catálogo ao lado. */
 public class CosmeticsScreen extends GuiScreen implements HidesHud {
@@ -54,7 +53,7 @@ public class CosmeticsScreen extends GuiScreen implements HidesHud {
     private boolean spinning = true;
     private long lastFrame;
 
-    CosmeticsScreen(ProfileManager profiles, GuiScreen back, GuiScreen exit) {
+    public CosmeticsScreen(ProfileManager profiles, GuiScreen back, GuiScreen exit) {
         this.profiles = profiles;
         this.back = back;
         this.exit = exit;
@@ -169,26 +168,14 @@ public class CosmeticsScreen extends GuiScreen implements HidesHud {
 
         int size = camera.size(stageWidth, stageHeight);
         int feet = camera.feet(stageTop, stageHeight, size);
-        boolean shown;
         // Com aproximação, o personagem passa das bordas: o recorte segura o desenho no palco.
         try (Scissor ignored = new Scissor(stageLeft, stageTop, stageWidth, stageHeight, pixelScale)) {
             RenderUtils.glow(stageLeft + stageWidth / 2.0F, feet, 0, stageWidth * 0.34F, Theme.ACCENT_SOFT,
                     Theme.ACCENT & 0x00FFFFFF);
-            shown = cosmetics.drawModel(stageLeft + stageWidth / 2, feet, size, turn);
+            cosmetics.drawModel(stageLeft + stageWidth / 2, feet, size, turn);
         }
-        if (!shown) {
-            List<String> lines = canvas.wrap("Entre em um mundo para ver o personagem.",
-                    stageWidth - 2 * Theme.PADDING);
-            int textY = stageTop + (stageHeight - lines.size() * Canvas.LINE) / 2;
-            for (String line : lines) {
-                fontRendererObj.drawString(line,
-                        stageLeft + (stageWidth - fontRendererObj.getStringWidth(line)) / 2, textY, Theme.TEXT_MUTED);
-                textY += Canvas.LINE;
-            }
-        } else {
-            canvas.text("Arraste para girar, roda para aproximar", stageLeft + Theme.PADDING,
-                    stageTop + Theme.PADDING, stageWidth - 2 * Theme.PADDING, Theme.TEXT_MUTED);
-        }
+        canvas.text("Arraste para girar, roda para aproximar", stageLeft + Theme.PADDING,
+                stageTop + Theme.PADDING, stageWidth - 2 * Theme.PADDING, Theme.TEXT_MUTED);
         canvas.area(stageLeft, stageTop, stageWidth, stageHeight, (mx, b) -> {
             spinning = false;
             float start = turn;

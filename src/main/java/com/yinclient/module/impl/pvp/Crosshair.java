@@ -89,24 +89,55 @@ public class Crosshair extends Module implements Previewable {
     private void draw(int x, int y, int spread, int tint) {
         GlStateManager.pushMatrix();
         GlStateManager.translate(x, y, 0);
+        // Tudo é medido em pixels da tela: meia unidade do jogo já desalinharia o ponto.
+        float pixels = RenderUtils.pixelsPerUnit();
+        GlStateManager.scale(1 / pixels, 1 / pixels, 1);
+        Geometry geometry = geometry(pixels, spread);
         float angle = rotation.get().floatValue() + (X_SHAPE.equals(shape.get()) ? 45 : 0);
         if (angle != 0) {
+            // O giro é em torno do centro dos braços, que com espessura ímpar fica no meio de um pixel.
+            GlStateManager.translate(geometry.center(), geometry.center(), 0);
             GlStateManager.rotate(angle, 0, 0, 1);
+            GlStateManager.translate(-geometry.center(), -geometry.center(), 0);
         }
         // Todos os contornos vêm antes, para um não cobrir o preenchimento do vizinho.
         if (outline.get()) {
-            shapes(spread, outlineColor.current(), outlineColor.current(), outlineSize.get().intValue());
+            int grow = scaled(outlineSize.get().intValue(), pixels);
+            shapes(geometry, outlineColor.current(), outlineColor.current(), grow);
         }
-        shapes(spread, tint, dotColor.current(), 0);
+        shapes(geometry, tint, dotColor.current(), 0);
         GlStateManager.popMatrix();
     }
 
-    private void shapes(int spread, int tint, int dotTint, int grow) {
+    private Geometry geometry(float pixels, int spread) {
         String mode = shape.get();
-        int line = thickness.get().intValue();
-        int start = -(line / 2);
-        int length = size.get().intValue();
-        int space = gap.get().intValue() + spread;
+        int line = scaled(thickness.get().intValue(), pixels);
+        int dot = scaled(dotSize.get().intValue(), pixels);
+        // Sozinho, o ponto define o próprio centro; junto de outra forma, acompanha a espessura dela.
+        if (DOT.equals(mode)) {
+            line = dot;
+        } else {
+            dot = centeredDot(dot, line);
+        }
+        return new Geometry(line, dot, Math.round(size.get().intValue() * pixels),
+                Math.round((gap.get().intValue() + spread) * pixels));
+    }
+
+    private static int scaled(int units, float pixels) {
+        return Math.max(1, Math.round(units * pixels));
+    }
+
+    /** Lado do ponto com a mesma paridade da linha: só assim sobra o mesmo tanto dos dois lados. */
+    static int centeredDot(int dot, int line) {
+        return ((dot - line) & 1) == 0 ? dot : dot + 1;
+    }
+
+    private void shapes(Geometry geometry, int tint, int dotTint, int grow) {
+        String mode = shape.get();
+        int line = geometry.line;
+        int start = geometry.start();
+        int length = geometry.length;
+        int space = geometry.space;
         boolean arms = CROSS.equals(mode) || CROSS_DOT.equals(mode) || T_SHAPE.equals(mode) || X_SHAPE.equals(mode);
         if (arms) {
             if (!T_SHAPE.equals(mode)) {
@@ -118,22 +149,50 @@ public class Crosshair extends Module implements Previewable {
         }
         int radius = length + space;
         if (CIRCLE.equals(mode) || CIRCLE_DOT.equals(mode)) {
-            RenderUtils.ring(0, 0, radius - grow, radius + line + grow, tint);
+            float center = geometry.center();
+            // Com espessura ímpar, as bordas caem entre pixels: em cima deles, um lado sairia mais fino.
+            float inner = radius + (line & 1) / 2.0F;
+            RenderUtils.ring(center, center, inner - grow, inner + line + grow, tint);
         }
         if (SQUARE.equals(mode)) {
-            int side = 2 * radius;
-            part(-radius, -radius, side, line, tint, grow);
-            part(-radius, radius - line, side, line, tint, grow);
-            part(-radius, -radius + line, line, side - 2 * line, tint, grow);
-            part(radius - line, -radius + line, line, side - 2 * line, tint, grow);
+            int from = -radius;
+            int side = 2 * radius + (line & 1);
+            part(from, from, side, line, tint, grow);
+            part(from, from + side - line, side, line, tint, grow);
+            part(from, from + line, line, side - 2 * line, tint, grow);
+            part(from + side - line, from + line, line, side - 2 * line, tint, grow);
         }
         if (DOT.equals(mode) || CROSS_DOT.equals(mode) || CIRCLE_DOT.equals(mode)) {
-            int side = dotSize.get().intValue();
-            part(-(side / 2), -(side / 2), side, side, dotTint, grow);
+            int corner = geometry.start() - (geometry.dot - line) / 2;
+            part(corner, corner, geometry.dot, geometry.dot, dotTint, grow);
         }
     }
 
     private static void part(int x, int y, int width, int height, int argb, int grow) {
         RenderUtils.rect(x - grow, y - grow, width + 2 * grow, height + 2 * grow, argb);
+    }
+
+    /** As medidas da mira em pixels da tela. */
+    private static final class Geometry {
+        final int line;
+        final int dot;
+        final int length;
+        final int space;
+
+        Geometry(int line, int dot, int length, int space) {
+            this.line = line;
+            this.dot = dot;
+            this.length = length;
+            this.space = space;
+        }
+
+        /** Primeira coluna (e linha) ocupada pelos braços. */
+        int start() {
+            return -(line / 2);
+        }
+
+        float center() {
+            return start() + line / 2.0F;
+        }
     }
 }

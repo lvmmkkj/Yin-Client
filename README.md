@@ -20,7 +20,7 @@ cosméticos.
 
 ## Recursos
 
-- **Tela inicial animada** e botão em destaque no menu de pausa.
+- **Tela inicial animada** com acesso direto aos cosméticos, e botão em destaque no menu de pausa.
 - **Seletor de contas** na tela inicial com nomes offline.
 - **Perfis prontos para jogar:** PvP, BedWars, Desempenho, Sobrevivência e Minimalista.
 - **Menu de mods** com categorias, busca instantânea e opções por módulo.
