@@ -1,39 +1,38 @@
-package com.yinclient.module.impl.visual.cosmetics;
+package com.yinclient.render;
 
-import com.mojang.authlib.GameProfile;
-import com.mojang.authlib.minecraft.MinecraftProfileTexture;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.ModelBase;
 import net.minecraft.client.model.ModelPlayer;
 import net.minecraft.client.model.ModelRenderer;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.RenderHelper;
-import net.minecraft.client.resources.DefaultPlayerSkin;
-import net.minecraft.client.resources.SkinManager;
-import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
 
-import java.util.UUID;
-
-/** O personagem da conta desenhado só com o modelo, para a prévia fora de um mundo. */
-final class Mannequin {
+/** Um personagem desenhado só com o modelo, para prévias em telas, mesmo fora de um mundo. */
+public final class PlayerPreview {
 
     private static final float PIXEL = 0.0625F;
 
-    private final ModelPlayer classic = new ModelPlayer(0.0F, false);
-    private final ModelPlayer slim = new ModelPlayer(0.0F, true);
-    /** Conta cuja pele está carregada. */
-    private UUID owner;
-    private ResourceLocation skin;
-    private boolean thin;
+    private static ModelPlayer classic;
+    private static ModelPlayer slim;
 
-    /** Desenha o personagem com os pés em (x, bottom), como o jogo desenharia o jogador. */
-    void draw(Loadout loadout, int x, int bottom, int size, float turn, float time, float age) {
-        Minecraft mc = Minecraft.getMinecraft();
-        follow(mc);
+    private PlayerPreview() {
+    }
+
+    /**
+     * Desenha o personagem com os pés em (x, bottom), como o jogo desenharia um jogador.
+     *
+     * @param extras desenhado por último, no mesmo espaço das camadas do jogador; pode ser {@code null}
+     */
+    public static void draw(ResourceLocation skin, boolean thin, int x, int bottom, int size, float turn,
+                            Runnable extras) {
+        if (classic == null) {
+            classic = new ModelPlayer(0.0F, false);
+            slim = new ModelPlayer(0.0F, true);
+        }
         ModelPlayer model = thin ? slim : classic;
-        pose(model, time);
+        pose(model, System.currentTimeMillis() % 3600000 / 50.0F);
 
         GlStateManager.enableColorMaterial();
         GlStateManager.enableDepth();
@@ -53,7 +52,7 @@ final class Mannequin {
             GlStateManager.enableAlpha();
             GlStateManager.enableTexture2D();
             GlStateManager.disableCull();
-            mc.getTextureManager().bindTexture(skin);
+            Minecraft.getMinecraft().getTextureManager().bindTexture(skin);
             render(model.bipedHead, model.bipedBody, model.bipedRightArm, model.bipedLeftArm,
                     model.bipedRightLeg, model.bipedLeftLeg);
             GlStateManager.enableBlend();
@@ -62,8 +61,8 @@ final class Mannequin {
                     model.bipedRightLegwear, model.bipedLeftLegwear);
             GlStateManager.disableBlend();
             GlStateManager.enableCull();
-            if (!loadout.isEmpty()) {
-                CosmeticRenderer.draw(loadout, false, 0, 0, 0, age);
+            if (extras != null) {
+                extras.run();
             }
         } finally {
             GlStateManager.enableCull();
@@ -92,28 +91,14 @@ final class Mannequin {
         ModelBase.copyModelAngles(model.bipedLeftArm, model.bipedLeftArmwear);
     }
 
-    /** Começa pela pele padrão e troca pela da conta quando o jogo a entrega. */
-    private void follow(Minecraft mc) {
-        GameProfile profile = mc.getSession().getProfile();
-        final UUID account = EntityPlayer.getUUID(profile);
-        if (account.equals(owner)) {
-            return;
-        }
-        owner = account;
-        skin = DefaultPlayerSkin.getDefaultSkin(account);
-        thin = "slim".equals(DefaultPlayerSkin.getSkinType(account));
-        if (profile.getId() == null) {
-            return;
-        }
-        mc.getSkinManager().loadProfileTextures(profile, new SkinManager.SkinAvailableCallback() {
-            @Override
-            public void skinAvailable(MinecraftProfileTexture.Type type, ResourceLocation location,
-                                      MinecraftProfileTexture texture) {
-                if (type == MinecraftProfileTexture.Type.SKIN && account.equals(owner)) {
-                    skin = location;
-                    thin = "slim".equals(texture.getMetadata("model"));
-                }
-            }
-        }, false);
+    /** O rosto de uma skin, com a camada do chapéu por cima. */
+    public static void face(ResourceLocation skin, int x, int y, int size) {
+        Minecraft.getMinecraft().getTextureManager().bindTexture(skin);
+        GlStateManager.enableTexture2D();
+        GlStateManager.color(1, 1, 1, 1);
+        net.minecraft.client.gui.Gui.drawScaledCustomSizeModalRect(x, y, 8, 8, 8, 8, size, size, 64, 64);
+        GlStateManager.enableBlend();
+        net.minecraft.client.gui.Gui.drawScaledCustomSizeModalRect(x, y, 40, 8, 8, 8, size, size, 64, 64);
+        GlStateManager.disableBlend();
     }
 }

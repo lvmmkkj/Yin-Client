@@ -1,5 +1,6 @@
 package com.yinclient.module.impl.visual.cosmetics;
 
+import com.yinclient.render.PlayerPreview;
 import com.yinclient.module.Category;
 import com.yinclient.module.Module;
 import com.yinclient.setting.ColorSetting;
@@ -16,6 +17,7 @@ import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.client.renderer.entity.RenderPlayer;
 import net.minecraft.client.renderer.entity.layers.LayerRenderer;
+import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
 
 import java.io.File;
@@ -93,8 +95,6 @@ public class Cosmetics extends Module {
     public void restrict(CosmeticAccess access) {
         this.access = access;
     }
-
-    private Mannequin mannequin;
 
     public CosmeticAccess access() {
         return access;
@@ -396,16 +396,15 @@ public class Cosmetics extends Module {
 
     /**
      * Desenha o próprio personagem com os cosméticos, com os pés em (x, bottom). Fora de um
-     * mundo não há jogador, e um manequim com a pele da conta ocupa o lugar.
+     * mundo não há jogador, e o modelo com a skin dada ocupa o lugar.
      */
-    public void drawModel(int x, int bottom, int size, float turn) {
+    public void drawModel(int x, int bottom, int size, float turn, ResourceLocation skin, boolean thin) {
         Minecraft mc = Minecraft.getMinecraft();
         if (mc.thePlayer == null) {
-            if (mannequin == null) {
-                mannequin = new Mannequin();
-            }
-            float time = System.currentTimeMillis() % 3600000 / 50.0F;
-            mannequin.draw(isSuspended() ? new Loadout() : own(), x, bottom, size, turn, time, animated(time));
+            final Loadout loadout = isSuspended() ? new Loadout() : own();
+            final float age = animated(System.currentTimeMillis() % 3600000 / 50.0F);
+            PlayerPreview.draw(skin, thin, x, bottom, size, turn, loadout.isEmpty() ? null
+                    : () -> CosmeticRenderer.draw(loadout, false, 0, 0, 0, age));
             return;
         }
         attach();

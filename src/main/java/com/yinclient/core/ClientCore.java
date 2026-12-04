@@ -10,6 +10,7 @@ import java.util.UUID;
 import com.yinclient.account.AccountList;
 import com.yinclient.account.MicrosoftLogin;
 import com.yinclient.account.SessionSwitcher;
+import com.yinclient.skin.OfflineSkins;
 import com.yinclient.module.impl.visual.cosmetics.CosmeticAccess;
 import com.yinclient.module.impl.visual.cosmetics.Cosmetics;
 import com.yinclient.module.ModuleManager;
@@ -103,6 +104,7 @@ public final class ClientCore {
     private CosmeticAccess access;
     private AccountList accounts;
     private SessionSwitcher sessions;
+    private OfflineSkins skins;
     private final MicrosoftLogin microsoft = new MicrosoftLogin();
     /** Avisos da equipe esperando o jogador entrar em um mundo. */
     private final List<String> notices = new ArrayList<String>();
@@ -131,6 +133,11 @@ public final class ClientCore {
 
     public SessionSwitcher getSessions() {
         return sessions;
+    }
+
+    /** Skins escolhidas para contas offline; {@code null} antes de o client iniciar. */
+    public OfflineSkins getSkins() {
+        return skins;
     }
 
     public MicrosoftLogin getMicrosoft() {
@@ -254,6 +261,7 @@ public final class ClientCore {
         team = new TeamList(staffSetting("lista"));
         access = new CosmeticAccess(new File(Minecraft.getMinecraft().mcDataDir, "yinclient"));
         cosmetics.restrict(access);
+        skins = new OfflineSkins(new File(Minecraft.getMinecraft().mcDataDir, "yinclient"), access::isSuspended);
         staff = new StaffService(new File(Minecraft.getMinecraft().mcDataDir, "yinclient"), staffSetting("servidor"),
                 new MinecraftGame(), notices::add, tabEditor.sharesPresence());
         MinecraftForge.EVENT_BUS.register(new EventRouter(this));

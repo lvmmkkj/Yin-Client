@@ -11,6 +11,7 @@ import com.yinclient.ui.MenuScale;
 import com.yinclient.ui.menu.MenuBackground;
 import com.yinclient.ui.widget.Canvas;
 import com.yinclient.ui.widget.Focus;
+import com.yinclient.skin.OfflineSkins;
 import com.yinclient.module.hud.HidesHud;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.ScaledResolution;
@@ -172,7 +173,8 @@ public class CosmeticsScreen extends GuiScreen implements HidesHud {
         try (Scissor ignored = new Scissor(stageLeft, stageTop, stageWidth, stageHeight, pixelScale)) {
             RenderUtils.glow(stageLeft + stageWidth / 2.0F, feet, 0, stageWidth * 0.34F, Theme.ACCENT_SOFT,
                     Theme.ACCENT & 0x00FFFFFF);
-            cosmetics.drawModel(stageLeft + stageWidth / 2, feet, size, turn);
+            OfflineSkins.Look look = ClientCore.getInstance().getSkins().current();
+            cosmetics.drawModel(stageLeft + stageWidth / 2, feet, size, turn, look.texture, look.thin);
         }
         canvas.text("Arraste para girar, roda para aproximar", stageLeft + Theme.PADDING,
                 stageTop + Theme.PADDING, stageWidth - 2 * Theme.PADDING, Theme.TEXT_MUTED);

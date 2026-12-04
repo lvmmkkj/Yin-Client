@@ -4,6 +4,7 @@
   "minVersion": "0.7",
   "compatibilityLevel": "JAVA_8",
   "client": [
+    "MixinAbstractClientPlayer",
     "MixinChunkRenderContainer",
     "MixinEffectRenderer",
     "MixinEntityRenderer",
@@ -16,6 +17,7 @@
     "MixinGuiScreen",
     "MixinLayerCape",
     "MixinMinecraft",
+    "MixinNetworkPlayerInfo",
     "MixinRender",
     "MixinRenderGlobal",
     "MixinRenderManager",

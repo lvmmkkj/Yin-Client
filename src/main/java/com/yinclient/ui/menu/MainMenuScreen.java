@@ -1,9 +1,9 @@
 package com.yinclient.ui.menu;
 
-import com.mojang.authlib.minecraft.MinecraftProfileTexture;
 import com.yinclient.YinClient;
 import com.yinclient.core.ClientCore;
 import com.yinclient.profile.ProfileManager;
+import com.yinclient.render.PlayerPreview;
 import com.yinclient.render.RenderUtils;
 import com.yinclient.render.NameBadge;
 import com.yinclient.render.RoleBadge;
@@ -17,7 +17,6 @@ import com.yinclient.ui.clickgui.CosmeticsScreen;
 import com.yinclient.ui.widget.Canvas;
 import com.yinclient.ui.widget.Focus;
 import net.minecraft.client.audio.PositionedSoundRecord;
-import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiLanguage;
 import net.minecraft.client.gui.GuiMultiplayer;
 import net.minecraft.client.gui.GuiOptions;
@@ -25,8 +24,6 @@ import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.GuiSelectWorld;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.GlStateManager;
-import net.minecraft.client.resources.DefaultPlayerSkin;
-import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.fml.client.GuiModList;
 import org.lwjgl.input.Keyboard;
@@ -35,7 +32,6 @@ import org.lwjgl.input.Mouse;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 /** Tela inicial do client: ações à esquerda e a marca animada no espaço livre. */
 public class MainMenuScreen extends GuiScreen {
@@ -200,7 +196,7 @@ public class MainMenuScreen extends GuiScreen {
         int y = 8;
         int height = 30 + Theme.CONTROL_HEIGHT + 6;
         RenderUtils.roundedRect(x, y, card, height, Theme.RADIUS + 2, 0xB0000000 | Theme.PANEL & 0x00FFFFFF);
-        face(x + 6, y + 6, 18);
+        PlayerPreview.face(core.getSkins().current().texture, x + 6, y + 6, 18);
         if (icon != null) {
             icon.draw(x + 30, y + 6);
         }
@@ -267,24 +263,6 @@ public class MainMenuScreen extends GuiScreen {
             click();
             Desktops.browse(item.address);
         });
-    }
-
-    private void face(int x, int y, int size) {
-        ResourceLocation skin = DefaultPlayerSkin.getDefaultSkin(
-                EntityPlayer.getUUID(mc.getSession().getProfile()));
-        Map<MinecraftProfileTexture.Type, MinecraftProfileTexture> textures =
-                mc.getSkinManager().loadSkinFromCache(mc.getSession().getProfile());
-        if (textures.containsKey(MinecraftProfileTexture.Type.SKIN)) {
-            skin = mc.getSkinManager().loadSkin(textures.get(MinecraftProfileTexture.Type.SKIN),
-                    MinecraftProfileTexture.Type.SKIN);
-        }
-        mc.getTextureManager().bindTexture(skin);
-        GlStateManager.color(1, 1, 1, 1);
-        // Rosto e, por cima, a camada do chapéu.
-        Gui.drawScaledCustomSizeModalRect(x, y, 8, 8, 8, 8, size, size, 64, 64);
-        GlStateManager.enableBlend();
-        Gui.drawScaledCustomSizeModalRect(x, y, 40, 8, 8, 8, size, size, 64, 64);
-        GlStateManager.disableBlend();
     }
 
     private void footer(int screenWidth, int screenHeight) {

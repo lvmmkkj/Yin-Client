@@ -4,12 +4,15 @@ import com.yinclient.account.AccountList;
 import com.yinclient.account.MicrosoftLogin;
 import com.yinclient.account.MinecraftAccount;
 import com.yinclient.account.SessionSwitcher;
+import com.yinclient.render.PlayerPreview;
 import com.yinclient.render.RenderUtils;
 import com.yinclient.render.Theme;
+import com.yinclient.skin.OfflineSkins;
 import com.yinclient.ui.widget.Canvas;
 import com.yinclient.ui.widget.TextInput;
 import com.yinclient.ui.widget.View;
 import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.util.ResourceLocation;
 import org.apache.logging.log4j.LogManager;
 import org.lwjgl.Sys;
 
@@ -29,11 +32,16 @@ final class AccountsView implements View {
     private final MicrosoftLogin microsoft;
     private final Consumer<String> report;
     private final Runnable changed;
+    private final OfflineSkins skins;
+    private final Consumer<String> dress;
     private final TextInput name = new TextInput("", 16, value -> {
     });
 
+    /** @param dress abre a tela de skin do nome offline dado */
     AccountsView(AccountList accounts, SessionSwitcher sessions, MicrosoftLogin microsoft,
-                 Consumer<String> report, Runnable changed) {
+                 Consumer<String> report, Runnable changed, OfflineSkins skins, Consumer<String> dress) {
+        this.skins = skins;
+        this.dress = dress;
         this.changed = changed;
         this.microsoft = microsoft;
         this.accounts = accounts;
@@ -47,6 +55,13 @@ final class AccountsView implements View {
                 x, y, width, Theme.TEXT);
         offset += canvas.text("A troca vale na próxima entrada em um mundo ou servidor.",
                 x, y + offset + 2, width, Theme.TEXT_MUTED) + Theme.PADDING;
+
+        if (skins.isOfflineSession()) {
+            String label = "Mudar minha skin";
+            canvas.button(x, y + offset, Math.min(width, canvas.buttonWidth(label)), label, false,
+                    (mx, b) -> dress.accept(sessions.currentName()));
+            offset += Theme.CONTROL_HEIGHT + Theme.PADDING;
+        }
 
         if (!sessions.isOriginal()) {
             String label = "Voltar para " + sessions.originalName();
@@ -70,7 +85,8 @@ final class AccountsView implements View {
 
         for (String account : new ArrayList<String>(accounts.getNames())) {
             offset += row(canvas, account, sessions.isUsing(account, "offline"), x, y + offset, width,
-                    () -> switched(() -> sessions.useOffline(account)), () -> attempt(() -> accounts.remove(account)))
+                    () -> switched(() -> sessions.useOffline(account)), () -> attempt(() -> accounts.remove(account)),
+                    skins.preview(account, AccountList.offlineId(account)).texture, () -> dress.accept(account))
                     + Theme.GAP;
         }
         return offset;
@@ -91,7 +107,8 @@ final class AccountsView implements View {
         offset += Theme.GAP;
         for (MinecraftAccount account : microsoft.getAccounts()) {
             offset += row(canvas, account.getName(), sessions.isUsing(account.getName(), "Microsoft"),
-                    x, y + offset, width, () -> switched(() -> sessions.useMicrosoft(account)), () -> microsoft.forget(account))
+                    x, y + offset, width, () -> switched(() -> sessions.useMicrosoft(account)),
+                    () -> microsoft.forget(account), null, null)
                     + Theme.GAP;
         }
         if (!microsoft.getStatus().isEmpty()) {
@@ -128,21 +145,32 @@ final class AccountsView implements View {
         }
     }
 
+    /** @param face e {@code skin} só existem em contas offline */
     private int row(Canvas canvas, String account, boolean active, int x, int y, int width,
-                    Runnable use, Runnable remove) {
+                    Runnable use, Runnable remove, ResourceLocation face, Runnable skin) {
         int height = Theme.CONTROL_HEIGHT + 2 * Theme.PADDING;
         RenderUtils.roundedRect(x, y, width, height, Theme.RADIUS, Theme.SURFACE);
         if (active) {
             RenderUtils.roundedBorder(x, y, width, height, Theme.RADIUS, Theme.ACCENT);
         }
-        canvas.font.drawString(account, x + Theme.PADDING, y + Theme.PADDING + 3, Theme.TEXT);
+        int textX = x + Theme.PADDING;
+        if (face != null) {
+            PlayerPreview.face(face, textX, y + (height - 14) / 2, 14);
+            textX += 14 + Theme.GAP + 2;
+        }
+        canvas.font.drawString(account, textX, y + Theme.PADDING + 3, Theme.TEXT);
         int removeWidth = canvas.buttonWidth("Remover");
         int useWidth = canvas.buttonWidth("Usar");
         int right = x + width - Theme.PADDING;
         canvas.button(right - removeWidth, y + Theme.PADDING, removeWidth, "Remover", false, Theme.DANGER,
                 (mx, b) -> remove.run());
-        canvas.button(right - removeWidth - Theme.GAP - useWidth, y + Theme.PADDING, useWidth, "Usar", active,
-                (mx, b) -> use.run());
+        int useX = right - removeWidth - Theme.GAP - useWidth;
+        canvas.button(useX, y + Theme.PADDING, useWidth, "Usar", active, (mx, b) -> use.run());
+        if (skin != null) {
+            int skinWidth = canvas.buttonWidth("Skin");
+            canvas.button(useX - Theme.GAP - skinWidth, y + Theme.PADDING, skinWidth, "Skin", false,
+                    (mx, b) -> skin.run());
+        }
         return height;
     }
 

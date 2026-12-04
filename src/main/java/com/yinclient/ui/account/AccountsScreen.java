@@ -45,7 +45,8 @@ public class AccountsScreen extends GuiScreen {
         if (view == null) {
             ClientCore core = ClientCore.getInstance();
             view = new AccountsView(core.getAccounts(), core.getSessions(), core.getMicrosoft(),
-                    text -> message = text, core::onAccountChanged);
+                    text -> message = text, core::onAccountChanged, core.getSkins(),
+                    name -> mc.displayGuiScreen(new SkinScreen(this, name)));
         }
     }
 
