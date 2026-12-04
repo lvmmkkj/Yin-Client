@@ -1,0 +1,34 @@
+name: Notas das versões
+
+# Mantém a página de versões igual aos textos da pasta "versoes".
+on:
+  push:
+    branches: [main]
+    paths: ["versoes/**", ".github/workflows/notas.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  notas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Criar ou atualizar as versões
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          atual=$(sed -n 's/^version=//p' gradle.properties | tr -d '')
+          for arquivo in $(ls versoes/*.md | sort -V); do
+            versao=$(basename "$arquivo" .md)
+            etiqueta="v$versao"
+            if gh release view "$etiqueta" > /dev/null 2>&1; then
+              gh release edit "$etiqueta" --title "Yin Client $versao" --notes-file "$arquivo"
+            elif [ "$versao" != "$atual" ] && git ls-remote --exit-code --tags origin "$etiqueta" > /dev/null; then
+              # A versão atual é publicada com os arquivos pela outra tarefa; aqui entram só as antigas.
+              gh release create "$etiqueta" --verify-tag --latest=false --title "Yin Client $versao" --notes-file "$arquivo"
+            fi
+          done
+          if gh release view "v$atual" > /dev/null 2>&1; then
+            gh release edit "v$atual" --latest
+          fi
