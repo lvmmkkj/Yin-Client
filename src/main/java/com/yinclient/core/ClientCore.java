@@ -1,0 +1,324 @@
+package com.yinclient.core;
+
+import com.yinclient.YinClient;
+import com.yinclient.module.impl.visual.cosmetics.Cosmetics;
+import com.yinclient.module.ModuleManager;
+import com.yinclient.module.impl.visual.ChatBackground;
+import com.yinclient.module.impl.visual.HealthTags;
+import com.yinclient.module.impl.visual.NickDisplay;
+import com.yinclient.staff.client.MinecraftGame;
+import com.yinclient.staff.client.StaffCommands;
+import com.yinclient.staff.client.StaffService;
+import com.yinclient.staff.client.StaffTags;
+import com.yinclient.ui.staff.StaffLoginScreen;
+import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.IChatComponent;
+import com.yinclient.module.impl.utility.ScreenshotUploader;
+import com.yinclient.module.impl.utility.DiscordRpc;
+import com.yinclient.module.impl.utility.SpotifyIntegration;
+import com.yinclient.module.impl.pvp.TabEditor;
+import com.yinclient.module.impl.pvp.Cooldowns;
+import com.yinclient.module.impl.utility.AutoText;
+import com.yinclient.module.impl.utility.NickHider;
+import com.yinclient.module.impl.visual.Freelook;
+import com.yinclient.module.impl.performance.FpsBoost;
+import com.yinclient.module.impl.performance.ParticleLimiter;
+import com.yinclient.module.impl.performance.RenderDistanceLimiter;
+import com.yinclient.module.impl.pvp.ArmorStatus;
+import com.yinclient.module.impl.pvp.BlockOverlay;
+import com.yinclient.module.impl.pvp.Bossbar;
+import com.yinclient.module.impl.pvp.ComboCounter;
+import com.yinclient.module.impl.pvp.CpsCounter;
+import com.yinclient.module.impl.pvp.Crosshair;
+import com.yinclient.module.impl.pvp.Hitboxes;
+import com.yinclient.module.impl.pvp.HurtCam;
+import com.yinclient.module.impl.pvp.Keystrokes;
+import com.yinclient.module.impl.pvp.MouseStrokes;
+import com.yinclient.module.impl.pvp.PingDisplay;
+import com.yinclient.module.impl.pvp.PotionStatus;
+import com.yinclient.module.impl.pvp.ReachDisplay;
+import com.yinclient.module.impl.pvp.Scoreboard;
+import com.yinclient.module.impl.pvp.ToggleSneakSprint;
+import com.yinclient.module.impl.utility.AutoGG;
+import com.yinclient.module.impl.utility.BiomeDisplay;
+import com.yinclient.module.impl.utility.Coordinates;
+import com.yinclient.module.impl.utility.DirectionHud;
+import com.yinclient.module.impl.utility.ServerAddress;
+import com.yinclient.module.impl.utility.SessionTimer;
+import com.yinclient.module.impl.utility.WorldInfo;
+import com.yinclient.module.impl.visual.ClearGlass;
+import com.yinclient.module.impl.visual.ClearWater;
+import com.yinclient.module.impl.visual.Fullbright;
+import com.yinclient.module.impl.visual.MinimalViewBobbing;
+import com.yinclient.module.impl.visual.TimeChanger;
+import com.yinclient.module.impl.visual.WeatherChanger;
+import com.yinclient.module.impl.visual.Zoom;
+import com.yinclient.profile.ProfileManager;
+import com.yinclient.ui.Appearance;
+import com.yinclient.ui.Toasts;
+import com.yinclient.module.impl.visual.FovChanger;
+import com.yinclient.module.impl.utility.FlightSpeed;
+import com.yinclient.ui.clickgui.ClickGuiScreen;
+import net.minecraft.client.Minecraft;
+import net.minecraftforge.common.MinecraftForge;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+import org.lwjgl.opengl.Display;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Properties;
+
+/** Coordena o ciclo de vida do client: onStart, onTick, onRender e onShutdown. */
+public final class ClientCore {
+
+    private static final ClientCore INSTANCE = new ClientCore();
+
+    private final Logger logger = LogManager.getLogger("YinClient");
+    private final ModuleManager modules = new ModuleManager();
+    private final Appearance appearance = new Appearance();
+    private final HealthTags health = new HealthTags();
+    private final Cosmetics cosmetics = new Cosmetics();
+    private final Toasts toasts = new Toasts();
+    private final ScreenshotUploader screenshots = new ScreenshotUploader();
+    private final DiscordRpc discord = new DiscordRpc();
+    private final TabEditor tabEditor = new TabEditor(this::isClientUser);
+    private StaffService staff;
+    /** Avisos da equipe esperando o jogador entrar em um mundo. */
+    private final List<String> notices = new ArrayList<String>();
+    private boolean askPassword;
+    private ProfileManager profiles;
+    private boolean started;
+
+    private ClientCore() {
+    }
+
+    public static ClientCore getInstance() {
+        return INSTANCE;
+    }
+
+    public ModuleManager getModules() {
+        return modules;
+    }
+
+    public StaffService getStaff() {
+        return staff;
+    }
+
+    public Cosmetics getCosmetics() {
+        return cosmetics;
+    }
+
+    public Appearance getAppearance() {
+        return appearance;
+    }
+
+    public ProfileManager getProfiles() {
+        return profiles;
+    }
+
+    private boolean isClientUser(String name) {
+        return staff != null && staff.isUser(name);
+    }
+
+    public void onStart() {
+        if (started) {
+            return;
+        }
+        started = true;
+        registerModules();
+        profiles = new ProfileManager(new File(Minecraft.getMinecraft().mcDataDir, "yinclient"), modules);
+        profiles.load();
+        modules.setKeyListener(module -> {
+            if (appearance.showToasts()) {
+                toasts.add(module.getName(), module.isEnabled());
+            }
+        });
+        staff = new StaffService(new File(Minecraft.getMinecraft().mcDataDir, "yinclient"), officialStaffServer(),
+                new MinecraftGame(), notices::add, tabEditor.sharesPresence());
+        MinecraftForge.EVENT_BUS.register(new EventRouter(this));
+        MinecraftForge.EVENT_BUS.register(new MenuHooks(this));
+        Display.setTitle(YinClient.NAME + " " + YinClient.VERSION + " | Minecraft 1.8.9");
+        WindowIcon.apply(logger);
+        logger.info("Yin Client iniciado, perfil " + profiles.getActiveName());
+    }
+
+    private void registerModules() {
+        modules.register(new ToggleSneakSprint());
+        modules.register(new Fullbright());
+        modules.register(new Keystrokes());
+        modules.register(new CpsCounter());
+        modules.register(new Coordinates());
+        modules.register(new ArmorStatus());
+        modules.register(new PotionStatus());
+        modules.register(new PingDisplay());
+        modules.register(new SessionTimer());
+        modules.register(new Zoom());
+        modules.register(new BiomeDisplay());
+        modules.register(new DirectionHud());
+        modules.register(new ServerAddress());
+        modules.register(new TimeChanger());
+        modules.register(new WeatherChanger());
+        modules.register(new HurtCam());
+        modules.register(new BlockOverlay());
+        modules.register(new FpsBoost());
+        modules.register(new ParticleLimiter());
+        modules.register(new RenderDistanceLimiter());
+        modules.register(new ReachDisplay());
+        modules.register(new ComboCounter());
+        modules.register(new Hitboxes());
+        modules.register(new Crosshair());
+        modules.register(new Bossbar());
+        modules.register(new Scoreboard());
+        modules.register(health);
+        modules.register(new MouseStrokes());
+        modules.register(new ClearWater());
+        modules.register(new ClearGlass());
+        modules.register(new MinimalViewBobbing());
+        modules.register(new WorldInfo());
+        modules.register(new AutoGG());
+        modules.register(new AutoText());
+        modules.register(new Cooldowns());
+        modules.register(new Freelook());
+        modules.register(new NickHider());
+        modules.register(new NickDisplay());
+        modules.register(new ChatBackground());
+        modules.register(cosmetics);
+        modules.register(new FovChanger());
+        modules.register(new FlightSpeed());
+        modules.register(screenshots);
+        modules.register(discord);
+        modules.register(new SpotifyIntegration());
+        modules.register(tabEditor);
+        // Fora do catálogo: guarda no perfil a aparência dos menus.
+        modules.register(appearance);
+    }
+
+    /** Todo tick, inclusive nos menus. */
+    public void onClientTick() {
+        staff.setListed(tabEditor.sharesPresence());
+        staff.tick();
+        screenshots.clientTick();
+        discord.clientTick(notices::add);
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc.thePlayer == null) {
+            return;
+        }
+        for (String notice : notices) {
+            mc.thePlayer.addChatMessage(new ChatComponentText("\u00a79[Yin]\u00a7r " + notice));
+        }
+        notices.clear();
+        // Aberta no tick seguinte porque o chat fecha a tela logo depois do comando.
+        if (askPassword && mc.currentScreen == null) {
+            askPassword = false;
+            mc.displayGuiScreen(new StaffLoginScreen());
+        }
+    }
+
+    /** @return verdadeiro se a mensagem era um comando do client e não deve ser enviada. */
+    public boolean onChatCommand(String message) {
+        if (screenshots.handleCommand(message)) {
+            return true;
+        }
+        return StaffCommands.handle(message, new StaffCommands.Actions() {
+            @Override
+            public void login(String password) {
+                if (password.isEmpty()) {
+                    askPassword = true;
+                } else {
+                    staff.login(password);
+                }
+            }
+
+            @Override
+            public void logout() {
+                staff.logout();
+            }
+
+            @Override
+            public void tag(String text) {
+                staff.setTag(text);
+            }
+
+            @Override
+            public void server(String address) {
+                try {
+                    staff.useServer(address);
+                } catch (IllegalArgumentException e) {
+                    notices.add("Uso: /servidorstaff <endereço:porta>");
+                }
+            }
+        });
+    }
+
+    private String officialStaffServer() {
+        Properties properties = new Properties();
+        try (InputStream in = ClientCore.class.getResourceAsStream("/yinclient-equipe.properties")) {
+            if (in != null) {
+                properties.load(in);
+            }
+        } catch (IOException e) {
+            logger.warn("Configuração de equipe ilegível", e);
+        }
+        return properties.getProperty("servidor", "");
+    }
+
+    public IChatComponent onScreenshot(IChatComponent message) {
+        return started ? screenshots.onSaved(message) : message;
+    }
+
+    public float modifyFov(float fov) {
+        return modules.modifyFov(fov);
+    }
+
+    public void onMouseClick(int button) {
+        modules.mouseClick(button);
+    }
+
+    /** Chamado uma vez por tick, somente com jogador e mundo carregados. */
+    public void onTick() {
+        modules.tick();
+        profiles.tick();
+    }
+
+    /** Tecla pressionada no jogo, sem nenhuma tela aberta. */
+    public void onKeyPressed(int key) {
+        if (key == appearance.menuKey()) {
+            Minecraft.getMinecraft().displayGuiScreen(new ClickGuiScreen(modules, profiles));
+            return;
+        }
+        modules.handleKey(key);
+    }
+
+    /** Chamado ao desenhar o overlay 2D, somente com jogador e mundo carregados. */
+    public void onRender2D(float partialTicks) {
+        modules.render2D(partialTicks);
+    }
+
+    /** Avisos do client, desenhados por cima de todo o resto. */
+    public void onRenderTop() {
+        appearance.applyTheme();
+        toasts.render();
+    }
+
+    /** Chamado após o render do mundo, somente com jogador e mundo carregados. */
+    public void onRender3D(float partialTicks) {
+        modules.render3D(partialTicks);
+        StaffTags.render(staff, partialTicks, health.isEnabled() ? 1.5 : 0.85);
+    }
+
+    public void onShutdown() {
+        if (!started) {
+            return;
+        }
+        started = false;
+        // Salva antes da limpeza dos módulos, preservando quais estavam ativos.
+        profiles.save();
+        modules.shutdown();
+        staff.shutdown();
+        logger.info("Yin Client encerrado");
+    }
+}

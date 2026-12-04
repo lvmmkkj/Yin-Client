@@ -1,0 +1,18 @@
+# Build
+.gradle/
+build/
+bin/
+out/
+
+# Dados locais
+run/
+logs/
+*.log
+*.p12
+equipe-dados/
+discord.json
+
+# IDE
+.idea/
+.vscode/
+*.iml

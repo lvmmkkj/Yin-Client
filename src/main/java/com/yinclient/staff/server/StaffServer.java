@@ -1,0 +1,631 @@
+package com.yinclient.staff.server;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
+import com.yinclient.staff.common.Role;
+import com.yinclient.staff.common.Wire;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.security.SecureRandom;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+import javax.net.ServerSocketFactory;
+
+/**
+ * Servidor do client. Contas, cargos e verificações da equipe existem apenas aqui; o client
+ * recebe quem da equipe está conectado e quais usuários aceitaram aparecer no Tab, sempre
+ * depois de comprovarem quem são.
+ */
+public final class StaffServer {
+
+    private static final int MAX_CONNECTIONS = 1000;
+    private static final int MAX_PER_ADDRESS = 8;
+    private static final int IDLE_MILLIS = 90000;
+    private static final long TOKEN_MILLIS = 30L * 24 * 60 * 60 * 1000;
+    private static final long RECHECK_MILLIS = 10L * 60 * 1000;
+    private static final SecureRandom RANDOM = new SecureRandom();
+    private static final String ALPHABET = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+    private final AccountStore store;
+    private final IdentityCheck identity;
+    private final RoleSource roles;
+    private final List<Connection> connections = new CopyOnWriteArrayList<Connection>();
+    private final Throttle attemptsByAddress = new Throttle(8, 60000);
+    private final Throttle attemptsByAccount = new Throttle(6, 600000);
+    private final Throttle joinsByAddress = new Throttle(12, 60000);
+    /** Usuários anunciados, com quantas conexões cada um tem. Também serve de trava. */
+    private final Map<String, Integer> users = new HashMap<String, Integer>();
+    /** Protege contas e arquivos. Consultas à internet ficam fora dela. */
+    private final Object lock = new Object();
+    private ServerSocket server;
+
+    StaffServer(File directory, IdentityCheck identity, RoleSource roles) throws IOException {
+        this.store = new AccountStore(directory);
+        this.identity = identity;
+        this.roles = roles;
+    }
+
+    /** @return a porta em uso. */
+    int start(ServerSocketFactory factory, InetAddress address, int port) throws IOException {
+        server = factory.createServerSocket(port, 50, address);
+        daemon("equipe-aceita", this::accept);
+        daemon("equipe-revisao", this::recheckLoop);
+        return server.getLocalPort();
+    }
+
+    void stop() throws IOException {
+        server.close();
+        for (Connection connection : connections) {
+            connection.close();
+        }
+    }
+
+    // ---------- Console: o único lugar que cria membros e define cargos ----------
+
+    /** @return a senha sorteada, mostrada uma única vez; só o resumo dela é gravado. */
+    String add(String name, Role role, String discordId) throws IOException {
+        if (!Wire.validName(name)) {
+            throw new IllegalArgumentException("Nick inválido");
+        }
+        if (!discordId.isEmpty() && !DiscordRoles.validId(discordId)) {
+            throw new IllegalArgumentException("O ID do Discord tem de 15 a 22 dígitos");
+        }
+        synchronized (lock) {
+            if (store.find(name) != null) {
+                throw new IllegalArgumentException(name + " já faz parte da equipe");
+            }
+            Account account = new Account(name, role, discordId);
+            String password = newPassword(account);
+            store.add(account);
+            store.audit("console: adicionado " + name + " como " + role);
+            return password;
+        }
+    }
+
+    String resetPassword(String name) throws IOException {
+        synchronized (lock) {
+            Account account = require(name);
+            String password = newPassword(account);
+            account.tokenDigest = "";
+            store.save();
+            store.audit("console: nova senha para " + account.name);
+            drop(account.name, "Sua senha de equipe foi trocada.");
+            return password;
+        }
+    }
+
+    void setRole(String name, Role role) throws IOException {
+        synchronized (lock) {
+            Account account = require(name);
+            account.role = role;
+            store.save();
+            store.audit("console: " + account.name + " agora é " + role);
+            Connection online = online(account.name);
+            if (online != null && roles == RoleSource.CONSOLE) {
+                online.assume(role, account.tag);
+            }
+        }
+        broadcastStaff();
+    }
+
+    void linkDiscord(String name, String discordId) throws IOException {
+        if (!DiscordRoles.validId(discordId)) {
+            throw new IllegalArgumentException("O ID do Discord tem de 15 a 22 dígitos");
+        }
+        synchronized (lock) {
+            Account account = require(name);
+            account.discordId = discordId;
+            store.save();
+            store.audit("console: Discord vinculado a " + account.name);
+        }
+    }
+
+    void remove(String name) throws IOException {
+        synchronized (lock) {
+            Account account = require(name);
+            store.remove(account.name);
+            store.audit("console: removido " + account.name);
+            drop(account.name, "Você não faz mais parte da equipe.");
+        }
+    }
+
+    String describe() {
+        synchronized (lock) {
+            StringBuilder result = new StringBuilder();
+            for (Account account : store.all()) {
+                result.append(account.name).append(" - ").append(account.role)
+                        .append(account.discordId.isEmpty() ? "" : " - Discord " + account.discordId)
+                        .append(online(account.name) != null ? " - online" : "").append('\n');
+            }
+            return result.length() == 0 ? "Equipe vazia." : result.toString().trim();
+        }
+    }
+
+    private Account require(String name) {
+        Account account = store.find(name);
+        if (account == null) {
+            throw new IllegalArgumentException("Não está na equipe: " + name);
+        }
+        return account;
+    }
+
+    private static String newPassword(Account account) {
+        StringBuilder password = new StringBuilder();
+        for (int i = 0; i < 20; i++) {
+            password.append(ALPHABET.charAt(RANDOM.nextInt(ALPHABET.length())));
+        }
+        account.password = Secrets.hashPassword(password.toString());
+        return password.toString();
+    }
+
+    // ---------- Rede ----------
+
+    private static void daemon(String name, Runnable task) {
+        Thread thread = new Thread(task, name);
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    private void accept() {
+        while (!server.isClosed()) {
+            try {
+                Socket socket = server.accept();
+                String address = socket.getInetAddress().getHostAddress();
+                int same = 0;
+                for (Connection connection : connections) {
+                    same += connection.address.equals(address) ? 1 : 0;
+                }
+                if (connections.size() >= MAX_CONNECTIONS || same >= MAX_PER_ADDRESS) {
+                    socket.close();
+                    continue;
+                }
+                Connection connection = new Connection(socket, address);
+                connections.add(connection);
+                connection.start();
+            } catch (IOException e) {
+                if (!server.isClosed()) {
+                    System.err.println("Falha ao aceitar conexão: " + e.getMessage());
+                }
+            }
+        }
+    }
+
+    /** Quem perde o cargo no Discord perde a etiqueta sem precisar reconectar. */
+    private void recheckLoop() {
+        while (!server.isClosed()) {
+            try {
+                Thread.sleep(RECHECK_MILLIS);
+                recheck();
+            } catch (InterruptedException e) {
+                return;
+            } catch (IOException e) {
+                System.err.println("Falha ao revisar cargos: " + e.getMessage());
+            }
+        }
+    }
+
+    void recheck() throws IOException {
+        for (Connection connection : connections) {
+            String name = connection.name;
+            Account account;
+            synchronized (lock) {
+                account = name == null ? null : store.find(name);
+            }
+            if (account != null) {
+                Role role = roles.roleOf(account);
+                if (role.isStaff()) {
+                    connection.assume(role, account.tag);
+                } else {
+                    drop(name, "Seu cargo de equipe não está mais ativo.");
+                }
+            }
+        }
+        broadcastStaff();
+    }
+
+    private Connection online(String name) {
+        for (Connection connection : connections) {
+            if (connection.name != null && connection.name.equalsIgnoreCase(name)) {
+                return connection;
+            }
+        }
+        return null;
+    }
+
+    private void drop(String name, String reason) {
+        Connection connection = online(name);
+        if (connection != null) {
+            connection.name = null;
+            connection.send(Wire.packet("expired", "text", reason));
+            broadcastStaff();
+        }
+    }
+
+    private JsonObject staffList() {
+        JsonArray list = new JsonArray();
+        for (Connection connection : connections) {
+            String name = connection.name;
+            if (name != null) {
+                JsonObject member = new JsonObject();
+                member.addProperty("user", name);
+                member.addProperty("role", connection.role.name());
+                member.addProperty("tag", connection.tag);
+                list.add(member);
+            }
+        }
+        JsonObject packet = Wire.packet("staff");
+        packet.add("list", list);
+        return packet;
+    }
+
+    private void broadcastStaff() {
+        JsonObject packet = staffList();
+        for (Connection connection : connections) {
+            if (connection.watching) {
+                connection.send(packet);
+            }
+        }
+    }
+
+    /** Avisa só a mudança: reenviar a lista inteira a todos não escalaria. */
+    private void tellUsers(String type, String name) {
+        JsonObject packet = Wire.packet(type, "user", name);
+        for (Connection connection : connections) {
+            if (connection.watchingUsers) {
+                connection.send(packet);
+            }
+        }
+    }
+
+    private final class Connection {
+
+        private final Socket socket;
+        private final String address;
+        /** Fila limitada: um cliente lento é desconectado em vez de travar os outros. */
+        private final BlockingQueue<String> outgoing = new ArrayBlockingQueue<String>(256);
+        private final Throttle requests = new Throttle(30, 10000);
+        private volatile boolean watching;
+        private volatile boolean watchingUsers;
+        /** Nome comprovado e anunciado aos outros usuários; protegido por {@code users}. */
+        private String listed;
+        /** Nome comprovado de um membro autenticado, ou {@code null}. */
+        private volatile String name;
+        private volatile Role role = Role.MEMBRO;
+        private volatile String tag = "";
+        /** Nome anunciado e número sorteado do desafio pendente; valem uma única tentativa. */
+        private String claimed;
+        private String nonce;
+        private volatile boolean closed;
+        private Thread writer;
+
+        private Connection(Socket socket, String address) {
+            this.socket = socket;
+            this.address = address;
+        }
+
+        private void start() {
+            writer = new Thread(this::write, "equipe-envio");
+            writer.setDaemon(true);
+            writer.start();
+            daemon("equipe-leitura", this::read);
+        }
+
+        private void assume(Role newRole, String newTag) {
+            role = newRole;
+            tag = newTag;
+            send(self("role"));
+        }
+
+        private JsonObject self(String type) {
+            JsonObject packet = Wire.packet(type, "user", name);
+            packet.addProperty("role", role.name());
+            packet.addProperty("tag", tag);
+            return packet;
+        }
+
+        private void send(JsonObject packet) {
+            if (!closed && !outgoing.offer(packet.toString())) {
+                close();
+            }
+        }
+
+        private void error(String text) {
+            send(Wire.packet("error", "text", text));
+        }
+
+        private void close() {
+            closed = true;
+            try {
+                socket.close();
+            } catch (IOException e) {
+                System.err.println("Falha ao fechar conexão: " + e.getMessage());
+            }
+            writer.interrupt();
+        }
+
+        private void write() {
+            try {
+                OutputStream out = socket.getOutputStream();
+                while (!closed) {
+                    out.write((outgoing.take() + "\n").getBytes(Wire.UTF_8));
+                    out.flush();
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } catch (IOException e) {
+                // A leitura percebe o socket fechado e conclui a saída.
+                try {
+                    socket.close();
+                } catch (IOException ignored) {
+                    System.err.println("Falha ao fechar conexão: " + ignored.getMessage());
+                }
+            }
+        }
+
+        private void read() {
+            try {
+                socket.setSoTimeout(IDLE_MILLIS);
+                BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream(), Wire.UTF_8));
+                String line;
+                while (!closed && (line = Wire.readLine(in, Wire.CLIENT_LINE)) != null) {
+                    JsonObject packet = Wire.parse(line);
+                    if (packet == null || !requests.allow("", System.currentTimeMillis())) {
+                        break;
+                    }
+                    handle(packet);
+                }
+            } catch (IOException e) {
+                // Conexão encerrada, inativa ou fora do protocolo.
+            } catch (RuntimeException e) {
+                System.err.println("Erro ao atender uma conexão: " + e);
+            } finally {
+                boolean wasStaff = name != null;
+                name = null;
+                connections.remove(this);
+                unlist();
+                close();
+                if (wasStaff) {
+                    broadcastStaff();
+                }
+            }
+        }
+
+        private void handle(JsonObject packet) throws IOException {
+            String type = Wire.text(packet, "t");
+            if ("ping".equals(type)) {
+                send(Wire.packet("pong"));
+            } else if ("watch".equals(type)) {
+                watching = true;
+                send(staffList());
+            } else if ("users".equals(type)) {
+                subscribeUsers();
+            } else if ("join".equals(type)) {
+                join(packet);
+            } else if ("leave".equals(type)) {
+                unlist();
+            } else if ("hello".equals(type)) {
+                String user = Wire.text(packet, "user");
+                if (Wire.validName(user)) {
+                    byte[] bytes = new byte[16];
+                    RANDOM.nextBytes(bytes);
+                    StringBuilder text = new StringBuilder();
+                    for (byte b : bytes) {
+                        text.append(String.format("%02x", b & 0xFF));
+                    }
+                    claimed = user;
+                    nonce = text.toString();
+                    send(Wire.packet("challenge", "nonce", nonce));
+                }
+            } else if ("login".equals(type) || "resume".equals(type)) {
+                authenticate("resume".equals(type), packet);
+            } else if ("tag".equals(type)) {
+                changeTag(Wire.clean(Wire.text(packet, "text"), Wire.TAG_LENGTH));
+            } else if ("logout".equals(type)) {
+                logout();
+            }
+        }
+
+        private void subscribeUsers() {
+            synchronized (users) {
+                JsonArray list = new JsonArray();
+                for (String user : users.keySet()) {
+                    list.add(new JsonPrimitive(user));
+                }
+                JsonObject packet = Wire.packet("users");
+                packet.add("list", list);
+                send(packet);
+                watchingUsers = true;
+            }
+        }
+
+        private void list(String user) {
+            synchronized (users) {
+                unlist();
+                if (closed) {
+                    return;
+                }
+                listed = user.toLowerCase(Locale.ROOT);
+                Integer count = users.get(listed);
+                users.put(listed, count == null ? 1 : count + 1);
+                if (count == null) {
+                    tellUsers("user_add", listed);
+                }
+            }
+        }
+
+        private void unlist() {
+            synchronized (users) {
+                if (listed == null) {
+                    return;
+                }
+                Integer count = users.get(listed);
+                if (count != null && count > 1) {
+                    users.put(listed, count - 1);
+                } else {
+                    users.remove(listed);
+                    tellUsers("user_remove", listed);
+                }
+                listed = null;
+            }
+        }
+
+        /** Qualquer jogador pode aparecer no Tab, desde que prove ser dono do nick. */
+        private void join(JsonObject packet) {
+            String user = claimed;
+            String serverNonce = nonce;
+            claimed = null;
+            nonce = null;
+            String clientNonce = Wire.text(packet, "nonce");
+            if (user == null || !Wire.validNonce(clientNonce)
+                    || !joinsByAddress.allow(address, System.currentTimeMillis())) {
+                send(Wire.packet("unlisted"));
+                return;
+            }
+            try {
+                if (identity.confirms(user, Wire.proofId(serverNonce, clientNonce))) {
+                    list(user);
+                    return;
+                }
+            } catch (IOException e) {
+                System.err.println("A Mojang não respondeu: " + e.getMessage());
+            }
+            send(Wire.packet("unlisted"));
+        }
+
+        private void authenticate(boolean resume, JsonObject packet) throws IOException {
+            long now = System.currentTimeMillis();
+            String user = claimed;
+            String serverNonce = nonce;
+            claimed = null;
+            nonce = null;
+            String clientNonce = Wire.text(packet, "nonce");
+            if (user == null || !Wire.validNonce(clientNonce)) {
+                error("Pedido de entrada fora de ordem.");
+                return;
+            }
+            if (!attemptsByAddress.allow(address, now)) {
+                error("Muitas tentativas. Espere um minuto.");
+                return;
+            }
+            // Primeiro a identidade: só o dono da conta do jogo chega a testar a senha.
+            try {
+                if (!identity.confirms(user, Wire.proofId(serverNonce, clientNonce))) {
+                    error("Não foi possível confirmar sua conta do Minecraft.");
+                    return;
+                }
+            } catch (IOException e) {
+                error("A Mojang não respondeu. Tente de novo.");
+                return;
+            }
+            if ("1".equals(Wire.text(packet, "listed"))) {
+                list(user);
+            }
+            Account account;
+            synchronized (lock) {
+                account = store.find(user);
+            }
+            String refusal = "Acesso de equipe recusado.";
+            if (account == null) {
+                error(refusal);
+                return;
+            }
+            if (resume) {
+                if (account.tokenExpires < now || !Secrets.matches(Wire.text(packet, "token"), account.tokenDigest)) {
+                    send(Wire.packet("expired", "text", "Sessão de equipe expirada. Use /loginstaff."));
+                    return;
+                }
+            } else {
+                if (!attemptsByAccount.allow(account.name, now)) {
+                    error("Muitas tentativas nesta conta. Espere dez minutos.");
+                    return;
+                }
+                String password = Wire.text(packet, "pass");
+                if (password.length() > 128 || !Secrets.verifyPassword(password, account.password)) {
+                    synchronized (lock) {
+                        store.audit("senha recusada para " + account.name + " de " + address);
+                    }
+                    error(refusal);
+                    return;
+                }
+            }
+            Role current;
+            try {
+                current = roles.roleOf(account);
+            } catch (IOException e) {
+                System.err.println("Falha ao consultar o cargo: " + e.getMessage());
+                error("Não foi possível consultar seu cargo. Tente de novo.");
+                return;
+            }
+            if (!current.isStaff()) {
+                error("Sua conta vinculada não tem um cargo de equipe ativo.");
+                return;
+            }
+            String token = Secrets.newToken();
+            Connection previous = online(account.name);
+            if (previous != null && previous != this) {
+                previous.name = null;
+                previous.send(Wire.packet("error", "text", "Sua conta de equipe entrou em outro lugar."));
+            }
+            synchronized (lock) {
+                // A conta pode ter sido removida durante as consultas.
+                if (store.find(account.name) != account) {
+                    error(refusal);
+                    return;
+                }
+                account.tokenDigest = Secrets.digest(token);
+                account.tokenExpires = now + TOKEN_MILLIS;
+                store.save();
+                store.audit("entrada de " + account.name + " como " + current);
+                role = current;
+                tag = account.tag;
+                name = account.name;
+            }
+            JsonObject ok = self("auth_ok");
+            ok.addProperty("token", token);
+            send(ok);
+            broadcastStaff();
+        }
+
+        private void changeTag(String text) throws IOException {
+            synchronized (lock) {
+                Account account = name == null ? null : store.find(name);
+                if (account == null) {
+                    error("Só a equipe autenticada tem etiqueta personalizada.");
+                    return;
+                }
+                account.tag = text;
+                tag = text;
+                store.save();
+                store.audit(account.name + " mudou a etiqueta para \"" + text + "\"");
+            }
+            send(self("role"));
+            broadcastStaff();
+        }
+
+        private void logout() throws IOException {
+            synchronized (lock) {
+                Account account = name == null ? null : store.find(name);
+                if (account != null) {
+                    account.tokenDigest = "";
+                    store.save();
+                }
+                name = null;
+            }
+            broadcastStaff();
+        }
+    }
+}

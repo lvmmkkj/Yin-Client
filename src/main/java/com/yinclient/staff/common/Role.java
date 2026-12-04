@@ -1,0 +1,48 @@
+package com.yinclient.staff.common;
+
+import java.util.Locale;
+
+/** Cargos da equipe, do menor para o maior. Quem decide o cargo é sempre o servidor. */
+public enum Role {
+    MEMBRO("", '7'),
+    AJUDANTE("AJUDANTE", 'e'),
+    MODERADOR("MOD", '9'),
+    DESENVOLVEDOR("DEV", 'b'),
+    DONO("DONO", 'c');
+
+    private final String label;
+    private final char color;
+
+    Role(String label, char color) {
+        this.label = label;
+        this.color = color;
+    }
+
+    public boolean isStaff() {
+        return this != MEMBRO;
+    }
+
+    /**
+     * Etiqueta com as cores do jogo. O cargo sempre aparece, para um texto personalizado
+     * nunca fazer alguém parecer ter outro cargo.
+     *
+     * @param custom texto escolhido pelo membro da equipe, com {@code &} para cores
+     */
+    public String tag(String custom) {
+        String base = "§" + color + "§l[" + label + "]§r";
+        String extra = Wire.clean(custom, Wire.TAG_LENGTH).replaceAll("&([0-9a-fk-or])", "§$1");
+        return extra.isEmpty() ? base : base + " §" + color + extra + "§r";
+    }
+
+    /** Cargo pelo nome, sem diferenciar maiúsculas; desconhecido vira membro. */
+    public static Role parse(String text) {
+        if (text != null) {
+            for (Role role : values()) {
+                if (role.name().equals(text.trim().toUpperCase(Locale.ROOT))) {
+                    return role;
+                }
+            }
+        }
+        return MEMBRO;
+    }
+}

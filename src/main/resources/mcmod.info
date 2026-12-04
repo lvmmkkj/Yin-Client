@@ -1,0 +1,9 @@
+[
+  {
+    "modid": "${modid}",
+    "name": "Yin Client",
+    "description": "Client para Minecraft 1.8.9 com HUD personalizável, perfis, módulos de PvP e visuais.",
+    "version": "${version}",
+    "mcversion": "${mcversion}"
+  }
+]

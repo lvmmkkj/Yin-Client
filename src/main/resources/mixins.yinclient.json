@@ -1,0 +1,25 @@
+{
+  "package": "${basePackage}.mixin",
+  "refmap": "mixins.${modid}.refmap.json",
+  "minVersion": "0.7",
+  "compatibilityLevel": "JAVA_8",
+  "client": [
+    "MixinChunkRenderContainer",
+    "MixinEffectRenderer",
+    "MixinEntityRenderer",
+    "MixinFontRenderer",
+    "MixinGameSettings",
+    "MixinGuiChat",
+    "MixinGuiIngame",
+    "MixinGuiNewChat",
+    "MixinGuiPlayerTabOverlay",
+    "MixinGuiScreen",
+    "MixinMinecraft",
+    "MixinRenderGlobal",
+    "MixinRenderManager",
+    "MixinRendererLivingEntity",
+    "MixinScreenShotHelper",
+    "MixinTileEntityRendererDispatcher",
+    "MixinWorld"
+  ]
+}
