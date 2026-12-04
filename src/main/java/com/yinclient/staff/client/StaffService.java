@@ -68,6 +68,10 @@ public final class StaffService {
         }
     }
 
+    static Member listed(String name, Role role, String tag) {
+        return new Member(name, role, tag);
+    }
+
     private static final Logger LOGGER = LogManager.getLogger("YinClient");
     private static final int CONNECT_MILLIS = 8000;
     private static final int READ_MILLIS = 75000;
@@ -142,6 +146,11 @@ public final class StaffService {
         } else {
             send(Wire.packet("leave"));
         }
+    }
+
+    /** Chamado quando o jogador troca de conta dentro do jogo. */
+    public void accountChanged() {
+        connect(null);
     }
 
     public void useServer(String server) {

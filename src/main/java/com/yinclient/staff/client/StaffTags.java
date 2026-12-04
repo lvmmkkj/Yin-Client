@@ -22,7 +22,7 @@ public final class StaffTags {
     }
 
     /** @param lift altura acima do topo do jogador, para não cobrir o nome nem os corações. */
-    public static void render(StaffService staff, float partialTicks, double lift) {
+    public static void render(StaffService staff, TeamList team, float partialTicks, double lift) {
         Minecraft mc = Minecraft.getMinecraft();
         Entity viewer = mc.getRenderViewEntity();
         if (mc.theWorld == null || !(viewer instanceof EntityLivingBase) || !Minecraft.isGuiEnabled()) {
@@ -31,6 +31,9 @@ public final class StaffTags {
         for (EntityPlayer player : mc.theWorld.playerEntities) {
             boolean own = player == mc.thePlayer;
             StaffService.Member member = own ? staff.getSelf() : staff.find(player.getName());
+            if (member == null) {
+                member = team.find(player.getUniqueID());
+            }
             if (member == null || own && mc.gameSettings.thirdPersonView == 0 || player.isInvisible()
                     || player.isSneaking() || player.getDistanceToEntity(viewer) > RANGE
                     || !own && !((EntityLivingBase) viewer).canEntityBeSeen(player)) {

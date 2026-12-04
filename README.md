@@ -16,16 +16,19 @@ cosméticos.
 
 ## Recursos
 
-- **Tela inicial animada** e botão **Yin Client** no menu de pausa.
+- **Tela inicial animada** e botão em destaque no menu de pausa.
+- **Seletor de contas** na tela inicial: Microsoft (aguardando liberação) e nomes offline.
+- **Perfis prontos para jogar:** PvP, BedWars, Desempenho, Sobrevivência e Minimalista.
 - **Menu de mods** com categorias, busca instantânea e opções por módulo.
 - **HUD Editor**: arraste, redimensione, alinhe e personalize cada elemento.
 - **Perfis** com salvamento automático, backup, exportação e importação.
-- **Cosméticos**: capas, asas, acessórios e auras, com prévia em tamanho grande.
+- **Cosméticos**: capas, asas, acessórios e auras, com conjuntos prontos, sorteio, efeitos de cor, tamanho
+  e movimento ajustáveis.
 - **Discord Rich Presence** personalizável e **Spotify Tracker**.
 - **Capturas de tela** com copiar, abrir, excluir e gerar link.
 - **Tab** com o ícone de quem usa o client e ping em números.
 - **Aparência**: temas, cores, transparência e cantos.
-- **Etiquetas da equipe** verificadas pelo próprio client.
+- **Etiquetas da equipe** automáticas, sobre a cabeça e no Tab, a partir da lista [equipe.json](equipe.json).
 
 ## Módulos
 
@@ -53,12 +56,17 @@ cosméticos.
 | Capturas de tela | `F4` |
 | Freelook | `Alt` esquerdo |
 
-- No **HUD Editor**, a roda do mouse muda a escala; `Ctrl`, `Shift` ou `Alt` movem sem alinhamento; **Organizar**
+- No **HUD Editor**, um clique mostra a barra rápida do elemento; o botão direito ou **Opções** abre o painel.
+- A roda do mouse muda a escala; `Ctrl`, `Shift` ou `Alt` movem sem alinhamento; **Organizar**
   devolve os elementos às posições de fábrica.
 - Alguns servidores restringem recursos como o Freelook: confira as regras de onde você joga.
 
 ## Privacidade
 
+- A **lista da equipe** é baixada deste repositório; nada sobre você é enviado nesse pedido além do necessário
+  para acessar a página.
+- No seletor de contas, a senha é digitada só no site da Microsoft, e o acesso dura até o jogo fechar. Em disco
+  ficam apenas os nomes offline.
 - **Gerar link** de uma captura pede confirmação e envia a imagem ao [catbox.moe](https://catbox.moe): quem tiver o
   link consegue ver, e o envio não pode ser apagado.
 - **Discord RPC** vem desligado; o endereço do servidor só aparece se você permitir.
@@ -73,6 +81,11 @@ cosméticos.
 | O jogo não abre | Use Java 8; Forge 1.8.9 não roda em Java mais novo |
 | Teclado sem `Shift` direito | Abra o menu pelo botão de pausa e troque a tecla em **Aparência** |
 | O Discord não mostra a atividade | Ligue o módulo e ative o compartilhamento de atividade no Discord |
+| O Discord mostra um dado com `?` | É a detecção de jogos do próprio Discord: remova a entrada em **Configurações → Jogos registrados** |
+| "O aplicativo ainda não foi liberado" no login Microsoft | A liberação do acesso ao Minecraft ainda está em análise |
+| Servidor recusa a conta offline | O servidor exige conta original: volte para a conta do launcher em **Contas** |
+| A etiqueta da equipe não aparece | Ela só vale para contas originais presentes na lista, e atualiza em até 15 minutos |
+| Pouco FPS | Use o perfil pronto **Desempenho** |
 | Um mapa baixado fecha o mundo ao abrir | Mapas de versões mais novas que a 1.8.9 não são compatíveis |
 | Um módulo desligou sozinho | Ele falhou e foi desativado; o motivo está em `logs/latest.log` |
 

@@ -29,14 +29,18 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Posiciona os elementos de HUD. Ao selecionar um, o inspetor abre no lado oposto e some
- * durante o arrasto. A lista de elementos liga, desliga e seleciona sem sair do editor.
+ * Posiciona os elementos de HUD. Selecionar um mostra só uma barra pequena junto dele; o
+ * painel completo abre em "Opções" ou com o botão direito. A lista de elementos liga,
+ * desliga e seleciona sem sair do editor.
  */
 public class HudEditorScreen extends GuiScreen implements HudPreview {
 
     private static final int MARGIN = 4;
-    private static final int PANEL_WIDTH = 196;
-    private static final int PANEL_HEIGHT = 250;
+    private static final int PANEL_WIDTH = 176;
+    private static final int PANEL_HEIGHT = 220;
+    private static final long SLIDE_MILLIS = 150;
+    private static final int SLIDE = 14;
+    private static final int BAR_NAME = 96;
     private static final String[] TABS = {"Opções", "Visual", "Posição"};
     private static final SettingsView.Section[] SECTIONS = {SettingsView.Section.OPTIONS,
             SettingsView.Section.STYLE, SettingsView.Section.PLACEMENT};
@@ -70,6 +74,9 @@ public class HudEditorScreen extends GuiScreen implements HudPreview {
     /** Segundo clique confirma, pois a cópia substitui o visual dos outros. */
     private boolean confirmCopy;
     private boolean listing;
+    /** Painel completo do elemento selecionado. */
+    private boolean options;
+    private long optionsAt;
     /** Aba aberta do inspetor, mantida ao trocar de elemento. */
     private int tab;
 
@@ -140,7 +147,8 @@ public class HudEditorScreen extends GuiScreen implements HudPreview {
             selected = element;
             scroll = 0;
             focus.clear();
-            panel = element == null ? null : new SettingsView(element, () -> select(null));
+            options = false;
+            panel = element == null ? null : new SettingsView(element, () -> options = false);
             if (panel != null) {
                 panel.setSection(SECTIONS[tab]);
                 listing = false;
@@ -175,7 +183,19 @@ public class HudEditorScreen extends GuiScreen implements HudPreview {
     }
 
     private int panelX() {
-        return panelOnRight ? panelScreenWidth() - panelWidth() - MARGIN : MARGIN;
+        float left = 1 - Math.min(1, (System.currentTimeMillis() - optionsAt) / (float) SLIDE_MILLIS);
+        int slide = Motion.isEnabled() ? Math.round(SLIDE * left * left) : 0;
+        return panelOnRight ? panelScreenWidth() - panelWidth() - MARGIN + slide : MARGIN - slide;
+    }
+
+    private void openOptions() {
+        if (!options) {
+            options = true;
+            optionsAt = System.currentTimeMillis();
+            scroll = 0;
+            contentUsed = PANEL_HEIGHT;
+            placePanel();
+        }
     }
 
     private int panelY() {
@@ -254,7 +274,8 @@ public class HudEditorScreen extends GuiScreen implements HudPreview {
         }
         // Um único rótulo por vez, para nomes não invadirem elementos vizinhos.
         HudModule labelled = dragged != null ? dragged : hovered != null ? hovered : selected;
-        if (labelled != null) {
+        // A barra do selecionado já mostra o nome dele.
+        if (labelled != null && !(labelled == selected && dragged == null && !options)) {
             label(labelled);
         }
 
@@ -274,13 +295,54 @@ public class HudEditorScreen extends GuiScreen implements HudPreview {
             drawToolbar();
             if (panelOpen()) {
                 drawPanel();
+            } else if (selected != null) {
+                drawQuickBar(selected, gameScale);
             }
             GlStateManager.popMatrix();
         }
     }
 
     private boolean panelOpen() {
-        return selected != null || listing;
+        return listing || options && selected != null;
+    }
+
+    /** Controles mais usados, ao lado do elemento e sem cobrir a tela. */
+    private void drawQuickBar(HudModule element, int gameScale) {
+        String name = fontRendererObj.getStringWidth(element.getName()) <= BAR_NAME ? element.getName()
+                : fontRendererObj.trimStringToWidth(element.getName(), BAR_NAME - 8) + "..";
+        String size = element.scalePercent() + "%";
+        int nameWidth = fontRendererObj.getStringWidth(name);
+        int sizeWidth = fontRendererObj.getStringWidth("300%");
+        int step = Theme.CONTROL_HEIGHT;
+        int more = canvas.buttonWidth("Opções");
+        int barWidth = nameWidth + sizeWidth + 3 * step + more + Theme.SWITCH_WIDTH + 8 * Theme.GAP + 4;
+        int barHeight = Theme.CONTROL_HEIGHT + 2 * Theme.GAP;
+        float factor = gameScale / (float) panelScale;
+        int center = Math.round((element.getX(width) + element.getWidth() / 2.0F) * factor);
+        int below = Math.round((element.getY(height) + element.getHeight()) * factor) + 6;
+        int above = Math.round(element.getY(height) * factor) - barHeight - 6;
+        int x = Math.max(2, Math.min(center - barWidth / 2, panelScreenWidth() - barWidth - 2));
+        int y = below + barHeight <= panelScreenHeight() - 2 ? below : Math.max(2, above);
+
+        RenderUtils.roundedRect(x, y, barWidth, barHeight, Theme.RADIUS + 3, 0xF2000000 | Theme.PANEL);
+        canvas.area(x, y, barWidth, barHeight, (mx, b) -> {
+        });
+        int at = x + Theme.GAP + 3;
+        int top = y + Theme.GAP;
+        fontRendererObj.drawString(name, at, top + 3, element.isEnabled() ? Theme.TEXT : Theme.TEXT_MUTED);
+        at += nameWidth + 2 * Theme.GAP;
+        canvas.button(at, top, step, "-", false, (mx, b) -> element.adjustScale(-1));
+        at += step + Theme.GAP;
+        fontRendererObj.drawString(size, at + (sizeWidth - fontRendererObj.getStringWidth(size)) / 2, top + 3,
+                Theme.TEXT_MUTED);
+        at += sizeWidth + Theme.GAP;
+        canvas.button(at, top, step, "+", false, (mx, b) -> element.adjustScale(1));
+        at += step + Theme.GAP;
+        canvas.toggle(at, top, element, element.isEnabled(), (mx, b) -> element.toggle());
+        at += Theme.SWITCH_WIDTH + Theme.GAP;
+        canvas.button(at, top, more, "Opções", false, (mx, b) -> openOptions());
+        at += more + Theme.GAP;
+        canvas.button(at, top, step, "x", false, (mx, b) -> select(null));
     }
 
     /** Barra no meio da tela, região que os elementos do HUD costumam deixar livre. */
@@ -293,6 +355,12 @@ public class HudEditorScreen extends GuiScreen implements HudPreview {
         int tidy = canvas.buttonWidth("Organizar");
         int width = list + snap + tidy + menu + 5 * Theme.GAP;
         int x = (panelScreenWidth() - width) / 2;
+        if (panelOpen()) {
+            // Com o painel aberto, a barra se centraliza no espaço que sobra.
+            int free = panelScreenWidth() - panelWidth() - 2 * MARGIN;
+            x = Math.max(MARGIN, (free - width) / 2) + (panelOnRight ? 0 : panelWidth() + 2 * MARGIN);
+            x = Math.min(x, panelScreenWidth() - width - MARGIN);
+        }
         int y = (panelScreenHeight() - Theme.CONTROL_HEIGHT) / 2 - Theme.GAP;
         RenderUtils.roundedRect(x, y, width, Theme.CONTROL_HEIGHT + 2 * Theme.GAP, Theme.RADIUS,
                 0xFF000000 | Theme.PANEL);
@@ -425,7 +493,10 @@ public class HudEditorScreen extends GuiScreen implements HudPreview {
                     canvas.hovered(x, rowY, width, height) ? Theme.SURFACE_HOVER : Theme.SURFACE);
             canvas.text(element.getName(), x + Theme.PADDING, rowY + (height - textHeight) / 2 + 1, textWidth,
                     element.isEnabled() ? Theme.TEXT : Theme.TEXT_MUTED);
-            canvas.area(x, rowY, width, height, (mx, b) -> select(element));
+            canvas.area(x, rowY, width, height, (mx, b) -> {
+                select(element);
+                openOptions();
+            });
             canvas.toggle(x + width - Theme.PADDING - Theme.SWITCH_WIDTH, rowY + (height - Theme.CONTROL_HEIGHT) / 2,
                     element, element.isEnabled(), (mx, b) -> element.toggle());
             used += height + Theme.GAP;
@@ -495,6 +566,9 @@ public class HudEditorScreen extends GuiScreen implements HudPreview {
         }
         HudModule element = elementAt(mouseX, mouseY);
         select(element);
+        if (element != null && button == 1) {
+            openOptions();
+        }
         if (element != null && button == 0) {
             dragged = element;
             grabX = mouseX - element.getX(width);
@@ -552,7 +626,9 @@ public class HudEditorScreen extends GuiScreen implements HudPreview {
                 mc.displayGuiScreen(null);
             }
         } else if (key == Keyboard.KEY_ESCAPE) {
-            if (panelOpen()) {
+            if (options && selected != null) {
+                options = false;
+            } else if (panelOpen() || selected != null) {
                 select(null);
                 listing = false;
             } else {

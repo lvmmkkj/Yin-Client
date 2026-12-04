@@ -23,6 +23,7 @@ final class CosmeticRenderer {
             }
             if (loadout.item(Slot.BODY) != 0) {
                 back(sneaking);
+                scaleAround(0, 6, 2, loadout.bodySize);
                 body(loadout, swing, age);
                 GlStateManager.popMatrix();
             }
@@ -31,12 +32,20 @@ final class CosmeticRenderer {
                 GlStateManager.translate(0, sneaking ? 0.0625F : 0, 0);
                 GlStateManager.rotate(headYaw, 0, 1, 0);
                 GlStateManager.rotate(headPitch, 1, 0, 0);
+                GlStateManager.pushMatrix();
+                GlStateManager.translate(0, -loadout.headLift * 0.0625F, 0);
+                scaleAround(0, -4, 0, loadout.headSize);
                 head(loadout, age);
+                GlStateManager.popMatrix();
+                GlStateManager.translate(0, -loadout.faceLift * 0.0625F, 0);
                 face(loadout, age);
                 GlStateManager.popMatrix();
             }
             if (loadout.item(Slot.AURA) != 0) {
-                aura(loadout, age);
+                GlStateManager.pushMatrix();
+                scaleAround(0, 11, 0, loadout.auraSize);
+                aura(loadout, age * loadout.auraSpeed / 100.0F);
+                GlStateManager.popMatrix();
             }
         } finally {
             end();
@@ -97,6 +106,14 @@ final class CosmeticRenderer {
         GlStateManager.enableTexture2D();
     }
 
+    /** Aumenta ou diminui o que vier depois, mantendo parado o ponto dado em pixels do modelo. */
+    private static void scaleAround(float x, float y, float z, int percent) {
+        float factor = percent / 100.0F;
+        GlStateManager.translate(x * 0.0625F, y * 0.0625F, z * 0.0625F);
+        GlStateManager.scale(factor, factor, factor);
+        GlStateManager.translate(-x * 0.0625F, -y * 0.0625F, -z * 0.0625F);
+    }
+
     /** Abre uma matriz presa ao tronco, acompanhando o agachar. */
     private static void back(boolean sneaking) {
         GlStateManager.pushMatrix();
@@ -108,7 +125,7 @@ final class CosmeticRenderer {
 
     private static void cape(Loadout loadout, float swing, boolean sneaking, float age) {
         GlStateManager.translate(0, 0, 0.145F);
-        float lift = 6 + Math.min(1.0F, swing) * 55 + (float) Math.sin(age * 0.08F) * 2;
+        float lift = 6 + (Math.min(1.0F, swing) * 55 + (float) Math.sin(age * 0.08F) * 2) * loadout.capeFlow / 100;
         GlStateManager.rotate(sneaking ? lift * 0.5F : lift, 1, 0, 0);
         double width = 10.0 / CapeArt.COLUMNS;
         double height = 16.0 / CapeArt.ROWS;
@@ -125,7 +142,9 @@ final class CosmeticRenderer {
 
     private static void wings(Loadout loadout, float age) {
         double size = loadout.wingSize / 100.0;
-        float flap = 28 + (float) Math.sin(age * 0.12F) * 16;
+        // Quanto menor o ângulo, mais abertas.
+        float flap = 28 - (loadout.wingSpread - 100) * 0.4F
+                + (float) Math.sin(age * 0.12F * loadout.wingFlap / 100) * 16;
         for (int side = -1; side <= 1; side += 2) {
             GlStateManager.pushMatrix();
             // Um corpo vestindo mochila ou katana empurra as asas um pouco para trás.

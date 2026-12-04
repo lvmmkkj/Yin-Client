@@ -18,9 +18,10 @@ public abstract class MixinGuiPlayerTabOverlay {
 
     @Inject(method = "getPlayerName", at = @At("RETURN"), cancellable = true)
     private void yinclient$tabName(NetworkPlayerInfo info, CallbackInfoReturnable<String> callback) {
+        String role = ClientCore.getInstance().tabRole(info);
         String suffix = ClientCore.getInstance().getModules().tabSuffix(info);
-        if (!suffix.isEmpty()) {
-            callback.setReturnValue(callback.getReturnValue() + suffix);
+        if (!role.isEmpty() || !suffix.isEmpty()) {
+            callback.setReturnValue(role + callback.getReturnValue() + suffix);
         }
     }
 

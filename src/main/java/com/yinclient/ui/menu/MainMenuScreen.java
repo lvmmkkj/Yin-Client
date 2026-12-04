@@ -8,6 +8,8 @@ import com.yinclient.render.RenderUtils;
 import com.yinclient.render.Theme;
 import com.yinclient.ui.MenuScale;
 import com.yinclient.ui.Motion;
+import com.yinclient.ui.account.AccountsScreen;
+import com.yinclient.util.Desktops;
 import com.yinclient.ui.clickgui.ClickGuiScreen;
 import com.yinclient.ui.widget.Canvas;
 import com.yinclient.ui.widget.Focus;
@@ -28,6 +30,8 @@ import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 /** Tela inicial do client: ações à esquerda e a marca animada no espaço livre. */
@@ -39,6 +43,7 @@ public class MainMenuScreen extends GuiScreen {
     /** Uma chave estável por botão, para animar o destaque sob o cursor. */
     private static final Object[] KEYS = {new Object(), new Object(), new Object(), new Object(), new Object()};
 
+    private final SocialLinks social = SocialLinks.load();
     private Canvas canvas;
     private int pixelScale = 1;
     private long openedAt;
@@ -77,6 +82,7 @@ public class MainMenuScreen extends GuiScreen {
         }
         column(layout);
         account(screenWidth);
+        socials(layout, screenWidth, screenHeight);
         footer(screenWidth, screenHeight);
         GlStateManager.popMatrix();
     }
@@ -114,7 +120,8 @@ public class MainMenuScreen extends GuiScreen {
         int linkX = layout.left + slide(5);
         linkX += link(linkX, y, "Idioma",
                 () -> mc.displayGuiScreen(new GuiLanguage(this, mc.gameSettings, mc.getLanguageManager())));
-        link(linkX + 10, y, "Mods Forge", () -> mc.displayGuiScreen(new GuiModList(this)));
+        linkX += link(linkX + 10, y, "Mods Forge", () -> mc.displayGuiScreen(new GuiModList(this))) + 10;
+        link(linkX + 10, y, "Contas", this::openAccounts);
     }
 
     /** @return deslocamento da entrada: os itens deslizam um depois do outro. */
@@ -172,19 +179,85 @@ public class MainMenuScreen extends GuiScreen {
         return linkWidth;
     }
 
-    /** Cartão no canto superior direito, com o rosto, o nick e o perfil em uso. */
+    /** Cartão no canto superior direito: quem está jogando e a troca de conta. */
     private void account(int screenWidth) {
+        ClientCore core = ClientCore.getInstance();
         String name = mc.getSession().getUsername();
-        String active = ClientCore.getInstance().getProfiles().getActiveName();
+        String active = core.getProfiles().getActiveName();
         String profile = "Perfil: "
                 + (active.equalsIgnoreCase(ProfileManager.DEFAULT_PROFILE) ? "Padrão" : active);
-        int card = 38 + Math.max(fontRendererObj.getStringWidth(name), fontRendererObj.getStringWidth(profile));
+        String role = core.ownRoleLabel();
+        String shownName = role.isEmpty() ? name : role + " " + name;
+        int card = Math.max(120,
+                38 + Math.max(fontRendererObj.getStringWidth(shownName), fontRendererObj.getStringWidth(profile)));
         int x = screenWidth - card - 8;
         int y = 8;
-        RenderUtils.roundedRect(x, y, card, 30, Theme.RADIUS + 2, 0xB0000000 | Theme.PANEL & 0x00FFFFFF);
+        int height = 30 + Theme.CONTROL_HEIGHT + 6;
+        RenderUtils.roundedRect(x, y, card, height, Theme.RADIUS + 2, 0xB0000000 | Theme.PANEL & 0x00FFFFFF);
         face(x + 6, y + 6, 18);
-        fontRendererObj.drawString(name, x + 30, y + 6, Theme.TEXT);
+        fontRendererObj.drawString(shownName, x + 30, y + 6, Theme.TEXT);
         fontRendererObj.drawString(profile, x + 30, y + 17, Theme.TEXT_MUTED);
+        canvas.button(x + 6, y + 30, card - 12, "Trocar de conta", false, (mx, b) -> {
+            click();
+            openAccounts();
+        });
+    }
+
+    private void openAccounts() {
+        mc.displayGuiScreen(new AccountsScreen(this));
+    }
+
+    /** Redes do desenvolvedor no canto inferior direito, acima do aviso da Mojang. */
+    private void socials(MainMenuLayout layout, int screenWidth, int screenHeight) {
+        if (social.links().isEmpty()) {
+            return;
+        }
+        // Os atalhos quebram de linha para nunca invadir a coluna de botões.
+        int limit = screenWidth - (layout.left + layout.width + 12) - 6;
+        List<List<SocialLinks.Link>> rows = new ArrayList<List<SocialLinks.Link>>();
+        int used = limit + 1;
+        for (SocialLinks.Link item : social.links()) {
+            int chip = chipWidth(item);
+            if (used + chip + 4 > limit) {
+                rows.add(new ArrayList<SocialLinks.Link>());
+                used = 0;
+            }
+            rows.get(rows.size() - 1).add(item);
+            used += chip + 4;
+        }
+        int y = screenHeight - 28 - rows.size() * 20;
+        if (!social.author().isEmpty()) {
+            String label = "Desenvolvido por " + social.author();
+            fontRendererObj.drawString(label, screenWidth - 6 - fontRendererObj.getStringWidth(label), y - 12,
+                    Theme.TEXT_MUTED);
+        }
+        for (List<SocialLinks.Link> row : rows) {
+            int x = screenWidth - 6;
+            for (int i = row.size() - 1; i >= 0; i--) {
+                x -= chipWidth(row.get(i));
+                chip(row.get(i), x, y);
+                x -= 4;
+            }
+            y += 20;
+        }
+    }
+
+    private int chipWidth(SocialLinks.Link item) {
+        return fontRendererObj.getStringWidth(item.name) + 24;
+    }
+
+    private void chip(SocialLinks.Link item, int x, int y) {
+        int width = chipWidth(item);
+        boolean hovered = canvas.hovered(x, y, width, 16);
+        float lit = Motion.progress(item, hovered);
+        RenderUtils.roundedRect(x, y, width, 16, 8,
+                Motion.mix(0xB0000000 | Theme.CONTROL & 0x00FFFFFF, 0xF0000000 | Theme.CONTROL_HOVER & 0x00FFFFFF, lit));
+        RenderUtils.circle(x + 9, y + 8, 3 + lit, item.color);
+        fontRendererObj.drawString(item.name, x + 17, y + 4, Motion.mix(Theme.TEXT_MUTED, Theme.TEXT, lit));
+        canvas.area(x, y, width, 16, (mx, b) -> {
+            click();
+            Desktops.browse(item.address);
+        });
     }
 
     private void face(int x, int y, int size) {

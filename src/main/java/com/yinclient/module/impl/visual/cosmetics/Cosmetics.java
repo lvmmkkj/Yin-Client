@@ -21,7 +21,9 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 
 /**
@@ -35,6 +37,18 @@ public class Cosmetics extends Module {
     private final ColorSetting capeDetail;
     private final NumberSetting wingSize;
     private final NumberSetting animation;
+    private final Map<Slot, ModeSetting> effects = new EnumMap<Slot, ModeSetting>(Slot.class);
+    private final Map<Slot, ColorSetting> seconds = new EnumMap<Slot, ColorSetting>(Slot.class);
+    private final NumberSetting capeFlow;
+    private final NumberSetting wingFlap;
+    private final NumberSetting wingSpread;
+    private final NumberSetting headSize;
+    private final NumberSetting headLift;
+    private final NumberSetting faceLift;
+    private final NumberSetting bodySize;
+    private final NumberSetting auraSize;
+    private final NumberSetting auraSpeed;
+    private final Random random = new Random();
 
     private boolean previewing;
     private final Set<RenderPlayer> dressed = new HashSet<RenderPlayer>();
@@ -52,6 +66,46 @@ public class Cosmetics extends Module {
         add(Slot.BODY, "Corpo", 0, "Cor do corpo", 0xFFC8474F);
         add(Slot.AURA, "Aura", 0, "Cor da aura", 0xFF7CE7FF);
         animation = register(new NumberSetting("Velocidade das animações (%)", 100, 0, 200, 10));
+        capeFlow = register(new NumberSetting("Balanço da capa (%)", 100, 0, 150, 10));
+        wingFlap = register(new NumberSetting("Batida das asas (%)", 100, 0, 250, 10));
+        wingSpread = register(new NumberSetting("Abertura das asas (%)", 100, 50, 150, 10));
+        headSize = register(new NumberSetting("Tamanho do acessório (%)", 100, 70, 150, 5));
+        headLift = register(new NumberSetting("Altura do acessório", 0, -2, 4, 0.5));
+        faceLift = register(new NumberSetting("Altura do item do rosto", 0, -2, 2, 0.5));
+        bodySize = register(new NumberSetting("Tamanho do item do corpo (%)", 100, 70, 140, 5));
+        auraSize = register(new NumberSetting("Tamanho da aura (%)", 100, 60, 160, 10));
+        auraSpeed = register(new NumberSetting("Velocidade da aura (%)", 100, 20, 250, 10));
+        for (Slot slot : Slot.values()) {
+            String title = slot.title().toLowerCase(Locale.ROOT);
+            effects.put(slot, register(new ModeSetting("Efeito da cor: " + title, ColorEffect.FIXED,
+                    ColorEffect.FIXED, ColorEffect.PULSE, ColorEffect.TWO)));
+            seconds.put(slot, register(new ColorSetting("Segunda cor: " + title, 0xFF4CD3F0)));
+        }
+    }
+
+    /** Veste um conjunto pronto e liga os cosméticos. */
+    public void wear(Outfit outfit) {
+        for (Slot slot : Slot.values()) {
+            choices.get(slot).set(slot.option(outfit.item(slot)));
+            if (outfit.item(slot) != 0) {
+                colors.get(slot).setRainbow(false);
+                colors.get(slot).set(outfit.color(slot));
+                effects.get(slot).set(ColorEffect.FIXED);
+            }
+        }
+        setEnabled(true);
+    }
+
+    /** Sorteia um item e uma cor para cada lugar; alguns ficam vazios. */
+    public void shuffle() {
+        for (Slot slot : Slot.values()) {
+            boolean empty = slot != Slot.CAPE && random.nextInt(100) < 35;
+            choices.get(slot).set(slot.option(empty ? 0 : 1 + random.nextInt(slot.count() - 1)));
+            colors.get(slot).setRainbow(false);
+            colors.get(slot).set(0xFF000000 | java.awt.Color.HSBtoRGB(random.nextFloat(),
+                    0.35F + 0.5F * random.nextFloat(), 0.75F + 0.25F * random.nextFloat()));
+        }
+        setEnabled(true);
     }
 
     private void add(Slot slot, String name, int initial, String colorName, int color) {
@@ -90,21 +144,64 @@ public class Cosmetics extends Module {
     /** Ajustes além da cor principal, próprios de cada lugar. */
     public List<Setting<?>> extras(Slot slot) {
         List<Setting<?>> result = new ArrayList<Setting<?>>();
-        if (slot == Slot.CAPE) {
-            result.add(capeDetail);
-        } else if (slot == Slot.WINGS) {
-            result.add(wingSize);
+        result.add(effects.get(slot));
+        if (ColorEffect.TWO.equals(effects.get(slot).get())) {
+            result.add(seconds.get(slot));
+        }
+        switch (slot) {
+            case CAPE:
+                result.add(capeDetail);
+                result.add(capeFlow);
+                break;
+            case WINGS:
+                result.add(wingSize);
+                result.add(wingSpread);
+                result.add(wingFlap);
+                break;
+            case HEAD:
+                result.add(headSize);
+                result.add(headLift);
+                break;
+            case FACE:
+                result.add(faceLift);
+                break;
+            case BODY:
+                result.add(bodySize);
+                break;
+            default:
+                result.add(auraSize);
+                result.add(auraSpeed);
+                break;
         }
         result.add(animation);
         return result;
     }
 
+    /** Cor de um lugar neste instante, com o efeito escolhido. */
+    private int tone(Slot slot) {
+        return ColorEffect.apply(effects.get(slot).get(), colors.get(slot).current(), seconds.get(slot).current(),
+                System.currentTimeMillis());
+    }
+
     private Loadout own() {
         Loadout loadout = new Loadout();
         for (Slot slot : Slot.values()) {
-            loadout.wear(slot, selected(slot), colors.get(slot).current());
+            loadout.wear(slot, selected(slot), tone(slot));
         }
-        return loadout.capeDetail(capeDetail.current()).wingSize(wingSize.get().intValue());
+        return tune(loadout.capeDetail(capeDetail.current()).wingSize(wingSize.get().intValue()));
+    }
+
+    private Loadout tune(Loadout loadout) {
+        loadout.capeFlow = capeFlow.get().intValue();
+        loadout.wingFlap = wingFlap.get().intValue();
+        loadout.wingSpread = wingSpread.get().intValue();
+        loadout.headSize = headSize.get().intValue();
+        loadout.headLift = headLift.getFloat();
+        loadout.faceLift = faceLift.getFloat();
+        loadout.bodySize = bodySize.get().intValue();
+        loadout.auraSize = auraSize.get().intValue();
+        loadout.auraSpeed = auraSpeed.get().intValue();
+        return loadout;
     }
 
     private float animated(float age) {
@@ -164,7 +261,7 @@ public class Cosmetics extends Module {
         if (index <= 0) {
             return;
         }
-        Loadout loadout = new Loadout().wear(slot, index, colors.get(slot).current())
+        Loadout loadout = new Loadout().wear(slot, index, tone(slot))
                 .capeDetail(capeDetail.current());
         // Centro e tamanho do recorte do modelo, em pixels do modelo.
         float centerY;

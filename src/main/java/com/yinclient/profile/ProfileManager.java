@@ -162,6 +162,23 @@ public class ProfileManager {
         write(file(newName), fromCurrent ? Profile.capture(modules) : Profile.empty());
     }
 
+    /**
+     * Entra em um perfil pronto, criando-o na primeira vez. Depois disso ele é um perfil
+     * comum: os ajustes feitos nele são mantidos.
+     */
+    public String usePreset(Preset preset) throws IOException {
+        String existing = find(preset.title());
+        if (existing == null) {
+            if (writable && !save()) {
+                throw new IOException("O perfil atual não pôde ser salvo; troca cancelada");
+            }
+            existing = preset.title();
+            write(file(existing), preset.build(modules));
+        }
+        switchTo(existing);
+        return existing;
+    }
+
     public void duplicate(String source, String name) throws IOException {
         Profile profile = snapshot(require(source));
         write(file(validateNewName(name)), profile);

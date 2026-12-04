@@ -1,6 +1,9 @@
 package com.yinclient.core;
 
 import com.yinclient.YinClient;
+import com.yinclient.account.AccountList;
+import com.yinclient.account.MicrosoftLogin;
+import com.yinclient.account.SessionSwitcher;
 import com.yinclient.module.impl.visual.cosmetics.Cosmetics;
 import com.yinclient.module.ModuleManager;
 import com.yinclient.module.impl.visual.ChatBackground;
@@ -10,6 +13,8 @@ import com.yinclient.staff.client.MinecraftGame;
 import com.yinclient.staff.client.StaffCommands;
 import com.yinclient.staff.client.StaffService;
 import com.yinclient.staff.client.StaffTags;
+import com.yinclient.staff.client.TeamList;
+import net.minecraft.client.network.NetworkPlayerInfo;
 import com.yinclient.ui.staff.StaffLoginScreen;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.IChatComponent;
@@ -87,6 +92,10 @@ public final class ClientCore {
     private final DiscordRpc discord = new DiscordRpc();
     private final TabEditor tabEditor = new TabEditor(this::isClientUser);
     private StaffService staff;
+    private TeamList team;
+    private AccountList accounts;
+    private SessionSwitcher sessions;
+    private final MicrosoftLogin microsoft = new MicrosoftLogin();
     /** Avisos da equipe esperando o jogador entrar em um mundo. */
     private final List<String> notices = new ArrayList<String>();
     private boolean askPassword;
@@ -108,6 +117,23 @@ public final class ClientCore {
         return staff;
     }
 
+    public AccountList getAccounts() {
+        return accounts;
+    }
+
+    public SessionSwitcher getSessions() {
+        return sessions;
+    }
+
+    public MicrosoftLogin getMicrosoft() {
+        return microsoft;
+    }
+
+    /** A identidade na rede do client precisa acompanhar a conta escolhida. */
+    public void onAccountChanged() {
+        staff.accountChanged();
+    }
+
     public Cosmetics getCosmetics() {
         return cosmetics;
     }
@@ -118,6 +144,27 @@ public final class ClientCore {
 
     public ProfileManager getProfiles() {
         return profiles;
+    }
+
+    /** Cargo da própria conta, para a tela inicial; vazio para quem não é da equipe. */
+    public String ownRoleLabel() {
+        StaffService.Member member = staff.getSelf();
+        if (member == null) {
+            member = team.find(Minecraft.getMinecraft().getSession().getProfile().getId());
+        }
+        return member == null ? "" : member.role.tag("");
+    }
+
+    /** Cargo mostrado antes do nome na lista do Tab, com um espaço; vazio para os demais. */
+    public String tabRole(NetworkPlayerInfo info) {
+        if (staff == null) {
+            return "";
+        }
+        StaffService.Member member = staff.find(info.getGameProfile().getName());
+        if (member == null) {
+            member = team.find(info.getGameProfile().getId());
+        }
+        return member == null ? "" : member.role.tag("") + " ";
     }
 
     private boolean isClientUser(String name) {
@@ -137,11 +184,20 @@ public final class ClientCore {
                 toasts.add(module.getName(), module.isEnabled());
             }
         });
-        staff = new StaffService(new File(Minecraft.getMinecraft().mcDataDir, "yinclient"), officialStaffServer(),
+        sessions = new SessionSwitcher();
+        accounts = new AccountList(new File(Minecraft.getMinecraft().mcDataDir, "yinclient/accounts.json"));
+        try {
+            accounts.load();
+        } catch (IOException e) {
+            logger.warn("Lista de contas ilegível", e);
+        }
+        team = new TeamList(staffSetting("lista"));
+        staff = new StaffService(new File(Minecraft.getMinecraft().mcDataDir, "yinclient"), staffSetting("servidor"),
                 new MinecraftGame(), notices::add, tabEditor.sharesPresence());
         MinecraftForge.EVENT_BUS.register(new EventRouter(this));
         MinecraftForge.EVENT_BUS.register(new MenuHooks(this));
-        Display.setTitle(YinClient.NAME + " " + YinClient.VERSION + " | Minecraft 1.8.9");
+        // Sem a versão no título, o Discord e o Windows reconhecem sempre a mesma janela.
+        Display.setTitle(YinClient.NAME + " | Minecraft 1.8.9");
         WindowIcon.apply(logger);
         logger.info("Yin Client iniciado, perfil " + profiles.getActiveName());
     }
@@ -201,8 +257,10 @@ public final class ClientCore {
     public void onClientTick() {
         staff.setListed(tabEditor.sharesPresence());
         staff.tick();
+        team.tick();
         screenshots.clientTick();
         discord.clientTick(notices::add);
+        profiles.tick();
         Minecraft mc = Minecraft.getMinecraft();
         if (mc.thePlayer == null) {
             return;
@@ -254,7 +312,7 @@ public final class ClientCore {
         });
     }
 
-    private String officialStaffServer() {
+    private String staffSetting(String key) {
         Properties properties = new Properties();
         try (InputStream in = ClientCore.class.getResourceAsStream("/yinclient-equipe.properties")) {
             if (in != null) {
@@ -263,7 +321,7 @@ public final class ClientCore {
         } catch (IOException e) {
             logger.warn("Configuração de equipe ilegível", e);
         }
-        return properties.getProperty("servidor", "");
+        return properties.getProperty(key, "").trim();
     }
 
     public IChatComponent onScreenshot(IChatComponent message) {
@@ -281,7 +339,6 @@ public final class ClientCore {
     /** Chamado uma vez por tick, somente com jogador e mundo carregados. */
     public void onTick() {
         modules.tick();
-        profiles.tick();
     }
 
     /** Tecla pressionada no jogo, sem nenhuma tela aberta. */
@@ -307,7 +364,7 @@ public final class ClientCore {
     /** Chamado após o render do mundo, somente com jogador e mundo carregados. */
     public void onRender3D(float partialTicks) {
         modules.render3D(partialTicks);
-        StaffTags.render(staff, partialTicks, health.isEnabled() ? 1.5 : 0.85);
+        StaffTags.render(staff, team, partialTicks, health.isEnabled() ? 1.5 : 0.85);
     }
 
     public void onShutdown() {

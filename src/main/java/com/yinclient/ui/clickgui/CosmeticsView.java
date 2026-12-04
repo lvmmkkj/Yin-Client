@@ -1,6 +1,7 @@
 package com.yinclient.ui.clickgui;
 
 import com.yinclient.module.impl.visual.cosmetics.Cosmetics;
+import com.yinclient.module.impl.visual.cosmetics.Outfit;
 import com.yinclient.module.impl.visual.cosmetics.Slot;
 import com.yinclient.render.RenderUtils;
 import com.yinclient.render.Theme;
@@ -47,7 +48,8 @@ final class CosmeticsView implements View {
 
     @Override
     public int draw(Canvas canvas, int x, int y, int width) {
-        int offset = drawTabs(canvas, x, y, width) + Theme.PADDING;
+        int offset = drawOutfits(canvas, x, y, width) + Theme.PADDING;
+        offset += drawTabs(canvas, x, y + offset, width) + Theme.PADDING;
         if (cosmetics.selected(slot) != 0 || slot == Slot.CAPE) {
             offset += drawSwatches(canvas, x, y + offset, width) + Theme.PADDING;
         }
@@ -73,6 +75,34 @@ final class CosmeticsView implements View {
             offset += rows.setting(canvas, setting, x, y + offset, width) + Theme.GAP;
         }
         return offset - Theme.GAP;
+    }
+
+    /** Conjuntos prontos e sorteio, para vestir tudo de uma vez. */
+    private int drawOutfits(Canvas canvas, int x, int y, int width) {
+        canvas.font.drawString("Conjuntos prontos", x + 1, y, Theme.TEXT_MUTED);
+        int top = y + Canvas.LINE + Theme.GAP;
+        int column = 0;
+        int line = 0;
+        for (Outfit outfit : Outfit.values()) {
+            int button = canvas.buttonWidth(outfit.title()) + 8;
+            if (column > 0 && column + button > width) {
+                column = 0;
+                line += Theme.CONTROL_HEIGHT + Theme.GAP;
+            }
+            canvas.button(x + column, top + line, button, "", false, (mx, b) -> cosmetics.wear(outfit));
+            // Todo conjunto tem aura, e a cor dela é a mais viva.
+            RenderUtils.circle(x + column + 7, top + line + Theme.CONTROL_HEIGHT / 2.0F, 2.5F,
+                    outfit.color(Slot.AURA));
+            canvas.font.drawString(outfit.title(), x + column + 13, top + line + 3, Theme.TEXT);
+            column += button + Theme.GAP;
+        }
+        int shuffle = canvas.buttonWidth("Sortear");
+        if (column > 0 && column + shuffle > width) {
+            column = 0;
+            line += Theme.CONTROL_HEIGHT + Theme.GAP;
+        }
+        canvas.button(x + column, top + line, shuffle, "Sortear", false, Theme.ACCENT, (mx, b) -> cosmetics.shuffle());
+        return top - y + line + Theme.CONTROL_HEIGHT;
     }
 
     private int drawTabs(Canvas canvas, int x, int y, int width) {

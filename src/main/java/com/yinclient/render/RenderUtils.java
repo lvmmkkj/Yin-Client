@@ -12,6 +12,20 @@ public final class RenderUtils {
     /** Segmentos de cada canto arredondado. */
     private static final int CORNER_STEPS = 8;
 
+    /** Direções dos cantos, calculadas uma vez: os retângulos são desenhados o tempo todo. */
+    private static final double[] CORNER_X = new double[4 * (CORNER_STEPS + 1)];
+    private static final double[] CORNER_Y = new double[4 * (CORNER_STEPS + 1)];
+
+    static {
+        for (int quarter = 0; quarter < 4; quarter++) {
+            for (int i = 0; i <= CORNER_STEPS; i++) {
+                double angle = Math.toRadians(quarter * 90 + i * 90.0 / CORNER_STEPS);
+                CORNER_X[quarter * (CORNER_STEPS + 1) + i] = Math.cos(angle);
+                CORNER_Y[quarter * (CORNER_STEPS + 1) + i] = Math.sin(angle);
+            }
+        }
+    }
+
     private RenderUtils() {
     }
 
@@ -73,16 +87,16 @@ public final class RenderUtils {
         WorldRenderer buffer = tessellator.getWorldRenderer();
         buffer.begin(mode, DefaultVertexFormats.POSITION);
         corner(buffer, x + width - r, y + height - r, r, 0);
-        corner(buffer, x + r, y + height - r, r, 90);
-        corner(buffer, x + r, y + r, r, 180);
-        corner(buffer, x + width - r, y + r, r, 270);
+        corner(buffer, x + r, y + height - r, r, 1);
+        corner(buffer, x + r, y + r, r, 2);
+        corner(buffer, x + width - r, y + r, r, 3);
         tessellator.draw();
     }
 
-    private static void corner(WorldRenderer buffer, double centerX, double centerY, double radius, int start) {
-        for (int i = 0; i <= CORNER_STEPS; i++) {
-            double angle = Math.toRadians(start + i * 90.0 / CORNER_STEPS);
-            buffer.pos(centerX + Math.cos(angle) * radius, centerY + Math.sin(angle) * radius, 0).endVertex();
+    private static void corner(WorldRenderer buffer, double centerX, double centerY, double radius, int quarter) {
+        int first = quarter * (CORNER_STEPS + 1);
+        for (int i = first; i <= first + CORNER_STEPS; i++) {
+            buffer.pos(centerX + CORNER_X[i] * radius, centerY + CORNER_Y[i] * radius, 0).endVertex();
         }
     }
 

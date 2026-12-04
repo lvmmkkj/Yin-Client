@@ -3,6 +3,7 @@ package com.yinclient.module.hud;
 import com.yinclient.module.Category;
 import com.yinclient.module.Module;
 import com.yinclient.render.RenderUtils;
+import com.yinclient.render.Screen;
 import com.yinclient.setting.BooleanSetting;
 import com.yinclient.setting.ColorSetting;
 import com.yinclient.setting.KeybindSetting;
@@ -135,6 +136,10 @@ public abstract class HudModule extends Module {
         scale.set(scale.get() + steps * scale.getStep());
     }
 
+    public int scalePercent() {
+        return (int) Math.round(scale.get() * 100);
+    }
+
     /** Volta o elemento ao lugar de fábrica, sem mexer na aparência. */
     public void resetPosition() {
         positionX.reset();
@@ -176,7 +181,7 @@ public abstract class HudModule extends Module {
                 || mc.currentScreen instanceof HidesHud) {
             return;
         }
-        ScaledResolution resolution = new ScaledResolution(mc);
+        ScaledResolution resolution = Screen.of(mc);
         int width = resolution.getScaledWidth();
         int height = resolution.getScaledHeight();
         // Com a lista do Tab aberta, os elementos do alto e do meio dão lugar a ela.

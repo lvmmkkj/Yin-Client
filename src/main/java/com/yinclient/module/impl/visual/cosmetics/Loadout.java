@@ -11,6 +11,17 @@ public final class Loadout {
     /** Segunda cor, usada pelos desenhos das capas. */
     int capeDetail = 0xFFF2F3F7;
     int wingSize = 100;
+    /** Ajustes finos, em porcentagem do normal. */
+    int capeFlow = 100;
+    int wingFlap = 100;
+    int wingSpread = 100;
+    int headSize = 100;
+    int bodySize = 100;
+    int auraSize = 100;
+    int auraSpeed = 100;
+    /** Deslocamento para cima, em pixels do modelo. */
+    float headLift;
+    float faceLift;
 
     public Loadout() {
         for (int i = 0; i < colors.length; i++) {

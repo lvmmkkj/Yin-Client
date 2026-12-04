@@ -9,6 +9,9 @@ import java.io.DataInput;
 import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.lang.management.ManagementFactory;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -30,38 +33,40 @@ public final class DiscordClient {
         Channel open() throws IOException;
     }
 
-    public static final Connector LOCAL = () -> {
-        IOException last = new IOException("Discord fechado");
+    /** Um conector por canal possível: o Discord, o PTB e o Canary abrem um cada. */
+    public static List<Connector> local() {
+        List<Connector> result = new ArrayList<Connector>();
         for (int i = 0; i < 10; i++) {
-            try {
-                final RandomAccessFile pipe = new RandomAccessFile("\\\\.\\pipe\\discord-ipc-" + i, "rw");
-                return new Channel() {
-                    @Override
-                    public void write(byte[] data) throws IOException {
-                        pipe.write(data);
-                    }
-
-                    @Override
-                    public DataInput input() {
-                        return pipe;
-                    }
-
-                    @Override
-                    public void close() throws IOException {
-                        pipe.close();
-                    }
-                };
-            } catch (IOException e) {
-                last = e;
-            }
+            final String path = "\\\\.\\pipe\\discord-ipc-" + i;
+            result.add(() -> open(path));
         }
-        throw last;
-    };
+        return result;
+    }
+
+    private static Channel open(String path) throws IOException {
+        final RandomAccessFile pipe = new RandomAccessFile(path, "rw");
+        return new Channel() {
+            @Override
+            public void write(byte[] data) throws IOException {
+                pipe.write(data);
+            }
+
+            @Override
+            public DataInput input() {
+                return pipe;
+            }
+
+            @Override
+            public void close() throws IOException {
+                pipe.close();
+            }
+        };
+    }
 
     private static final long STEP_MILLIS = 250;
 
     private final String applicationId;
-    private final Connector connector;
+    private final List<Connector> connectors;
     private final Consumer<String> notice;
     private final long updateMillis;
     private final long retryMillis;
@@ -71,13 +76,19 @@ public final class DiscordClient {
 
     public DiscordClient(String applicationId, Consumer<String> notice) {
         // O Discord aceita cerca de cinco atualizações a cada vinte segundos.
-        this(applicationId, LOCAL, notice, 4500, 15000);
+        this(applicationId, local(), notice, 4500, 15000);
     }
 
     public DiscordClient(String applicationId, Connector connector, Consumer<String> notice, long updateMillis,
                          long retryMillis) {
+        this(applicationId, Collections.singletonList(connector), notice, updateMillis, retryMillis);
+    }
+
+    /** A mesma atividade vai para todos os conectores que responderem. */
+    public DiscordClient(String applicationId, List<Connector> connectors, Consumer<String> notice,
+                         long updateMillis, long retryMillis) {
         this.applicationId = applicationId;
-        this.connector = connector;
+        this.connectors = connectors;
         this.notice = notice;
         this.updateMillis = updateMillis;
         this.retryMillis = retryMillis;
@@ -107,59 +118,127 @@ public final class DiscordClient {
         thread.join(millis);
     }
 
+    /** Uma ligação aberta e o que já foi enviado por ela. */
+    private static final class Link {
+        private Channel channel;
+        private String sent;
+        private long sentAt;
+    }
+
     private void run() {
-        Channel channel = null;
-        String sent = null;
-        long sentAt = 0;
+        Link[] links = new Link[connectors.size()];
         long retryAt = 0;
         boolean warned = false;
+        boolean announced = false;
         try {
             while (running) {
                 long now = System.currentTimeMillis();
                 String next = wanted;
                 try {
-                    if (channel == null && next != null && now >= retryAt) {
+                    if (next != null && now >= retryAt) {
                         retryAt = now + retryMillis;
-                        channel = connect();
-                        sent = null;
-                        sentAt = 0;
-                        warned = false;
-                        notice.accept("Discord conectado.");
+                        // Procura também aplicativos abertos depois do primeiro.
+                        connectMissing(links);
+                        if (count(links) > 0) {
+                            warned = false;
+                            if (!announced) {
+                                announced = true;
+                                notice.accept("Discord conectado.");
+                            }
+                        } else if (!warned) {
+                            warned = true;
+                            notice.accept("Sem o Discord aberto neste computador; tentando de novo.");
+                        }
                     }
-                    if (channel != null && next != null && !next.equals(sent) && now - sentAt >= updateMillis) {
-                        send(channel, new JsonParser().parse(next));
-                        sent = next;
-                        sentAt = now;
+                    for (int i = 0; i < links.length; i++) {
+                        Link link = links[i];
+                        if (link == null || next == null || next.equals(link.sent)
+                                || now - link.sentAt < updateMillis) {
+                            continue;
+                        }
+                        try {
+                            send(link.channel, new JsonParser().parse(next));
+                            link.sent = next;
+                            link.sentAt = now;
+                        } catch (Refused e) {
+                            throw e;
+                        } catch (IOException e) {
+                            close(link.channel);
+                            links[i] = null;
+                            if (count(links) == 0) {
+                                announced = false;
+                                if (!warned) {
+                                    warned = true;
+                                    notice.accept("Sem o Discord aberto neste computador; tentando de novo.");
+                                }
+                            }
+                        }
                     }
                 } catch (Refused e) {
-                    channel = close(channel);
                     notice.accept("O Discord recusou: " + e.getMessage());
                     // Um ID errado não se corrige sozinho.
                     return;
-                } catch (IOException e) {
-                    channel = close(channel);
-                    if (!warned) {
-                        warned = true;
-                        notice.accept("Sem o Discord aberto neste computador; tentando de novo.");
-                    }
                 } catch (RuntimeException e) {
-                    channel = close(channel);
+                    closeAll(links);
+                    announced = false;
                 }
                 Thread.sleep(STEP_MILLIS);
             }
-            if (channel != null && sent != null) {
-                send(channel, null);
+            for (Link link : links) {
+                if (link != null && link.sent != null) {
+                    try {
+                        send(link.channel, null);
+                    } catch (IOException e) {
+                        // O Discord fechou antes da despedida; a atividade some junto.
+                    }
+                }
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-        } catch (IOException e) {
-            // O Discord fechou antes da despedida; a atividade some junto.
         } finally {
-            close(channel);
+            closeAll(links);
         }
     }
 
-    private Channel connect() throws IOException {
+    private void connectMissing(Link[] links) throws Refused {
+        Refused refused = null;
+        for (int i = 0; i < links.length; i++) {
+            if (links[i] != null) {
+                continue;
+            }
+            try {
+                Link link = new Link();
+                link.channel = connect(connectors.get(i));
+                links[i] = link;
+            } catch (Refused e) {
+                refused = e;
+            } catch (IOException e) {
+                // Não há aplicativo neste canal.
+            }
+        }
+        if (refused != null && count(links) == 0) {
+            throw refused;
+        }
+    }
+
+    private static int count(Link[] links) {
+        int total = 0;
+        for (Link link : links) {
+            total += link == null ? 0 : 1;
+        }
+        return total;
+    }
+
+    private static void closeAll(Link[] links) {
+        for (int i = 0; i < links.length; i++) {
+            if (links[i] != null) {
+                close(links[i].channel);
+                links[i] = null;
+            }
+        }
+    }
+
+    private Channel connect(Connector connector) throws IOException {
         Channel channel = connector.open();
         boolean ready = false;
         try {

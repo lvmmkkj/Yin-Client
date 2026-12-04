@@ -1,5 +1,6 @@
 package com.yinclient.ui.clickgui;
 
+import com.yinclient.profile.Preset;
 import com.yinclient.profile.ProfileManager;
 import com.yinclient.render.RenderUtils;
 import com.yinclient.render.Theme;
@@ -76,7 +77,9 @@ final class ProfilesView implements View {
 
     @Override
     public int draw(Canvas canvas, int x, int y, int width) {
-        int offset = drawCreator(canvas, x, y, width) + Theme.PADDING;
+        int offset = heading(canvas, "Prontos para jogar", x, y);
+        offset += drawPresets(canvas, x, y + offset, width) + Theme.PADDING;
+        offset += drawCreator(canvas, x, y + offset, width) + Theme.PADDING;
         offset += heading(canvas, "Seus perfis", x, y + offset);
         // O perfil em uso vem primeiro.
         List<String> ordered = new ArrayList<String>(names);
@@ -90,6 +93,46 @@ final class ProfilesView implements View {
         offset += heading(canvas, "Compartilhar", x, y + offset);
         offset += drawSharing(canvas, x, y + offset, width);
         return offset;
+    }
+
+    /** Cartões dos perfis prontos, em uma ou duas colunas. */
+    private int drawPresets(Canvas canvas, int x, int y, int width) {
+        int columns = width >= 300 ? 2 : 1;
+        int card = (width - (columns - 1) * Theme.GAP) / columns;
+        Preset[] presets = Preset.values();
+        int offset = 0;
+        for (int first = 0; first < presets.length; first += columns) {
+            int last = Math.min(presets.length, first + columns);
+            int lines = 1;
+            for (int i = first; i < last; i++) {
+                lines = Math.max(lines, canvas.wrap(presets[i].summary(), card - 2 * Theme.PADDING).size());
+            }
+            int height = 2 * Theme.PADDING + Theme.CONTROL_HEIGHT + Theme.GAP + lines * Canvas.LINE;
+            for (int i = first; i < last; i++) {
+                presetCard(canvas, presets[i], x + (i - first) * (card + Theme.GAP), y + offset, card, height);
+            }
+            offset += height + Theme.GAP;
+        }
+        return offset - Theme.GAP;
+    }
+
+    private void presetCard(Canvas canvas, Preset preset, int x, int y, int width, int height) {
+        boolean active = preset.title().equalsIgnoreCase(profiles.getActiveName());
+        RenderUtils.roundedRect(x, y, width, height, Theme.RADIUS + 2, Theme.SURFACE);
+        if (active) {
+            RenderUtils.roundedBorder(x, y, width, height, Theme.RADIUS + 2, Motion.fade(Theme.ACCENT, 0.8F));
+        }
+        int innerX = x + Theme.PADDING;
+        String label = active ? "Em uso" : "Jogar";
+        int button = canvas.buttonWidth("Em uso");
+        canvas.font.drawString(preset.title(), innerX, y + Theme.PADDING + 3, Theme.TEXT);
+        canvas.button(x + width - Theme.PADDING - button, y + Theme.PADDING, button, label, !active,
+                active ? Theme.ACCENT : Theme.TEXT, (mx, b) -> attempt(() -> {
+                    report.accept("Perfil em uso: " + profiles.usePreset(preset));
+                    open = null;
+                }));
+        canvas.text(preset.summary(), innerX, y + Theme.PADDING + Theme.CONTROL_HEIGHT + Theme.GAP,
+                width - 2 * Theme.PADDING, Theme.TEXT_MUTED);
     }
 
     private static int heading(Canvas canvas, String text, int x, int y) {
