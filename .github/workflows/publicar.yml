@@ -1,0 +1,42 @@
+name: Publicar versão
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  publicar:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            8
+            17
+      - name: Conferir a versão
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path gradle.properties -Pattern '^version=(.+)$').Matches[0].Groups[1].Value.Trim()
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "A etiqueta $env:GITHUB_REF_NAME não bate com a versão $version" }
+          "VERSAO=$version" >> $env:GITHUB_ENV
+      - name: Compilar o client
+        shell: pwsh
+        run: ./gradlew.bat build --console=plain --no-daemon "-Porg.gradle.java.installations.fromEnv=JAVA_HOME_8_X64"
+      - name: Compilar o instalador
+        shell: pwsh
+        run: ./instalador/compilar.ps1
+      - name: Publicar
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create $env:GITHUB_REF_NAME
+          "build/libs/yinclient-$env:VERSAO.jar"
+          "instalador/saida/YinClient-Instalador.exe"
+          --title "Yin Client $env:VERSAO"
+          --notes "Baixe o YinClient-Instalador.exe e abra. Quem prefere instalar à mão usa o arquivo .jar."

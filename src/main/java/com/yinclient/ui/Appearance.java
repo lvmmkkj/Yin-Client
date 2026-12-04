@@ -52,6 +52,8 @@ public class Appearance extends Module {
     private final BooleanSetting animations = register(new BooleanSetting("Animações", true));
     private final BooleanSetting toasts = register(new BooleanSetting("Aviso ao usar atalhos", true));
 
+    private final BooleanSetting updates = register(new BooleanSetting("Atualizar o client sozinho", true));
+
     public Appearance() {
         super("Aparência do menu", "Cores, layout e tamanho do menu do client.", Category.UTILITY);
     }
@@ -59,6 +61,10 @@ public class Appearance extends Module {
     @Override
     public boolean isVisible() {
         return false;
+    }
+
+    public boolean updatesItself() {
+        return updates.get();
     }
 
     /** Chamado a cada quadro pelas telas do client, o que também anima o modo RGB. */

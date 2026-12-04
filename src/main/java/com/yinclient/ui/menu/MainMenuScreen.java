@@ -268,6 +268,11 @@ public class MainMenuScreen extends GuiScreen {
     private void footer(int screenWidth, int screenHeight) {
         String version = YinClient.NAME + " " + YinClient.VERSION;
         fontRendererObj.drawString(version, 6, screenHeight - 12, Theme.TEXT_MUTED);
+        String update = ClientCore.getInstance().updateStatus();
+        if (!update.isEmpty()) {
+            // Acima da versão, subindo mais uma linha quando o aviso da Mojang está ali.
+            fontRendererObj.drawString(update, 6, screenHeight - 34, Theme.ACCENT);
+        }
         int right = screenWidth - 6 - fontRendererObj.getStringWidth(COPYRIGHT);
         // Em janelas estreitas o aviso sobe uma linha, sem cobrir a versão.
         boolean fits = right > 12 + fontRendererObj.getStringWidth(version);

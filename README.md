@@ -48,9 +48,17 @@ cosméticos.
 
 ## Instalação
 
-1. Instale o **Forge 11.15.1.2318** para Minecraft 1.8.9 (Java 8).
-2. Coloque o arquivo `yinclient-<versão>.jar` na pasta `mods`.
-3. Abra o jogo.
+1. Instale o **Forge 11.15.1.2318** para Minecraft 1.8.9.
+2. Baixe o [YinClient-Instalador.exe](https://github.com/lvmmkkj/Yin-Client/releases/latest/download/YinClient-Instalador.exe),
+   abra e clique em **Instalar**.
+3. No Minecraft Launcher, escolha o perfil **Yin Client**. Em outros launchers, escolha o Forge 1.8.9.
+
+O instalador não é assinado, então o Windows pode mostrar o aviso do SmartScreen: **Mais informações →
+Executar assim mesmo**. Para instalar à mão, coloque o `yinclient-<versão>.jar` da
+[página de versões](https://github.com/lvmmkkj/Yin-Client/releases) na pasta `mods`.
+
+O client **se atualiza sozinho**: baixa a versão nova ao abrir e faz a troca quando o jogo fecha. Dá para
+desligar em **Aparência**.
 
 ## Como usar
 
@@ -76,6 +84,8 @@ Por enquanto a sua imagem aparece só na sua tela.
 
 ## Privacidade
 
+- Ao abrir, o client pergunta ao GitHub qual é a versão mais recente e, se houver uma nova, baixa o arquivo e
+  confere a assinatura dele antes de usar.
 - O client consulta um arquivo público deste repositório; nada sobre você é enviado nesse pedido além do
   necessário para acessar a página.
 - A imagem da sua capa é lida no seu computador e não é enviada a lugar nenhum.

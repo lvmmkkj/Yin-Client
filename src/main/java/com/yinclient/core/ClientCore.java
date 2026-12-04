@@ -11,6 +11,8 @@ import com.yinclient.account.AccountList;
 import com.yinclient.account.MicrosoftLogin;
 import com.yinclient.account.SessionSwitcher;
 import com.yinclient.skin.OfflineSkins;
+import com.yinclient.update.AutoUpdate;
+import net.minecraftforge.fml.common.Loader;
 import com.yinclient.module.impl.visual.cosmetics.CosmeticAccess;
 import com.yinclient.module.impl.visual.cosmetics.Cosmetics;
 import com.yinclient.module.ModuleManager;
@@ -105,6 +107,7 @@ public final class ClientCore {
     private AccountList accounts;
     private SessionSwitcher sessions;
     private OfflineSkins skins;
+    private AutoUpdate update;
     private final MicrosoftLogin microsoft = new MicrosoftLogin();
     /** Avisos da equipe esperando o jogador entrar em um mundo. */
     private final List<String> notices = new ArrayList<String>();
@@ -138,6 +141,11 @@ public final class ClientCore {
     /** Skins escolhidas para contas offline; {@code null} antes de o client iniciar. */
     public OfflineSkins getSkins() {
         return skins;
+    }
+
+    /** Aviso sobre uma versão nova; vazio quando não há. */
+    public String updateStatus() {
+        return update == null ? "" : update.status();
     }
 
     public MicrosoftLogin getMicrosoft() {
@@ -264,6 +272,10 @@ public final class ClientCore {
         skins = new OfflineSkins(new File(Minecraft.getMinecraft().mcDataDir, "yinclient"), access::isSuspended);
         staff = new StaffService(new File(Minecraft.getMinecraft().mcDataDir, "yinclient"), staffSetting("servidor"),
                 new MinecraftGame(), notices::add, tabEditor.sharesPresence());
+        // Chamado durante o carregamento do próprio mod: o recipiente ativo é o do client.
+        update = new AutoUpdate(new File(Minecraft.getMinecraft().mcDataDir, "yinclient/atualizacao"),
+                Loader.instance().activeModContainer().getSource(), YinClient.VERSION);
+        update.start(appearance::updatesItself);
         MinecraftForge.EVENT_BUS.register(new EventRouter(this));
         MinecraftForge.EVENT_BUS.register(new MenuHooks(this));
         // Sem a versão no título, o Discord e o Windows reconhecem sempre a mesma janela.
