@@ -99,6 +99,11 @@ Com o JDK 17 no `JAVA_HOME` e o JDK 8 instalado:
 
 O arquivo fica em `build/libs/`.
 
+## Redes do desenvolvedor
+
+[GitHub](https://github.com/lvmmkkj) · [Instagram](https://www.instagram.com/l.vmmkkj) ·
+[TikTok](https://www.tiktok.com/@lucas.vmm) · [X](https://x.com/yngskkj)
+
 ---
 
 Projeto independente, sem vínculo com a Mojang ou a Microsoft. Base de build adaptada de

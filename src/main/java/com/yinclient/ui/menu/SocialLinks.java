@@ -31,6 +31,7 @@ public final class SocialLinks {
             {"youtube", "YouTube", "FF4343", "youtube.com", "youtu.be"},
             {"instagram", "Instagram", "E1558C", "instagram.com"},
             {"tiktok", "TikTok", "45E0DC", "tiktok.com"},
+            {"x", "X", "AEB4C2", "x.com", "twitter.com"},
             {"twitch", "Twitch", "9B6BFF", "twitch.tv"}};
 
     private final String author;

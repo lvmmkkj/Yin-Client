@@ -12,7 +12,7 @@ public class YinClient {
     public static final String MOD_ID = "yinclient";
     public static final String NAME = "Yin Client";
     // Manter igual a "version" em gradle.properties.
-    public static final String VERSION = "0.8.0";
+    public static final String VERSION = "0.8.1";
 
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
