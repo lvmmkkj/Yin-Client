@@ -21,6 +21,11 @@ public class WorldInfo extends HudModule {
     private final BooleanSetting difficulty = register(new BooleanSetting("Dificuldade", true));
     private final BooleanSetting entities = register(new BooleanSetting("Entidades", false));
 
+    /** As linhas atuais e o estado que as gerou: elas são pedidas várias vezes por quadro. */
+    private final List<String> cached = new ArrayList<String>();
+    private long cachedClock = -1;
+    private int cachedRest = -1;
+
     public WorldInfo() {
         super("World Info", "Dia, horário e dados do mundo.", Category.UTILITY, 23, 36);
     }
@@ -36,11 +41,24 @@ public class WorldInfo extends HudModule {
 
     private List<String> lines() {
         Minecraft mc = Minecraft.getMinecraft();
-        List<String> lines = new ArrayList<String>();
         if (mc.theWorld == null) {
-            return lines;
+            cachedClock = -1;
+            cached.clear();
+            return cached;
         }
         long time = mc.theWorld.getWorldTime();
+        // Um minuto do relógio do jogo é o menor passo que muda o texto.
+        long minute = Math.abs(time) * 60 / 1000;
+        int rest = (day.get() ? 1 : 0) | (clock.get() ? 2 : 0) | (difficulty.get() ? 4 : 0)
+                | (entities.get() ? 8 | mc.theWorld.loadedEntityList.size() << 6 : 0)
+                | mc.theWorld.getDifficulty().getDifficultyId() << 4;
+        if (minute == cachedClock && rest == cachedRest) {
+            return cached;
+        }
+        cachedClock = minute;
+        cachedRest = rest;
+        List<String> lines = cached;
+        lines.clear();
         if (day.get()) {
             lines.add("Dia: " + (Math.abs(time) / DAY + 1));
         }

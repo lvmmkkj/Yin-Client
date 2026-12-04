@@ -3,92 +3,48 @@ package com.yinclient.render;
 import com.yinclient.staff.common.Role;
 import net.minecraft.client.renderer.GlStateManager;
 
-/**
- * O ícone de cada cargo: um selo colorido com um símbolo branco. Desenhado em meio pixel,
- * como o símbolo do client, para ficar nítido no tamanho do texto.
- */
+import java.awt.BasicStroke;
+import java.awt.Graphics2D;
+import java.awt.geom.Area;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Path2D;
+import java.awt.geom.Rectangle2D;
+import java.awt.geom.RoundRectangle2D;
+import java.util.EnumMap;
+import java.util.Map;
+
+/** Os ícones que aparecem ao lado de um nick: um selo arredondado com um símbolo branco. */
 public final class RoleBadge {
 
-    public static final int CELLS = 16;
     /** Largura e altura ocupadas, em unidades da tela. */
-    public static final int SIZE = CELLS / 2;
+    public static final int SIZE = 8;
 
-    public static final int EMPTY = 0;
-    public static final int TOP = 1;
-    public static final int BOTTOM = 2;
-    public static final int GLYPH = 3;
+    /** Cor do selo de quem perdeu o acesso aos cosméticos. */
+    public static final int SUSPENDED_COLOR = 0xFFE5484D;
 
-    private static final int CORNER = 4;
     private static final int WHITE = 0xFFFFFFFF;
 
-    private static final String[] CROWN = {
-            "................",
-            "................",
-            "................",
-            ".......##.......",
-            ".......##.......",
-            "..##..####..##..",
-            "..##..####..##..",
-            "..###.####.###..",
-            "..############..",
-            "..############..",
-            "...##########...",
-            "................",
-            "...##########...",
-            "................",
-            "................",
-            "................"};
-    private static final String[] CODE = {
-            "................",
-            "................",
-            "................",
-            "................",
-            ".........##.....",
-            "...##....##.##..",
-            "..##....##...##.",
-            ".##.....##....##",
-            ".##....##.....##",
-            "..##...##....##.",
-            "...##.##....##..",
-            "......##........",
-            "................",
-            "................",
-            "................",
-            "................"};
-    private static final String[] SHIELD = {
-            "................",
-            "................",
-            "................",
-            "...##########...",
-            "...##########...",
-            "...########.##..",
-            "...#######..##..",
-            "...#..###..###..",
-            "...##..#..####..",
-            "....##...####...",
-            ".....##.####....",
-            "......#####.....",
-            ".......###......",
-            "................",
-            "................",
-            "................"};
-    private static final String[] STAR = {
-            "................",
-            "................",
-            "................",
-            ".......##.......",
-            ".......##.......",
-            "......####......",
-            "..############..",
-            "...##########...",
-            "....########....",
-            ".....######.....",
-            "....########....",
-            "....###..###....",
-            "...##......##...",
-            "................",
-            "................",
-            "................"};
+    static final SmoothIcon PLATE = new SmoothIcon(g -> g.fill(plate()));
+    /** A metade de baixo do selo, um pouco mais escura. */
+    static final SmoothIcon SHADE = new SmoothIcon(g -> {
+        Area half = new Area(plate());
+        half.intersect(new Area(new Rectangle2D.Double(0, 8, 16, 8)));
+        g.fill(half);
+    });
+    static final SmoothIcon CLIENT = new SmoothIcon(RoleBadge::client);
+    static final SmoothIcon CROSS = new SmoothIcon(g -> {
+        g.setStroke(new BasicStroke(2.6F, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.draw(line(4.6, 4.6, 11.4, 11.4));
+        g.draw(line(11.4, 4.6, 4.6, 11.4));
+    });
+    static final Map<Role, SmoothIcon> GLYPHS = new EnumMap<Role, SmoothIcon>(Role.class);
+
+    static {
+        for (Role each : Role.values()) {
+            final Role role = each;
+            GLYPHS.put(role, new SmoothIcon(g -> glyph(role, g)));
+        }
+    }
 
     private RoleBadge() {
     }
@@ -107,59 +63,90 @@ public final class RoleBadge {
         }
     }
 
-    private static String[] glyph(Role role) {
+    private static RoundRectangle2D plate() {
+        return new RoundRectangle2D.Double(0, 0, 16, 16, 8, 8);
+    }
+
+    private static Path2D line(double... points) {
+        Path2D path = new Path2D.Double();
+        path.moveTo(points[0], points[1]);
+        for (int i = 2; i < points.length; i += 2) {
+            path.lineTo(points[i], points[i + 1]);
+        }
+        return path;
+    }
+
+    private static void polygon(Graphics2D g, double... points) {
+        Path2D path = line(points);
+        path.closePath();
+        g.fill(path);
+    }
+
+    private static void glyph(Role role, Graphics2D g) {
         switch (role) {
             case DONO:
-                return CROWN;
+                polygon(g, 2.8, 4.6, 5.8, 7.2, 8, 3.2, 10.2, 7.2, 13.2, 4.6, 12.4, 10.4, 3.6, 10.4);
+                g.fill(new RoundRectangle2D.Double(3.6, 11.4, 8.8, 1.7, 1, 1));
+                break;
             case DESENVOLVEDOR:
-                return CODE;
-            case MODERADOR:
-                return SHIELD;
-            default:
-                return STAR;
-        }
-    }
-
-    /** O que há em uma célula do desenho 16x16. */
-    public static int cell(Role role, int column, int row) {
-        int nearX = Math.min(column, CELLS - 1 - column);
-        int nearY = Math.min(row, CELLS - 1 - row);
-        if (nearX < CORNER && nearY < CORNER) {
-            double dx = CORNER - nearX - 0.5;
-            double dy = CORNER - nearY - 0.5;
-            if (dx * dx + dy * dy > CORNER * CORNER) {
-                return EMPTY;
+                g.setStroke(new BasicStroke(1.6F, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g.draw(line(5, 5, 2.6, 8, 5, 11));
+                g.draw(line(11, 5, 13.4, 8, 11, 11));
+                g.draw(line(9.2, 4, 6.8, 12));
+                break;
+            case MODERADOR: {
+                Path2D shield = new Path2D.Double();
+                shield.moveTo(8, 2.6);
+                shield.lineTo(13, 4.4);
+                shield.curveTo(13, 9.2, 11.2, 11.8, 8, 13.6);
+                shield.curveTo(4.8, 11.8, 3, 9.2, 3, 4.4);
+                shield.closePath();
+                g.fill(shield);
+                break;
             }
-        }
-        if (glyph(role)[row].charAt(column) == '#') {
-            return GLYPH;
-        }
-        return row < CELLS / 2 ? TOP : BOTTOM;
-    }
-
-    /** Ocupa {@link #SIZE} unidades a partir de (x, y). */
-    public static void draw(Role role, int x, int y) {
-        int base = color(role);
-        int shade = 0xFF000000 | ((base >> 16 & 0xFF) * 4 / 5) << 16 | ((base >> 8 & 0xFF) * 4 / 5) << 8
-                | (base & 0xFF) * 4 / 5;
-        GlStateManager.pushMatrix();
-        GlStateManager.translate(x, y, 0);
-        GlStateManager.scale(0.5F, 0.5F, 1);
-        for (int row = 0; row < CELLS; row++) {
-            int start = 0;
-            for (int column = 1; column <= CELLS; column++) {
-                // Células iguais seguidas viram um retângulo só.
-                if (column == CELLS || cell(role, column, row) != cell(role, start, row)) {
-                    int kind = cell(role, start, row);
-                    if (kind != EMPTY) {
-                        RenderUtils.rect(start, row, column - start, 1,
-                                kind == GLYPH ? WHITE : kind == TOP ? base : shade);
-                    }
-                    start = column;
+            default: {
+                double[] points = new double[20];
+                for (int i = 0; i < 10; i++) {
+                    double angle = Math.PI * i / 5 - Math.PI / 2;
+                    double radius = i % 2 == 0 ? 6 : 2.7;
+                    points[i * 2] = 8 + Math.cos(angle) * radius;
+                    points[i * 2 + 1] = 8.4 + Math.sin(angle) * radius;
                 }
+                polygon(g, points);
+                break;
             }
         }
-        GlStateManager.popMatrix();
-        GlStateManager.color(1, 1, 1, 1);
+    }
+
+    /** O símbolo do client em uma cor só: um aro com a metade clara preenchida. */
+    private static void client(Graphics2D g) {
+        Area ring = new Area(new Ellipse2D.Double(2.2, 2.2, 11.6, 11.6));
+        ring.subtract(new Area(new Ellipse2D.Double(3.2, 3.2, 9.6, 9.6)));
+        ring.add(YinMark.light(8, 8, 5.4));
+        g.fill(ring);
+    }
+
+    private static void badge(int x, int y, int color, SmoothIcon symbol) {
+        int shade = 0xFF000000 | ((color >> 16 & 0xFF) * 4 / 5) << 16 | ((color >> 8 & 0xFF) * 4 / 5) << 8
+                | (color & 0xFF) * 4 / 5;
+        PLATE.draw(x, y, SIZE, color | 0xFF000000);
+        SHADE.draw(x, y, SIZE, shade);
+        symbol.draw(x, y, SIZE, WHITE);
+        GlStateManager.disableBlend();
+    }
+
+    /** O selo de um cargo, em {@link #SIZE} unidades a partir de (x, y). */
+    public static void draw(Role role, int x, int y) {
+        badge(x, y, color(role), GLYPHS.get(role));
+    }
+
+    /** O selo de quem usa o Yin Client, na cor escolhida pelo usuário. */
+    public static void drawClient(int x, int y, int color) {
+        badge(x, y, color, CLIENT);
+    }
+
+    /** O X de quem perdeu o acesso aos cosméticos por mau uso. */
+    public static void drawSuspended(int x, int y) {
+        badge(x, y, SUSPENDED_COLOR, CROSS);
     }
 }

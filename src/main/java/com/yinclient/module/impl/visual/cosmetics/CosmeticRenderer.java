@@ -1,6 +1,10 @@
 package com.yinclient.module.impl.visual.cosmetics;
 
 import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.WorldRenderer;
+import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
+import org.lwjgl.opengl.GL11;
 
 /** Desenha os cosméticos no espaço do modelo: origem no pescoço, y para baixo, costas em +z. */
 final class CosmeticRenderer {
@@ -127,6 +131,10 @@ final class CosmeticRenderer {
         GlStateManager.translate(0, 0, 0.145F);
         float lift = 6 + (Math.min(1.0F, swing) * 55 + (float) Math.sin(age * 0.08F) * 2) * loadout.capeFlow / 100;
         GlStateManager.rotate(sneaking ? lift * 0.5F : lift, 1, 0, 0);
+        if (loadout.capeTexture >= 0) {
+            picture(loadout.capeTexture);
+            return;
+        }
         double width = 10.0 / CapeArt.COLUMNS;
         double height = 16.0 / CapeArt.ROWS;
         for (int row = 0; row < CapeArt.ROWS; row++) {
@@ -138,6 +146,25 @@ final class CosmeticRenderer {
                 Mesh.quad(color, x, y, 0, x + width, y, 0, x + width, y + height, 0, x, y + height, 0);
             }
         }
+    }
+
+    /** A imagem do usuário no lugar dos desenhos, com o mesmo tamanho da capa. */
+    private static void picture(int texture) {
+        GlStateManager.enableTexture2D();
+        GlStateManager.bindTexture(texture);
+        GlStateManager.color(1, 1, 1, 1);
+        double half = 5 * 0.0625;
+        double length = 16 * 0.0625;
+        Tessellator tessellator = Tessellator.getInstance();
+        WorldRenderer buffer = tessellator.getWorldRenderer();
+        buffer.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX);
+        // Visto das costas, o lado de x positivo fica à esquerda: ali começa a imagem.
+        buffer.pos(-half, 0, 0).tex(1, 0).endVertex();
+        buffer.pos(half, 0, 0).tex(0, 0).endVertex();
+        buffer.pos(half, length, 0).tex(0, 1).endVertex();
+        buffer.pos(-half, length, 0).tex(1, 1).endVertex();
+        tessellator.draw();
+        GlStateManager.disableTexture2D();
     }
 
     private static void wings(Loadout loadout, float age) {

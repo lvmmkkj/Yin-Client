@@ -20,7 +20,7 @@ public class MixinRendererLivingEntity {
         if (entity == mc.thePlayer && mc.gameSettings.thirdPersonView != 0 && Minecraft.isGuiEnabled()
                 && !(mc.currentScreen instanceof GuiContainer) && !entity.isInvisible()
                 && (ClientCore.getInstance().getModules().showsOwnName()
-                || ClientCore.getInstance().ownRole() != null)) {
+                || ClientCore.getInstance().ownBadge() != null)) {
             cir.setReturnValue(true);
         }
     }

@@ -83,7 +83,12 @@ final class AccountsView implements View {
     }
 
     private int microsoft(Canvas canvas, int x, int y, int width) {
-        int offset = canvas.text("MICROSOFT (dura até fechar o jogo)", x, y, width, Theme.ACCENT) + Theme.GAP;
+        int offset = canvas.text("MICROSOFT (aguardando liberação)", x, y, width, Theme.ACCENT) + Theme.GAP;
+        for (String line : canvas.wrap("Por enquanto, o seletor só entra com nomes offline (contas piratas).",
+                width)) {
+            offset += canvas.text(line, x, y + offset, width, Theme.TEXT_MUTED);
+        }
+        offset += Theme.GAP;
         for (MinecraftAccount account : microsoft.getAccounts()) {
             offset += row(canvas, account.getName(), sessions.isUsing(account.getName(), "Microsoft"),
                     x, y + offset, width, () -> switched(() -> sessions.useMicrosoft(account)), () -> microsoft.forget(account))

@@ -5,8 +5,8 @@ import com.yinclient.YinClient;
 import com.yinclient.core.ClientCore;
 import com.yinclient.profile.ProfileManager;
 import com.yinclient.render.RenderUtils;
+import com.yinclient.render.NameBadge;
 import com.yinclient.render.RoleBadge;
-import com.yinclient.staff.common.Role;
 import com.yinclient.render.Theme;
 import com.yinclient.ui.MenuScale;
 import com.yinclient.ui.Motion;
@@ -188,8 +188,8 @@ public class MainMenuScreen extends GuiScreen {
         String active = core.getProfiles().getActiveName();
         String profile = "Perfil: "
                 + (active.equalsIgnoreCase(ProfileManager.DEFAULT_PROFILE) ? "Padrão" : active);
-        Role role = core.ownRole();
-        int badge = role == null ? 0 : RoleBadge.SIZE + 4;
+        NameBadge.Icon icon = core.ownBadge();
+        int badge = icon == null ? 0 : RoleBadge.SIZE + 4;
         int card = Math.max(120,
                 38 + Math.max(badge + fontRendererObj.getStringWidth(name), fontRendererObj.getStringWidth(profile)));
         int x = screenWidth - card - 8;
@@ -197,8 +197,8 @@ public class MainMenuScreen extends GuiScreen {
         int height = 30 + Theme.CONTROL_HEIGHT + 6;
         RenderUtils.roundedRect(x, y, card, height, Theme.RADIUS + 2, 0xB0000000 | Theme.PANEL & 0x00FFFFFF);
         face(x + 6, y + 6, 18);
-        if (role != null) {
-            RoleBadge.draw(role, x + 30, y + 6);
+        if (icon != null) {
+            icon.draw(x + 30, y + 6);
         }
         fontRendererObj.drawString(name, x + 30 + badge, y + 6, Theme.TEXT);
         fontRendererObj.drawString(profile, x + 30, y + 17, Theme.TEXT_MUTED);

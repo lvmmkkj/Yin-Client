@@ -15,7 +15,10 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -34,6 +37,7 @@ public final class TeamList {
 
     private final String address;
     private volatile Map<UUID, StaffService.Member> members = Collections.emptyMap();
+    private volatile Set<String> blocked = Collections.emptySet();
     private long nextAt;
     private volatile boolean loading;
 
@@ -47,6 +51,47 @@ public final class TeamList {
         return id == null || id.version() != 4 ? null : members.get(id);
     }
 
+    /** Verdadeiro para quem perdeu o acesso aos cosméticos, pelo nick ou pela conta. */
+    public boolean isBlocked(String name, UUID id) {
+        Set<String> current = blocked;
+        return !current.isEmpty() && (name != null && current.contains(name.toLowerCase(Locale.ROOT))
+                || id != null && current.contains(id.toString()));
+    }
+
+    /** Os nicks em minúsculas e os UUIDs da seção "bloqueados" da lista. */
+    public static Set<String> parseBlocked(String text) {
+        Set<String> result = new HashSet<String>();
+        JsonElement root = new JsonParser().parse(text);
+        JsonElement list = root.isJsonObject() ? root.getAsJsonObject().get("bloqueados") : null;
+        if (list == null || !list.isJsonArray()) {
+            return result;
+        }
+        for (JsonElement element : list.getAsJsonArray()) {
+            if (!element.isJsonObject()) {
+                continue;
+            }
+            JsonObject entry = element.getAsJsonObject();
+            String name = Wire.text(entry, "nick");
+            if (Wire.validName(name)) {
+                result.add(name.toLowerCase(Locale.ROOT));
+            }
+            UUID id = uuid(Wire.text(entry, "uuid").trim());
+            if (id != null) {
+                result.add(id.toString());
+            }
+        }
+        return result;
+    }
+
+    private static UUID uuid(String text) {
+        if (!ID.matcher(text).matches()) {
+            return null;
+        }
+        String hex = text.replace("-", "");
+        return new UUID(Long.parseUnsignedLong(hex.substring(0, 16), 16),
+                Long.parseUnsignedLong(hex.substring(16), 16));
+    }
+
     /** Chamado todo tick; baixa a lista de tempos em tempos, fora da thread do jogo. */
     public void tick() {
         long now = System.currentTimeMillis();
@@ -57,7 +102,9 @@ public final class TeamList {
         loading = true;
         Thread thread = new Thread(() -> {
             try {
-                members = parse(download(address));
+                String text = download(address);
+                members = parse(text);
+                blocked = parseBlocked(text);
             } catch (IOException | RuntimeException e) {
                 // Sem rede, vale a última lista recebida.
                 LOGGER.info("Lista da equipe indisponível: " + e.getClass().getSimpleName());
@@ -81,14 +128,11 @@ public final class TeamList {
                 continue;
             }
             JsonObject entry = element.getAsJsonObject();
-            String id = Wire.text(entry, "uuid").trim();
+            UUID id = uuid(Wire.text(entry, "uuid").trim());
             Role role = Role.parse(Wire.text(entry, "cargo"));
             String name = Wire.text(entry, "nick");
-            if (ID.matcher(id).matches() && role.isStaff() && Wire.validName(name)) {
-                String hex = id.replace("-", "");
-                UUID uuid = new UUID(Long.parseUnsignedLong(hex.substring(0, 16), 16),
-                        Long.parseUnsignedLong(hex.substring(16), 16));
-                result.put(uuid, StaffService.listed(name, role, Wire.clean(Wire.text(entry, "tag"), Wire.TAG_LENGTH)));
+            if (id != null && role.isStaff() && Wire.validName(name)) {
+                result.put(id, StaffService.listed(name, role, Wire.clean(Wire.text(entry, "tag"), Wire.TAG_LENGTH)));
             }
         }
         return result;

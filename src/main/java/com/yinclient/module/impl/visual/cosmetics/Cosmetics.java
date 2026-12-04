@@ -6,6 +6,7 @@ import com.yinclient.setting.ColorSetting;
 import com.yinclient.setting.ModeSetting;
 import com.yinclient.setting.NumberSetting;
 import com.yinclient.setting.Setting;
+import com.yinclient.setting.StringSetting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.AbstractClientPlayer;
 import net.minecraft.client.gui.FontRenderer;
@@ -17,6 +18,7 @@ import net.minecraft.client.renderer.entity.RenderPlayer;
 import net.minecraft.client.renderer.entity.layers.LayerRenderer;
 import org.lwjgl.opengl.GL11;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashSet;
@@ -48,7 +50,10 @@ public class Cosmetics extends Module {
     private final NumberSetting bodySize;
     private final NumberSetting auraSize;
     private final NumberSetting auraSpeed;
+    private final StringSetting capeImage;
     private final Random random = new Random();
+    private CosmeticAccess access;
+    private CapeImages images;
 
     private boolean previewing;
     private final Set<RenderPlayer> dressed = new HashSet<RenderPlayer>();
@@ -81,10 +86,52 @@ public class Cosmetics extends Module {
                     ColorEffect.FIXED, ColorEffect.PULSE, ColorEffect.TWO)));
             seconds.put(slot, register(new ColorSetting("Segunda cor: " + title, 0xFF4CD3F0)));
         }
+        capeImage = register(new StringSetting("Imagem da capa", "", 120));
+    }
+
+    /** Liga as regras de uso, que dependem da pasta do jogo. */
+    public void restrict(CosmeticAccess access) {
+        this.access = access;
+    }
+
+    public CosmeticAccess access() {
+        return access;
+    }
+
+    public boolean isSuspended() {
+        return access != null && access.isSuspended();
+    }
+
+    public CapeImages images() {
+        if (images == null) {
+            images = new CapeImages(new File(Minecraft.getMinecraft().mcDataDir, "yinclient/capas"));
+        }
+        return images;
+    }
+
+    /** O arquivo escolhido para a capa, ou vazio para os desenhos do client. */
+    public String capeImage() {
+        return capeImage.get();
+    }
+
+    /** Veste uma imagem da pasta; só depois de as regras serem aceitas. */
+    public void useImage(String name) {
+        if (isSuspended() || access == null || !access.acceptedRules()) {
+            return;
+        }
+        capeImage.set(name);
+        if (selected(Slot.CAPE) == 0) {
+            choices.get(Slot.CAPE).set(Slot.CAPE.option(1));
+        }
+        setEnabled(true);
     }
 
     /** Veste um conjunto pronto e liga os cosméticos. */
     public void wear(Outfit outfit) {
+        if (isSuspended()) {
+            return;
+        }
+        capeImage.set("");
         for (Slot slot : Slot.values()) {
             choices.get(slot).set(slot.option(outfit.item(slot)));
             if (outfit.item(slot) != 0) {
@@ -98,6 +145,10 @@ public class Cosmetics extends Module {
 
     /** Sorteia um item e uma cor para cada lugar; alguns ficam vazios. */
     public void shuffle() {
+        if (isSuspended()) {
+            return;
+        }
+        capeImage.set("");
         for (Slot slot : Slot.values()) {
             boolean empty = slot != Slot.CAPE && random.nextInt(100) < 35;
             choices.get(slot).set(slot.option(empty ? 0 : 1 + random.nextInt(slot.count() - 1)));
@@ -125,6 +176,12 @@ public class Cosmetics extends Module {
 
     /** Veste um item; escolher algo liga os cosméticos. */
     public void select(Slot slot, int index) {
+        if (isSuspended()) {
+            return;
+        }
+        if (slot == Slot.CAPE) {
+            capeImage.set("");
+        }
         choices.get(slot).set(slot.option(index));
         if (index != 0) {
             setEnabled(true);
@@ -188,6 +245,10 @@ public class Cosmetics extends Module {
         for (Slot slot : Slot.values()) {
             loadout.wear(slot, selected(slot), tone(slot));
         }
+        if (!capeImage.get().isEmpty() && access != null && access.acceptedRules()) {
+            // Sem o arquivo, a capa volta ao desenho escolhido.
+            loadout.capeTexture = images().texture(capeImage.get());
+        }
         return tune(loadout.capeDetail(capeDetail.current()).wingSize(wingSize.get().intValue()));
     }
 
@@ -210,7 +271,12 @@ public class Cosmetics extends Module {
 
     private boolean wears(AbstractClientPlayer player) {
         // A prévia do menu mostra as escolhas mesmo com os cosméticos desligados.
-        return player == Minecraft.getMinecraft().thePlayer && (previewing || isEnabled() && !player.isInvisible());
+        return !isSuspended() && player == Minecraft.getMinecraft().thePlayer && (previewing || isEnabled() && !player.isInvisible());
+    }
+
+    /** Verdadeiro quando a capa do client está no lugar da capa da conta. */
+    public boolean replacesCape(AbstractClientPlayer player) {
+        return wears(player) && selected(Slot.CAPE) != 0;
     }
 
     @Override
@@ -258,7 +324,7 @@ public class Cosmetics extends Module {
 
     /** Miniatura de um item, centrada no retângulo. Com índice zero, nada é desenhado. */
     public void drawThumbnail(Slot slot, int index, int x, int y, int width, int height) {
-        if (index <= 0) {
+        if (index <= 0 || isSuspended()) {
             return;
         }
         Loadout loadout = new Loadout().wear(slot, index, tone(slot))

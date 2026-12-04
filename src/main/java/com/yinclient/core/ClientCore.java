@@ -3,7 +3,6 @@ package com.yinclient.core;
 import com.yinclient.YinClient;
 import com.yinclient.render.NameBadge;
 import com.yinclient.render.RoleBadge;
-import com.yinclient.render.YinMark;
 import com.yinclient.staff.common.Role;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
@@ -11,6 +10,7 @@ import java.util.UUID;
 import com.yinclient.account.AccountList;
 import com.yinclient.account.MicrosoftLogin;
 import com.yinclient.account.SessionSwitcher;
+import com.yinclient.module.impl.visual.cosmetics.CosmeticAccess;
 import com.yinclient.module.impl.visual.cosmetics.Cosmetics;
 import com.yinclient.module.ModuleManager;
 import com.yinclient.module.impl.visual.ChatBackground;
@@ -100,6 +100,7 @@ public final class ClientCore {
     private final TabEditor tabEditor = new TabEditor(this::isClientUser);
     private StaffService staff;
     private TeamList team;
+    private CosmeticAccess access;
     private AccountList accounts;
     private SessionSwitcher sessions;
     private final MicrosoftLogin microsoft = new MicrosoftLogin();
@@ -165,9 +166,34 @@ public final class ClientCore {
         return member == null ? null : member.role;
     }
 
-    /** Cargo de um jogador da lista do Tab, ou {@code null}. */
-    public Role tabRole(NetworkPlayerInfo info) {
-        return role(info.getGameProfile().getName(), info.getGameProfile().getId());
+    /** O ícone de um jogador na lista do Tab, ou {@code null}. */
+    public NameBadge.Icon tabBadge(NetworkPlayerInfo info) {
+        return badge(info.getGameProfile().getName(), info.getGameProfile().getId());
+    }
+
+    /** O ícone da própria conta, ou {@code null}. */
+    public NameBadge.Icon ownBadge() {
+        net.minecraft.util.Session session = Minecraft.getMinecraft().getSession();
+        return badge(session.getUsername(), session.getProfile().getId());
+    }
+
+    /** A suspensão vem antes do cargo, e o cargo antes do ícone de quem usa o client. */
+    private NameBadge.Icon badge(String name, UUID id) {
+        if (staff == null) {
+            return null;
+        }
+        boolean own = name.equalsIgnoreCase(Minecraft.getMinecraft().getSession().getUsername());
+        if (team.isBlocked(name, id) || own && access.isSuspended()) {
+            return RoleBadge::drawSuspended;
+        }
+        final Role role = role(name, id);
+        if (role != null) {
+            return (x, y) -> RoleBadge.draw(role, x, y);
+        }
+        if (tabEditor.showsIcon(name)) {
+            return (x, y) -> RoleBadge.drawClient(x, y, tabEditor.iconTint());
+        }
+        return null;
     }
 
     private Role role(String name, UUID id) {
@@ -184,7 +210,7 @@ public final class ClientCore {
         return member == null ? null : member.role;
     }
 
-    /** Depois de o jogo desenhar um nome: acrescenta o ícone do cargo ou o do client. */
+    /** Depois de o jogo desenhar um nome: acrescenta o ícone do jogador. */
     public void onNameLabel(Entity entity, String text, double x, double y, double z, int maxDistance) {
         if (!started || !(entity instanceof EntityPlayer)
                 || !text.equals(entity.getDisplayName().getFormattedText())) {
@@ -195,12 +221,9 @@ public final class ClientCore {
             return;
         }
         EntityPlayer player = (EntityPlayer) entity;
-        Role role = role(player.getName(), player.getUniqueID());
-        if (role != null) {
-            NameBadge.draw(entity, text, x, y, z, (left, top) -> RoleBadge.draw(role, left, top));
-        } else if (tabEditor.showsIcon(player.getName())) {
-            NameBadge.draw(entity, text, x, y, z,
-                    (left, top) -> YinMark.draw(left, top, 0xFFF2F3F7, tabEditor.iconTint()));
+        NameBadge.Icon icon = badge(player.getName(), player.getUniqueID());
+        if (icon != null) {
+            NameBadge.draw(entity, text, x, y, z, icon);
         }
     }
 
@@ -229,7 +252,8 @@ public final class ClientCore {
             logger.warn("Lista de contas ilegível", e);
         }
         team = new TeamList(staffSetting("lista"));
-        tabEditor.hideIconFor(info -> tabRole(info) != null);
+        access = new CosmeticAccess(new File(Minecraft.getMinecraft().mcDataDir, "yinclient"));
+        cosmetics.restrict(access);
         staff = new StaffService(new File(Minecraft.getMinecraft().mcDataDir, "yinclient"), staffSetting("servidor"),
                 new MinecraftGame(), notices::add, tabEditor.sharesPresence());
         MinecraftForge.EVENT_BUS.register(new EventRouter(this));
@@ -296,6 +320,11 @@ public final class ClientCore {
         staff.setListed(tabEditor.sharesPresence());
         staff.tick();
         team.tick();
+        net.minecraft.util.Session session = Minecraft.getMinecraft().getSession();
+        if (!access.isSuspended() && team.isBlocked(session.getUsername(), session.getProfile().getId())) {
+            access.suspend(session.getUsername());
+            notices.add("O acesso aos cosméticos foi retirado desta instalação por mau uso.");
+        }
         screenshots.clientTick();
         discord.clientTick(notices::add);
         profiles.tick();

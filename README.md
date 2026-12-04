@@ -6,6 +6,10 @@ cosméticos.
 > **English:** Yin Client is a client mod for Minecraft: Java Edition 1.8.9 (Forge) with HUD elements, visual and
 > performance options, settings profiles and cosmetics.
 
+> **Contas:** por enquanto, o seletor de contas do client entra apenas com **nomes offline** (as chamadas
+> contas piratas), em servidores que aceitam esse tipo de acesso. O login Microsoft dentro do client ainda
+> aguarda liberação.
+
 ![Tela inicial](docs/inicio.png)
 
 | Menu de mods | Cosméticos |
@@ -17,19 +21,19 @@ cosméticos.
 ## Recursos
 
 - **Tela inicial animada** e botão em destaque no menu de pausa.
-- **Seletor de contas** na tela inicial: Microsoft (aguardando liberação) e nomes offline.
+- **Seletor de contas** na tela inicial com nomes offline.
 - **Perfis prontos para jogar:** PvP, BedWars, Desempenho, Sobrevivência e Minimalista.
 - **Menu de mods** com categorias, busca instantânea e opções por módulo.
 - **HUD Editor**: arraste, redimensione, alinhe e personalize cada elemento.
 - **Perfis** com salvamento automático, backup, exportação e importação.
 - **Cosméticos**: capas, asas, acessórios e auras, com conjuntos prontos, sorteio, efeitos de cor, tamanho
   e movimento ajustáveis.
+- **Capa com imagem própria**: coloque um PNG ou JPG na pasta das capas (veja as regras abaixo).
+- **Mouse Strokes** em cinco modelos: Moderno, Clássico, Retrô, Setas e Minimalista.
 - **Discord Rich Presence** personalizável e **Spotify Tracker**.
 - **Capturas de tela** com copiar, abrir, excluir e gerar link.
-- **Tab** com o ícone de quem usa o client e ping em números.
+- **Tab** com ícones ao lado do nick e ping em números.
 - **Aparência**: temas, cores, transparência e cantos.
-- **Ícones da equipe** automáticos ao lado do nome e no Tab, a partir da lista [equipe.json](equipe.json):
-  coroa (dono), código (desenvolvedor), escudo (moderador) e estrela (ajudante).
 
 ## Módulos
 
@@ -62,18 +66,23 @@ cosméticos.
   devolve os elementos às posições de fábrica.
 - Alguns servidores restringem recursos como o Freelook: confira as regras de onde você joga.
 
+## Regras das capas com imagem
+
+Imagens vulgares, pornográficas, violentas, de ódio ou que exponham alguém são proibidas. Quem agir de má-fé
+**perde para sempre o acesso a todos os cosméticos** e passa a aparecer com um ícone de **X** ao lado do nick.
+Por enquanto a sua imagem aparece só na sua tela.
+
 ## Privacidade
 
-- A **lista da equipe** é baixada deste repositório; nada sobre você é enviado nesse pedido além do necessário
-  para acessar a página.
+- O client consulta um arquivo público deste repositório; nada sobre você é enviado nesse pedido além do
+  necessário para acessar a página.
+- A imagem da sua capa é lida no seu computador e não é enviada a lugar nenhum.
 - No seletor de contas, a senha é digitada só no site da Microsoft, e o acesso dura até o jogo fechar. Em disco
   ficam apenas os nomes offline.
 - **Gerar link** de uma captura pede confirmação e envia a imagem ao [catbox.moe](https://catbox.moe): quem tiver o
   link consegue ver, e o envio não pode ser apagado.
 - **Discord RPC** vem desligado; o endereço do servidor só aparece se você permitir.
 - **Spotify Integration** lê apenas o título da janela do Spotify no Windows, sem login.
-- O **ícone no Tab** para outros usuários depende do servidor do client; quando configurado, seu nick é enviado a
-  ele e confirmado na Mojang. A opção pode ser desligada no Tab Editor.
 
 ## Problemas comuns
 
@@ -85,7 +94,7 @@ cosméticos.
 | O Discord mostra um dado com `?` | É a detecção de jogos do próprio Discord: remova a entrada em **Configurações → Jogos registrados** |
 | "O aplicativo ainda não foi liberado" no login Microsoft | A liberação do acesso ao Minecraft ainda está em análise |
 | Servidor recusa a conta offline | O servidor exige conta original: volte para a conta do launcher em **Contas** |
-| A etiqueta da equipe não aparece | Ela só vale para contas originais presentes na lista, e atualiza em até 15 minutos |
+| A minha capa não aparece na lista | Use PNG ou JPG de até 5 MB e 4096 pixels de lado, na pasta aberta pelo menu |
 | Pouco FPS | Use o perfil pronto **Desempenho** |
 | Um mapa baixado fecha o mundo ao abrir | Mapas de versões mais novas que a 1.8.9 não são compatíveis |
 | Um módulo desligou sozinho | Ele falhou e foi desativado; o motivo está em `logs/latest.log` |

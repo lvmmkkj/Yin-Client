@@ -1,9 +1,12 @@
 package com.yinclient.ui.clickgui;
 
+import com.yinclient.module.impl.visual.cosmetics.CapeImages;
+import com.yinclient.module.impl.visual.cosmetics.CosmeticAccess;
 import com.yinclient.module.impl.visual.cosmetics.Cosmetics;
 import com.yinclient.module.impl.visual.cosmetics.Outfit;
 import com.yinclient.module.impl.visual.cosmetics.Slot;
 import com.yinclient.render.RenderUtils;
+import com.yinclient.render.RoleBadge;
 import com.yinclient.render.Theme;
 import com.yinclient.setting.ColorSetting;
 import com.yinclient.setting.Setting;
@@ -11,8 +14,11 @@ import com.yinclient.ui.Motion;
 import com.yinclient.ui.widget.Canvas;
 import com.yinclient.ui.widget.SettingsView;
 import com.yinclient.ui.widget.View;
+import com.yinclient.util.Desktops;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /** Catálogo de cosméticos: lugares, cores e a grade de itens. */
 final class CosmeticsView implements View {
@@ -26,6 +32,8 @@ final class CosmeticsView implements View {
     private final SettingsView rows;
     /** Uma chave estável por item, para animar a seleção. */
     private final Object[][] keys = new Object[Slot.values().length][];
+    /** Uma chave por arquivo da pasta de capas. */
+    private final Map<String, Object> imageKeys = new HashMap<String, Object>();
     private Slot slot = Slot.CAPE;
     private Runnable resetScroll = () -> {
     };
@@ -48,10 +56,16 @@ final class CosmeticsView implements View {
 
     @Override
     public int draw(Canvas canvas, int x, int y, int width) {
+        if (cosmetics.isSuspended()) {
+            return drawSuspended(canvas, x, y, width);
+        }
         int offset = drawOutfits(canvas, x, y, width) + Theme.PADDING;
         offset += drawTabs(canvas, x, y + offset, width) + Theme.PADDING;
         if (cosmetics.selected(slot) != 0 || slot == Slot.CAPE) {
             offset += drawSwatches(canvas, x, y + offset, width) + Theme.PADDING;
+        }
+        if (slot == Slot.CAPE) {
+            offset += drawImages(canvas, x, y + offset, width) + Theme.PADDING;
         }
 
         int columns = Math.max(1, (width + Theme.GAP) / (MIN_CARD + Theme.GAP));
@@ -75,6 +89,86 @@ final class CosmeticsView implements View {
             offset += rows.setting(canvas, setting, x, y + offset, width) + Theme.GAP;
         }
         return offset - Theme.GAP;
+    }
+
+    /** No lugar do catálogo, para quem perdeu o acesso. */
+    private int drawSuspended(Canvas canvas, int x, int y, int width) {
+        RoleBadge.drawSuspended(x + 1, y);
+        canvas.font.drawString("Cosméticos suspensos", x + RoleBadge.SIZE + 5, y, Theme.TEXT);
+        int offset = Canvas.LINE + Theme.PADDING;
+        return offset + paragraph(canvas, "Esta instalação perdeu o acesso aos cosméticos por mau uso. "
+                + "A decisão é definitiva.", x + 1, y + offset, width - 2);
+    }
+
+    private static int paragraph(Canvas canvas, String text, int x, int y, int width) {
+        int offset = 0;
+        for (String line : canvas.wrap(text, width)) {
+            canvas.font.drawString(line, x, y + offset, Theme.TEXT_MUTED);
+            offset += Canvas.LINE;
+        }
+        return offset;
+    }
+
+    /** As imagens do próprio usuário, liberadas depois do aceite das regras. */
+    private int drawImages(Canvas canvas, int x, int y, int width) {
+        CosmeticAccess access = cosmetics.access();
+        if (access == null) {
+            return 0;
+        }
+        canvas.font.drawString("Sua própria imagem", x + 1, y, Theme.TEXT_MUTED);
+        int offset = Canvas.LINE + Theme.GAP;
+        if (!access.acceptedRules()) {
+            offset += paragraph(canvas, CosmeticAccess.RULES, x + 1, y + offset, width - 2) + Theme.GAP;
+            String accept = "Li e aceito as regras";
+            canvas.button(x, y + offset, canvas.buttonWidth(accept) + 8, accept, false, Theme.ACCENT,
+                    (mx, b) -> access.acceptRules());
+            return offset + Theme.CONTROL_HEIGHT;
+        }
+        CapeImages images = cosmetics.images();
+        String open = "Abrir pasta das capas";
+        canvas.button(x, y + offset, canvas.buttonWidth(open) + 8, open, false,
+                (mx, b) -> Desktops.open(images.folder()));
+        offset += Theme.CONTROL_HEIGHT + Theme.GAP;
+        List<String> names = images.names();
+        if (names.isEmpty()) {
+            return offset + paragraph(canvas, "Coloque um PNG ou JPG de até 5 MB na pasta e ele aparece aqui. "
+                    + "O formato ideal é 10 x 16.", x + 1, y + offset, width - 2);
+        }
+        int columns = Math.max(1, (width + Theme.GAP) / (MIN_CARD + Theme.GAP));
+        int card = (width - (columns - 1) * Theme.GAP) / columns;
+        int height = THUMB + Canvas.LINE + 8;
+        for (int i = 0; i < names.size(); i++) {
+            drawImage(canvas, images, names.get(i), x + i % columns * (card + Theme.GAP),
+                    y + offset + i / columns * (height + Theme.GAP), card, height);
+        }
+        int rows = (names.size() + columns - 1) / columns;
+        return offset + rows * (height + Theme.GAP) - Theme.GAP;
+    }
+
+    private void drawImage(Canvas canvas, CapeImages images, String name, int x, int y, int width, int height) {
+        boolean chosen = name.equals(cosmetics.capeImage());
+        Object key = imageKeys.computeIfAbsent(name, unused -> new Object());
+        card(canvas, key, chosen, x, y, width, height);
+        int pictureHeight = THUMB - 2;
+        int pictureWidth = pictureHeight * 10 / 16;
+        if (!images.draw(name, x + (width - pictureWidth) / 2, y + 4, pictureWidth, pictureHeight)) {
+            canvas.font.drawString("?", x + width / 2 - 2, y + THUMB / 2, Theme.TEXT_MUTED);
+        }
+        int dot = name.lastIndexOf('.');
+        String title = dot > 0 ? name.substring(0, dot) : name;
+        canvas.text(title, x + Math.max(2, (width - canvas.font.getStringWidth(title)) / 2), y + THUMB + 5,
+                width - 4, chosen ? Theme.TEXT : Theme.TEXT_MUTED);
+        canvas.area(x, y, width, height, (mx, b) -> cosmetics.useImage(name));
+    }
+
+    private static void card(Canvas canvas, Object key, boolean chosen, int x, int y, int width, int height) {
+        float lit = Motion.progress(key, chosen);
+        int base = canvas.hovered(x, y, width, height) ? Theme.SURFACE_HOVER : Theme.SURFACE;
+        RenderUtils.roundedRect(x, y, width, height, Theme.RADIUS + 1,
+                Motion.mix(base, Motion.mix(base, Theme.ACCENT, 0.22F), lit));
+        if (lit > 0.01F) {
+            RenderUtils.roundedBorder(x, y, width, height, Theme.RADIUS + 1, Motion.fade(Theme.ACCENT, lit));
+        }
     }
 
     /** Conjuntos prontos e sorteio, para vestir tudo de uma vez. */
@@ -147,15 +241,10 @@ final class CosmeticsView implements View {
     }
 
     private void drawCard(Canvas canvas, int index, int x, int y, int width, int height) {
-        boolean chosen = cosmetics.selected(slot) == index;
-        Object key = keys[slot.ordinal()][index];
-        float lit = Motion.progress(key, chosen);
-        int base = canvas.hovered(x, y, width, height) ? Theme.SURFACE_HOVER : Theme.SURFACE;
-        RenderUtils.roundedRect(x, y, width, height, Theme.RADIUS + 1,
-                Motion.mix(base, Motion.mix(base, Theme.ACCENT, 0.22F), lit));
-        if (lit > 0.01F) {
-            RenderUtils.roundedBorder(x, y, width, height, Theme.RADIUS + 1, Motion.fade(Theme.ACCENT, lit));
-        }
+        // Com uma imagem própria na capa, nenhum desenho do client aparece escolhido.
+        boolean chosen = cosmetics.selected(slot) == index
+                && (slot != Slot.CAPE || cosmetics.capeImage().isEmpty());
+        card(canvas, keys[slot.ordinal()][index], chosen, x, y, width, height);
         if (index == 0) {
             float centerX = x + width / 2.0F;
             float centerY = y + 3 + THUMB / 2.0F;

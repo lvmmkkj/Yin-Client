@@ -20,6 +20,12 @@ import net.minecraft.util.MathHelper;
  */
 public class MouseStrokes extends HudModule {
 
+    private static final String MODERN = "Moderno";
+    private static final String CLASSIC = "Clássico";
+    private static final String LINES = "Retrô";
+    private static final String ARROWS = "Setas";
+    private static final String MINIMAL = "Minimalista";
+    private static final int CLASSIC_TRAIL = 12;
     private static final String SQUARE = "Quadrado";
     private static final String CIRCLE = "Círculo";
     private static final String DOT = "Ponto";
@@ -37,6 +43,8 @@ public class MouseStrokes extends HudModule {
     private static final int BUTTON_WITH_CPS = 24;
     private static final int TEXT_LINE = 11;
 
+    private final ModeSetting model = register(
+            new ModeSetting("Modelo", MODERN, MODERN, CLASSIC, LINES, ARROWS, MINIMAL));
     private final ModeSetting shape = register(new ModeSetting("Formato da área", CIRCLE, CIRCLE, SQUARE));
     private final ModeSetting pointer = register(new ModeSetting("Estilo do ponteiro", DOT, DOT, BOTH, LINE));
     private final NumberSetting size = register(new NumberSetting("Altura da área", 56, 36, 100, 2));
@@ -86,8 +94,9 @@ public class MouseStrokes extends HudModule {
         }
     }
 
+    /** Os modelos antigos e o de setas são quadrados; o minimalista é redondo. */
     private boolean round() {
-        return CIRCLE.equals(shape.get());
+        return MINIMAL.equals(model.get()) || MODERN.equals(model.get()) && CIRCLE.equals(shape.get());
     }
 
     private void update() {
@@ -167,6 +176,34 @@ public class MouseStrokes extends HudModule {
         update();
         int width = contentWidth(font);
         int area = areaHeight();
+        if (CLASSIC.equals(model.get())) {
+            drawClassic(width, area);
+        } else if (LINES.equals(model.get())) {
+            drawRetro(width, area);
+        } else if (ARROWS.equals(model.get())) {
+            drawArrows(width, area);
+        } else if (MINIMAL.equals(model.get())) {
+            drawMinimal(width, area);
+        } else {
+            drawModern(width, area);
+        }
+
+        int below = area + GAP;
+        if (buttons.get()) {
+            int height = showCps.get() ? BUTTON_WITH_CPS : BUTTON;
+            int half = (width - GAP) / 2;
+            button(font, "LMB", left, leftGlow, 0, below, half, height);
+            button(font, "RMB", right, rightGlow, width - half, below, half, height);
+            below += height + GAP;
+        }
+        if (speed.get()) {
+            box(0, below, width, TEXT_LINE);
+            String value = Math.round(degreesPerSecond) + "°/s";
+            text(font, value, (width - font.getStringWidth(value)) / 2, below + 2);
+        }
+    }
+
+    private void drawModern(int width, int area) {
         float radius = dotSize.get().intValue() / 2.0F;
         float centerX = width / 2.0F;
         float centerY = area / 2.0F;
@@ -209,20 +246,122 @@ public class MouseStrokes extends HudModule {
             RenderUtils.circle(x, y, radius, faded(color));
             RenderUtils.circle(x, y, radius * 0.4F, faded(0xE0FFFFFF));
         }
+    }
 
-        int below = area + GAP;
-        if (buttons.get()) {
-            int height = showCps.get() ? BUTTON_WITH_CPS : BUTTON;
-            int half = (width - GAP) / 2;
-            button(font, "LMB", left, leftGlow, 0, below, half, height);
-            button(font, "RMB", right, rightGlow, width - half, below, half, height);
-            below += height + GAP;
+    /** O primeiro desenho do client: um ponto quadrado deixando um rastro de blocos. */
+    private void drawClassic(int width, int area) {
+        int dot = dotSize.get().intValue();
+        int centerX = width / 2;
+        int centerY = area / 2;
+        int reachX = centerX - dot;
+        int reachY = centerY - dot;
+        box(0, 0, width, area);
+        if (guides.get()) {
+            fill(centerX, dot, 1, area - 2 * dot, 0x30FFFFFF);
+            fill(dot, centerY, width - 2 * dot, 1, 0x30FFFFFF);
         }
-        if (speed.get()) {
-            box(0, below, width, TEXT_LINE);
-            String value = Math.round(degreesPerSecond) + "°/s";
-            text(font, value, (width - font.getStringWidth(value)) / 2, below + 2);
+        int rgb = pointerColor.current() & 0x00FFFFFF;
+        if (trail.get()) {
+            int length = Math.min(CLASSIC_TRAIL, history.size());
+            for (int i = length - 1; i > 0; i--) {
+                int alpha = 0x90 * (CLASSIC_TRAIL - i) / CLASSIC_TRAIL;
+                fill(centerX + Math.round(history.x(i) * reachX) - 1,
+                        centerY + Math.round(history.y(i) * reachY) - 1, 2, 2, rgb | alpha << 24);
+            }
         }
+        fill(centerX + Math.round(pointX * reachX) - dot / 2, centerY + Math.round(pointY * reachY) - dot / 2,
+                dot, dot, rgb | 0xFF000000);
+    }
+
+    /** O segundo desenho: traço de um pixel ligando o centro a um ponto em anel. */
+    private void drawRetro(int width, int area) {
+        int dot = dotSize.get().intValue();
+        float centerX = width / 2.0F;
+        float centerY = area / 2.0F;
+        float reachX = centerX - dot;
+        float reachY = centerY - dot;
+        box(0, 0, width, area);
+        if (guides.get()) {
+            fill(Math.round(centerX), dot, 1, area - 2 * dot, 0x30FFFFFF);
+            fill(dot, Math.round(centerY), width - 2 * dot, 1, 0x30FFFFFF);
+        }
+        int rgb = pointerColor.current() & 0x00FFFFFF;
+        float x = centerX + pointX * reachX;
+        float y = centerY + pointY * reachY;
+        if (trail.get()) {
+            int length = Math.min(trailLength.get().intValue(), history.size());
+            for (int i = 1; i < length; i++) {
+                int alpha = 0xC0 * (length - i) / length;
+                line(centerX + history.x(i - 1) * reachX, centerY + history.y(i - 1) * reachY,
+                        centerX + history.x(i) * reachX, centerY + history.y(i) * reachY, rgb | alpha << 24);
+            }
+        }
+        line(centerX, centerY, x, y, rgb | 0xFF000000);
+        RenderUtils.ring(x, y, 0, dot / 2.0F + 0.5F, faded(rgb | 0xFF000000));
+    }
+
+    /** Segmento de 1px formado por pontos, sem alterar o estado das linhas do OpenGL. */
+    private void line(float fromX, float fromY, float toX, float toY, int argb) {
+        int steps = (int) Math.ceil(Math.max(Math.abs(toX - fromX), Math.abs(toY - fromY)));
+        for (int i = 0; i <= steps; i++) {
+            float at = steps == 0 ? 0 : i / (float) steps;
+            fill(Math.round(fromX + (toX - fromX) * at - 0.5F), Math.round(fromY + (toY - fromY) * at - 0.5F),
+                    1, 1, argb);
+        }
+    }
+
+    /** Quatro teclas em cruz, que acendem conforme a direção do movimento. */
+    private void drawArrows(int width, int area) {
+        int cell = (area - 2 * GAP) / 3;
+        int left = (width - 3 * cell - 2 * GAP) / 2;
+        int top = (area - 3 * cell - 2 * GAP) / 2;
+        int step = cell + GAP;
+        arrow(left + step, top, cell, 0, -1, -pointY);
+        arrow(left, top + step, cell, -1, 0, -pointX);
+        arrow(left + 2 * step, top + step, cell, 1, 0, pointX);
+        arrow(left + step, top + 2 * step, cell, 0, 1, pointY);
+        box(left + step, top + step, cell, cell);
+        RenderUtils.circle(left + step + cell / 2.0F + pointX * cell * 0.3F,
+                top + step + cell / 2.0F + pointY * cell * 0.3F, Math.max(1.5F, cell / 9.0F),
+                faded(pointerColor.current()));
+    }
+
+    private void arrow(int x, int y, int cell, int toX, int toY, float push) {
+        box(x, y, cell, cell);
+        float strength = Math.max(0, Math.min(1, (push - 0.04F) * 3));
+        if (strength > 0.02F) {
+            RenderUtils.roundedRect(x, y, cell, cell, 3, faded(Motion.fade(pressedColor.current(), strength)));
+        }
+        int size = Math.max(2, cell / 5);
+        int centerX = x + cell / 2;
+        int centerY = y + cell / 2;
+        // Triângulo em degraus apontando para a direção da tecla.
+        for (int row = 0; row < size; row++) {
+            int along = row - size / 2;
+            int half = row;
+            if (toY != 0) {
+                fill(centerX - half, centerY - along * toY, 2 * half + 1, 1, 0xFFECEEF4);
+            } else {
+                fill(centerX - along * toX, centerY - half, 1, 2 * half + 1, 0xFFECEEF4);
+            }
+        }
+    }
+
+    /** Sem fundo: só um aro fino, o rastro e o ponto. */
+    private void drawMinimal(int width, int area) {
+        float radius = dotSize.get().intValue() / 2.0F;
+        float centerX = width / 2.0F;
+        float centerY = area / 2.0F;
+        float pad = size.get().intValue() / 2.0F;
+        float reach = pad - radius;
+        int color = pointerColor.current();
+        if (guides.get()) {
+            RenderUtils.softRing(centerX, centerY, pad - 0.5F, 0.7F, faded(0x80FFFFFF));
+        }
+        if (trail.get()) {
+            drawTrail(centerX, centerY, reach, reach, radius, color);
+        }
+        RenderUtils.circle(centerX + pointX * reach, centerY + pointY * reach, radius, faded(color));
     }
 
     private void drawTrail(float centerX, float centerY, float reachX, float reachY, float radius, int color) {

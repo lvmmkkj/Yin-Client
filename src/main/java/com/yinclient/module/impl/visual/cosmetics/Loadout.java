@@ -22,6 +22,8 @@ public final class Loadout {
     /** Deslocamento para cima, em pixels do modelo. */
     float headLift;
     float faceLift;
+    /** Textura da imagem do usuário, ou -1 para o desenho do client. */
+    int capeTexture = -1;
 
     public Loadout() {
         for (int i = 0; i < colors.length; i++) {
