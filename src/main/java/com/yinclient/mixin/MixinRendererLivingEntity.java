@@ -19,7 +19,8 @@ public class MixinRendererLivingEntity {
         Minecraft mc = Minecraft.getMinecraft();
         if (entity == mc.thePlayer && mc.gameSettings.thirdPersonView != 0 && Minecraft.isGuiEnabled()
                 && !(mc.currentScreen instanceof GuiContainer) && !entity.isInvisible()
-                && ClientCore.getInstance().getModules().showsOwnName()) {
+                && (ClientCore.getInstance().getModules().showsOwnName()
+                || ClientCore.getInstance().ownRole() != null)) {
             cir.setReturnValue(true);
         }
     }

@@ -25,6 +25,7 @@ public class TabEditor extends Module {
 
     /** Quem, além de você, o servidor do client confirmou que usa o Yin Client. */
     private final Predicate<String> others;
+    private Predicate<NetworkPlayerInfo> badged = info -> false;
 
     public TabEditor(Predicate<String> others) {
         super("Tab Editor", "Mostra no Tab o ícone de quem usa o Yin Client e, se quiser, o ping em números.",
@@ -42,12 +43,23 @@ public class TabEditor extends Module {
         return isEnabled() && share.get();
     }
 
+    /** Quem já tem o ícone de um cargo não recebe também o do client. */
+    public void hideIconFor(Predicate<NetworkPlayerInfo> badged) {
+        this.badged = badged;
+    }
+
+    /** Verdadeiro para marcar com o símbolo do client o jogador com esse nick. */
+    public boolean showsIcon(String name) {
+        return isEnabled() && icon.get()
+                && (name.equalsIgnoreCase(Minecraft.getMinecraft().getSession().getUsername()) || others.test(name));
+    }
+
+    public int iconTint() {
+        return iconColor.current();
+    }
+
     private boolean marks(NetworkPlayerInfo info) {
-        if (!icon.get()) {
-            return false;
-        }
-        String name = info.getGameProfile().getName();
-        return name.equalsIgnoreCase(Minecraft.getMinecraft().getSession().getUsername()) || others.test(name);
+        return !badged.test(info) && showsIcon(info.getGameProfile().getName());
     }
 
     @Override

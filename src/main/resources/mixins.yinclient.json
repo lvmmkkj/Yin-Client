@@ -15,6 +15,7 @@
     "MixinGuiPlayerTabOverlay",
     "MixinGuiScreen",
     "MixinMinecraft",
+    "MixinRender",
     "MixinRenderGlobal",
     "MixinRenderManager",
     "MixinRendererLivingEntity",

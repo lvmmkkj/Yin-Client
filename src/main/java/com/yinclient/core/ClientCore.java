@@ -1,6 +1,13 @@
 package com.yinclient.core;
 
 import com.yinclient.YinClient;
+import com.yinclient.render.NameBadge;
+import com.yinclient.render.RoleBadge;
+import com.yinclient.render.YinMark;
+import com.yinclient.staff.common.Role;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.EntityPlayer;
+import java.util.UUID;
 import com.yinclient.account.AccountList;
 import com.yinclient.account.MicrosoftLogin;
 import com.yinclient.account.SessionSwitcher;
@@ -146,25 +153,55 @@ public final class ClientCore {
         return profiles;
     }
 
-    /** Cargo da própria conta, para a tela inicial; vazio para quem não é da equipe. */
-    public String ownRoleLabel() {
+    /** Cargo da própria conta, ou {@code null} para quem não é da equipe. */
+    public Role ownRole() {
+        if (staff == null) {
+            return null;
+        }
         StaffService.Member member = staff.getSelf();
         if (member == null) {
             member = team.find(Minecraft.getMinecraft().getSession().getProfile().getId());
         }
-        return member == null ? "" : member.role.tag("");
+        return member == null ? null : member.role;
     }
 
-    /** Cargo mostrado antes do nome na lista do Tab, com um espaço; vazio para os demais. */
-    public String tabRole(NetworkPlayerInfo info) {
+    /** Cargo de um jogador da lista do Tab, ou {@code null}. */
+    public Role tabRole(NetworkPlayerInfo info) {
+        return role(info.getGameProfile().getName(), info.getGameProfile().getId());
+    }
+
+    private Role role(String name, UUID id) {
         if (staff == null) {
-            return "";
+            return null;
         }
-        StaffService.Member member = staff.find(info.getGameProfile().getName());
+        if (name.equalsIgnoreCase(Minecraft.getMinecraft().getSession().getUsername()) && staff.getSelf() != null) {
+            return staff.getSelf().role;
+        }
+        StaffService.Member member = staff.find(name);
         if (member == null) {
-            member = team.find(info.getGameProfile().getId());
+            member = team.find(id);
         }
-        return member == null ? "" : member.role.tag("") + " ";
+        return member == null ? null : member.role;
+    }
+
+    /** Depois de o jogo desenhar um nome: acrescenta o ícone do cargo ou o do client. */
+    public void onNameLabel(Entity entity, String text, double x, double y, double z, int maxDistance) {
+        if (!started || !(entity instanceof EntityPlayer)
+                || !text.equals(entity.getDisplayName().getFormattedText())) {
+            return;
+        }
+        Entity viewer = Minecraft.getMinecraft().getRenderManager().livingPlayer;
+        if (viewer == null || entity.getDistanceSqToEntity(viewer) > (double) maxDistance * maxDistance) {
+            return;
+        }
+        EntityPlayer player = (EntityPlayer) entity;
+        Role role = role(player.getName(), player.getUniqueID());
+        if (role != null) {
+            NameBadge.draw(entity, text, x, y, z, (left, top) -> RoleBadge.draw(role, left, top));
+        } else if (tabEditor.showsIcon(player.getName())) {
+            NameBadge.draw(entity, text, x, y, z,
+                    (left, top) -> YinMark.draw(left, top, 0xFFF2F3F7, tabEditor.iconTint()));
+        }
     }
 
     private boolean isClientUser(String name) {
@@ -192,6 +229,7 @@ public final class ClientCore {
             logger.warn("Lista de contas ilegível", e);
         }
         team = new TeamList(staffSetting("lista"));
+        tabEditor.hideIconFor(info -> tabRole(info) != null);
         staff = new StaffService(new File(Minecraft.getMinecraft().mcDataDir, "yinclient"), staffSetting("servidor"),
                 new MinecraftGame(), notices::add, tabEditor.sharesPresence());
         MinecraftForge.EVENT_BUS.register(new EventRouter(this));

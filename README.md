@@ -28,7 +28,8 @@ cosméticos.
 - **Capturas de tela** com copiar, abrir, excluir e gerar link.
 - **Tab** com o ícone de quem usa o client e ping em números.
 - **Aparência**: temas, cores, transparência e cantos.
-- **Etiquetas da equipe** automáticas, sobre a cabeça e no Tab, a partir da lista [equipe.json](equipe.json).
+- **Ícones da equipe** automáticos ao lado do nome e no Tab, a partir da lista [equipe.json](equipe.json):
+  coroa (dono), código (desenvolvedor), escudo (moderador) e estrela (ajudante).
 
 ## Módulos
 

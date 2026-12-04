@@ -34,6 +34,12 @@ public enum Role {
         return extra.isEmpty() ? base : base + " §" + color + extra + "§r";
     }
 
+    /** Só o texto personalizado, na cor do cargo; vazio quando não há. */
+    public String custom(String text) {
+        String clean = Wire.clean(text, Wire.TAG_LENGTH).replaceAll("&([0-9a-fk-or])", "\u00a7$1");
+        return clean.isEmpty() ? "" : "\u00a7" + color + clean;
+    }
+
     /** Cargo pelo nome, sem diferenciar maiúsculas; desconhecido vira membro. */
     public static Role parse(String text) {
         if (text != null) {

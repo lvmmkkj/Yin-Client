@@ -10,8 +10,8 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 
 /**
- * Etiquetas da equipe sobre a cabeça. Fazem parte do client, não são um módulo: aparecem
- * sempre que o servidor de equipe confirma alguém com aquele nick.
+ * Texto personalizado da equipe acima do nome. O cargo em si é o ícone ao lado do nome;
+ * nada disso é um módulo que se desliga.
  */
 public final class StaffTags {
 
@@ -45,7 +45,10 @@ public final class StaffTags {
                     - at(viewer.lastTickPosY, viewer.posY, partialTicks) + player.height + lift;
             double z = at(player.lastTickPosZ, player.posZ, partialTicks)
                     - at(viewer.lastTickPosZ, viewer.posZ, partialTicks);
-            draw(member.label(), x, y, z);
+            String text = member.role.custom(member.tag);
+            if (!text.isEmpty()) {
+                draw(text, x, y, z);
+            }
         }
     }
 
