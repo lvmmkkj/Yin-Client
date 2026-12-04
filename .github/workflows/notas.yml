@@ -18,7 +18,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          atual=$(sed -n 's/^version=//p' gradle.properties | tr -d '')
+          atual=$(sed -n 's/^version=//p' gradle.properties | tr -dc '0-9.')
           for arquivo in $(ls versoes/*.md | sort -V); do
             versao=$(basename "$arquivo" .md)
             etiqueta="v$versao"
