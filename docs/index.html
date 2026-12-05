@@ -4,19 +4,33 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Yin Client — Client para Minecraft 1.8.9</title>
-  <meta name="description" content="Yin Client: client em português para Minecraft Java 1.8.9 (Forge) com HUD editável, perfis, cosméticos, módulos de PvP e desempenho. Grátis.">
+  <meta name="description" content="Yin Client: um client pra Minecraft 1.8.9 (Forge), em português, com HUD do seu jeito, perfis, cosméticos e módulos de PvP e FPS. De graça.">
   <meta name="theme-color" content="#0E1118">
   <meta property="og:title" content="Yin Client — Client para Minecraft 1.8.9">
-  <meta property="og:description" content="HUD editável, perfis prontos, cosméticos e dezenas de módulos. Grátis e em português.">
+  <meta property="og:description" content="Um client pra 1.8.9 feito por mim, em português e de graça. HUD do seu jeito, perfis prontos e cosméticos.">
   <meta property="og:image" content="https://lvmmkkj.github.io/Yin-Client/inicio.png">
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
   <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div class="stars" aria-hidden="true"></div>
+
+  <!-- Rabiscos reaproveitados no site todo -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="seta-curva" viewBox="0 0 120 80"><path d="M6 10c30-6 70 2 88 30 6 9 8 20 6 30m0 0-10-12m10 12 11-10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="seta-baixo" viewBox="0 0 80 100"><path d="M40 6c-14 18-16 44-2 82m0 0-12-14m12 14 12-12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="sublinhado" viewBox="0 0 200 16" preserveAspectRatio="none"><path d="M3 11c40-7 90-9 135-6 20 1 40 3 59 0" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></symbol>
+      <symbol id="circulo" viewBox="0 0 200 80" preserveAspectRatio="none"><path d="M150 8C110 0 40 4 14 24c-20 16 6 44 70 48 60 4 108-12 106-34-2-18-40-28-96-26" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></symbol>
+      <symbol id="estrela" viewBox="0 0 40 40"><path d="M20 4l3 12 12 4-12 4-3 12-3-12-12-4 12-4z" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/></symbol>
+    </defs>
+  </svg>
 
   <header class="nav">
     <div class="wrap nav-inner">
@@ -25,11 +39,11 @@
         <span><b>YIN</b> CLIENT</span>
       </a>
       <nav class="nav-links" id="menu">
-        <a href="#recursos">Recursos</a>
+        <a href="#recursos">O que tem</a>
         <a href="#modulos">Módulos</a>
-        <a href="#galeria">Galeria</a>
+        <a href="#galeria">Fotinhas</a>
         <a href="#instalar">Instalar</a>
-        <a href="#versoes">Versões</a>
+        <a href="#versoes">Novidades</a>
         <a href="#ajuda">Ajuda</a>
       </nav>
       <a class="btn btn-sm" href="https://github.com/lvmmkkj/Yin-Client/releases/latest/download/YinClient-Instalador.exe">Baixar</a>
@@ -45,36 +59,61 @@
       <div class="wrap hero-inner">
         <div class="hero-text">
           <span class="pill"><span class="dot"></span> <span id="versao-atual">Versão 0.13.0</span> · Forge 1.8.9</span>
-          <h1>O client de Minecraft <span class="accent">1.8.9</span> feito do seu jeito.</h1>
+          <h1>Um client pra <span class="marca">1.8.9<svg><use href="#sublinhado"/></svg></span> feito com carinho (e muito café).</h1>
           <p class="lead">
-            HUD editável, perfis prontos para PvP e BedWars, cosméticos, <span data-total-modulos>49</span> módulos e
-            atualização automática. Grátis e todo em português.
+            Oi! Eu sou o lvmmkkj, e esse é o Yin Client: um client em português, de graça, que deixa
+            você montar o HUD do seu jeito, trocar de perfil num clique e ainda desfilar de capa e asinha.
           </p>
           <div class="hero-cta">
             <a class="btn btn-lg" href="https://github.com/lvmmkkj/Yin-Client/releases/latest/download/YinClient-Instalador.exe">
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              Baixar instalador
+              Baixar o instalador
             </a>
             <a class="btn btn-ghost btn-lg" href="https://github.com/lvmmkkj/Yin-Client">
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02a9.6 9.6 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.75c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/></svg>
-              Ver no GitHub
+              Espiar o código
             </a>
           </div>
-          <p class="hero-note">Windows · Requer Forge 11.15.1.2318 e Java 8 · <a href="#instalar">Como instalar</a></p>
+          <p class="recado recado-cta">
+            <svg class="doodle seta-cta"><use href="#seta-curva"/></svg>
+            é rapidinho, juro!
+          </p>
+          <p class="hero-note">Windows · Precisa do Forge 11.15.1.2318 e do Java 8 · <a href="#instalar">Como instalar</a></p>
         </div>
         <div class="hero-shot">
-          <div class="frame">
+          <div class="frame polaroid tilt-r">
+            <span class="tape" aria-hidden="true"></span>
             <img src="inicio.png" alt="Tela inicial do Yin Client" width="1280" height="720">
+            <span class="legenda">a tela inicial, toda animadinha ✨</span>
           </div>
-          <div class="orbit" aria-hidden="true"></div>
         </div>
       </div>
 
       <div class="wrap stats">
         <div class="stat"><strong id="stat-modulos">49</strong><span>módulos</span></div>
         <div class="stat"><strong>5</strong><span>perfis prontos</span></div>
-        <div class="stat"><strong>4</strong><span>tipos de cosmético</span></div>
-        <div class="stat"><strong id="stat-downloads">100%</strong><span id="stat-downloads-label">grátis</span></div>
+        <div class="stat"><strong>1</strong><span>dev teimoso</span></div>
+        <div class="stat"><strong>R$ 0</strong><span>pra sempre</span></div>
+      </div>
+    </section>
+
+    <!-- SOBRE -->
+    <section id="sobre" class="section">
+      <div class="wrap sobre">
+        <div class="card bilhete tilt-l">
+          <span class="tape" aria-hidden="true"></span>
+          <h2 class="mao">Por que eu fiz isso?</h2>
+          <p>
+            Eu jogo 1.8.9 faz tempo e sempre sentia falta de um client leve, em português e que eu
+            conseguisse deixar do meu jeito, sem um monte de painel quadrado na cara. Aí pensei:
+            "e se eu fizer o meu?". Pois é. Cá estamos.
+          </p>
+          <p>
+            O Yin Client é feito por uma pessoa só, nas horas vagas. Se achar algum bug, me avisa
+            que eu arrumo assim que der. 💙
+          </p>
+          <p class="assinatura">— lvmmkkj</p>
+        </div>
       </div>
     </section>
 
@@ -82,56 +121,59 @@
     <section id="recursos" class="section">
       <div class="wrap">
         <div class="section-head">
-          <span class="eyebrow">Recursos</span>
-          <h2>Tudo o que você precisa, sem poluir a tela</h2>
-          <p>Interface limpa, escura e rápida. Cada detalhe pode ser ajustado e salvo no seu perfil.</p>
+          <span class="eyebrow">O que tem dentro</span>
+          <h2>Coisas que eu coloquei <span class="marca">pra você<svg><use href="#sublinhado"/></svg></span></h2>
+          <p>Tudo ajustável, tudo salvo no seu perfil. Mexe à vontade, não quebra nada (prometo).</p>
         </div>
-        <div class="grid features">
-          <article class="card feature">
-            <div class="ico">◧</div>
-            <h3>HUD Editor</h3>
-            <p>Arraste, redimensione e alinhe cada elemento. O botão <b>Organizar</b> distribui tudo sem sobreposição, conforme o tamanho da sua tela.</p>
-          </article>
-          <article class="card feature">
-            <div class="ico">☰</div>
-            <h3>Perfis</h3>
-            <p>PvP, BedWars, Desempenho, Sobrevivência e Minimalista prontos para usar. Salvamento automático, backup, exportação e importação.</p>
-          </article>
-          <article class="card feature">
-            <div class="ico">✦</div>
-            <h3>Cosméticos</h3>
-            <p>Capas, asas, acessórios e auras com conjuntos prontos, sorteio, efeitos de cor e ajuste de tamanho e movimento.</p>
-          </article>
-          <article class="card feature">
-            <div class="ico">▣</div>
-            <h3>Capa com a sua imagem</h3>
-            <p>Coloque um PNG ou JPG na pasta das capas e use como capa. A imagem fica no seu computador.</p>
-          </article>
-          <article class="card feature">
-            <div class="ico">☺</div>
-            <h3>Contas e skins</h3>
-            <p>Seletor de contas na tela inicial e troca de skin para nomes offline: copie a de um nick original ou use um PNG seu.</p>
-          </article>
-          <article class="card feature">
-            <div class="ico">⚡</div>
-            <h3>Mais FPS</h3>
-            <p>Entity Culling, Smart Animations, limitadores de partículas e distância. O perfil <b>Desempenho</b> já liga tudo.</p>
-          </article>
-          <article class="card feature">
-            <div class="ico">⌨</div>
-            <h3>Keystrokes e Mouse Strokes</h3>
-            <p>Cinco modelos de Mouse Strokes — Moderno, Clássico, Retrô, Setas e Minimalista — com textos personalizáveis.</p>
-          </article>
-          <article class="card feature">
-            <div class="ico">♫</div>
-            <h3>Discord e Spotify</h3>
-            <p>Rich Presence personalizável no Discord e a música que está tocando no Spotify direto no HUD.</p>
-          </article>
-          <article class="card feature">
-            <div class="ico">↻</div>
-            <h3>Atualização automática</h3>
-            <p>O client baixa a versão nova ao abrir e confere a assinatura antes de usar. Dá para desligar em <b>Aparência</b>.</p>
-          </article>
+        <div class="features-wrap">
+          <p class="recado recado-fav" aria-hidden="true">o meu favorito!<svg class="doodle seta-fav"><use href="#seta-baixo"/></svg></p>
+          <div class="grid features">
+            <article class="card feature tilt">
+              <div class="ico">◧</div>
+              <h3>HUD Editor</h3>
+              <p>Arrasta, aumenta, diminui e alinha cada coisinha na tela. Ficou bagunçado? Aperta <b>Organizar</b> que ele arruma pra você.</p>
+            </article>
+            <article class="card feature tilt">
+              <div class="ico">☰</div>
+              <h3>Perfis</h3>
+              <p>Já vem com PvP, BedWars, Desempenho, Sobrevivência e Minimalista. Salva sozinho, faz backup e dá pra exportar pros amigos.</p>
+            </article>
+            <article class="card feature tilt">
+              <div class="ico">✦</div>
+              <h3>Cosméticos</h3>
+              <p>Capa, asa, acessório e aura. Tem conjunto pronto, botão de sortear e dá pra mudar cor, tamanho e movimento.</p>
+            </article>
+            <article class="card feature tilt">
+              <div class="ico">▣</div>
+              <h3>Capa com a sua imagem</h3>
+              <p>Joga um PNG ou JPG na pasta das capas e pronto, virou capa. A imagem não sai do seu PC.</p>
+            </article>
+            <article class="card feature tilt">
+              <div class="ico">☺</div>
+              <h3>Contas e skins</h3>
+              <p>Seletor de contas na tela inicial e troca de skin pra nomes offline: copia a de um nick original ou usa um PNG seu.</p>
+            </article>
+            <article class="card feature tilt">
+              <div class="ico">⚡</div>
+              <h3>Mais FPS</h3>
+              <p>Entity Culling, Smart Animations e limitadores de partícula e distância. PC batata? Usa o perfil <b>Desempenho</b>.</p>
+            </article>
+            <article class="card feature tilt">
+              <div class="ico">⌨</div>
+              <h3>Keystrokes e Mouse Strokes</h3>
+              <p>Cinco modelos de Mouse Strokes: Moderno, Clássico, Retrô, Setas e Minimalista. Dá até pra mudar o texto de cada botão.</p>
+            </article>
+            <article class="card feature tilt">
+              <div class="ico">♫</div>
+              <h3>Discord e Spotify</h3>
+              <p>Mostra no Discord o que você tá jogando e, no HUD, a música que tá tocando no Spotify.</p>
+            </article>
+            <article class="card feature tilt">
+              <div class="ico">↻</div>
+              <h3>Se atualiza sozinho</h3>
+              <p>Saiu versão nova? O client baixa quando abre e troca quando o jogo fecha. Se não quiser, desliga em <b>Aparência</b>.</p>
+            </article>
+          </div>
         </div>
       </div>
     </section>
@@ -141,20 +183,23 @@
       <div class="wrap">
         <div class="section-head">
           <span class="eyebrow">Módulos</span>
-          <h2><span data-total-modulos>49</span> módulos em 4 categorias</h2>
-          <p>Ligue só o que quiser. Cada módulo tem opções próprias no botão <kbd>&gt;</kbd> do menu.</p>
+          <h2><span data-total-modulos>49</span> módulos, separadinhos em 4 categorias</h2>
+          <p>Liga só o que quiser. Cada um tem as próprias opções no botão <kbd>&gt;</kbd> do menu.</p>
         </div>
 
-        <div class="catalog card">
-          <div class="catalog-bar">
-            <div class="tabs" role="tablist" id="tabs"></div>
-            <label class="search">
-              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-              <input type="search" id="busca" placeholder="Buscar módulo..." autocomplete="off">
-            </label>
+        <div class="catalog-wrap">
+          <p class="recado recado-busca" aria-hidden="true">dá pra buscar, ó<svg class="doodle seta-busca"><use href="#seta-baixo"/></svg></p>
+          <div class="catalog card">
+            <div class="catalog-bar">
+              <div class="tabs" role="tablist" id="tabs"></div>
+              <label class="search">
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                <input type="search" id="busca" placeholder="Buscar módulo..." autocomplete="off">
+              </label>
+            </div>
+            <div class="module-list" id="lista-modulos"></div>
+            <p class="empty" id="vazio" hidden>Hmm, não achei esse aí. Tenta outro nome?</p>
           </div>
-          <div class="module-list" id="lista-modulos"></div>
-          <p class="empty" id="vazio" hidden>Nenhum módulo encontrado.</p>
         </div>
       </div>
     </section>
@@ -163,21 +208,25 @@
     <section id="galeria" class="section">
       <div class="wrap">
         <div class="section-head">
-          <span class="eyebrow">Galeria</span>
-          <h2>Veja por dentro</h2>
+          <span class="eyebrow">Fotinhas</span>
+          <h2>Dá uma olhada por dentro</h2>
+          <p>Clica nas fotos pra ver maior.</p>
         </div>
         <div class="gallery">
-          <figure class="shot shot-wide">
+          <figure class="shot shot-wide polaroid tilt-l">
+            <span class="tape" aria-hidden="true"></span>
             <img src="hud.png" alt="HUD no jogo" loading="lazy">
-            <figcaption>HUD no jogo</figcaption>
+            <figcaption class="legenda">o HUD no jogo, do jeitinho que eu deixo</figcaption>
           </figure>
-          <figure class="shot">
+          <figure class="shot polaroid tilt-r">
+            <span class="tape" aria-hidden="true"></span>
             <img src="menu.png" alt="Menu de mods" loading="lazy">
-            <figcaption>Menu de mods</figcaption>
+            <figcaption class="legenda">o menu (abre no Shift direito)</figcaption>
           </figure>
-          <figure class="shot">
+          <figure class="shot polaroid tilt-l2">
+            <span class="tape" aria-hidden="true"></span>
             <img src="cosmeticos.png" alt="Cosméticos" loading="lazy">
-            <figcaption>Cosméticos</figcaption>
+            <figcaption class="legenda">hora de escolher a capa 😎</figcaption>
           </figure>
         </div>
       </div>
@@ -188,47 +237,48 @@
       <div class="wrap">
         <div class="section-head">
           <span class="eyebrow">Instalação</span>
-          <h2>Pronto para jogar em 3 passos</h2>
+          <h2>Bora instalar? São só 3 passos</h2>
         </div>
         <ol class="steps">
-          <li class="card step">
+          <li class="card step tilt">
             <span class="num">1</span>
-            <h3>Instale o Forge</h3>
-            <p>Baixe e instale o <b>Forge 11.15.1.2318</b> para Minecraft 1.8.9.</p>
+            <h3>Instala o Forge</h3>
+            <p>Baixa e instala o <b>Forge 11.15.1.2318</b> pra Minecraft 1.8.9. Se já tiver, pula pro 2.</p>
             <a class="link" href="https://files.minecraftforge.net/net/minecraftforge/forge/index_1.8.9.html">Página do Forge →</a>
           </li>
-          <li class="card step">
+          <li class="card step tilt">
             <span class="num">2</span>
-            <h3>Rode o instalador</h3>
-            <p>Abra o <b>YinClient-Instalador.exe</b> e clique em <b>Instalar</b>. Se o Windows avisar, clique em <i>Mais informações → Executar assim mesmo</i>.</p>
-            <a class="link" href="https://github.com/lvmmkkj/Yin-Client/releases/latest/download/YinClient-Instalador.exe">Baixar instalador →</a>
+            <h3>Roda o instalador</h3>
+            <p>Abre o <b>YinClient-Instalador.exe</b> e clica em <b>Instalar</b>. Se o Windows reclamar, vai em <i>Mais informações → Executar assim mesmo</i>.</p>
+            <a class="link" href="https://github.com/lvmmkkj/Yin-Client/releases/latest/download/YinClient-Instalador.exe">Baixar o instalador →</a>
           </li>
-          <li class="card step">
+          <li class="card step tilt">
             <span class="num">3</span>
-            <h3>Jogue</h3>
-            <p>No Minecraft Launcher, escolha o perfil <b>Yin Client</b>. Em outros launchers, use o Forge 1.8.9.</p>
-            <a class="link" href="#atalhos">Ver atalhos →</a>
+            <h3>Joga!</h3>
+            <p>No Minecraft Launcher, escolhe o perfil <b>Yin Client</b>. Em outro launcher, usa o Forge 1.8.9.</p>
+            <a class="link" href="#atalhos">Ver os atalhos →</a>
           </li>
         </ol>
+        <p class="recado recado-aviso" aria-hidden="true">psiu: o aviso do Windows aparece porque o instalador não é assinado (custa caro!). O código tá todo aberto no GitHub.</p>
 
         <div class="install-extra">
           <div class="card note">
-            <h3>PrismLauncher</h3>
-            <p>Crie uma instância 1.8.9 com Forge e escolha <b>Instância do PrismLauncher</b> no instalador. Os outros mods da instância continuam lá.</p>
+            <h3>Usa o PrismLauncher?</h3>
+            <p>Cria uma instância 1.8.9 com Forge e escolhe <b>Instância do PrismLauncher</b> no instalador. Os outros mods que você tem continuam lá.</p>
           </div>
           <div class="card note">
-            <h3>Instalação manual</h3>
-            <p>Baixe o <code>yinclient-&lt;versão&gt;.jar</code> na <a href="https://github.com/lvmmkkj/Yin-Client/releases">página de versões</a> e coloque na pasta <code>mods</code>.</p>
+            <h3>Prefere instalar na mão?</h3>
+            <p>Baixa o <code>yinclient-&lt;versão&gt;.jar</code> na <a href="https://github.com/lvmmkkj/Yin-Client/releases">página de versões</a> e coloca na pasta <code>mods</code>. Só isso.</p>
           </div>
           <div class="card note warn">
             <h3>Conta original? Funciona!</h3>
-            <p>Abra o jogo por um launcher em que você já entrou com a sua <b>conta Microsoft</b>, como o Minecraft Launcher oficial ou o PrismLauncher. O Yin Client usa essa conta, e você joga com o seu nick e a sua skin em qualquer servidor.</p>
-            <p>O login Microsoft <b>dentro</b> do client ainda aguarda liberação. Até lá, o seletor de contas da tela inicial serve só para <b>nomes offline</b>.</p>
+            <p>Abre o jogo por um launcher em que você já entrou com a sua <b>conta Microsoft</b>, tipo o Minecraft Launcher oficial ou o PrismLauncher. O Yin Client usa essa conta, e você joga com o seu nick e a sua skin em qualquer servidor.</p>
+            <p>O login Microsoft <b>dentro</b> do client ainda tá esperando liberação. Até lá, o seletor de contas da tela inicial serve só pra <b>nomes offline</b>.</p>
           </div>
         </div>
 
         <div id="atalhos" class="keys card">
-          <h3>Atalhos padrão</h3>
+          <h3>Atalhos que vêm de fábrica</h3>
           <div class="keys-grid">
             <div><kbd>Shift</kbd> <small>direito</small><span>Menu de mods</span></div>
             <div><kbd>V</kbd><span>ToggleSneak / Sprint</span></div>
@@ -246,13 +296,13 @@
       <div class="wrap">
         <div class="section-head">
           <span class="eyebrow">Novidades</span>
-          <h2>Histórico de versões</h2>
-          <p>Atualizado direto do GitHub.</p>
+          <h2>O que eu andei aprontando</h2>
+          <p>Direto do GitHub, sempre fresquinho.</p>
         </div>
         <div class="timeline" id="timeline">
-          <p class="loading">Carregando versões…</p>
+          <p class="loading">Carregando as versões…</p>
         </div>
-        <p class="center"><a class="btn btn-ghost" href="https://github.com/lvmmkkj/Yin-Client/releases">Todas as versões no GitHub</a></p>
+        <p class="center"><a class="btn btn-ghost" href="https://github.com/lvmmkkj/Yin-Client/releases">Ver todas no GitHub</a></p>
       </div>
     </section>
 
@@ -262,18 +312,17 @@
         <div>
           <div class="section-head left">
             <span class="eyebrow">Ajuda</span>
-            <h2>Problemas comuns</h2>
+            <h2>Deu ruim? Calma</h2>
           </div>
           <div class="faq">
-            <details><summary>O jogo não abre</summary><p>Use o <b>Java 8</b>: o Forge 1.8.9 não roda em versões mais novas do Java.</p></details>
-            <details><summary>Meu teclado não tem Shift direito</summary><p>Abra o menu pelo botão do client no menu de pausa e troque a tecla em <b>Aparência</b>.</p></details>
-            <details><summary>O Discord não mostra a atividade</summary><p>Ligue o módulo <b>Discord RPC</b> e ative o compartilhamento de atividade nas configurações do Discord.</p></details>
-            <details><summary>Dá para jogar com a minha conta original?</summary><p>Sim. Entre com a sua conta Microsoft no launcher (o Minecraft Launcher oficial ou o PrismLauncher) e abra o jogo por ele: o Yin Client usa essa conta normalmente. O que ainda não existe é entrar com a conta Microsoft pelo seletor de contas <i>dentro</i> do client, que aguarda liberação.</p></details>
-            <details><summary>O servidor recusa a conta offline</summary><p>O servidor exige conta original: volte para a conta do launcher em <b>Contas</b>.</p></details>
-            <details><summary>A minha capa não aparece na lista</summary><p>Use PNG ou JPG de até 5 MB e 4096 pixels de lado, na pasta aberta pelo menu de cosméticos.</p></details>
-            <details><summary>Estou com pouco FPS</summary><p>Escolha o perfil pronto <b>Desempenho</b> no menu de mods.</p></details>
-            <details><summary>Um módulo desligou sozinho</summary><p>Ele falhou e foi desativado para não travar o jogo. O motivo fica em <code>logs/latest.log</code>.</p></details>
-            <details><summary>O Windows mostrou um aviso ao abrir o instalador</summary><p>O instalador não é assinado. Clique em <i>Mais informações → Executar assim mesmo</i>. O código é aberto e está no GitHub.</p></details>
+            <details><summary>Dá pra jogar com a minha conta original?</summary><p>Dá sim! Entra com a sua conta Microsoft no launcher (o Minecraft Launcher oficial ou o PrismLauncher) e abre o jogo por ele: o Yin Client usa essa conta normalmente. O que ainda não tem é entrar com a conta Microsoft pelo seletor de contas <i>dentro</i> do client, que tá esperando liberação.</p></details>
+            <details><summary>O jogo não abre</summary><p>Confere se tá usando o <b>Java 8</b>. O Forge 1.8.9 não se dá bem com Java mais novo.</p></details>
+            <details><summary>Meu teclado não tem Shift direito</summary><p>Abre o menu pelo botão do client no menu de pausa e troca a tecla em <b>Aparência</b>.</p></details>
+            <details><summary>O Discord não mostra a atividade</summary><p>Liga o módulo <b>Discord RPC</b> e ativa o compartilhamento de atividade nas configurações do Discord.</p></details>
+            <details><summary>O servidor recusa a conta offline</summary><p>Esse servidor só aceita conta original. Volta pra conta do launcher em <b>Contas</b>.</p></details>
+            <details><summary>A minha capa não aparece na lista</summary><p>Tem que ser PNG ou JPG de até 5 MB e 4096 pixels de lado, na pasta que o menu de cosméticos abre.</p></details>
+            <details><summary>Tô com pouco FPS</summary><p>Escolhe o perfil <b>Desempenho</b> no menu de mods. Ele liga tudo que ajuda.</p></details>
+            <details><summary>Um módulo desligou sozinho</summary><p>Ele deu erro e eu desliguei ele pra não travar o seu jogo. O motivo fica em <code>logs/latest.log</code>. Se puder, me manda!</p></details>
           </div>
         </div>
         <div>
@@ -282,16 +331,17 @@
             <h2>Seus dados ficam com você</h2>
           </div>
           <ul class="checks">
-            <li>A imagem da sua capa é lida no seu computador e não é enviada a lugar nenhum.</li>
-            <li>A atualização só pergunta ao GitHub qual é a versão mais recente e confere a assinatura do arquivo.</li>
-            <li>No login Microsoft, a senha é digitada só no site da Microsoft. Em disco ficam apenas os nomes offline.</li>
-            <li>Discord RPC vem desligado, e o endereço do servidor só aparece se você permitir.</li>
-            <li>Spotify Integration lê só o título da janela do Spotify, sem login.</li>
-            <li><b>Gerar link</b> de uma captura sempre pede confirmação antes de enviar.</li>
+            <li>A imagem da sua capa fica no seu PC. Não mando pra lugar nenhum.</li>
+            <li>A atualização só pergunta pro GitHub qual é a versão mais nova e confere a assinatura do arquivo.</li>
+            <li>No login Microsoft, a senha é digitada só no site da Microsoft. No disco ficam só os nomes offline.</li>
+            <li>O Discord RPC vem desligado, e o endereço do servidor só aparece se você deixar.</li>
+            <li>O Spotify Integration só lê o título da janela do Spotify, sem login nenhum.</li>
+            <li><b>Gerar link</b> de uma captura sempre pergunta antes de enviar.</li>
           </ul>
-          <div class="card rules">
-            <h3>Regras das capas com imagem</h3>
-            <p>Imagens vulgares, pornográficas, violentas, de ódio ou que exponham alguém são proibidas. Quem agir de má-fé perde para sempre o acesso aos cosméticos.</p>
+          <div class="card rules tilt-l">
+            <span class="tape" aria-hidden="true"></span>
+            <h3>⚠️ Regrinha das capas com imagem</h3>
+            <p>Nada de imagem vulgar, pornográfica, violenta, de ódio ou que exponha alguém. Quem fizer isso de propósito perde pra sempre o acesso aos cosméticos. Não me faz ter que fazer isso, tá?</p>
           </div>
         </div>
       </div>
@@ -302,8 +352,8 @@
       <div class="wrap cta-inner card">
         <img src="assets/logo.svg" alt="" width="72" height="72">
         <div>
-          <h2>Bora jogar com o Yin Client?</h2>
-          <p>Grátis, em português e atualizado sozinho.</p>
+          <h2>E aí, vai testar?</h2>
+          <p>É de graça, é em português e se atualiza sozinho. Não tem desculpa. 😄</p>
         </div>
         <a class="btn btn-lg" href="https://github.com/lvmmkkj/Yin-Client/releases/latest/download/YinClient-Instalador.exe">Baixar agora</a>
       </div>
@@ -316,6 +366,7 @@
         <img src="assets/simbolo.svg" alt="" width="22" height="22">
         <span><b>YIN</b> CLIENT</span>
       </div>
+      <p class="recado recado-footer">feito por lvmmkkj, com muito café ☕</p>
       <div class="socials">
         <a href="https://github.com/lvmmkkj">GitHub</a>
         <a href="https://www.instagram.com/l.vmmkkj">Instagram</a>

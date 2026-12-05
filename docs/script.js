@@ -179,7 +179,7 @@
         const item = document.createElement("article");
         item.className = "release card" + (i === 0 ? " latest" : "");
         item.innerHTML =
-          `<header><span class="ver">${esc(r.tag_name)}</span>${i === 0 ? '<span class="badge">Atual</span>' : ""}<time>${data}</time></header>` +
+          `<header><span class="ver">${esc(r.tag_name)}</span>${i === 0 ? '<span class="badge">Nova!</span>' : ""}<time>${data}</time></header>` +
           `<div class="notes">${markdown(r.body || "")}</div>`;
         timeline.appendChild(item);
       });
@@ -187,6 +187,6 @@
       document.getElementById("versao-atual").textContent = "Versão " + v;
     })
     .catch(() => {
-      timeline.innerHTML = `<p class="loading">Não deu para carregar agora. <a href="https://github.com/${REPO}/releases">Veja as versões no GitHub</a>.</p>`;
+      timeline.innerHTML = `<p class="loading">Ops, não consegui carregar agora. <a href="https://github.com/${REPO}/releases">Dá uma olhada direto no GitHub</a>.</p>`;
     });
 })();
