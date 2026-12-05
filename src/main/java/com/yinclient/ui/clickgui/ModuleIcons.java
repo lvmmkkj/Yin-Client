@@ -42,6 +42,8 @@ final class ModuleIcons {
         ICONS.put("FPS Boost", new ItemStack(Items.redstone));
         ICONS.put("FPS Display", new ItemStack(Items.comparator));
         ICONS.put("Particle Limiter", new ItemStack(Items.blaze_powder));
+        ICONS.put("Entity Culling", new ItemStack(Blocks.brick_block));
+        ICONS.put("Smart Animations", new ItemStack(Items.lava_bucket));
         ICONS.put("Render Distance Limiter", new ItemStack(Items.painting));
         ICONS.put("Reach Display", new ItemStack(Items.fishing_rod));
         ICONS.put("Combo Counter", new ItemStack(Items.iron_sword));

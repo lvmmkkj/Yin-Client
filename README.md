@@ -41,7 +41,7 @@ cosméticos.
 
 | Categoria | Módulos |
 | --- | --- |
-| Desempenho | FPS Boost, FPS Display, Particle Limiter, Render Distance Limiter |
+| Desempenho | FPS Boost, FPS Display, Entity Culling, Smart Animations, Particle Limiter, Render Distance Limiter |
 | PvP | ToggleSneak / Sprint, Keystrokes, Mouse Strokes, CPS Counter, ArmorStatus, PotionStatus, Ping Display, Reach Display, Combo Counter, Hitboxes, Hurt Cam, Block Overlay, Crosshair, Bossbar, Scoreboard, Cooldowns, Tab Editor |
 | Visuais | Fullbright, Zoom, FOV Changer, Time Changer, Weather Changer, Clear Water, Clear Glass, Minimal View Bobbing, Health Tags, Nick Display, Chat Background, Freelook |
 | Utilidades | Coordinates, Biome Display, Direction HUD, Server Address, Session Timer, World Info, AutoGG, AutoText, Nick Hider, Flight Speed, Screenshot Uploader, Discord RPC, Spotify Integration |
@@ -75,7 +75,7 @@ desligar em **Aparência**.
 
 - No **HUD Editor**, um clique mostra a barra rápida do elemento; o botão direito ou **Opções** abre o painel.
 - A roda do mouse muda a escala; `Ctrl`, `Shift` ou `Alt` movem sem alinhamento; **Organizar**
-  devolve os elementos às posições de fábrica.
+  distribui os elementos ligados conforme o tamanho da tela.
 - Alguns servidores restringem recursos como o Freelook: confira as regras de onde você joga.
 
 ## Regras das capas com imagem

@@ -3,6 +3,7 @@ package com.yinclient.ui.hud;
 import com.yinclient.core.ClientCore;
 import com.yinclient.module.Module;
 import com.yinclient.module.ModuleManager;
+import com.yinclient.module.hud.HudArranger;
 import com.yinclient.module.hud.HudModule;
 import com.yinclient.module.hud.HudPreview;
 import com.yinclient.profile.ProfileManager;
@@ -379,13 +380,9 @@ public class HudEditorScreen extends GuiScreen implements HudPreview {
                 (mx, b) -> openMenu());
     }
 
-    /** Devolve todos os elementos às posições de fábrica, que não se sobrepõem. */
+    /** Distribui os elementos ligados, com a escala adequada ao tamanho desta tela. */
     private void tidy() {
-        for (Module module : ClientCore.getInstance().getModules().getModules()) {
-            if (module instanceof HudModule) {
-                ((HudModule) module).resetPosition();
-            }
-        }
+        HudArranger.arrange(modules.getModules(), width, height);
     }
 
     private static boolean freeMovement() {

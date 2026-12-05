@@ -2,8 +2,10 @@ package com.yinclient.module.impl.utility;
 
 import com.yinclient.module.Category;
 import com.yinclient.module.hud.HudModule;
+import com.yinclient.module.hud.TextFormat;
 import com.yinclient.setting.BooleanSetting;
 import com.yinclient.setting.ModeSetting;
+import com.yinclient.setting.StringSetting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.entity.Entity;
@@ -20,6 +22,11 @@ public class Coordinates extends HudModule {
 
     private final ModeSetting layout = register(new ModeSetting("Formato", "Vertical", "Vertical", "Horizontal"));
     private final BooleanSetting showFacing = register(new BooleanSetting("Direção", true));
+    private final StringSetting textX = register(new StringSetting("Texto do X", "X:", 32));
+    private final StringSetting textY = register(new StringSetting("Texto do Y", "Y:", 32));
+    private final StringSetting textZ = register(new StringSetting("Texto do Z", "Z:", 32));
+    private final StringSetting textFacing = register(new StringSetting("Texto da direção", "Direção:", 32));
+    private final StringSetting textRow = register(new StringSetting("Texto na horizontal", "XYZ:", 32));
 
     public Coordinates() {
         super("Coordinates", "Mostra a posição e a direção do jogador.", Category.UTILITY, 1, 1);
@@ -53,14 +60,14 @@ public class Coordinates extends HudModule {
 
         List<String> lines = new ArrayList<String>();
         if ("Horizontal".equals(layout.get())) {
-            String line = "XYZ: " + x + " " + y + " " + z;
+            String line = TextFormat.line(textRow.get(), x + " " + y + " " + z);
             lines.add(showFacing.get() ? line + "  " + facing : line);
         } else {
-            lines.add("X: " + x);
-            lines.add("Y: " + y);
-            lines.add("Z: " + z);
+            lines.add(TextFormat.line(textX.get(), Integer.toString(x)));
+            lines.add(TextFormat.line(textY.get(), Integer.toString(y)));
+            lines.add(TextFormat.line(textZ.get(), Integer.toString(z)));
             if (showFacing.get()) {
-                lines.add("Direção: " + facing);
+                lines.add(TextFormat.line(textFacing.get(), facing));
             }
         }
         return lines;

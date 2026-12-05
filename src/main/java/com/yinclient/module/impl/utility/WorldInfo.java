@@ -2,7 +2,9 @@ package com.yinclient.module.impl.utility;
 
 import com.yinclient.module.Category;
 import com.yinclient.module.hud.HudModule;
+import com.yinclient.module.hud.TextFormat;
 import com.yinclient.setting.BooleanSetting;
+import com.yinclient.setting.StringSetting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 
@@ -20,6 +22,13 @@ public class WorldInfo extends HudModule {
     private final BooleanSetting clock = register(new BooleanSetting("Horário", true));
     private final BooleanSetting difficulty = register(new BooleanSetting("Dificuldade", true));
     private final BooleanSetting entities = register(new BooleanSetting("Entidades", false));
+    private final StringSetting textDay = register(new StringSetting("Texto do dia", "Dia:", 32));
+    private final StringSetting textClock = register(new StringSetting("Texto do horário", "Horário:", 32));
+    private final StringSetting textDifficulty = register(
+            new StringSetting("Texto da dificuldade", "Dificuldade:", 32));
+    private final StringSetting textEntities = register(
+            new StringSetting("Texto das entidades", "Entidades:", 32));
+    private int cachedTexts;
 
     /** As linhas atuais e o estado que as gerou: elas são pedidas várias vezes por quadro. */
     private final List<String> cached = new ArrayList<String>();
@@ -52,31 +61,36 @@ public class WorldInfo extends HudModule {
         int rest = (day.get() ? 1 : 0) | (clock.get() ? 2 : 0) | (difficulty.get() ? 4 : 0)
                 | (entities.get() ? 8 | mc.theWorld.loadedEntityList.size() << 6 : 0)
                 | mc.theWorld.getDifficulty().getDifficultyId() << 4;
-        if (minute == cachedClock && rest == cachedRest) {
+        int texts = 31 * (31 * (31 * textDay.get().hashCode() + textClock.get().hashCode())
+                + textDifficulty.get().hashCode()) + textEntities.get().hashCode();
+        if (minute == cachedClock && rest == cachedRest && texts == cachedTexts) {
             return cached;
         }
+        cachedTexts = texts;
         cachedClock = minute;
         cachedRest = rest;
         List<String> lines = cached;
         lines.clear();
         if (day.get()) {
-            lines.add("Dia: " + (Math.abs(time) / DAY + 1));
+            lines.add(TextFormat.line(textDay.get(), Long.toString(Math.abs(time) / DAY + 1)));
         }
         if (clock.get()) {
-            lines.add("Horário: " + clockText(time));
+            lines.add(TextFormat.line(textClock.get(), clockText(time)));
         }
         if (difficulty.get()) {
-            lines.add("Dificuldade: " + DIFFICULTIES[mc.theWorld.getDifficulty().getDifficultyId()]);
+            lines.add(TextFormat.line(textDifficulty.get(),
+                    DIFFICULTIES[mc.theWorld.getDifficulty().getDifficultyId()]));
         }
         if (entities.get()) {
-            lines.add("Entidades: " + mc.theWorld.loadedEntityList.size());
+            lines.add(TextFormat.line(textEntities.get(), Integer.toString(mc.theWorld.loadedEntityList.size())));
         }
         return lines;
     }
 
     @Override
     protected int contentWidth(FontRenderer font) {
-        int widest = font.getStringWidth("Dificuldade: Pacífico");
+        // A largura mínima evita que a caixa oscile com a dificuldade.
+        int widest = difficulty.get() ? font.getStringWidth(TextFormat.line(textDifficulty.get(), "Pacífico")) : 60;
         for (String line : lines()) {
             widest = Math.max(widest, font.getStringWidth(line));
         }

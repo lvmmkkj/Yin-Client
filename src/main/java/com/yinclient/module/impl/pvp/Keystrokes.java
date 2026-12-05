@@ -3,8 +3,10 @@ package com.yinclient.module.impl.pvp;
 import com.yinclient.module.Category;
 import com.yinclient.module.hud.ClickTracker;
 import com.yinclient.module.hud.HudModule;
+import com.yinclient.module.hud.TextFormat;
 import com.yinclient.setting.BooleanSetting;
 import com.yinclient.setting.ColorSetting;
+import com.yinclient.setting.StringSetting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.renderer.GlStateManager;
@@ -24,6 +26,10 @@ public class Keystrokes extends HudModule {
     private final BooleanSetting showCps = register(new BooleanSetting("CPS no mouse", true));
     private final BooleanSetting showSpace = register(new BooleanSetting("Espaço", true));
     private final ColorSetting pressedColor = register(new ColorSetting("Cor ao pressionar", 0xB07C6CFF));
+    private final StringSetting textLeft = register(new StringSetting("Texto botão esquerdo", "LMB", 16));
+    private final StringSetting textRight = register(new StringSetting("Texto botão direito", "RMB", 16));
+    private final StringSetting textCps = register(new StringSetting("Texto do CPS", "CPS", 16));
+    private final StringSetting textSpace = register(new StringSetting("Texto do espaço", "", 16));
     private final ClickTracker left = new ClickTracker();
     private final ClickTracker right = new ClickTracker();
 
@@ -80,13 +86,17 @@ public class Keystrokes extends HudModule {
 
         int y = 2 * step;
         if (showMouse.get()) {
-            mouse(font, "LMB", left, keys.keyBindAttack, 0, y, mouseWidth);
-            mouse(font, "RMB", right, keys.keyBindUseItem, mouseWidth + GAP, y, mouseWidth);
+            mouse(font, TextFormat.colorize(textLeft.get()), left, keys.keyBindAttack, 0, y, mouseWidth);
+            mouse(font, TextFormat.colorize(textRight.get()), right, keys.keyBindUseItem, mouseWidth + GAP, y, mouseWidth);
             y += MOUSE_HEIGHT + GAP;
         }
         if (showSpace.get()) {
             cell(0, y, width, SPACE_HEIGHT, keys.keyBindJump.isKeyDown());
-            fill(width / 4, y + SPACE_HEIGHT / 2, width / 2, 1, 0xFFFFFFFF);
+            if (textSpace.get().isEmpty()) {
+                fill(width / 4, y + SPACE_HEIGHT / 2, width / 2, 1, 0xFFFFFFFF);
+            } else {
+                centered(font, TextFormat.colorize(textSpace.get()), 0, y + 1, width);
+            }
         }
     }
 
@@ -100,10 +110,18 @@ public class Keystrokes extends HudModule {
         cell(x, y, width, MOUSE_HEIGHT, binding.isKeyDown());
         if (showCps.get()) {
             centered(font, label, x, y + 3, width);
-            centered(font, clicks.perSecond() + " CPS", x, y + 12, width);
+            centered(font, rate(textCps.get(), clicks.perSecond()), x, y + 12, width);
         } else {
             centered(font, label, x, y + 7, width);
         }
+    }
+
+    private static String rate(String text, int perSecond) {
+        String shown = TextFormat.colorize(text);
+        if (shown.contains(TextFormat.PLACEHOLDER)) {
+            return shown.replace(TextFormat.PLACEHOLDER, Integer.toString(perSecond));
+        }
+        return shown.isEmpty() ? Integer.toString(perSecond) : perSecond + " " + shown;
     }
 
     private void cell(int x, int y, int width, int height, boolean pressed) {

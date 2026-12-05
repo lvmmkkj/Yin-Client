@@ -372,6 +372,21 @@ public class ModuleManager {
         return false;
     }
 
+    public boolean allowTextureAnimation() {
+        for (Module module : modules) {
+            if (module.isEnabled()) {
+                try {
+                    if (!module.allowTextureAnimation()) {
+                        return false;
+                    }
+                } catch (RuntimeException e) {
+                    disableAfterFailure(module, e);
+                }
+            }
+        }
+        return true;
+    }
+
     public boolean allowParticle(int visible) {
         for (Module module : modules) {
             if (module.isEnabled()) {

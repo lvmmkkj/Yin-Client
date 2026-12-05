@@ -27,6 +27,33 @@ public final class TextFormat {
         return COLON.equals(mode) ? title + ": " + value : standard;
     }
 
+    /** Marca onde o dado entra num texto escrito pelo jogador. */
+    public static final String PLACEHOLDER = "{valor}";
+
+    /**
+     * Como {@link #apply}, mas respeitando o que o jogador escreveu: um rótulo com
+     * {@code {valor}} vale como texto completo, e um rótulo trocado aparece mesmo nos
+     * elementos que, no formato padrão, mostram só o dado.
+     */
+    public static String compose(String mode, String title, boolean renamed, String value, String standard) {
+        if (title.contains(PLACEHOLDER)) {
+            return title.replace(PLACEHOLDER, value);
+        }
+        if (renamed && STANDARD.equals(mode) && !title.isEmpty() && !standard.contains(title)) {
+            return title + " " + value;
+        }
+        return apply(mode, title, value, standard);
+    }
+
+    /** Uma linha formada por um texto do jogador e um dado. */
+    public static String line(String prefix, String value) {
+        String text = colorize(prefix);
+        if (text.contains(PLACEHOLDER)) {
+            return text.replace(PLACEHOLDER, value);
+        }
+        return text.isEmpty() ? value : text + " " + value;
+    }
+
     /** Troca códigos como {@code &a} pelos códigos de cor do jogo. */
     public static String colorize(String text) {
         StringBuilder result = new StringBuilder(text);

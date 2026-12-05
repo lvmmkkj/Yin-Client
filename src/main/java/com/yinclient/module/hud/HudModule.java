@@ -132,6 +132,10 @@ public abstract class HudModule extends Module {
         positionY.set(HudPosition.toPercent(y, screenHeight, getHeight()));
     }
 
+    public void setScale(double value) {
+        scale.set(value);
+    }
+
     public void adjustScale(int steps) {
         scale.set(scale.get() + steps * scale.getStep());
     }
@@ -252,9 +256,16 @@ public abstract class HudModule extends Module {
         return opacity.getFloat() / 100.0F;
     }
 
+    private static boolean measuring;
+
+    /** Enquanto verdadeiro, os elementos medem o conteúdo de exemplo. */
+    static void setMeasuring(boolean value) {
+        measuring = value;
+    }
+
     /** Verdadeiro no editor, onde um elemento sem dados deve mostrar um exemplo. */
     protected static boolean isPreview() {
-        return Minecraft.getMinecraft().currentScreen instanceof HudPreview;
+        return measuring || Minecraft.getMinecraft().currentScreen instanceof HudPreview;
     }
 
     /** A cor com a opacidade do elemento, para desenhos próprios. */

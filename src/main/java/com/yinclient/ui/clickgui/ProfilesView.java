@@ -1,14 +1,19 @@
 package com.yinclient.ui.clickgui;
 
+import com.yinclient.core.ClientCore;
+import com.yinclient.module.hud.HudArranger;
 import com.yinclient.profile.Preset;
 import com.yinclient.profile.ProfileManager;
 import com.yinclient.render.RenderUtils;
+import com.yinclient.render.Screen;
 import com.yinclient.render.Theme;
 import com.yinclient.ui.Motion;
 import com.yinclient.ui.widget.Canvas;
 import com.yinclient.ui.widget.TextInput;
 import com.yinclient.ui.widget.View;
 import com.yinclient.util.Desktops;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.ScaledResolution;
 import org.apache.logging.log4j.LogManager;
 
 import java.io.IOException;
@@ -128,11 +133,28 @@ final class ProfilesView implements View {
         canvas.font.drawString(preset.title(), innerX, y + Theme.PADDING + 3, Theme.TEXT);
         canvas.button(x + width - Theme.PADDING - button, y + Theme.PADDING, button, label, !active,
                 active ? Theme.ACCENT : Theme.TEXT, (mx, b) -> attempt(() -> {
-                    report.accept("Perfil em uso: " + profiles.usePreset(preset));
+                    report.accept("Perfil em uso: " + enter(preset));
                     open = null;
                 }));
         canvas.text(preset.summary(), innerX, y + Theme.PADDING + Theme.CONTROL_HEIGHT + Theme.GAP,
                 width - 2 * Theme.PADDING, Theme.TEXT_MUTED);
+    }
+
+    /** Um perfil pronto criado agora já nasce organizado para o tamanho desta tela. */
+    private String enter(Preset preset) throws IOException {
+        boolean fresh = true;
+        for (String name : profiles.list()) {
+            fresh &= !name.equalsIgnoreCase(preset.title());
+        }
+        String name = profiles.usePreset(preset);
+        if (fresh) {
+            Minecraft mc = Minecraft.getMinecraft();
+            ScaledResolution screen = Screen.of(mc);
+            HudArranger.arrange(ClientCore.getInstance().getModules().getModules(), screen.getScaledWidth(),
+                    screen.getScaledHeight());
+            profiles.save();
+        }
+        return name;
     }
 
     private static int heading(Canvas canvas, String text, int x, int y) {

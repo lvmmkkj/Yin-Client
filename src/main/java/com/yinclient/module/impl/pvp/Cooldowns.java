@@ -2,9 +2,11 @@ package com.yinclient.module.impl.pvp;
 
 import com.yinclient.module.Category;
 import com.yinclient.module.hud.HudModule;
+import com.yinclient.module.hud.TextFormat;
 import com.yinclient.setting.BooleanSetting;
 import com.yinclient.setting.ColorSetting;
 import com.yinclient.setting.NumberSetting;
+import com.yinclient.setting.StringSetting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.renderer.GlStateManager;
@@ -28,6 +30,7 @@ public class Cooldowns extends HudModule {
     private final NumberSetting duration = register(new NumberSetting("Recarga da pérola (s)", 15, 1, 60, 1));
     private final BooleanSetting bar = register(new BooleanSetting("Barra de progresso", true));
     private final ColorSetting barColor = register(new ColorSetting("Cor da barra", 0xFF5CE0C0));
+    private final StringSetting text = register(new StringSetting("Texto do tempo", "{valor} s", 32));
     private final CooldownTracker tracker = new CooldownTracker();
     /** Muda ao renascer ou trocar de mundo. */
     private Entity player;
@@ -91,7 +94,9 @@ public class Cooldowns extends HudModule {
 
     @Override
     protected int contentWidth(FontRenderer font) {
-        return visible() ? stretched(WIDTH) : 0;
+        // Um texto comprido alarga a caixa em vez de sair dela.
+        return visible() ? Math.max(stretched(WIDTH),
+                3 * PADDING + ICON + font.getStringWidth(TextFormat.line(text.get(), "60"))) : 0;
     }
 
     @Override
@@ -116,7 +121,8 @@ public class Cooldowns extends HudModule {
         RenderHelper.disableStandardItemLighting();
         GlStateManager.disableLighting();
         GlStateManager.clear(GL11.GL_DEPTH_BUFFER_BIT);
-        text(font, (left + 19) / 20 + " s", 2 * PADDING + ICON, PADDING + 4);
+        text(font, TextFormat.line(text.get(), Integer.toString((left + 19) / 20)), 2 * PADDING + ICON,
+                PADDING + 4);
         if (bar.get()) {
             int width = full - 2 * PADDING;
             int y = PADDING + ICON + 2;

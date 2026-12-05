@@ -190,6 +190,11 @@ public abstract class Module {
         return true;
     }
 
+    /** Chamado a cada tick de textura; falso pula a troca de quadro de água, lava e fogo. */
+    protected boolean allowTextureAnimation() {
+        return true;
+    }
+
     /** O jogo vai gravar o options.txt. */
     protected void onBeforeOptionsSave() {
     }

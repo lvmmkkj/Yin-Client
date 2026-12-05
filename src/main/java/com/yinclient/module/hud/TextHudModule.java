@@ -13,10 +13,12 @@ public abstract class TextHudModule extends HudModule {
     private final ModeSetting format = register(new ModeSetting("Formato do texto", TextFormat.STANDARD,
             TextFormat.STANDARD, TextFormat.BRACKETS, TextFormat.COLON, TextFormat.VALUE));
     private final StringSetting title;
+    private final String defaultTitle;
 
     protected TextHudModule(String name, String description, Category category, double defaultX, double defaultY,
                             String defaultTitle) {
         super(name, description, category, defaultX, defaultY);
+        this.defaultTitle = defaultTitle;
         title = register(new StringSetting("Rótulo (& = cor)", defaultTitle, 32));
     }
 
@@ -38,7 +40,8 @@ public abstract class TextHudModule extends HudModule {
 
     private String compose(String value) {
         String label = TextFormat.colorize(title.get());
-        return TextFormat.apply(format.get(), label, value, standard(label, value));
+        return TextFormat.compose(format.get(), label, !title.get().equals(defaultTitle), value,
+                standard(label, value));
     }
 
     @Override

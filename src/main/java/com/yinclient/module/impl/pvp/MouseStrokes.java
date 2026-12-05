@@ -3,12 +3,14 @@ package com.yinclient.module.impl.pvp;
 import com.yinclient.module.Category;
 import com.yinclient.module.hud.ClickTracker;
 import com.yinclient.module.hud.HudModule;
+import com.yinclient.module.hud.TextFormat;
 import com.yinclient.render.RenderUtils;
 import com.yinclient.ui.Motion;
 import com.yinclient.setting.BooleanSetting;
 import com.yinclient.setting.ColorSetting;
 import com.yinclient.setting.ModeSetting;
 import com.yinclient.setting.NumberSetting;
+import com.yinclient.setting.StringSetting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.entity.Entity;
@@ -60,6 +62,9 @@ public class MouseStrokes extends HudModule {
     private final BooleanSetting buttons = register(new BooleanSetting("Botões do mouse", true));
     private final BooleanSetting showCps = register(new BooleanSetting("CPS nos botões", true));
     private final BooleanSetting speed = register(new BooleanSetting("Velocidade do giro", false));
+    private final StringSetting textLeft = register(new StringSetting("Texto botão esquerdo", "LMB", 16));
+    private final StringSetting textRight = register(new StringSetting("Texto botão direito", "RMB", 16));
+    private final StringSetting textCps = register(new StringSetting("Texto do CPS", "CPS", 16));
     private final ColorSetting pressedColor = register(new ColorSetting("Cor ao pressionar", 0xB07C6CFF));
 
     private final ClickTracker left = new ClickTracker();
@@ -192,8 +197,8 @@ public class MouseStrokes extends HudModule {
         if (buttons.get()) {
             int height = showCps.get() ? BUTTON_WITH_CPS : BUTTON;
             int half = (width - GAP) / 2;
-            button(font, "LMB", left, leftGlow, 0, below, half, height);
-            button(font, "RMB", right, rightGlow, width - half, below, half, height);
+            button(font, TextFormat.colorize(textLeft.get()), left, leftGlow, 0, below, half, height);
+            button(font, TextFormat.colorize(textRight.get()), right, rightGlow, width - half, below, half, height);
             below += height + GAP;
         }
         if (speed.get()) {
@@ -386,7 +391,10 @@ public class MouseStrokes extends HudModule {
         text(font, label, x + (width - font.getStringWidth(label)) / 2, y + 3);
         if (showCps.get()) {
             int rate = clicks.perSecond();
-            String count = rate + " CPS";
+            String unit = TextFormat.colorize(textCps.get());
+            String count = unit.contains(TextFormat.PLACEHOLDER)
+                    ? unit.replace(TextFormat.PLACEHOLDER, Integer.toString(rate))
+                    : unit.isEmpty() ? Integer.toString(rate) : rate + " " + unit;
             if (font.getStringWidth(count) > width - 2) {
                 count = Integer.toString(rate);
             }

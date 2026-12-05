@@ -23,6 +23,7 @@
     "MixinRenderManager",
     "MixinRendererLivingEntity",
     "MixinScreenShotHelper",
+    "MixinTextureMap",
     "MixinTileEntityRendererDispatcher",
     "MixinWorld"
   ]
