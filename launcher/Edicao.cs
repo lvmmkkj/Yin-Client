@@ -1,0 +1,201 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text.RegularExpressions;
+using System.Web.Script.Serialization;
+using YinInstalador;
+
+namespace YinLauncher
+{
+    /// <summary>Uma versão do Minecraft que o launcher sabe montar.</summary>
+    public sealed class Edicao
+    {
+        public const string Classica = "1.8.9";
+        public const string FabricLoader = "0.20.1";
+        private const string FabricMaven = "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/";
+
+        public string Jogo;
+        /// <summary>A versão do Fabric API, ou null na 1.8.9, que usa Forge.</summary>
+        public string FabricApi;
+        public string FabricApiSha256;
+
+        public static readonly Edicao[] Todas =
+        {
+            new Edicao { Jogo = Classica },
+            new Edicao
+            {
+                Jogo = "1.21.1", FabricApi = "0.116.19+1.21.1",
+                FabricApiSha256 = "45eaea339da225d036151f1781566fd57359679f565e4677e040e448617db86d"
+            },
+            new Edicao
+            {
+                Jogo = "1.21.11", FabricApi = "0.141.7+1.21.11",
+                FabricApiSha256 = "63bcf20cf433fd6eade427be0303827b0b84c2bc48669a40037276c5e339c6be"
+            },
+            new Edicao
+            {
+                Jogo = "26.3", FabricApi = "0.169.0+26.3",
+                FabricApiSha256 = "d8d7182b2228979ba75efcbcb5610112d95a2035d0f682394b2d5ac0cfccee0b"
+            }
+        };
+
+        public bool Fabric
+        {
+            get { return FabricApi != null; }
+        }
+
+        public string Carregador
+        {
+            get { return Fabric ? "Fabric" : "Forge"; }
+        }
+
+        /// <returns>A edição pedida, ou a 1.8.9 quando o nome não é conhecido.</returns>
+        public static Edicao De(string jogo)
+        {
+            foreach (Edicao edicao in Todas)
+            {
+                if (edicao.Jogo == jogo)
+                {
+                    return edicao;
+                }
+            }
+            return Todas[0];
+        }
+
+        private Regex Jar()
+        {
+            return new Regex("^yinclient-fabric-" + Regex.Escape(Jogo) + @"-(\d{1,4}(\.\d{1,4}){1,3})\.jar$");
+        }
+
+        /// <returns>A versão do client que está na pasta de mods, ou null.</returns>
+        public string VersaoInstalada(string mods)
+        {
+            if (!Fabric)
+            {
+                return Instalacao.VersaoInstalada(mods);
+            }
+            if (!Directory.Exists(mods))
+            {
+                return null;
+            }
+            foreach (string arquivo in Directory.GetFiles(mods, "yinclient-fabric-*.jar"))
+            {
+                Match nome = Jar().Match(Path.GetFileName(arquivo));
+                if (nome.Success)
+                {
+                    return nome.Groups[1].Value;
+                }
+            }
+            return null;
+        }
+
+        /// <param name="json">A resposta do GitHub sobre a publicação mais recente.</param>
+        /// <returns>O arquivo desta edição, ou null se a publicação não o tem.</returns>
+        public Publicacao Ler(string json)
+        {
+            if (!Fabric)
+            {
+                return Instalacao.LerPublicacao(json);
+            }
+            try
+            {
+                JavaScriptSerializer leitor = new JavaScriptSerializer();
+                leitor.MaxJsonLength = 16 * 1024 * 1024;
+                Dictionary<string, object> raiz = leitor.Deserialize<Dictionary<string, object>>(json);
+                string etiqueta = (string)raiz["tag_name"];
+                if (!Regex.IsMatch(etiqueta, @"^v\d{1,4}(\.\d{1,4}){1,3}$"))
+                {
+                    throw new InvalidDataException("A versão publicada tem um formato inesperado.");
+                }
+                foreach (object item in (System.Collections.IEnumerable)raiz["assets"])
+                {
+                    Dictionary<string, object> anexo = (Dictionary<string, object>)item;
+                    string arquivo = (string)anexo["name"];
+                    Match nome = Jar().Match(arquivo);
+                    if (!nome.Success)
+                    {
+                        continue;
+                    }
+                    string endereco = (string)anexo["browser_download_url"];
+                    string assinatura = (string)anexo["digest"];
+                    if (endereco != Instalacao.Downloads + etiqueta + "/" + arquivo
+                        || !Regex.IsMatch(assinatura, "^sha256:[0-9a-f]{64}$"))
+                    {
+                        throw new InvalidDataException("O arquivo publicado tem endereço ou assinatura inesperados.");
+                    }
+                    return new Publicacao
+                    {
+                        Versao = nome.Groups[1].Value,
+                        Arquivo = arquivo,
+                        Endereco = endereco,
+                        Sha256 = assinatura.Substring(7)
+                    };
+                }
+                return null;
+            }
+            catch (InvalidDataException)
+            {
+                throw;
+            }
+            catch (Exception erro)
+            {
+                throw new InvalidDataException("O GitHub respondeu de um jeito inesperado.", erro);
+            }
+        }
+
+        /// <returns>O Fabric API a baixar, ou null se a pasta de mods já tem algum.</returns>
+        public Publicacao FaltaFabricApi(string mods)
+        {
+            // Um Fabric API colocado pela pessoa fica como está: dois juntos impedem o jogo de abrir.
+            if (!Fabric || (Directory.Exists(mods) && Directory.GetFiles(mods, "fabric-api-*.jar").Length > 0))
+            {
+                return null;
+            }
+            string arquivo = "fabric-api-" + FabricApi + ".jar";
+            return new Publicacao
+            {
+                Versao = FabricApi,
+                Arquivo = arquivo,
+                Endereco = FabricMaven + FabricApi.Replace("+", "%2B") + "/" + arquivo.Replace("+", "%2B"),
+                Sha256 = FabricApiSha256
+            };
+        }
+
+        /// <summary>Grava um jar conferido na pasta de mods; o do client substitui as versões antigas.</summary>
+        public void Colocar(string mods, Publicacao publicacao, byte[] conteudo)
+        {
+            if (!Instalacao.Confere(publicacao, conteudo))
+            {
+                throw new InvalidDataException("O arquivo baixado não confere com o publicado. Tente de novo.");
+            }
+            Directory.CreateDirectory(mods);
+            string destino = Path.Combine(mods, publicacao.Arquivo);
+            string provisorio = destino + ".novo";
+            File.WriteAllBytes(provisorio, conteudo);
+            try
+            {
+                if (Jar().IsMatch(publicacao.Arquivo))
+                {
+                    foreach (string antigo in Directory.GetFiles(mods, "yinclient-fabric-*.jar"))
+                    {
+                        if (Jar().IsMatch(Path.GetFileName(antigo)))
+                        {
+                            File.Delete(antigo);
+                        }
+                    }
+                }
+                File.Delete(destino);
+                File.Move(provisorio, destino);
+            }
+            catch (Exception erro)
+            {
+                if (!(erro is IOException) && !(erro is UnauthorizedAccessException))
+                {
+                    throw;
+                }
+                File.Delete(provisorio);
+                throw new IOException("Feche o Minecraft e tente de novo: a versão antiga está em uso.", erro);
+            }
+        }
+    }
+}

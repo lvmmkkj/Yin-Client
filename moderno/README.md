@@ -21,6 +21,11 @@ Esta edição ainda está no começo: cosméticos, skins, equipe e os demais mó
 
 ## Instalar
 
+O **launcher do Yin** faz tudo: escolha a versão, crie a instância e jogue. Os arquivos destas versões entram
+nas publicações junto com os do client 1.8.9.
+
+Para instalar à mão:
+
 1. Crie uma instância da versão desejada com **Fabric Loader**.
 2. Coloque na pasta `mods` o **Fabric API** da mesma versão e o `yinclient-fabric-<versão do jogo>-<versão>.jar`.
 

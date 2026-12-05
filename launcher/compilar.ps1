@@ -9,6 +9,6 @@ New-Item -ItemType Directory -Force (Join-Path $here "saida") | Out-Null
     /reference:System.dll /reference:System.Core.dll /reference:System.Drawing.dll `
     /reference:System.Windows.Forms.dll /reference:System.Web.Extensions.dll `
     (Join-Path $root "instalador\Instalacao.cs") (Join-Path $root "instalador\Prism.cs") `
-    (Join-Path $here "Nucleo.cs") (Join-Path $here "Desenho.cs") `
+    (Join-Path $here "Nucleo.cs") (Join-Path $here "Edicao.cs") (Join-Path $here "Desenho.cs") `
     (Join-Path $here "Tela.cs") (Join-Path $here "Pintura.cs")
 exit $LASTEXITCODE

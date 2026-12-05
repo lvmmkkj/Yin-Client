@@ -57,8 +57,9 @@ cosméticos.
 ### Com o launcher (PrismLauncher)
 
 Baixe o [YinClient-Launcher.exe](https://github.com/lvmmkkj/Yin-Client/releases/latest/download/YinClient-Launcher.exe)
-e abra. O botão principal instala o PrismLauncher (se faltar), cria a instância 1.8.9 com Forge, coloca o client
-e abre o jogo. Entre com a sua conta Microsoft dentro do PrismLauncher.
+e abra. Escolha a versão do Minecraft; o botão principal instala o PrismLauncher (se faltar), cria a instância
+dela (Forge na 1.8.9, Fabric com Fabric API nas novas), coloca o client e abre o jogo. Entre com a sua conta
+Microsoft dentro do PrismLauncher.
 
 ### Com o instalador
 

@@ -50,7 +50,9 @@ namespace YinLauncher
         private Instancia escolhida;
         private string prism;
         private string dados;
-        private Publicacao publicacao;
+        /// <summary>O arquivo publicado de cada versão do jogo que o tem.</summary>
+        private Dictionary<string, Publicacao> publicacoes = new Dictionary<string, Publicacao>();
+        private bool semConexao;
         private List<Novidade> notas;
         private bool procurando = true;
         private bool instaladorAberto;
@@ -180,23 +182,52 @@ namespace YinLauncher
         {
             prism = ambiente.AcharPrism(ajustes.Prism);
             dados = Nucleo.Dados(prism, ambiente.DadosDoPrism);
-            instancias = Prism.Instancias(dados);
+            instancias = Prism.Instancias(dados, Versao.Jogo);
             escolhida = Preferida(instancias);
             PreencherMemoria();
             Conferir();
         }
 
-        /// <summary>A guardada; senão a que já tem o client; senão a chamada Yin Client. Nunca outra qualquer.</summary>
+        private Edicao Versao
+        {
+            get { return Edicao.De(ajustes.Versao); }
+        }
+
+        private Publicacao Publicada()
+        {
+            Publicacao achada;
+            return publicacoes.TryGetValue(Versao.Jogo, out achada) ? achada : null;
+        }
+
+        private bool Ocupado()
+        {
+            return trabalho.IsBusy || obtencao.IsBusy || despedida.Enabled;
+        }
+
+        private void EscolherVersao(string jogo)
+        {
+            if (Ocupado() || jogo == ajustes.Versao)
+            {
+                return;
+            }
+            ajustes.Versao = jogo;
+            Guardar();
+            Recarregar();
+        }
+
+        /// <summary>A guardada; senão a que já tem o client; senão a criada pelo Yin. Nunca outra qualquer.</summary>
         private Instancia Preferida(List<Instancia> achadas)
         {
-            Instancia escolha = achadas.Find(delegate(Instancia i) { return i.Id == ajustes.Instancia; });
+            Edicao edicao = Versao;
+            string guardada = ajustes.InstanciaDe(edicao.Jogo);
+            Instancia escolha = achadas.Find(delegate(Instancia i) { return i.Id == guardada; });
             if (escolha == null)
             {
-                escolha = achadas.Find(delegate(Instancia i) { return Instalacao.VersaoInstalada(i.Mods) != null; });
+                escolha = achadas.Find(delegate(Instancia i) { return edicao.VersaoInstalada(i.Mods) != null; });
             }
             if (escolha == null)
             {
-                escolha = achadas.Find(delegate(Instancia i) { return i.Nome == "Yin Client"; });
+                escolha = achadas.Find(delegate(Instancia i) { return i.Nome == Nucleo.NomePadrao(edicao); });
             }
             return escolha;
         }
@@ -204,7 +235,9 @@ namespace YinLauncher
         private void Conferir()
         {
             Instancia instancia = Escolhida();
-            string instalada = instancia == null ? null : Instalacao.VersaoInstalada(instancia.Mods);
+            Edicao edicao = Versao;
+            Publicacao publicacao = Publicada();
+            string instalada = instancia == null ? null : edicao.VersaoInstalada(instancia.Mods);
             instanciaNome = instancia == null ? "Sem instância" : instancia.Nome;
             bool baixar = publicacao != null
                 && (instalada == null || Nucleo.MaisNova(publicacao.Versao, instalada));
@@ -235,8 +268,8 @@ namespace YinLauncher
             else if (instancia == null)
             {
                 botaoTexto = "CRIAR INSTÂNCIA";
-                Dizer("Vou criar uma instância 1.8.9 com Forge no Prism. Ou escolha uma sua em Configurações.",
-                    Desenho.Apagado);
+                Dizer("Vou criar uma instância " + edicao.Jogo + " com " + edicao.Carregador
+                    + " no Prism. Ou escolha uma sua em Configurações.", Desenho.Apagado);
             }
             else if (procurando)
             {
@@ -251,6 +284,12 @@ namespace YinLauncher
                 if (!File.Exists(Path.Combine(dados, "prismlauncher.cfg")))
                 {
                     Dizer("Abra o Prism uma vez e entre com a sua conta antes de jogar.", Desenho.Atencao);
+                }
+                else if (publicacao == null && edicao.Fabric && !semConexao)
+                {
+                    Dizer(instalada == null
+                        ? "A " + edicao.Jogo + " ainda não foi publicada. Para testar, ponha o jar na pasta de mods."
+                        : "Dá para jogar com a versão instalada.", Desenho.Atencao);
                 }
                 else if (publicacao == null)
                 {
@@ -290,7 +329,7 @@ namespace YinLauncher
         private void EscolherInstancia(Instancia nova)
         {
             escolhida = nova;
-            ajustes.Instancia = nova.Id;
+            ajustes.Lembrar(Versao.Jogo, nova.Id);
             Guardar();
             PreencherMemoria();
             Conferir();
@@ -378,7 +417,7 @@ namespace YinLauncher
                 botaoTexto = "PREPARANDO...";
                 botaoAtivo = false;
                 Dizer("Conferindo o client...", Desenho.Apagado);
-                trabalho.RunWorkerAsync(new object[] { Escolhida(), publicacao });
+                trabalho.RunWorkerAsync(new object[] { Versao, Escolhida(), Publicada() });
             }
         }
 
@@ -434,8 +473,9 @@ namespace YinLauncher
         {
             try
             {
-                Instancia nova = Nucleo.CriarInstancia(dados, 2048, Desenho.Icone());
-                ajustes.Instancia = nova.Id;
+                Edicao edicao = Versao;
+                Instancia nova = Nucleo.CriarInstancia(dados, edicao, edicao.Fabric ? 4096 : 2048, Desenho.Icone());
+                ajustes.Lembrar(edicao.Jogo, nova.Id);
                 Guardar();
                 Recarregar();
                 Mostrar(0);
@@ -452,12 +492,21 @@ namespace YinLauncher
 
         private void Buscar(object origem, DoWorkEventArgs evento)
         {
-            Publicacao recente = null;
+            Dictionary<string, Publicacao> recentes = new Dictionary<string, Publicacao>();
+            bool falhou = true;
             List<Novidade> lista = null;
             try
             {
-                recente = Instalacao.LerPublicacao(Encoding.UTF8.GetString(
-                    ambiente.Baixar(Instalacao.Recente, 512 * 1024)));
+                string json = Encoding.UTF8.GetString(ambiente.Baixar(Instalacao.Recente, 512 * 1024));
+                foreach (Edicao edicao in Edicao.Todas)
+                {
+                    Publicacao achada = edicao.Ler(json);
+                    if (achada != null)
+                    {
+                        recentes[edicao.Jogo] = achada;
+                    }
+                }
+                falhou = false;
                 lista = Nucleo.LerNovidades(Encoding.UTF8.GetString(ambiente.Baixar(Nucleo.Versoes, 1024 * 1024)));
             }
             catch (WebException)
@@ -466,7 +515,7 @@ namespace YinLauncher
             catch (IOException)
             {
             }
-            evento.Result = new object[] { recente, lista };
+            evento.Result = new object[] { recentes, lista, falhou };
         }
 
         private void Encontrar(object origem, RunWorkerCompletedEventArgs evento)
@@ -475,8 +524,9 @@ namespace YinLauncher
             if (evento.Error == null)
             {
                 object[] achado = (object[])evento.Result;
-                publicacao = (Publicacao)achado[0];
+                publicacoes = (Dictionary<string, Publicacao>)achado[0];
                 notas = (List<Novidade>)achado[1];
+                semConexao = (bool)achado[2];
             }
             Conferir();
         }
@@ -484,12 +534,26 @@ namespace YinLauncher
         private void Preparar(object origem, DoWorkEventArgs evento)
         {
             object[] pedido = (object[])evento.Argument;
-            Instancia instancia = (Instancia)pedido[0];
-            Publicacao alvo = (Publicacao)pedido[1];
-            if (Nucleo.PrecisaBaixar(instancia, alvo))
+            Edicao edicao = (Edicao)pedido[0];
+            Instancia instancia = (Instancia)pedido[1];
+            Publicacao alvo = (Publicacao)pedido[2];
+            bool baixar = Nucleo.PrecisaBaixar(edicao, instancia, alvo);
+            Publicacao api = edicao.FaltaFabricApi(instancia.Mods);
+            if (api != null)
+            {
+                edicao.Colocar(instancia.Mods, api, ambiente.Baixar(api.Endereco, 20 * 1024 * 1024));
+            }
+            if (baixar)
             {
                 byte[] conteudo = ambiente.Baixar(alvo.Endereco, 30 * 1024 * 1024);
-                Instalacao.InstalarNaInstancia(instancia, alvo, conteudo);
+                if (edicao.Fabric)
+                {
+                    edicao.Colocar(instancia.Mods, alvo, conteudo);
+                }
+                else
+                {
+                    Instalacao.InstalarNaInstancia(instancia, alvo, conteudo);
+                }
             }
             evento.Result = instancia;
         }
@@ -504,7 +568,7 @@ namespace YinLauncher
                 return;
             }
             Instancia instancia = (Instancia)evento.Result;
-            ajustes.Instancia = instancia.Id;
+            ajustes.Lembrar(Versao.Jogo, instancia.Id);
             Guardar();
             string argumentos = Nucleo.Argumentos(instancia);
             if (!Abrir(new ProcessStartInfo(prism, argumentos)))

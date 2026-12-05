@@ -153,8 +153,8 @@ namespace YinLauncher
 
             RectangleF rodape = new RectangleF(14, Alta - 76, Lado - 28, 60);
             Desenho.Cartao(g, rodape);
-            Desenho.Escrever(g, "Minecraft 1.8.9", 13, true, Desenho.Texto, rodape.X + 14, rodape.Y + 11);
-            Desenho.Escrever(g, "Forge, pelo PrismLauncher", 11.5F, false, Desenho.Apagado, rodape.X + 14,
+            Desenho.Escrever(g, "Minecraft " + Versao.Jogo, 13, true, Desenho.Texto, rodape.X + 14, rodape.Y + 11);
+            Desenho.Escrever(g, Versao.Carregador + ", pelo PrismLauncher", 11.5F, false, Desenho.Apagado, rodape.X + 14,
                 rodape.Y + 33);
         }
 
@@ -228,15 +228,16 @@ namespace YinLauncher
             Estrelas(g, tempo);
             Emblema(g, 770, 212, tempo);
 
-            Desenho.Escrever(g, "Pronto para jogar?", 16, false, Desenho.Apagado, Margem + 3, 78);
-            Desenho.Escrever(g, "YIN", 54, true, Desenho.Destaque, Margem, 98);
+            Desenho.Escrever(g, "Pronto para jogar?", 16, false, Desenho.Apagado, Margem + 3, 50);
+            Desenho.Escrever(g, "YIN", 54, true, Desenho.Destaque, Margem, 70);
             Desenho.Escrever(g, "CLIENT", 54, true, Desenho.Texto,
-                Margem + Desenho.Largura(g, "YIN", 54, true) + 16, 98);
+                Margem + Desenho.Largura(g, "YIN", 54, true) + 16, 70);
 
-            float x = Etiqueta(g, Margem, 180, instanciaNome, Desenho.Destaque);
-            Etiqueta(g, x + 8, 180, versaoTexto, Desenho.Violeta);
+            PintarVersoes(g, new RectangleF(Margem, 152, 330, 34));
+            float x = Etiqueta(g, Margem, 196, instanciaNome, Desenho.Destaque);
+            Etiqueta(g, x + 8, 196, versaoTexto, Desenho.Violeta);
 
-            PintarJogar(g, new RectangleF(Margem, 232, 330, 68));
+            PintarJogar(g, new RectangleF(Margem, 236, 330, 68));
 
             if (avisoTexto.Length > 0)
             {
@@ -261,6 +262,31 @@ namespace YinLauncher
             Desenho.Bloco(g, tem ? notas[0].Texto : procurando ? "Procurando..." : SemNovidades, 12.5F, false,
                 Desenho.Apagado, new RectangleF(cartao.X + 17, cartao.Y + 70, Util - 34, 86), StringAlignment.Near,
                 StringAlignment.Near);
+        }
+
+        /// <summary>A escolha da versão do jogo, uma ao lado da outra.</summary>
+        private void PintarVersoes(Graphics g, RectangleF r)
+        {
+            Desenho.Caixa(g, r, 9, Desenho.Controle);
+            float passo = r.Width / Edicao.Todas.Length;
+            for (int i = 0; i < Edicao.Todas.Length; i++)
+            {
+                string jogo = Edicao.Todas[i].Jogo;
+                RectangleF parte = new RectangleF(r.X + i * passo, r.Y, passo, r.Height);
+                bool em = !Ocupado() && Registrar("versao" + jogo, parte, delegate { EscolherVersao(jogo); });
+                bool ativa = jogo == Versao.Jogo;
+                RectangleF dentro = parte;
+                dentro.Inflate(-3, -3);
+                if (ativa)
+                {
+                    Desenho.Caixa(g, dentro, 7, Desenho.Destaque);
+                }
+                else if (em)
+                {
+                    Desenho.Caixa(g, dentro, 7, Desenho.ControleAceso);
+                }
+                Desenho.Bloco(g, jogo, 13, ativa, Desenho.Texto, parte, StringAlignment.Center, StringAlignment.Center);
+            }
         }
 
         /// <returns>Onde a etiqueta termina.</returns>
@@ -423,7 +449,7 @@ namespace YinLauncher
         private void PintarOpcoes(Graphics g)
         {
             Desenho.Escrever(g, "Configurações", 28, true, Desenho.Texto, Margem, 38);
-            Desenho.Escrever(g, "Valem para o botão Jogar", 13, false, Desenho.Apagado, Margem + 2, 78);
+            Desenho.Escrever(g, "Valem para a versão " + Versao.Jogo, 13, false, Desenho.Apagado, Margem + 2, 78);
 
             RectangleF a = Secao(g, 110, 84, "Instância do PrismLauncher");
             RectangleF lista = new RectangleF(a.X + 18, a.Y + 36, Util - 190, 34);
@@ -444,7 +470,7 @@ namespace YinLauncher
             }
 
             RectangleF b = Secao(g, 206, 84, "Memória RAM do jogo");
-            Desenho.Bloco(g, "Para o 1.8.9, 2 a 4 GB bastam", 12, false, Desenho.Apagado,
+            Desenho.Bloco(g, Versao.Fabric ? "Nas versões novas, 4 GB é um bom começo" : "Para o 1.8.9, 2 a 4 GB bastam", 12, false, Desenho.Apagado,
                 new RectangleF(b.X + 300, b.Y + 10, b.Width - 318, 20), StringAlignment.Far, StringAlignment.Center);
             if (instancia == null)
             {

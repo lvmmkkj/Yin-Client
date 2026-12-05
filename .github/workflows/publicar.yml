@@ -16,6 +16,7 @@ jobs:
         with:
           distribution: temurin
           java-version: |
+            25
             8
             17
       - name: Conferir a versão
@@ -28,6 +29,12 @@ jobs:
       - name: Compilar o client
         shell: pwsh
         run: ./gradlew.bat build --console=plain --no-daemon "-Porg.gradle.java.installations.fromEnv=JAVA_HOME_8_X64"
+      - name: Compilar as versões novas
+        shell: pwsh
+        working-directory: moderno
+        run: |
+          $env:JAVA_HOME = $env:JAVA_HOME_25_X64
+          ./gradlew.bat build --console=plain --no-daemon
       - name: Compilar o instalador
         shell: pwsh
         run: ./instalador/compilar.ps1
@@ -38,10 +45,12 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: >
-          gh release create $env:GITHUB_REF_NAME
-          "build/libs/yinclient-$env:VERSAO.jar"
-          "instalador/saida/YinClient-Instalador.exe"
-          "launcher/saida/YinClient-Launcher.exe"
-          --title "Yin Client $env:VERSAO"
-          --notes-file "versoes/$env:VERSAO.md"
+        run: |
+          $novas = (Get-ChildItem moderno/mc-*/build/libs/yinclient-fabric-*.jar).FullName
+          gh release create $env:GITHUB_REF_NAME `
+            "build/libs/yinclient-$env:VERSAO.jar" `
+            $novas `
+            "instalador/saida/YinClient-Instalador.exe" `
+            "launcher/saida/YinClient-Launcher.exe" `
+            --title "Yin Client $env:VERSAO" `
+            --notes-file "versoes/$env:VERSAO.md"

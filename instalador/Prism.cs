@@ -20,7 +20,10 @@ namespace YinInstalador
         }
     }
 
-    /// <summary>Encontra as instâncias do PrismLauncher com Forge 1.8.9. Só lê a configuração dele.</summary>
+    /// <summary>
+    /// Encontra as instâncias do PrismLauncher de uma versão do jogo: Forge na 1.8.9, Fabric nas demais.
+    /// Só lê a configuração dele.
+    /// </summary>
     public static class Prism
     {
         public static string PastaPadrao()
@@ -31,6 +34,11 @@ namespace YinInstalador
         /// <returns>As instâncias compatíveis, em ordem de nome. Vazia se não houver Prism.</returns>
         public static List<Instancia> Instancias(string dados)
         {
+            return Instancias(dados, "1.8.9");
+        }
+
+        public static List<Instancia> Instancias(string dados, string versaoDoJogo)
+        {
             List<Instancia> achadas = new List<Instancia>();
             try
             {
@@ -39,7 +47,7 @@ namespace YinInstalador
                 {
                     foreach (string pasta in Directory.GetDirectories(raiz))
                     {
-                        Instancia instancia = Ler(pasta);
+                        Instancia instancia = Ler(pasta, versaoDoJogo);
                         if (instancia != null)
                         {
                             achadas.Add(instancia);
@@ -79,8 +87,14 @@ namespace YinInstalador
         /// <returns>A instância, ou null se a pasta não for uma de Forge 1.8.9.</returns>
         public static Instancia Ler(string pasta)
         {
+            return Ler(pasta, "1.8.9");
+        }
+
+        /// <returns>A instância, ou null se a pasta não for da versão pedida.</returns>
+        public static Instancia Ler(string pasta, string versaoDoJogo)
+        {
             string pacote = Path.Combine(pasta, "mmc-pack.json");
-            if (!File.Exists(pacote) || !TemForge(File.ReadAllText(pacote)))
+            if (!File.Exists(pacote) || !Serve(File.ReadAllText(pacote), versaoDoJogo))
             {
                 return null;
             }
@@ -100,13 +114,14 @@ namespace YinInstalador
             };
         }
 
-        private static bool TemForge(string json)
+        private static bool Serve(string json, string versaoDoJogo)
         {
             try
             {
                 Dictionary<string, object> raiz = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(json);
                 bool minecraft = false;
-                bool forge = false;
+                bool carregador = false;
+                string esperado = versaoDoJogo == "1.8.9" ? "net.minecraftforge" : "net.fabricmc.fabric-loader";
                 foreach (object item in (System.Collections.IEnumerable)raiz["components"])
                 {
                     Dictionary<string, object> parte = (Dictionary<string, object>)item;
@@ -117,10 +132,10 @@ namespace YinInstalador
                         continue;
                     }
                     parte.TryGetValue("version", out versao);
-                    minecraft |= "net.minecraft".Equals(id) && "1.8.9".Equals(versao);
-                    forge |= "net.minecraftforge".Equals(id);
+                    minecraft |= "net.minecraft".Equals(id) && versaoDoJogo.Equals(versao);
+                    carregador |= esperado.Equals(id);
                 }
-                return minecraft && forge;
+                return minecraft && carregador;
             }
             catch (Exception)
             {

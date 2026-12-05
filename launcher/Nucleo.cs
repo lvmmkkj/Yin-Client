@@ -15,6 +15,32 @@ namespace YinLauncher
         public string Prism = "";
         public string Instancia = "";
         public bool FecharAoJogar = true;
+        /// <summary>A versão do jogo escolhida no launcher.</summary>
+        public string Versao = Edicao.Classica;
+        private readonly Dictionary<string, string> outras = new Dictionary<string, string>();
+
+        /// <returns>A instância guardada para a versão, ou vazio.</returns>
+        public string InstanciaDe(string versao)
+        {
+            if (versao == Edicao.Classica)
+            {
+                return Instancia;
+            }
+            string id;
+            return outras.TryGetValue(versao, out id) ? id : "";
+        }
+
+        public void Lembrar(string versao, string id)
+        {
+            if (versao == Edicao.Classica)
+            {
+                Instancia = id;
+            }
+            else
+            {
+                outras[versao] = id;
+            }
+        }
 
         public static string ArquivoPadrao()
         {
@@ -47,6 +73,14 @@ namespace YinLauncher
                         {
                             ajustes.Instancia = valor;
                         }
+                        else if (chave == "versao")
+                        {
+                            ajustes.Versao = Edicao.De(valor).Jogo;
+                        }
+                        else if (chave.StartsWith("instancia.", StringComparison.Ordinal))
+                        {
+                            ajustes.Lembrar(chave.Substring(10), valor);
+                        }
                         else if (chave == "fechar")
                         {
                             ajustes.FecharAoJogar = valor != "nao";
@@ -66,12 +100,18 @@ namespace YinLauncher
         public void Gravar(string arquivo)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(arquivo));
-            File.WriteAllLines(arquivo, new[]
+            List<string> linhas = new List<string>
             {
                 "prism=" + Prism,
                 "instancia=" + Instancia,
-                "fechar=" + (FecharAoJogar ? "sim" : "nao")
-            }, new UTF8Encoding(false));
+                "fechar=" + (FecharAoJogar ? "sim" : "nao"),
+                "versao=" + Versao
+            };
+            foreach (KeyValuePair<string, string> outra in outras)
+            {
+                linhas.Add("instancia." + outra.Key + "=" + outra.Value);
+            }
+            File.WriteAllLines(arquivo, linhas.ToArray(), new UTF8Encoding(false));
         }
     }
 
@@ -207,16 +247,23 @@ namespace YinLauncher
             return "--launch \"" + instancia.Id + "\"";
         }
 
+        /// <returns>O nome dado às instâncias criadas pelo launcher.</returns>
+        public static string NomePadrao(Edicao edicao)
+        {
+            return edicao.Fabric ? NomeDaInstancia + " " + edicao.Jogo : NomeDaInstancia;
+        }
+
         /// <summary>
-        /// Cria uma instância 1.8.9 com Forge. O Prism baixa o jogo e o Java na primeira vez que ela abrir.
+        /// Cria uma instância da versão. O Prism baixa o jogo e o Java na primeira vez que ela abrir.
         /// </summary>
-        public static Instancia CriarInstancia(string dados, int memoria, byte[] icone)
+        public static Instancia CriarInstancia(string dados, Edicao edicao, int memoria, byte[] icone)
         {
             string raiz = Prism.PastaDeInstancias(dados);
-            string pasta = Path.Combine(raiz, NomeDaInstancia);
+            string nome = NomePadrao(edicao);
+            string pasta = Path.Combine(raiz, nome);
             for (int numero = 2; Directory.Exists(pasta) || File.Exists(pasta); numero++)
             {
-                pasta = Path.Combine(raiz, NomeDaInstancia + " " + numero.ToString(CultureInfo.InvariantCulture));
+                pasta = Path.Combine(raiz, nome + " (" + numero.ToString(CultureInfo.InvariantCulture) + ")");
             }
             Directory.CreateDirectory(Path.Combine(Path.Combine(pasta, "minecraft"), "mods"));
             string chave = "default";
@@ -227,17 +274,27 @@ namespace YinLauncher
                 File.WriteAllBytes(Path.Combine(icones, Icone + ".png"), icone);
                 chave = Icone;
             }
+            // Nas versões com Fabric, o Prism acrescenta sozinho as bibliotecas de que cada uma depende.
+            string partes = edicao.Fabric
+                ? Parte("net.minecraft", edicao.Jogo, ", \"important\": true") + ",\n"
+                    + Parte("net.fabricmc.intermediary", edicao.Jogo, ", \"dependencyOnly\": true") + ",\n"
+                    + Parte("net.fabricmc.fabric-loader", Edicao.FabricLoader, "")
+                : Parte("org.lwjgl", "2.9.4-nightly-20150209", ", \"dependencyOnly\": true") + ",\n"
+                    + Parte("net.minecraft", edicao.Jogo, ", \"important\": true") + ",\n"
+                    + Parte("net.minecraftforge", Forge, "");
             File.WriteAllText(Path.Combine(pasta, "mmc-pack.json"),
-                "{\n  \"components\": [\n"
-                + "    { \"uid\": \"org.lwjgl\", \"version\": \"2.9.4-nightly-20150209\", \"dependencyOnly\": true },\n"
-                + "    { \"uid\": \"net.minecraft\", \"version\": \"1.8.9\", \"important\": true },\n"
-                + "    { \"uid\": \"net.minecraftforge\", \"version\": \"" + Forge + "\" }\n"
-                + "  ],\n  \"formatVersion\": 1\n}\n", new UTF8Encoding(false));
+                "{\n  \"components\": [\n" + partes + "\n  ],\n  \"formatVersion\": 1\n}\n",
+                new UTF8Encoding(false));
             File.WriteAllText(Path.Combine(pasta, "instance.cfg"),
                 "[General]\nConfigVersion=1.3\nInstanceType=OneSix\nname=" + Path.GetFileName(pasta)
                 + "\niconKey=" + chave + "\n", new UTF8Encoding(false));
             GravarMemoria(pasta, memoria);
-            return Prism.Ler(pasta);
+            return Prism.Ler(pasta, edicao.Jogo);
+        }
+
+        private static string Parte(string uid, string versao, string extra)
+        {
+            return "    { \"uid\": \"" + uid + "\", \"version\": \"" + versao + "\"" + extra + " }";
         }
 
         /// <returns>A memória máxima própria da instância em MB, ou 0 se ela usa a do Prism.</returns>
@@ -322,9 +379,9 @@ namespace YinLauncher
 
         /// <param name="publicacao">A versão publicada, ou null quando não deu para consultar.</param>
         /// <returns>Se é preciso baixar o client antes de jogar.</returns>
-        public static bool PrecisaBaixar(Instancia instancia, Publicacao publicacao)
+        public static bool PrecisaBaixar(Edicao edicao, Instancia instancia, Publicacao publicacao)
         {
-            string instalada = Instalacao.VersaoInstalada(instancia.Mods);
+            string instalada = edicao.VersaoInstalada(instancia.Mods);
             if (publicacao == null)
             {
                 if (instalada == null)
