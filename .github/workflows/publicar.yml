@@ -31,6 +31,9 @@ jobs:
       - name: Compilar o instalador
         shell: pwsh
         run: ./instalador/compilar.ps1
+      - name: Compilar o launcher
+        shell: pwsh
+        run: ./launcher/compilar.ps1
       - name: Publicar
         shell: pwsh
         env:
@@ -39,5 +42,6 @@ jobs:
           gh release create $env:GITHUB_REF_NAME
           "build/libs/yinclient-$env:VERSAO.jar"
           "instalador/saida/YinClient-Instalador.exe"
+          "launcher/saida/YinClient-Launcher.exe"
           --title "Yin Client $env:VERSAO"
           --notes-file "versoes/$env:VERSAO.md"

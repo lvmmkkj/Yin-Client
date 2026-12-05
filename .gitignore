@@ -2,6 +2,7 @@
 .gradle/
 build/
 instalador/saida/
+launcher/saida/
 bin/
 out/
 

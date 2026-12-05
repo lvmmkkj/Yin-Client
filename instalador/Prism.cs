@@ -9,6 +9,9 @@ namespace YinInstalador
     public sealed class Instancia
     {
         public string Nome;
+        /// <summary>O nome da pasta, que é como o Prism identifica a instância.</summary>
+        public string Id;
+        public string Pasta;
         public string Mods;
 
         public override string ToString()
@@ -91,7 +94,9 @@ namespace YinInstalador
             return new Instancia
             {
                 Nome = string.IsNullOrEmpty(nome) ? Path.GetFileName(pasta) : nome,
-                Mods = Path.Combine(jogo, "mods")
+                Mods = Path.Combine(jogo, "mods"),
+                Id = Path.GetFileName(pasta.TrimEnd(Path.DirectorySeparatorChar)),
+                Pasta = pasta
             };
         }
 
@@ -125,7 +130,7 @@ namespace YinInstalador
         }
 
         /// <returns>O valor de uma chave num arquivo "chave=valor", ou null.</returns>
-        private static string Valor(string arquivo, string chave)
+        internal static string Valor(string arquivo, string chave)
         {
             if (!File.Exists(arquivo))
             {
