@@ -26,6 +26,9 @@ namespace YinInstalador
         private readonly Button baixarForge;
         private readonly RadioButton proprio = new RadioButton();
         private readonly RadioButton comum = new RadioButton();
+        private readonly RadioButton prism = new RadioButton();
+        private readonly ComboBox instancias = new ComboBox();
+        private readonly Button procurar;
         private readonly Label versoes = new Label();
         private readonly Label aviso = new Label();
         private readonly Button instalar;
@@ -42,7 +45,7 @@ namespace YinInstalador
             Font = new Font("Segoe UI", 9.5F);
             AutoScaleDimensions = new SizeF(96F, 96F);
             AutoScaleMode = AutoScaleMode.Dpi;
-            ClientSize = new Size(520, 392);
+            ClientSize = new Size(520, 446);
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
@@ -66,7 +69,7 @@ namespace YinInstalador
             pasta.Text = Instalacao.PastaPadrao();
             pasta.TextChanged += delegate { Conferir(); };
             Controls.Add(pasta);
-            Botao("Procurar...", 406, 111, 90, Superficie, delegate { Procurar(); });
+            procurar = Botao("Procurar...", 406, 111, 90, Superficie, delegate { Procurar(); });
 
             forge.SetBounds(24, 148, 340, 40);
             Controls.Add(forge);
@@ -75,15 +78,33 @@ namespace YinInstalador
 
             Opcao(proprio, "Perfil próprio no Minecraft Launcher (recomendado: não mistura mods)", 196);
             Opcao(comum, "Pasta de mods comum (outros launchers)", 222);
+            Opcao(prism, "Instância do PrismLauncher com Forge 1.8.9", 248);
+            instancias.SetBounds(46, 274, 450, 26);
+            instancias.DropDownStyle = ComboBoxStyle.DropDownList;
+            instancias.FlatStyle = FlatStyle.Flat;
+            instancias.BackColor = Superficie;
+            instancias.ForeColor = Texto;
+            instancias.Items.AddRange(Prism.Instancias(Prism.PastaPadrao()).ToArray());
+            if (instancias.Items.Count > 0)
+            {
+                instancias.SelectedIndex = 0;
+            }
+            else
+            {
+                prism.Text += " (nenhuma encontrada)";
+                prism.Enabled = false;
+            }
+            instancias.SelectedIndexChanged += delegate { Conferir(); };
+            Controls.Add(instancias);
 
-            versoes.SetBounds(24, 256, 472, 20);
+            versoes.SetBounds(24, 310, 472, 20);
             versoes.ForeColor = Apagado;
             Controls.Add(versoes);
-            instalar = Botao("Instalar", 24, 282, 472, Destaque, delegate { Comecar(); });
+            instalar = Botao("Instalar", 24, 336, 472, Destaque, delegate { Comecar(); });
             instalar.Height = 40;
             instalar.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
             instalar.ForeColor = Color.FromArgb(12, 14, 22);
-            aviso.SetBounds(24, 332, 472, 48);
+            aviso.SetBounds(24, 386, 472, 48);
             aviso.ForeColor = Apagado;
             Controls.Add(aviso);
 
@@ -110,9 +131,18 @@ namespace YinInstalador
             trabalho.RunWorkerCompleted += Terminar;
 
             bool temPerfis = Instalacao.TemPerfis(pasta.Text);
-            proprio.Checked = temPerfis;
-            comum.Checked = !temPerfis;
+            // Quem só tem o Prism já cai na opção dele.
+            if (instancias.Items.Count > 0 && Instalacao.AcharForge(pasta.Text) == null)
+            {
+                prism.Checked = true;
+            }
+            else
+            {
+                proprio.Checked = temPerfis;
+                comum.Checked = !temPerfis;
+            }
             Conferir();
+            Shown += delegate { pasta.Select(pasta.Text.Length, 0); };
             busca.RunWorkerAsync();
         }
 
@@ -164,18 +194,28 @@ namespace YinInstalador
             {
                 versaoDoForge = Instalacao.AcharForge(pasta.Text);
                 temPerfis = Instalacao.TemPerfis(pasta.Text);
-                instalada = Instalacao.VersaoInstalada(Instalacao.PastaDeMods(pasta.Text, proprio.Checked));
+                string mods = prism.Checked
+                    ? Escolhida().Mods
+                    : Instalacao.PastaDeMods(pasta.Text, proprio.Checked);
+                instalada = Instalacao.VersaoInstalada(mods);
             }
             catch (Exception erro)
             {
                 // Um caminho pela metade, enquanto a pessoa digita.
                 Debug.WriteLine(erro.Message);
             }
-            forge.Text = versaoDoForge != null
-                ? "Forge 1.8.9 encontrado."
-                : "Forge 1.8.9 não encontrado. Baixe o instalador, use \"Install client\" e volte aqui.";
-            forge.ForeColor = versaoDoForge != null ? Color.FromArgb(126, 214, 150) : Color.FromArgb(242, 179, 92);
-            baixarForge.Visible = versaoDoForge == null;
+            // O Prism cuida do próprio Forge e não usa a pasta do Minecraft.
+            bool pronto = prism.Checked || versaoDoForge != null;
+            pasta.Enabled = !prism.Checked;
+            procurar.Enabled = !prism.Checked;
+            instancias.Enabled = prism.Checked;
+            forge.Text = prism.Checked
+                ? "A instância escolhida já tem o Forge 1.8.9."
+                : versaoDoForge != null
+                    ? "Forge 1.8.9 encontrado."
+                    : "Forge 1.8.9 não encontrado. Baixe o instalador, use \"Install client\" e volte aqui.";
+            forge.ForeColor = pronto ? Color.FromArgb(126, 214, 150) : Color.FromArgb(242, 179, 92);
+            baixarForge.Visible = !pronto;
             proprio.Enabled = temPerfis;
             if (!temPerfis && proprio.Checked)
             {
@@ -185,7 +225,12 @@ namespace YinInstalador
                 + (publicacao != null ? publicacao.Versao : falhaDaBusca != null ? "?" : "procurando...");
             instalar.Text = instalada == null ? "Instalar"
                 : publicacao != null && instalada == publicacao.Versao ? "Reinstalar" : "Atualizar";
-            instalar.Enabled = versaoDoForge != null && publicacao != null && !trabalho.IsBusy;
+            instalar.Enabled = pronto && publicacao != null && !trabalho.IsBusy;
+        }
+
+        private Instancia Escolhida()
+        {
+            return (Instancia)instancias.SelectedItem;
         }
 
         private void Procurar()
@@ -211,7 +256,8 @@ namespace YinInstalador
             }
             aviso.ForeColor = Apagado;
             aviso.Text = "Baixando e instalando...";
-            trabalho.RunWorkerAsync(new object[] { pasta.Text, proprio.Checked, publicacao });
+            trabalho.RunWorkerAsync(new object[]
+                { pasta.Text, proprio.Checked, publicacao, prism.Checked ? Escolhida() : null });
             instalar.Enabled = false;
         }
 
@@ -225,7 +271,10 @@ namespace YinInstalador
             object[] pedido = (object[])evento.Argument;
             Publicacao alvo = (Publicacao)pedido[2];
             byte[] conteudo = Instalacao.Baixar(alvo.Endereco, 30 * 1024 * 1024);
-            evento.Result = Instalacao.Instalar((string)pedido[0], (bool)pedido[1], alvo, conteudo);
+            Instancia instancia = (Instancia)pedido[3];
+            evento.Result = instancia != null
+                ? Instalacao.InstalarNaInstancia(instancia, alvo, conteudo)
+                : Instalacao.Instalar((string)pedido[0], (bool)pedido[1], alvo, conteudo);
         }
 
         private void Terminar(object origem, RunWorkerCompletedEventArgs evento)
@@ -280,6 +329,28 @@ namespace YinInstalador
                     bool perfil = argumentos.Length < 3 || argumentos[2] != "--comum";
                     byte[] conteudo = Instalacao.Baixar(alvo.Endereco, 30 * 1024 * 1024);
                     Console.WriteLine(Instalacao.Instalar(argumentos[1], perfil, alvo, conteudo));
+                    return 0;
+                }
+                catch (Exception erro)
+                {
+                    Console.WriteLine(Explicar(erro));
+                    return 1;
+                }
+            }
+            // Sem janela: --instalar-prism <pasta da instância>
+            if (argumentos.Length >= 2 && argumentos[0] == "--instalar-prism")
+            {
+                try
+                {
+                    Instancia instancia = Prism.Ler(argumentos[1]);
+                    if (instancia == null)
+                    {
+                        Console.WriteLine("Essa pasta não é uma instância com Forge 1.8.9.");
+                        return 1;
+                    }
+                    Publicacao alvo = Instalacao.ProcurarPublicacao();
+                    byte[] conteudo = Instalacao.Baixar(alvo.Endereco, 30 * 1024 * 1024);
+                    Console.WriteLine(Instalacao.InstalarNaInstancia(instancia, alvo, conteudo));
                     return 0;
                 }
                 catch (Exception erro)

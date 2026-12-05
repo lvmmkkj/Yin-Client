@@ -210,29 +210,9 @@ namespace YinInstalador
             {
                 throw new InvalidOperationException("Instale primeiro o Forge 1.8.9.");
             }
-            string mods = PastaDeMods(minecraft, perfilProprio);
-            Directory.CreateDirectory(mods);
-            string destino = Path.Combine(mods, publicacao.Arquivo);
-            string provisorio = destino + ".novo";
-            File.WriteAllBytes(provisorio, conteudo);
-            try
-            {
-                RemoverAntigos(mods);
-                if (!perfilProprio)
-                {
-                    // Uma versão deixada direto em "mods" seria carregada junto.
-                    RemoverAntigos(Path.Combine(minecraft, "mods"));
-                }
-                File.Move(provisorio, destino);
-            }
-            catch (UnauthorizedAccessException)
-            {
-                throw EmUso(provisorio);
-            }
-            catch (IOException)
-            {
-                throw EmUso(provisorio);
-            }
+            // Na pasta comum, uma versão deixada direto em "mods" seria carregada junto.
+            Colocar(PastaDeMods(minecraft, perfilProprio), publicacao, conteudo,
+                perfilProprio ? null : Path.Combine(minecraft, "mods"));
             if (!perfilProprio)
             {
                 return "Yin Client " + publicacao.Versao + " instalado. Abra o jogo com o Forge 1.8.9.";
@@ -249,6 +229,45 @@ namespace YinInstalador
             }
             CriarPerfil(minecraft, forge, jogo);
             return "Yin Client " + publicacao.Versao + " instalado. No Minecraft Launcher, escolha o perfil Yin Client.";
+        }
+
+        /// <summary>Coloca o client nos mods de uma instância do PrismLauncher.</summary>
+        /// <returns>O que dizer ao usuário.</returns>
+        public static string InstalarNaInstancia(Instancia instancia, Publicacao publicacao, byte[] conteudo)
+        {
+            if (!Confere(publicacao, conteudo))
+            {
+                throw new InvalidDataException("O arquivo baixado não confere com o publicado. Tente de novo.");
+            }
+            Colocar(instancia.Mods, publicacao, conteudo, Path.Combine(instancia.Mods, "1.8.9"));
+            return "Yin Client " + publicacao.Versao + " instalado. Abra a instância " + instancia.Nome
+                + " no PrismLauncher.";
+        }
+
+        /// <summary>Grava o jar na pasta e tira as versões antigas dela e da pasta vizinha.</summary>
+        private static void Colocar(string mods, Publicacao publicacao, byte[] conteudo, string vizinha)
+        {
+            Directory.CreateDirectory(mods);
+            string destino = Path.Combine(mods, publicacao.Arquivo);
+            string provisorio = destino + ".novo";
+            File.WriteAllBytes(provisorio, conteudo);
+            try
+            {
+                RemoverAntigos(mods);
+                if (vizinha != null)
+                {
+                    RemoverAntigos(vizinha);
+                }
+                File.Move(provisorio, destino);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                throw EmUso(provisorio);
+            }
+            catch (IOException)
+            {
+                throw EmUso(provisorio);
+            }
         }
 
         /// <summary>O Windows não deixa apagar um mod que o jogo está usando.</summary>

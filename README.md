@@ -53,6 +53,8 @@ cosméticos.
    abra e clique em **Instalar**.
 3. No Minecraft Launcher, escolha o perfil **Yin Client**. Em outros launchers, escolha o Forge 1.8.9.
 
+No **PrismLauncher**, crie uma instância 1.8.9 com Forge e escolha **Instância do PrismLauncher** no instalador.
+
 O instalador não é assinado, então o Windows pode mostrar o aviso do SmartScreen: **Mais informações →
 Executar assim mesmo**. Para instalar à mão, coloque o `yinclient-<versão>.jar` da
 [página de versões](https://github.com/lvmmkkj/Yin-Client/releases) na pasta `mods`.
