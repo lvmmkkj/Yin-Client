@@ -72,7 +72,7 @@ public final class ServerMain {
         RoleSource roles = discord.exists()
                 ? DiscordRoles.load(discord, System.getenv("YIN_DISCORD_BOT_TOKEN")) : RoleSource.CONSOLE;
         StaffServer server = new StaffServer(data, localTest ? IdentityCheck.LOCAL_TEST : IdentityCheck.MOJANG,
-                roles);
+                roles, localTest ? NickCheck.NONE : NickCheck.MOJANG);
         String team = System.getenv("YIN_EQUIPE");
         if (team != null && !team.trim().isEmpty()) {
             System.out.println("Equipe lida de YIN_EQUIPE: " + server.syncTeam(team) + " membro(s).");

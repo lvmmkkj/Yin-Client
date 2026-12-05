@@ -10,6 +10,8 @@ public final class CloudMain {
     }
 
     public static void main(String[] args) throws Exception {
+        // Conferir imagens não precisa de tela.
+        System.setProperty("java.awt.headless", "true");
         ServerMain.main(new String[]{"--web"});
     }
 }

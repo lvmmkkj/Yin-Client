@@ -17,9 +17,13 @@ public final class StaffCommands {
         void tag(String text);
 
         void server(String address);
+
+        /** @param command o nome do comando de skin, sem a barra */
+        void skin(String command, String argument);
     }
 
-    private static final String[] COMMANDS = {"/loginstaff", "/logoutstaff", "/tagstaff", "/servidorstaff"};
+    private static final String[] COMMANDS = {"/loginstaff", "/logoutstaff", "/tagstaff", "/servidorstaff",
+            "/skinver", "/skinocultar", "/skindenunciar", "/skinremover", "/skinbanir", "/skinliberar"};
 
     private StaffCommands() {
     }
@@ -54,8 +58,10 @@ public final class StaffCommands {
                     actions.logout();
                 } else if (command.equals(COMMANDS[2])) {
                     actions.tag(argument);
-                } else {
+                } else if (command.equals(COMMANDS[3])) {
                     actions.server(argument);
+                } else {
+                    actions.skin(command.substring(1), argument);
                 }
                 break;
             }

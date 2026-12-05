@@ -6,6 +6,7 @@ import com.google.gson.JsonPrimitive;
 import com.yinclient.staff.common.Channel;
 import com.yinclient.staff.common.LineChannel;
 import com.yinclient.staff.common.Role;
+import com.yinclient.staff.common.SkinPng;
 import com.yinclient.staff.common.WebSocket;
 import com.yinclient.staff.common.Wire;
 
@@ -16,6 +17,7 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.security.SecureRandom;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -47,6 +49,11 @@ public final class StaffServer {
     private final AccountStore store;
     private final IdentityCheck identity;
     private final RoleSource roles;
+    private final SkinRegistry skins;
+    private final Throttle skinsByAddress = new Throttle(10, 600000);
+    private final Throttle skinsUnknown = new Throttle(200, 600000);
+    private final Throttle reportsByAddress = new Throttle(10, 600000);
+    private final Throttle reportsUnknown = new Throttle(100, 600000);
     private final List<Connection> connections = new CopyOnWriteArrayList<Connection>();
     private final Throttle attemptsByAddress = new Throttle(8, 60000);
     private final Throttle attemptsByAccount = new Throttle(6, 600000);
@@ -64,6 +71,11 @@ public final class StaffServer {
     private ServerSocket server;
 
     StaffServer(File directory, IdentityCheck identity, RoleSource roles) throws IOException {
+        this(directory, identity, roles, NickCheck.NONE);
+    }
+
+    StaffServer(File directory, IdentityCheck identity, RoleSource roles, NickCheck nicks) throws IOException {
+        this.skins = new SkinRegistry(directory, nicks);
         this.store = new AccountStore(directory);
         this.identity = identity;
         this.roles = roles;
@@ -404,7 +416,7 @@ public final class StaffServer {
         private volatile String address;
         /** Fila limitada: um cliente lento é desconectado em vez de travar os outros. */
         private final BlockingQueue<String> outgoing = new ArrayBlockingQueue<String>(256);
-        private final Throttle requests = new Throttle(30, 10000);
+        private final Throttle requests = new Throttle(60, 10000);
         private volatile boolean watching;
         private volatile boolean watchingUsers;
         /** Nome comprovado e anunciado aos outros usuários; protegido por {@code users}. */
@@ -571,7 +583,109 @@ public final class StaffServer {
                 changeTag(Wire.clean(Wire.text(packet, "text"), Wire.TAG_LENGTH));
             } else if ("logout".equals(type)) {
                 logout();
+            } else if (type.startsWith("skin_")) {
+                skin(type, packet);
             }
+        }
+
+        private void skin(String type, JsonObject packet) throws IOException {
+            long now = System.currentTimeMillis();
+            String user = Wire.text(packet, "user");
+            if ("skin_find".equals(type)) {
+                find(Wire.text(packet, "names"));
+            } else if ("skin_get".equals(type)) {
+                String hash = Wire.text(packet, "hash");
+                byte[] image = skins.read(hash);
+                if (image != null) {
+                    JsonObject reply = Wire.packet("skin", "hash", hash);
+                    reply.addProperty("png", Base64.getEncoder().encodeToString(image));
+                    send(reply);
+                }
+            } else if ("skin_set".equals(type)) {
+                String refusal;
+                if (!allowed(skinsByAddress, skinsUnknown, now)) {
+                    refusal = "Muitas trocas de skin. Espere alguns minutos.";
+                } else {
+                    byte[] png;
+                    try {
+                        png = Base64.getDecoder().decode(Wire.text(packet, "png"));
+                    } catch (IllegalArgumentException e) {
+                        png = null;
+                    }
+                    refusal = skins.publish(user, Wire.text(packet, "key"), png, "1".equals(Wire.text(packet, "thin")));
+                }
+                send(refusal == null ? Wire.packet("skin_ok", "user", user)
+                        : Wire.packet("skin_refused", "text", refusal));
+            } else if ("skin_clear".equals(type)) {
+                if (skins.withdraw(user, Wire.text(packet, "key"))) {
+                    send(Wire.packet("skin_cleared", "user", user));
+                }
+            } else if ("skin_report".equals(type)) {
+                report(user, now);
+            } else if ("skin_remove".equals(type) || "skin_release".equals(type)) {
+                moderate(user, "skin_release".equals(type), "1".equals(Wire.text(packet, "ban")));
+            }
+        }
+
+        private void find(String names) {
+            JsonArray list = new JsonArray();
+            String[] wanted = names.split(",", Wire.NAMES_PER_QUERY + 1);
+            for (int i = 0; i < Math.min(wanted.length, Wire.NAMES_PER_QUERY); i++) {
+                SkinRegistry.Skin skin = skins.shared(wanted[i]);
+                if (skin != null) {
+                    JsonObject entry = new JsonObject();
+                    entry.addProperty("user", skin.name);
+                    entry.addProperty("hash", skin.hash);
+                    entry.addProperty("thin", skin.thin ? "1" : "");
+                    list.add(entry);
+                }
+            }
+            JsonObject reply = Wire.packet("skins", "asked", names);
+            reply.add("list", list);
+            send(reply);
+        }
+
+        private void report(String user, long now) throws IOException {
+            if (!allowed(reportsByAddress, reportsUnknown, now)) {
+                send(Wire.packet("skin_note", "text", "Muitas denúncias. Espere alguns minutos."));
+                return;
+            }
+            String from = address;
+            int count = skins.report(user, from.isEmpty() ? "conexão " + System.identityHashCode(this) : from);
+            if (count == 0) {
+                send(Wire.packet("skin_note", "text", user + " não está compartilhando skin."));
+                return;
+            }
+            send(Wire.packet("skin_note", "text", "Denúncia registrada."));
+            String warning = "Skin denunciada: " + user + " (" + count + "). Use /skinremover ou /skinbanir.";
+            System.out.println("Skin denunciada: " + user + " (" + count + ")");
+            for (Connection connection : connections) {
+                if (connection.moderates()) {
+                    connection.send(Wire.packet("skin_note", "text", warning));
+                }
+            }
+        }
+
+        private boolean moderates() {
+            return name != null && role.compareTo(Role.MODERADOR) >= 0;
+        }
+
+        private void moderate(String user, boolean release, boolean ban) throws IOException {
+            String staff = name;
+            if (!moderates() || !Wire.validName(user)) {
+                send(Wire.packet("skin_note", "text", "Só moderadores autenticados podem fazer isso."));
+                return;
+            }
+            boolean done = release ? skins.release(user) : skins.remove(user, ban);
+            if (done) {
+                synchronized (lock) {
+                    store.audit(staff + (release ? " liberou o nick " : ban ? " bloqueou a skin de "
+                            : " removeu a skin de ") + user);
+                }
+            }
+            send(Wire.packet("skin_note", "text", !done ? "Não há registro de skin para " + user + "."
+                    : release ? "Nick " + user + " liberado." : ban ? user + " bloqueado."
+                    : "Skin de " + user + " removida."));
         }
 
         private boolean allowed(Throttle each, Throttle everyone, long now) {

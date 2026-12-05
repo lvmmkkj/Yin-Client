@@ -17,7 +17,9 @@ public final class Wire {
     public static final int DEFAULT_PORT = 25580;
     public static final Charset UTF_8 = Charset.forName("UTF-8");
     /** Limite de linha enviada por um cliente, para ninguém esgotar a memória do servidor. */
-    public static final int CLIENT_LINE = 4096;
+    public static final int CLIENT_LINE = 32768;
+    /** Quantos nicks cabem em uma pergunta sobre skins. */
+    public static final int NAMES_PER_QUERY = 100;
     /** Linhas do servidor podem trazer a lista de toda a equipe. */
     public static final int SERVER_LINE = 262144;
     public static final int TAG_LENGTH = 24;

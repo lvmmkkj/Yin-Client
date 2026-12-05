@@ -3,7 +3,11 @@ package com.yinclient.skin;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.minecraft.MinecraftProfileTexture;
 import com.yinclient.account.AccountList;
+import com.yinclient.staff.client.SkinShare;
+import com.yinclient.staff.common.SkinPng;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.network.NetHandlerPlayClient;
+import net.minecraft.client.network.NetworkPlayerInfo;
 import net.minecraft.client.renderer.ImageBufferDownload;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.resources.DefaultPlayerSkin;
@@ -17,6 +21,8 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -25,8 +31,8 @@ import java.util.UUID;
 import java.util.function.BooleanSupplier;
 
 /**
- * Troca de skin para contas offline. A escolha é guardada por nome e aparece só neste
- * computador: servidores e outros jogadores continuam vendo o que o servidor mandar.
+ * Troca de skin para contas offline. A escolha é guardada por nome e vale neste computador;
+ * outros usuários do client só a veem se o dono ligar o compartilhamento e eles aceitarem ver.
  */
 public final class OfflineSkins {
 
@@ -61,6 +67,11 @@ public final class OfflineSkins {
     private Look account;
     private volatile boolean downloading;
     private String status = "";
+    private SkinShare share;
+    private final Map<String, ResourceLocation> others = new HashMap<String, ResourceLocation>();
+    /** A skin pronta para envio, refeita só quando a escolha ou o arquivo mudam. */
+    private String outgoingState = "";
+    private SkinShare.Own outgoing;
 
     public OfflineSkins(File data, BooleanSupplier blocked) {
         this.folder = new File(data, "skins");
@@ -85,6 +96,79 @@ public final class OfflineSkins {
             offline = isOffline(current.getToken(), current.getProfile().getId());
         }
         return offline;
+    }
+
+    public void connect(SkinShare share) {
+        this.share = share;
+    }
+
+    public SkinShare share() {
+        return share;
+    }
+
+    /** @return a skin que o client deve mostrar para este jogador, ou {@code null} */
+    public Look override(GameProfile profile) {
+        Look own = override(profile.getName());
+        if (own != null || share == null) {
+            return own;
+        }
+        // Só jogadores de servidor offline: a skin de uma conta original nunca é trocada.
+        UUID id = profile.getId();
+        if (id == null || id.version() != 3) {
+            return null;
+        }
+        SkinShare.Remote remote = share.find(profile.getName());
+        if (remote == null) {
+            return null;
+        }
+        ResourceLocation texture = others.get(remote.hash);
+        if (texture == null && !others.containsKey(remote.hash)) {
+            texture = load(remote.file);
+            others.put(remote.hash, texture);
+        }
+        return texture == null ? null : new Look(texture, remote.thin);
+    }
+
+    /** @return a skin da conta em uso para compartilhar, ou {@code null} se não há o que enviar */
+    public SkinShare.Own outgoing() {
+        String name = Minecraft.getMinecraft().getSession().getUsername();
+        SkinChoices.Choice choice = choices.get(name);
+        if (choice == null || isBlocked() || !isOfflineSession() || !SkinImages.isSkinName(choice.file)) {
+            return null;
+        }
+        File source = new File(folder, choice.file);
+        String state = choice.file + ":" + choice.thin + ":" + source.lastModified();
+        if (!state.equals(outgoingState)) {
+            outgoingState = state;
+            outgoing = null;
+            try {
+                byte[] png = SkinImages.read(source) == null ? null
+                        : SkinPng.normalize(Files.readAllBytes(source.toPath()));
+                if (png != null) {
+                    outgoing = new SkinShare.Own(png, choice.thin);
+                }
+            } catch (IOException | RuntimeException e) {
+                LogManager.getLogger("YinClient").warn("Skin não preparada para envio", e);
+            }
+        }
+        return outgoing;
+    }
+
+    /** Os nicks de servidor offline na partida atual, fora o próprio. */
+    public Collection<String> present() {
+        List<String> result = new ArrayList<String>();
+        Minecraft mc = Minecraft.getMinecraft();
+        NetHandlerPlayClient handler = mc.theWorld == null ? null : mc.getNetHandler();
+        if (handler != null) {
+            for (NetworkPlayerInfo info : handler.getPlayerInfoMap()) {
+                GameProfile profile = info.getGameProfile();
+                if (profile.getId() != null && profile.getId().version() == 3 && profile.getName() != null
+                        && !profile.getName().equalsIgnoreCase(mc.getSession().getUsername())) {
+                    result.add(profile.getName());
+                }
+            }
+        }
+        return result;
     }
 
     public boolean isBlocked() {

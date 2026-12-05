@@ -4,6 +4,7 @@ import com.yinclient.render.PlayerPreview;
 import com.yinclient.render.RenderUtils;
 import com.yinclient.render.Theme;
 import com.yinclient.skin.OfflineSkins;
+import com.yinclient.staff.client.SkinShare;
 import com.yinclient.ui.widget.Canvas;
 import com.yinclient.ui.widget.TextInput;
 import com.yinclient.ui.widget.View;
@@ -108,9 +109,33 @@ final class SkinView implements View {
             offset += Theme.CONTROL_HEIGHT + Theme.PADDING;
         }
 
-        offset += paragraph(canvas, "A skin aparece só na sua tela. Para os outros verem, o servidor precisa"
-                + " oferecer isso; muitos têm o comando /skin.", x, y + offset, width, Theme.TEXT_MUTED);
+        offset += sharing(canvas, x, y + offset, width);
         return offset;
+    }
+
+    /** As duas escolhas de compartilhamento, desligadas até a pessoa querer. */
+    private int sharing(Canvas canvas, int x, int y, int width) {
+        SkinShare share = skins.share();
+        int offset = canvas.text("ENTRE USUÁRIOS DO CLIENT", x, y, width, Theme.ACCENT) + Theme.GAP;
+        offset += option(canvas, x, y + offset, width, "Mostrar minha skin", share.isSharing(),
+                () -> share.setSharing(!share.isSharing()));
+        if (!share.status().isEmpty()) {
+            offset += paragraph(canvas, share.status(), x, y + offset, width, Theme.TEXT) + Theme.GAP;
+        }
+        offset += option(canvas, x, y + offset, width, "Ver skins dos outros", share.isViewing(),
+                () -> share.setViewing(!share.isViewing()));
+        offset += paragraph(canvas, "Vale em servidores offline, só entre quem usa o client. Ao mostrar a sua,"
+                + " o servidor do client guarda o seu nick e a imagem, e o nick fica preso a este computador."
+                + " No chat: /skinocultar nick e /skindenunciar nick.", x, y + offset, width, Theme.TEXT_MUTED);
+        return offset;
+    }
+
+    private static int option(Canvas canvas, int x, int y, int width, String label, boolean on, Runnable toggle) {
+        String state = on ? "ON" : "OFF";
+        int button = canvas.buttonWidth("OFF") + 8;
+        canvas.text(label, x, y + 3, width - button - Theme.GAP, Theme.TEXT);
+        canvas.button(x + width - button, y, button, state, on, (mx, b) -> toggle.run());
+        return Theme.CONTROL_HEIGHT + Theme.GAP;
     }
 
     /** Abre a janela de arquivos; a skin escolhida é guardada e já vestida. */

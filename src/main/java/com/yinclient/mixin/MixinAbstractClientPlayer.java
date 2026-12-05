@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Em contas offline, o próprio jogador veste a skin escolhida no client. */
+/** Em contas offline, os jogadores vestem a skin escolhida no client, a própria ou a compartilhada. */
 @Mixin(AbstractClientPlayer.class)
 public class MixinAbstractClientPlayer {
 
@@ -32,9 +32,13 @@ public class MixinAbstractClientPlayer {
 
     private OfflineSkins.Look yinclient$look() {
         OfflineSkins skins = ClientCore.getInstance().getSkins();
-        if (skins == null || (Object) this != Minecraft.getMinecraft().thePlayer) {
+        if (skins == null) {
             return null;
         }
-        return skins.override(Minecraft.getMinecraft().getSession().getUsername());
+        // No servidor o próprio jogador pode ter outro perfil; vale o nome da conta em uso.
+        if ((Object) this == Minecraft.getMinecraft().thePlayer) {
+            return skins.override(Minecraft.getMinecraft().getSession().getUsername());
+        }
+        return skins.override(((AbstractClientPlayer) (Object) this).getGameProfile());
     }
 }

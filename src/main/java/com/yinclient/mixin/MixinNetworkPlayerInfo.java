@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** O rosto no Tab acompanha a skin escolhida para a própria conta offline. */
+/** O rosto no Tab acompanha a skin escolhida no client, a própria ou a compartilhada. */
 @Mixin(NetworkPlayerInfo.class)
 public class MixinNetworkPlayerInfo {
 
@@ -23,7 +23,7 @@ public class MixinNetworkPlayerInfo {
     @Inject(method = "getLocationSkin", at = @At("HEAD"), cancellable = true)
     private void yinclient$skin(CallbackInfoReturnable<ResourceLocation> callback) {
         OfflineSkins skins = ClientCore.getInstance().getSkins();
-        OfflineSkins.Look look = skins == null ? null : skins.override(gameProfile.getName());
+        OfflineSkins.Look look = skins == null ? null : skins.override(gameProfile);
         if (look != null) {
             callback.setReturnValue(look.texture);
         }

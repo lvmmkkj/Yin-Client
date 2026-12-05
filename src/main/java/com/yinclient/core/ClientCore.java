@@ -20,6 +20,7 @@ import com.yinclient.module.impl.visual.ChatBackground;
 import com.yinclient.module.impl.visual.HealthTags;
 import com.yinclient.module.impl.visual.NickDisplay;
 import com.yinclient.staff.client.MinecraftGame;
+import com.yinclient.staff.client.SkinShare;
 import com.yinclient.staff.client.StaffCommands;
 import com.yinclient.staff.client.StaffService;
 import com.yinclient.staff.client.StaffTags;
@@ -110,6 +111,8 @@ public final class ClientCore {
     private AccountList accounts;
     private SessionSwitcher sessions;
     private OfflineSkins skins;
+    private SkinShare skinShare;
+    private int skinTicks;
     private AutoUpdate update;
     private final MicrosoftLogin microsoft = new MicrosoftLogin();
     /** Avisos da equipe esperando o jogador entrar em um mundo. */
@@ -275,6 +278,9 @@ public final class ClientCore {
         skins = new OfflineSkins(new File(Minecraft.getMinecraft().mcDataDir, "yinclient"), access::isSuspended);
         staff = new StaffService(new File(Minecraft.getMinecraft().mcDataDir, "yinclient"), staffSetting("servidor"),
                 new MinecraftGame(), notices::add, tabEditor.sharesPresence());
+        skinShare = new SkinShare(new File(Minecraft.getMinecraft().mcDataDir, "yinclient"), staff, notices::add);
+        staff.onSkinPackets(skinShare::receive);
+        skins.connect(skinShare);
         // Chamado durante o carregamento do próprio mod: o recipiente ativo é o do client.
         update = new AutoUpdate(new File(Minecraft.getMinecraft().mcDataDir, "yinclient/atualizacao"),
                 Loader.instance().activeModContainer().getSource(), YinClient.VERSION);
@@ -345,6 +351,11 @@ public final class ClientCore {
     public void onClientTick() {
         staff.setListed(tabEditor.sharesPresence());
         staff.tick();
+        // Duas vezes por segundo, para ficar longe do limite de pedidos do servidor.
+        if (++skinTicks >= 10) {
+            skinTicks = 0;
+            skinShare.tick(Minecraft.getMinecraft().getSession().getUsername(), skins.outgoing(), skins.present());
+        }
         team.tick();
         net.minecraft.util.Session session = Minecraft.getMinecraft().getSession();
         if (!access.isSuspended() && team.isBlocked(session.getUsername(), session.getProfile().getId())) {
@@ -392,6 +403,11 @@ public final class ClientCore {
             @Override
             public void tag(String text) {
                 staff.setTag(text);
+            }
+
+            @Override
+            public void skin(String command, String argument) {
+                skinShare.command(command, argument);
             }
 
             @Override

@@ -41,7 +41,7 @@ import java.util.function.Consumer;
  * <p>A senha nunca é gravada nem registrada. Em disco fica só a sessão, presa ao servidor e
  * ao nick que a criaram. Servidores fora deste computador sempre usam TLS.
  */
-public final class StaffService {
+public final class StaffService implements SkinShare.Server {
 
     /** Parte que depende do jogo, separada para o resto poder ser testado sozinho. */
     public interface Game {
@@ -90,6 +90,11 @@ public final class StaffService {
     private boolean listed;
 
     private volatile Link link;
+    /** A ligação que já respondeu, e quantas foram até agora. */
+    private Link answered;
+    private int sessions;
+    private Consumer<JsonObject> skinPackets = packet -> {
+    };
     private String address = "";
     private String account = "";
     private String token = "";
@@ -114,6 +119,16 @@ public final class StaffService {
         this.notice = notice;
         load();
         connect(null);
+    }
+
+    /** Quem recebe os pacotes de skin; chamado na thread do jogo. */
+    public void onSkinPackets(Consumer<JsonObject> listener) {
+        skinPackets = listener;
+    }
+
+    @Override
+    public int session() {
+        return link != null && link == answered ? sessions : 0;
     }
 
     public String getAddress() {
@@ -205,7 +220,8 @@ public final class StaffService {
         drop();
     }
 
-    private void send(JsonObject packet) {
+    @Override
+    public void send(JsonObject packet) {
         Link current = link;
         if (current != null) {
             current.outgoing.add(packet.toString());
@@ -248,7 +264,13 @@ public final class StaffService {
         }
         String type = Wire.text(packet, "t");
         String text = Wire.clean(Wire.text(packet, "text"), 200);
-        if ("staff".equals(type)) {
+        if (source != answered) {
+            answered = source;
+            sessions++;
+        }
+        if (type.startsWith("skin")) {
+            skinPackets.accept(packet);
+        } else if ("staff".equals(type)) {
             members(packet);
         } else if ("users".equals(type)) {
             users(packet);
