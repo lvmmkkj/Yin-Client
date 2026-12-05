@@ -26,7 +26,9 @@ cosméticos.
 - **Tela inicial animada** com acesso direto aos cosméticos, e botão em destaque no menu de pausa.
 - **Seletor de contas** na tela inicial com nomes offline.
 - **Troca de skin** para contas offline, ao lado do seletor: copie a de um nick original ou escolha um PNG seu,
-  com braços largos ou finos. A skin aparece só na sua tela.
+  com braços largos ou finos.
+- **Skins entre usuários do client** em servidores offline: mostrar a sua e ver as dos outros são opções
+  separadas, desligadas de início. No chat: `/skinver`, `/skinocultar nick` e `/skindenunciar nick`.
 - **Perfis prontos para jogar:** PvP, BedWars, Desempenho, Sobrevivência e Minimalista.
 - **Menu de mods** com categorias, busca instantânea e opções por módulo.
 - **HUD Editor**: arraste, redimensione, alinhe e personalize cada elemento.
@@ -85,7 +87,11 @@ desligar em **Aparência**.
 
 Imagens vulgares, pornográficas, violentas, de ódio ou que exponham alguém são proibidas. Quem agir de má-fé
 **perde para sempre o acesso a todos os cosméticos** e passa a aparecer com um ícone de **X** ao lado do nick.
-Por enquanto a sua imagem aparece só na sua tela.
+Por enquanto a imagem da capa aparece só na sua tela.
+
+As mesmas regras valem para as skins compartilhadas. A equipe pode removê-las e bloquear quem abusar. O nick
+fica com quem o registrar primeiro, preso a uma chave guardada no computador; nicks de contas originais não
+podem ser registrados.
 
 ## Privacidade
 
@@ -99,7 +105,11 @@ Por enquanto a sua imagem aparece só na sua tela.
   confirma na Mojang, para o ícone aparecer a outros usuários. Desligue a opção para não aparecer.
 - A imagem da sua capa é lida no seu computador e não é enviada a lugar nenhum.
 - Ao copiar a skin de um nick, o nick digitado é consultado nos serviços públicos da Mojang. Os arquivos da
-  sua pasta de skins não são enviados.
+  sua pasta de skins não são enviados, a não ser que você ligue o compartilhamento.
+- Com **Mostrar minha skin** ligado, o servidor do Yin Client recebe e guarda o seu nick e a imagem da skin em
+  uso, e consulta o nick na Mojang. Desligar apaga a imagem; o nick continua registrado para você.
+- Com **Ver skins dos outros** ligado, o client envia a esse servidor os nicks dos jogadores offline da partida,
+  para saber quais têm skin.
 - No seletor de contas, a senha é digitada só no site da Microsoft, e o acesso dura até o jogo fechar. Em disco
   ficam apenas os nomes offline.
 - **Gerar link** de uma captura pede confirmação e envia a imagem ao [catbox.moe](https://catbox.moe): quem tiver o

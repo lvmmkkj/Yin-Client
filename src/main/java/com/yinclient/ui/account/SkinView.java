@@ -126,6 +126,7 @@ final class SkinView implements View {
                 () -> share.setViewing(!share.isViewing()));
         offset += paragraph(canvas, "Vale em servidores offline, só entre quem usa o client. Ao mostrar a sua,"
                 + " o servidor do client guarda o seu nick e a imagem, e o nick fica preso a este computador."
+                + " Ao ver as dos outros, os nicks da partida são consultados nele."
                 + " No chat: /skinocultar nick e /skindenunciar nick.", x, y + offset, width, Theme.TEXT_MUTED);
         return offset;
     }
