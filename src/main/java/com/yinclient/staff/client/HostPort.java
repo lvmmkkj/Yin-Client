@@ -34,7 +34,8 @@ final class HostPort {
             value = value.substring(0, value.length() - 1);
         }
         // Os endereços da Discloud só publicam sites.
-        web |= value.toLowerCase(Locale.ROOT).endsWith(".discloud.app");
+        String name = value.toLowerCase(Locale.ROOT);
+        web |= name.endsWith(".discloud.dev") || name.endsWith(".discloud.app");
         int colon = value.lastIndexOf(':');
         String host = colon < 0 ? value : value.substring(0, colon);
         int port = !web ? Wire.DEFAULT_PORT : plain ? 80 : 443;

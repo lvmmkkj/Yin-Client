@@ -93,6 +93,10 @@ Por enquanto a sua imagem aparece só na sua tela.
   confere a assinatura dele antes de usar.
 - O client consulta um arquivo público deste repositório; nada sobre você é enviado nesse pedido além do
   necessário para acessar a página.
+- Ao abrir, o client se conecta ao servidor do Yin Client (hospedado na Discloud), que recebe o seu endereço de
+  internet como qualquer site. Ele informa quem da equipe está online.
+- Com o **Tab Editor** ligado e **Mostrar meu ícone aos outros** ativado, o client também envia o seu nick e o
+  confirma na Mojang, para o ícone aparecer a outros usuários. Desligue a opção para não aparecer.
 - A imagem da sua capa é lida no seu computador e não é enviada a lugar nenhum.
 - Ao copiar a skin de um nick, o nick digitado é consultado nos serviços públicos da Mojang. Os arquivos da
   sua pasta de skins não são enviados.

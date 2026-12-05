@@ -82,7 +82,8 @@ public final class ServerMain {
         InetAddress address = open ? InetAddress.getByName("0.0.0.0") : InetAddress.getLoopbackAddress();
         if (web) {
             String header = System.getenv("YIN_IP_HEADER");
-            server.useWeb(header == null || header.trim().isEmpty() ? "X-Forwarded-For" : header.trim());
+            // A Discloud passa pela Cloudflare, que informa nele o endereço de quem se conectou.
+            server.useWeb(header == null || header.trim().isEmpty() ? "CF-Connecting-IP" : header.trim());
         }
         server.start(factory, address, port);
         System.out.println("Servidor de equipe na porta " + port + (web ? " por WebSocket"
