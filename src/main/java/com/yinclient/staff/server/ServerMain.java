@@ -21,9 +21,11 @@ import java.util.Locale;
  * Partida do servidor de equipe.
  *
  * <p>Argumentos: {@code --porta N}, {@code --dados <pasta>}, {@code --keystore <arquivo.p12>}
- * (senha em {@code YIN_KEYSTORE_PASSWORD}) e {@code --teste-local}. Sem certificado o servidor
- * atende só o próprio computador. Com {@code discord.json} na pasta de dados, os cargos vêm
- * do Discord.
+ * (senha em {@code YIN_KEYSTORE_PASSWORD}), {@code --web} e {@code --teste-local}. Sem
+ * certificado nem {@code --web} o servidor atende só o próprio computador. Com {@code --web}
+ * ele atende por WebSocket atrás de uma hospedagem de sites, que cuida do certificado. Com
+ * {@code discord.json} na pasta de dados, os cargos vêm do Discord; com a variável
+ * {@code YIN_EQUIPE}, os membros vêm dela.
  */
 public final class ServerMain {
 
@@ -31,17 +33,22 @@ public final class ServerMain {
             + "discord <nick> <id> | senha <nick> | remover <nick> | lista | sair\n"
             + "Cargos: ajudante, moderador, desenvolvedor, dono";
 
+    private static final int WEB_PORT = 8080;
+
     private ServerMain() {
     }
 
     public static void main(String[] args) throws Exception {
-        int port = Wire.DEFAULT_PORT;
+        int port = 0;
+        boolean web = false;
         File data = new File("equipe-dados");
         File keystore = null;
         boolean localTest = false;
         for (int i = 0; i < args.length; i++) {
             if ("--teste-local".equals(args[i])) {
                 localTest = true;
+            } else if ("--web".equals(args[i])) {
+                web = true;
             } else if ("--porta".equals(args[i]) && i + 1 < args.length) {
                 port = Integer.parseInt(args[++i]);
             } else if ("--dados".equals(args[i]) && i + 1 < args.length) {
@@ -55,16 +62,32 @@ public final class ServerMain {
         if (localTest && keystore != null) {
             throw new IllegalArgumentException("--teste-local não confirma contas: não pode atender a rede");
         }
+        if (web && keystore != null) {
+            throw new IllegalArgumentException("--web não usa certificado: quem cuida dele é a hospedagem");
+        }
+        if (port == 0) {
+            port = web ? WEB_PORT : Wire.DEFAULT_PORT;
+        }
         File discord = new File(data, "discord.json");
         RoleSource roles = discord.exists()
                 ? DiscordRoles.load(discord, System.getenv("YIN_DISCORD_BOT_TOKEN")) : RoleSource.CONSOLE;
         StaffServer server = new StaffServer(data, localTest ? IdentityCheck.LOCAL_TEST : IdentityCheck.MOJANG,
                 roles);
+        String team = System.getenv("YIN_EQUIPE");
+        if (team != null && !team.trim().isEmpty()) {
+            System.out.println("Equipe lida de YIN_EQUIPE: " + server.syncTeam(team) + " membro(s).");
+        }
+        boolean open = !localTest && (web || keystore != null);
         ServerSocketFactory factory = keystore == null ? ServerSocketFactory.getDefault() : tls(keystore);
-        InetAddress address = keystore == null ? InetAddress.getLoopbackAddress() : InetAddress.getByName("0.0.0.0");
+        InetAddress address = open ? InetAddress.getByName("0.0.0.0") : InetAddress.getLoopbackAddress();
+        if (web) {
+            String header = System.getenv("YIN_IP_HEADER");
+            server.useWeb(header == null || header.trim().isEmpty() ? "X-Forwarded-For" : header.trim());
+        }
         server.start(factory, address, port);
-        System.out.println("Servidor de equipe na porta " + port + (keystore == null
-                ? " (somente neste computador; use --keystore para atender a rede)" : " com TLS"));
+        System.out.println("Servidor de equipe na porta " + port + (web ? " por WebSocket"
+                : keystore == null ? " (somente neste computador; use --keystore para atender a rede)"
+                : " com TLS"));
         System.out.println(roles == RoleSource.CONSOLE ? "Cargos definidos neste console (sem discord.json)."
                 : "Cargos lidos do Discord.");
         if (localTest) {

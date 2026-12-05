@@ -3,19 +3,21 @@ package com.yinclient.staff.server;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
+import com.yinclient.staff.common.Channel;
+import com.yinclient.staff.common.LineChannel;
 import com.yinclient.staff.common.Role;
+import com.yinclient.staff.common.WebSocket;
 import com.yinclient.staff.common.Wire;
 
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.security.SecureRandom;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -35,6 +37,8 @@ public final class StaffServer {
     private static final int MAX_CONNECTIONS = 1000;
     private static final int MAX_PER_ADDRESS = 8;
     private static final int IDLE_MILLIS = 90000;
+    private static final int HANDSHAKE_MILLIS = 10000;
+    private static final int MIN_PASSWORD = 12;
     private static final long TOKEN_MILLIS = 30L * 24 * 60 * 60 * 1000;
     private static final long RECHECK_MILLIS = 10L * 60 * 1000;
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -47,6 +51,12 @@ public final class StaffServer {
     private final Throttle attemptsByAddress = new Throttle(8, 60000);
     private final Throttle attemptsByAccount = new Throttle(6, 600000);
     private final Throttle joinsByAddress = new Throttle(12, 60000);
+    /** Limites do conjunto, para quando a hospedagem não informa o endereço de cada um. */
+    private final Throttle attemptsUnknown = new Throttle(60, 60000);
+    private final Throttle joinsUnknown = new Throttle(300, 60000);
+    /** Cabeçalho com o endereço de quem se conectou; {@code null} no modo de conexão direta. */
+    private String addressHeader;
+    private volatile boolean described;
     /** Usuários anunciados, com quantas conexões cada um tem. Também serve de trava. */
     private final Map<String, Integer> users = new HashMap<String, Integer>();
     /** Protege contas e arquivos. Consultas à internet ficam fora dela. */
@@ -57,6 +67,16 @@ public final class StaffServer {
         this.store = new AccountStore(directory);
         this.identity = identity;
         this.roles = roles;
+    }
+
+    /**
+     * Passa a atender por WebSocket, atrás do intermediário de uma hospedagem de sites. Chamar
+     * antes de {@link #start}.
+     *
+     * @param header cabeçalho em que o intermediário informa o endereço de quem se conectou
+     */
+    void useWeb(String header) {
+        addressHeader = header.toLowerCase(Locale.ROOT);
     }
 
     /** @return a porta em uso. */
@@ -94,6 +114,73 @@ public final class StaffServer {
             store.audit("console: adicionado " + name + " como " + role);
             return password;
         }
+    }
+
+    /**
+     * Deixa a equipe exatamente como a lista descreve, para hospedagens sem console. Cada membro
+     * é {@code nick:cargo:senha} ou {@code nick:cargo:senha:idDoDiscord}, separados por ponto e
+     * vírgula. Quem não mudou de senha continua com a mesma sessão e etiqueta.
+     *
+     * @return quantos membros ficaram na equipe
+     * @throws IllegalArgumentException sem nada alterado, se algum item estiver errado
+     */
+    int syncTeam(String spec) throws IOException {
+        Map<String, String[]> wanted = new LinkedHashMap<String, String[]>();
+        for (String entry : spec.split(";")) {
+            if (entry.trim().isEmpty()) {
+                continue;
+            }
+            String[] parts = entry.trim().split(":", -1);
+            for (int i = 0; i < parts.length; i++) {
+                parts[i] = parts[i].trim();
+            }
+            if (parts.length < 3 || parts.length > 4 || !Wire.validName(parts[0])) {
+                // O item não é repetido na mensagem: ele contém a senha.
+                throw new IllegalArgumentException("YIN_EQUIPE: use nick:cargo:senha, separados por ;");
+            }
+            String name = parts[0];
+            if (!Role.parse(parts[1]).isStaff()) {
+                throw new IllegalArgumentException("YIN_EQUIPE: cargo desconhecido para " + name);
+            }
+            if (parts[2].length() < MIN_PASSWORD || parts[2].length() > 128) {
+                throw new IllegalArgumentException("YIN_EQUIPE: a senha de " + name + " precisa ter de "
+                        + MIN_PASSWORD + " a 128 caracteres");
+            }
+            if (parts.length == 4 && !DiscordRoles.validId(parts[3])) {
+                throw new IllegalArgumentException("YIN_EQUIPE: ID do Discord inválido para " + name);
+            }
+            wanted.put(name.toLowerCase(Locale.ROOT), parts);
+        }
+        if (wanted.isEmpty()) {
+            throw new IllegalArgumentException("YIN_EQUIPE está vazia");
+        }
+        synchronized (lock) {
+            for (Account account : new ArrayList<Account>(store.all())) {
+                if (!wanted.containsKey(account.name.toLowerCase(Locale.ROOT))) {
+                    store.remove(account.name);
+                    store.audit("variável: removido " + account.name);
+                }
+            }
+            for (String[] parts : wanted.values()) {
+                Account account = store.find(parts[0]);
+                boolean created = account == null;
+                if (created) {
+                    account = new Account(parts[0], Role.MEMBRO, "");
+                }
+                account.role = Role.parse(parts[1]);
+                account.discordId = parts.length == 4 ? parts[3] : "";
+                if (created || !Secrets.verifyPassword(parts[2], account.password)) {
+                    account.password = Secrets.hashPassword(parts[2]);
+                    account.tokenDigest = "";
+                }
+                if (created) {
+                    store.add(account);
+                    store.audit("variável: adicionado " + account.name + " como " + account.role);
+                }
+            }
+            store.save();
+        }
+        return wanted.size();
     }
 
     String resetPassword(String name) throws IOException {
@@ -185,11 +272,9 @@ public final class StaffServer {
             try {
                 Socket socket = server.accept();
                 String address = socket.getInetAddress().getHostAddress();
-                int same = 0;
-                for (Connection connection : connections) {
-                    same += connection.address.equals(address) ? 1 : 0;
-                }
-                if (connections.size() >= MAX_CONNECTIONS || same >= MAX_PER_ADDRESS) {
+                // Atrás de um intermediário, o endereço real só aparece no cabeçalho, lido depois.
+                if (connections.size() >= MAX_CONNECTIONS
+                        || addressHeader == null && connectionsFrom(address) >= MAX_PER_ADDRESS) {
                     socket.close();
                     continue;
                 }
@@ -202,6 +287,27 @@ public final class StaffServer {
                 }
             }
         }
+    }
+
+    private int connectionsFrom(String address) {
+        int count = 0;
+        for (Connection connection : connections) {
+            count += connection.address.equals(address) ? 1 : 0;
+        }
+        return count;
+    }
+
+    /** O último item da lista é o que o intermediário acrescentou; os anteriores vêm de quem pede. */
+    private String forwarded(Map<String, String> headers) {
+        String value = headers.get(addressHeader);
+        String address = value == null ? "" : value.substring(value.lastIndexOf(',') + 1).trim();
+        if (!described) {
+            described = true;
+            // Sem os valores: serve para conferir, no registro da hospedagem, o que ela informa.
+            System.out.println("Primeira conexão. Endereço informado: " + (address.isEmpty() ? "não" : "sim")
+                    + ". Cabeçalhos recebidos: " + new ArrayList<String>(headers.keySet()).subList(1, headers.size()));
+        }
+        return address.length() > 64 ? "" : address;
     }
 
     /** Quem perde o cargo no Discord perde a etiqueta sem precisar reconectar. */
@@ -294,7 +400,8 @@ public final class StaffServer {
     private final class Connection {
 
         private final Socket socket;
-        private final String address;
+        /** Vazio enquanto a hospedagem não informa quem se conectou. */
+        private volatile String address;
         /** Fila limitada: um cliente lento é desconectado em vez de travar os outros. */
         private final BlockingQueue<String> outgoing = new ArrayBlockingQueue<String>(256);
         private final Throttle requests = new Throttle(30, 10000);
@@ -310,7 +417,8 @@ public final class StaffServer {
         private String claimed;
         private String nonce;
         private volatile boolean closed;
-        private Thread writer;
+        private volatile Thread writer;
+        private Channel channel;
 
         private Connection(Socket socket, String address) {
             this.socket = socket;
@@ -318,10 +426,37 @@ public final class StaffServer {
         }
 
         private void start() {
+            daemon("equipe-leitura", this::read);
+        }
+
+        /** @return falso se a conexão não deve continuar */
+        private boolean open() throws IOException {
+            if (addressHeader == null) {
+                socket.setSoTimeout(IDLE_MILLIS);
+                channel = new LineChannel(socket);
+            } else {
+                socket.setSoTimeout(HANDSHAKE_MILLIS);
+                address = "";
+                WebSocket.Request request = WebSocket.receive(socket);
+                if (!request.isUpgrade()) {
+                    request.answerPage();
+                    return false;
+                }
+                String real = forwarded(request.headers);
+                if (!real.isEmpty() && connectionsFrom(real) >= MAX_PER_ADDRESS) {
+                    return false;
+                }
+                address = real;
+                channel = request.upgrade();
+                socket.setSoTimeout(IDLE_MILLIS);
+            }
             writer = new Thread(this::write, "equipe-envio");
             writer.setDaemon(true);
             writer.start();
-            daemon("equipe-leitura", this::read);
+            if (closed) {
+                writer.interrupt();
+            }
+            return true;
         }
 
         private void assume(Role newRole, String newTag) {
@@ -354,15 +489,16 @@ public final class StaffServer {
             } catch (IOException e) {
                 System.err.println("Falha ao fechar conexão: " + e.getMessage());
             }
-            writer.interrupt();
+            Thread current = writer;
+            if (current != null) {
+                current.interrupt();
+            }
         }
 
         private void write() {
             try {
-                OutputStream out = socket.getOutputStream();
                 while (!closed) {
-                    out.write((outgoing.take() + "\n").getBytes(Wire.UTF_8));
-                    out.flush();
+                    channel.write(outgoing.take());
                 }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
@@ -378,10 +514,9 @@ public final class StaffServer {
 
         private void read() {
             try {
-                socket.setSoTimeout(IDLE_MILLIS);
-                BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream(), Wire.UTF_8));
+                boolean accepted = open();
                 String line;
-                while (!closed && (line = Wire.readLine(in, Wire.CLIENT_LINE)) != null) {
+                while (accepted && !closed && (line = channel.read(Wire.CLIENT_LINE)) != null) {
                     JsonObject packet = Wire.parse(line);
                     if (packet == null || !requests.allow("", System.currentTimeMillis())) {
                         break;
@@ -439,6 +574,11 @@ public final class StaffServer {
             }
         }
 
+        private boolean allowed(Throttle each, Throttle everyone, long now) {
+            String from = address;
+            return from.isEmpty() ? everyone.allow("", now) : each.allow(from, now);
+        }
+
         private void subscribeUsers() {
             synchronized (users) {
                 JsonArray list = new JsonArray();
@@ -491,7 +631,7 @@ public final class StaffServer {
             nonce = null;
             String clientNonce = Wire.text(packet, "nonce");
             if (user == null || !Wire.validNonce(clientNonce)
-                    || !joinsByAddress.allow(address, System.currentTimeMillis())) {
+                    || !allowed(joinsByAddress, joinsUnknown, System.currentTimeMillis())) {
                 send(Wire.packet("unlisted"));
                 return;
             }
@@ -517,7 +657,7 @@ public final class StaffServer {
                 error("Pedido de entrada fora de ordem.");
                 return;
             }
-            if (!attemptsByAddress.allow(address, now)) {
+            if (!allowed(attemptsByAddress, attemptsUnknown, now)) {
                 error("Muitas tentativas. Espere um minuto.");
                 return;
             }

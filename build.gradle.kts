@@ -102,7 +102,37 @@ tasks.register<JavaExec>("runStaffServer") {
     doFirst { workingDir.mkdirs() }
 }
 
-tasks.withType(org.gradle.jvm.tasks.Jar::class) {
+// Pacote do servidor para uma hospedagem de sites (Discloud): só o servidor e o Gson.
+val servidorJar = tasks.register<org.gradle.jvm.tasks.Jar>("servidorJar") {
+    group = "yin"
+    destinationDirectory.set(layout.buildDirectory.dir("discloud"))
+    archiveFileName.set("app.jar")
+    dependsOn(tasks.classes)
+    from(sourceSets.main.get().java.classesDirectory) {
+        include("com/yinclient/staff/common/**", "com/yinclient/staff/server/**")
+    }
+    from({
+        configurations.compileClasspath.get().filter { it.name.startsWith("gson-") }.map { zipTree(it) }
+    }) {
+        include("com/google/gson/**")
+    }
+    manifest.attributes["Main-Class"] = "com.yinclient.staff.server.CloudMain"
+}
+
+tasks.register<Zip>("pacoteDiscloud") {
+    group = "yin"
+    description = "Gera o .zip do servidor para enviar à Discloud. Use -Psubdominio=nome."
+    destinationDirectory.set(layout.buildDirectory.dir("discloud"))
+    archiveFileName.set("yinclient-servidor.zip")
+    val subdomain = (findProperty("subdominio") as String?) ?: "yinclient"
+    inputs.property("subdominio", subdomain)
+    from(servidorJar)
+    from("servidor/discloud.config") {
+        filter { line: String -> line.replace("SUBDOMINIO", subdomain) }
+    }
+}
+
+tasks.withType(org.gradle.jvm.tasks.Jar::class).matching { it.name != "servidorJar" }.configureEach {
     archiveBaseName.set(modid)
     manifest.attributes.run {
         this["FMLCorePluginContainsFMLMod"] = "true"

@@ -3,7 +3,10 @@ package com.yinclient.staff.client;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.yinclient.staff.common.Channel;
+import com.yinclient.staff.common.LineChannel;
 import com.yinclient.staff.common.Role;
+import com.yinclient.staff.common.WebSocket;
 import com.yinclient.staff.common.Wire;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -11,11 +14,8 @@ import org.apache.logging.log4j.Logger;
 import javax.net.ssl.SSLParameters;
 import javax.net.ssl.SSLSocket;
 import javax.net.ssl.SSLSocketFactory;
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Socket;
@@ -407,17 +407,19 @@ public final class StaffService {
             String problem = "O servidor de equipe encerrou a conexão.";
             Thread writer = null;
             try {
-                final Socket opened = open();
-                socket = opened;
+                HostPort server = HostPort.parse(target);
+                Socket opened = open(server);
                 if (closed) {
                     return;
                 }
-                writer = new Thread(() -> write(opened), "Yin Client - equipe envio");
+                Channel channel = server.web ? WebSocket.connect(opened,
+                        server.port == 443 ? server.host : server.host + ":" + server.port)
+                        : new LineChannel(opened);
+                writer = new Thread(() -> write(channel), "Yin Client - equipe envio");
                 writer.setDaemon(true);
                 writer.start();
-                BufferedReader in = new BufferedReader(new InputStreamReader(opened.getInputStream(), Wire.UTF_8));
                 String line;
-                while ((line = Wire.readLine(in, Wire.SERVER_LINE)) != null) {
+                while ((line = channel.read(Wire.SERVER_LINE)) != null) {
                     final JsonObject packet = Wire.parse(line);
                     if (packet == null) {
                         continue;
@@ -475,10 +477,11 @@ public final class StaffService {
             outgoing.add(reply.toString());
         }
 
-        private Socket open() throws IOException {
-            HostPort server = HostPort.parse(target);
+        /** Guarda o {@link #socket} já na criação, para {@link #close} poder interromper. */
+        private Socket open(HostPort server) throws IOException {
             InetAddress resolved = InetAddress.getByName(server.host);
             Socket plain = new Socket();
+            socket = plain;
             plain.connect(new InetSocketAddress(resolved, server.port), CONNECT_MILLIS);
             plain.setSoTimeout(READ_MILLIS);
             if (resolved.isLoopbackAddress()) {
@@ -490,18 +493,16 @@ public final class StaffService {
             // Confere se o certificado pertence mesmo ao endereço configurado.
             parameters.setEndpointIdentificationAlgorithm("HTTPS");
             secured.setSSLParameters(parameters);
+            socket = secured;
             secured.startHandshake();
             return secured;
         }
 
-        private void write(Socket target) {
+        private void write(Channel channel) {
             try {
-                OutputStream out = target.getOutputStream();
                 while (!closed) {
                     String line = outgoing.poll(PING_SECONDS, TimeUnit.SECONDS);
-                    String next = line == null ? Wire.packet("ping").toString() : line;
-                    out.write((next + "\n").getBytes(Wire.UTF_8));
-                    out.flush();
+                    channel.write(line == null ? Wire.packet("ping").toString() : line);
                 }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
