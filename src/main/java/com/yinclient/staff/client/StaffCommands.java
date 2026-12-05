@@ -1,5 +1,9 @@
 package com.yinclient.staff.client;
 
+import com.yinclient.staff.common.Role;
+
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -20,7 +24,12 @@ public final class StaffCommands {
 
         /** @param command o nome do comando de skin, sem a barra */
         void skin(String command, String argument);
+
+        void help();
     }
+
+    /** Mostra os comandos; não é secreto, então fica fora de {@link #isPrivate}. */
+    private static final String HELP = "/yin";
 
     private static final String[] COMMANDS = {"/loginstaff", "/logoutstaff", "/tagstaff", "/servidorstaff",
             "/skinver", "/skinocultar", "/skindenunciar", "/skinremover", "/skinbanir", "/skinliberar"};
@@ -42,8 +51,52 @@ public final class StaffCommands {
         return false;
     }
 
+    /** Só a palavra exata, para não engolir comandos de servidores que comecem igual. */
+    private static boolean isHelp(String message) {
+        if (message == null) {
+            return false;
+        }
+        String text = message.trim().toLowerCase(Locale.ROOT);
+        return text.equals(HELP) || text.startsWith(HELP + " ");
+    }
+
+    /**
+     * Os comandos que a pessoa pode usar agora.
+     *
+     * @param active o cargo com que ela entrou na equipe; {@link Role#MEMBRO} sem entrada, caso em
+     *               que nada sobre a equipe é mencionado
+     */
+    public static List<String> help(Role active) {
+        List<String> lines = new ArrayList<String>();
+        lines.add("\u00a79\u00a7lYin Client\u00a7r \u00a77- comandos");
+        lines.add(line("/yin", "mostra esta lista"));
+        lines.add(line("/skinver", "liga ou desliga as skins dos outros"));
+        lines.add(line("/skinocultar <nick>", "esconde ou mostra a skin de alguém"));
+        lines.add(line("/skindenunciar <nick>", "esconde a skin e avisa a equipe"));
+        if (!active.isStaff()) {
+            return lines;
+        }
+        lines.add("\u00a77Equipe " + active.tag("") + "\u00a77:");
+        lines.add(line("/logoutstaff", "sai da equipe neste computador"));
+        lines.add(line("/tagstaff <texto>", "texto ao lado da etiqueta, cores com &"));
+        if (active.compareTo(Role.MODERADOR) >= 0) {
+            lines.add(line("/skinremover <nick>", "remove a skin compartilhada"));
+            lines.add(line("/skinbanir <nick>", "remove e bloqueia"));
+            lines.add(line("/skinliberar <nick>", "desbloqueia e solta o nick"));
+        }
+        return lines;
+    }
+
+    private static String line(String command, String text) {
+        return "\u00a7e" + command + " \u00a77- " + text;
+    }
+
     /** @return falso para mensagens que o jogo deve enviar normalmente. */
     public static boolean handle(String message, Actions actions) {
+        if (isHelp(message)) {
+            actions.help();
+            return true;
+        }
         if (!isPrivate(message)) {
             return false;
         }

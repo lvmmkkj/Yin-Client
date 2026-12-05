@@ -406,6 +406,11 @@ public final class ClientCore {
             }
 
             @Override
+            public void help() {
+                showHelp();
+            }
+
+            @Override
             public void skin(String command, String argument) {
                 skinShare.command(command, argument);
             }
@@ -419,6 +424,18 @@ public final class ClientCore {
                 }
             }
         });
+    }
+
+    /** A lista de comandos, só na tela de quem pediu. */
+    private void showHelp() {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc.thePlayer == null) {
+            return;
+        }
+        StaffService.Member active = staff.getSelf();
+        for (String line : StaffCommands.help(active == null ? Role.MEMBRO : active.role)) {
+            mc.thePlayer.addChatMessage(new ChatComponentText(line));
+        }
     }
 
     private String staffSetting(String key) {

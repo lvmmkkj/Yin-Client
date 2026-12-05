@@ -131,6 +131,11 @@ public final class StaffService implements SkinShare.Server {
         return link != null && link == answered ? sessions : 0;
     }
 
+    /** Verdadeiro quando a senha vai para o servidor que veio no client. */
+    public boolean isOfficialServer() {
+        return !defaultAddress.isEmpty() && getAddress().equals(defaultAddress);
+    }
+
     public String getAddress() {
         return address.isEmpty() ? defaultAddress : address;
     }
@@ -168,13 +173,17 @@ public final class StaffService implements SkinShare.Server {
         connect(null);
     }
 
+    /** @param server o endereço, ou {@code oficial} para voltar ao que veio no client */
     public void useServer(String server) {
-        HostPort.parse(server);
-        address = server.trim();
+        boolean official = "oficial".equalsIgnoreCase(server.trim());
+        if (!official) {
+            HostPort.parse(server);
+        }
+        address = official ? "" : server.trim();
         token = "";
         save();
         connect(null);
-        notice.accept("Servidor de equipe: " + address);
+        notice.accept(official ? "Voltou ao servidor oficial." : "Servidor de equipe: " + address);
     }
 
     public void login(String password) {

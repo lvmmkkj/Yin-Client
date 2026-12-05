@@ -29,6 +29,7 @@ cosméticos.
   com braços largos ou finos.
 - **Skins entre usuários do client** em servidores offline: mostrar a sua e ver as dos outros são opções
   separadas, desligadas de início. No chat: `/skinver`, `/skinocultar nick` e `/skindenunciar nick`.
+- **`/yin`** no chat lista os comandos do client disponíveis para você.
 - **Perfis prontos para jogar:** PvP, BedWars, Desempenho, Sobrevivência e Minimalista.
 - **Menu de mods** com categorias, busca instantânea e opções por módulo.
 - **HUD Editor**: arraste, redimensione, alinhe e personalize cada elemento.

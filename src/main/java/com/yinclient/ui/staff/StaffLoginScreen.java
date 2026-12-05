@@ -17,6 +17,7 @@ public class StaffLoginScreen extends GuiScreen {
 
     private static final int WIDTH = 200;
     private static final int HEIGHT = 92;
+    private static final int WARNING = 0xFFFF6B6B;
 
     private final StaffService staff = ClientCore.getInstance().getStaff();
     private final Focus focus = new Focus();
@@ -54,9 +55,16 @@ public class StaffLoginScreen extends GuiScreen {
         int inner = x + Theme.PADDING;
         int innerWidth = WIDTH - 2 * Theme.PADDING;
         fontRendererObj.drawString("Acesso da equipe", inner, y + Theme.PADDING, Theme.TEXT);
-        String server = staff.getAddress().isEmpty() ? "sem servidor configurado" : staff.getAddress();
-        fontRendererObj.drawString(fontRendererObj.trimStringToWidth("Servidor: " + server, innerWidth), inner,
-                y + 22, Theme.TEXT_MUTED);
+        // O endereço oficial não precisa aparecer. Outro endereço aparece sempre: é para lá que a
+        // senha vai, e alguém pode ter convencido a pessoa a trocar.
+        if (staff.isOfficialServer()) {
+            line("Servidor oficial", inner, y + 22, innerWidth, Theme.TEXT_MUTED);
+        } else if (staff.getAddress().isEmpty()) {
+            line("Sem servidor configurado", inner, y + 22, innerWidth, Theme.TEXT_MUTED);
+        } else {
+            line("Não oficial: " + staff.getAddress(), inner, y + 21, innerWidth, WARNING);
+            line("Voltar: /servidorstaff oficial", inner, y + 30, innerWidth, WARNING);
+        }
         StringBuilder mask = new StringBuilder();
         for (int i = 0; i < password.get().length(); i++) {
             mask.append('*');
@@ -67,6 +75,10 @@ public class StaffLoginScreen extends GuiScreen {
         canvas.button(inner, y + 64, half, "Entrar", true, (mx, b) -> submit());
         canvas.button(inner + half + Theme.GAP, y + 64, half, "Cancelar", false,
                 (mx, b) -> mc.displayGuiScreen(null));
+    }
+
+    private void line(String text, int x, int y, int width, int color) {
+        fontRendererObj.drawString(fontRendererObj.trimStringToWidth(text, width), x, y, color);
     }
 
     private void submit() {
