@@ -25,7 +25,7 @@ cosméticos.
 
 - **Tela inicial animada** com acesso direto aos cosméticos, e botão em destaque no menu de pausa.
 - **Seletor de contas** na tela inicial com nomes offline.
-- **Troca de skin** para contas offline, ao lado do seletor: copie a de um nick original ou use um PNG seu,
+- **Troca de skin** para contas offline, ao lado do seletor: copie a de um nick original ou escolha um PNG seu,
   com braços largos ou finos. A skin aparece só na sua tela.
 - **Perfis prontos para jogar:** PvP, BedWars, Desempenho, Sobrevivência e Minimalista.
 - **Menu de mods** com categorias, busca instantânea e opções por módulo.

@@ -8,9 +8,12 @@ import com.yinclient.ui.widget.Canvas;
 import com.yinclient.ui.widget.TextInput;
 import com.yinclient.ui.widget.View;
 import com.yinclient.util.Desktops;
+import com.yinclient.util.ImagePicker;
+import net.minecraft.client.Minecraft;
 import net.minecraft.util.ResourceLocation;
 import org.apache.logging.log4j.LogManager;
 
+import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,6 +35,8 @@ final class SkinView implements View {
     private final Consumer<String> report;
     private final TextInput nick = new TextInput("", 16, value -> {
     });
+
+    private boolean choosing;
 
     SkinView(OfflineSkins skins, String name, Consumer<String> report) {
         this.skins = skins;
@@ -71,14 +76,25 @@ final class SkinView implements View {
 
         offset += canvas.text("SUAS SKINS", x, y + offset, width, Theme.ACCENT) + Theme.GAP;
         offset += cards(canvas, x, y + offset, width) + Theme.GAP;
-        canvas.button(x, y + offset, canvas.buttonWidth("Abrir pasta das skins"), "Abrir pasta das skins", false,
-                (mx, b) -> {
-                    if (!Desktops.open(skins.folder())) {
-                        report.accept("Abra a pasta yinclient/skins manualmente.");
-                    }
-                });
+        int send = canvas.buttonWidth("Escolher imagem...") + 8;
+        if (choosing) {
+            canvas.disabledButton(x, y + offset, send, "Escolhendo...");
+        } else {
+            canvas.button(x, y + offset, send, "Escolher imagem...", false, Theme.ACCENT, (mx, b) -> chooseImage());
+        }
+        int open = canvas.buttonWidth("Abrir pasta") + 8;
+        int openX = x + send + Theme.GAP;
+        if (send + Theme.GAP + open > width) {
+            openX = x;
+            offset += Theme.CONTROL_HEIGHT + Theme.GAP;
+        }
+        canvas.button(openX, y + offset, open, "Abrir pasta", false, (mx, b) -> {
+            if (!Desktops.open(skins.folder())) {
+                report.accept("Abra a pasta yinclient/skins manualmente.");
+            }
+        });
         offset += Theme.CONTROL_HEIGHT + Theme.GAP;
-        offset += paragraph(canvas, "Coloque ali um PNG de skin (64x64 ou 64x32).", x, y + offset, width,
+        offset += paragraph(canvas, "Escolha um PNG de skin (64x64 ou 64x32) do computador.", x, y + offset, width,
                 Theme.TEXT_MUTED) + Theme.PADDING;
 
         if (!skins.fileOf(name).isEmpty()) {
@@ -95,6 +111,45 @@ final class SkinView implements View {
         offset += paragraph(canvas, "A skin aparece só na sua tela. Para os outros verem, o servidor precisa"
                 + " oferecer isso; muitos têm o comando /skin.", x, y + offset, width, Theme.TEXT_MUTED);
         return offset;
+    }
+
+    /** Abre a janela de arquivos; a skin escolhida é guardada e já vestida. */
+    private void chooseImage() {
+        Minecraft mc = Minecraft.getMinecraft();
+        choosing = true;
+        report.accept("Escolha a skin na janela que abriu.");
+        ImagePicker.pick("Escolha a skin", "*.png", file -> importSkin(mc, file), () -> {
+            choosing = false;
+            report.accept("A janela não abriu. Use \"Abrir pasta\".");
+        });
+    }
+
+    /** Roda fora da thread do jogo: só o resultado volta para ela. */
+    private void importSkin(Minecraft mc, File file) {
+        String added = null;
+        String problem = "";
+        if (file != null) {
+            try {
+                added = skins.add(file);
+            } catch (IllegalArgumentException e) {
+                problem = e.getMessage();
+            } catch (IOException e) {
+                LogManager.getLogger("YinClient").warn("Skin não guardada", e);
+                problem = "Falha ao guardar a skin. Veja o log.";
+            }
+        }
+        String copy = added;
+        String message = problem;
+        mc.addScheduledTask(() -> {
+            choosing = false;
+            report.accept(message);
+            if (copy != null) {
+                attempt(() -> {
+                    skins.choose(name, copy);
+                    report.accept("Skin aplicada.");
+                });
+            }
+        });
     }
 
     /** A grade: a skin padrão e um cartão por arquivo da pasta. */

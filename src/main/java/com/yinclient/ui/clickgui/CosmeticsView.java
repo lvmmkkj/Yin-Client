@@ -177,7 +177,7 @@ final class CosmeticsView implements View {
         Minecraft mc = Minecraft.getMinecraft();
         choosing = true;
         imageStatus = "Escolha a imagem na janela que abriu.";
-        ImagePicker.pick("Escolha a imagem da capa", file -> importImage(mc, images, file), () -> {
+        ImagePicker.pick("Escolha a imagem da capa", "*.png;*.jpg;*.jpeg;*.gif;*.bmp", file -> importImage(mc, images, file), () -> {
             choosing = false;
             imageStatus = "A janela de arquivos não abriu. Use \"Abrir pasta\" e coloque a imagem lá.";
         });

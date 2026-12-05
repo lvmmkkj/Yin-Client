@@ -52,7 +52,7 @@ public final class OfflineSkins {
     private final BooleanSupplier blocked;
     private final Map<String, Loaded> loaded = new HashMap<String, Loaded>();
     private List<String> names = Collections.emptyList();
-    private long namesAt;
+    private volatile long namesAt;
     /** Última sessão examinada, para não repetir a conta a cada quadro. */
     private Session session;
     private boolean offline;
@@ -186,6 +186,19 @@ public final class OfflineSkins {
     public boolean isThin(String name) {
         SkinChoices.Choice choice = choices.get(name);
         return choice != null && choice.thin;
+    }
+
+    /**
+     * Guarda na pasta uma cópia do PNG escolhido. Pode rodar fora da thread do jogo; depois, use
+     * {@link #choose}.
+     *
+     * @return o nome do arquivo criado
+     * @throws IllegalArgumentException com o motivo, se o arquivo não servir
+     */
+    public String add(File source) throws IOException {
+        String file = SkinImages.add(folder(), source);
+        namesAt = 0;
+        return file;
     }
 
     /** Usa um arquivo da pasta, reconhecendo o formato dos braços pela imagem. */

@@ -19,10 +19,12 @@ public final class ImagePicker {
      * Precisa ser chamado na thread do jogo. Em tela cheia, o jogo passa para janela enquanto a
      * escolha está aberta, senão ela ficaria escondida atrás dele.
      *
+     * @param types  filtro da lista, como {@code "*.png;*.jpg"}
      * @param chosen recebe o arquivo, ou {@code null} se a pessoa cancelar; fora da thread do jogo
      * @param failed roda na thread do jogo se a janela não puder ser aberta
      */
-    public static void pick(final String title, final Consumer<File> chosen, final Runnable failed) {
+    public static void pick(final String title, final String types, final Consumer<File> chosen,
+                            final Runnable failed) {
         final Minecraft mc = Minecraft.getMinecraft();
         final boolean fullscreen = mc.isFullScreen();
         if (fullscreen) {
@@ -32,7 +34,7 @@ public final class ImagePicker {
             File file = null;
             boolean opened = false;
             try {
-                file = show(title);
+                file = show(title, types);
                 opened = true;
             } catch (Exception | LinkageError e) {
                 LogManager.getLogger("YinClient").warn("A janela de arquivos não abriu", e);
@@ -62,7 +64,7 @@ public final class ImagePicker {
     }
 
     /** @return o arquivo escolhido, ou {@code null} */
-    private static File show(String title) {
+    private static File show(String title, String types) {
         // Uma dona invisível e sempre à frente traz a escolha para cima do jogo.
         Frame owner = new Frame();
         try {
@@ -72,7 +74,7 @@ public final class ImagePicker {
             owner.setVisible(true);
             FileDialog dialog = new FileDialog(owner, title, FileDialog.LOAD);
             // No Windows, este é o filtro da lista.
-            dialog.setFile("*.png;*.jpg;*.jpeg;*.gif;*.bmp");
+            dialog.setFile(types);
             dialog.setAlwaysOnTop(true);
             raise(dialog);
             dialog.setVisible(true);
