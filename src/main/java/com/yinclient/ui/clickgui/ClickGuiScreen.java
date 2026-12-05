@@ -220,11 +220,7 @@ public class ClickGuiScreen extends GuiScreen implements HidesHud {
     }
 
     private void openHudEditor() {
-        if (mc.theWorld == null) {
-            report("Entre em um mundo para editar o HUD.");
-        } else {
-            mc.displayGuiScreen(new HudEditorScreen(modules, profiles));
-        }
+        mc.displayGuiScreen(new HudEditorScreen(modules, profiles, parent));
     }
 
     private void drawSidebar(int x, int y, int sidebar, int sidebarHeight) {

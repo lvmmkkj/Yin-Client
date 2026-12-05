@@ -15,6 +15,7 @@ import com.yinclient.ui.Appearance;
 import com.yinclient.ui.MenuScale;
 import com.yinclient.ui.Motion;
 import com.yinclient.ui.clickgui.ClickGuiScreen;
+import com.yinclient.ui.menu.MenuBackground;
 import com.yinclient.ui.widget.Canvas;
 import com.yinclient.ui.widget.Focus;
 import com.yinclient.ui.widget.SettingsView;
@@ -27,12 +28,15 @@ import org.lwjgl.input.Mouse;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Posiciona os elementos de HUD. Selecionar um mostra só uma barra pequena junto dele; o
  * painel completo abre em "Opções" ou com o botão direito. A lista de elementos liga,
- * desliga e seleciona sem sair do editor.
+ * desliga e seleciona sem sair do editor. Fora de um mundo os elementos mostram dados de
+ * exemplo sobre o fundo dos menus.
  */
 public class HudEditorScreen extends GuiScreen implements HudPreview {
 
@@ -53,7 +57,11 @@ public class HudEditorScreen extends GuiScreen implements HudPreview {
 
     private final ModuleManager modules;
     private final ProfileManager profiles;
+    /** Tela de onde o menu foi aberto, ou {@code null} no jogo. */
+    private final GuiScreen parent;
     private final Focus focus = new Focus();
+    /** Elementos que não puderam ser desenhados fora de um mundo. */
+    private final Set<HudModule> unavailable = new HashSet<HudModule>();
 
     private Canvas canvas;
     private HudModule selected;
@@ -81,7 +89,8 @@ public class HudEditorScreen extends GuiScreen implements HudPreview {
     /** Aba aberta do inspetor, mantida ao trocar de elemento. */
     private int tab;
 
-    public HudEditorScreen(ModuleManager modules, ProfileManager profiles) {
+    public HudEditorScreen(ModuleManager modules, ProfileManager profiles, GuiScreen parent) {
+        this.parent = parent;
         this.modules = modules;
         this.profiles = profiles;
     }
@@ -243,7 +252,11 @@ public class HudEditorScreen extends GuiScreen implements HudPreview {
         }
 
         canvas.begin(panelMouseX(Mouse.getX()), panelMouseY(Mouse.getY()));
-        RenderUtils.rect(0, 0, width, height, Theme.OVERLAY);
+        if (mc.theWorld == null) {
+            MenuBackground.draw(width + 1, height + 1);
+        } else {
+            RenderUtils.rect(0, 0, width, height, Theme.OVERLAY);
+        }
 
         if (guideX != Snap.NONE) {
             RenderUtils.rect(Math.min(guideX, width - 1), 0, 1, height, Motion.fade(Theme.ACCENT, 0.45F));
@@ -254,10 +267,18 @@ public class HudEditorScreen extends GuiScreen implements HudPreview {
 
         HudModule hovered = elementAt(mouseX, mouseY);
         for (HudModule element : shown()) {
+            if (unavailable.contains(element)) {
+                continue;
+            }
             try {
                 element.draw(width, height);
             } catch (RuntimeException e) {
                 LogManager.getLogger("YinClient").error("Falha ao desenhar " + element.getName(), e);
+                // Sem um mundo a falha pode ser só da prévia: o módulo continua ligado.
+                if (mc.theWorld == null) {
+                    unavailable.add(element);
+                    continue;
+                }
                 element.setEnabled(false);
                 selected = null;
                 break;
@@ -548,7 +569,7 @@ public class HudEditorScreen extends GuiScreen implements HudPreview {
     }
 
     private void openMenu() {
-        mc.displayGuiScreen(new ClickGuiScreen(modules, profiles));
+        mc.displayGuiScreen(new ClickGuiScreen(modules, profiles, parent));
     }
 
     @Override
@@ -620,7 +641,7 @@ public class HudEditorScreen extends GuiScreen implements HudPreview {
             focus.capturing = null;
         } else if (key == menuKey()) {
             if (!Keyboard.isRepeatEvent()) {
-                mc.displayGuiScreen(null);
+                mc.displayGuiScreen(mc.theWorld == null ? parent : null);
             }
         } else if (key == Keyboard.KEY_ESCAPE) {
             if (options && selected != null) {
