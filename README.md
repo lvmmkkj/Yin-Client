@@ -33,7 +33,7 @@ cosméticos.
 - **Perfis** com salvamento automático, backup, exportação e importação.
 - **Cosméticos**: capas, asas, acessórios e auras, com conjuntos prontos, sorteio, efeitos de cor, tamanho
   e movimento ajustáveis.
-- **Capa com imagem própria**: coloque um PNG ou JPG na pasta das capas (veja as regras abaixo).
+- **Capa com imagem própria**: escolha uma imagem do computador pelo menu (veja as regras abaixo).
 - **Mouse Strokes** em cinco modelos: Moderno, Clássico, Retrô, Setas e Minimalista.
 - **Discord Rich Presence** personalizável e **Spotify Tracker**.
 - **Capturas de tela** com copiar, abrir, excluir e gerar link.
@@ -113,7 +113,7 @@ Por enquanto a sua imagem aparece só na sua tela.
 | O Discord mostra um dado com `?` | É a detecção de jogos do próprio Discord: remova a entrada em **Configurações → Jogos registrados** |
 | "O aplicativo ainda não foi liberado" no login Microsoft | A liberação do acesso ao Minecraft ainda está em análise |
 | Servidor recusa a conta offline | O servidor exige conta original: volte para a conta do launcher em **Contas** |
-| A minha capa não aparece na lista | Use PNG ou JPG de até 5 MB e 4096 pixels de lado, na pasta aberta pelo menu |
+| A minha capa não aparece na lista | Use **Escolher imagem...**; se for colocar direto na pasta, só PNG ou JPG de até 20 MB aparecem |
 | Pouco FPS | Use o perfil pronto **Desempenho** |
 | Um mapa baixado fecha o mundo ao abrir | Mapas de versões mais novas que a 1.8.9 não são compatíveis |
 | Um módulo desligou sozinho | Ele falhou e foi desativado; o motivo está em `logs/latest.log` |

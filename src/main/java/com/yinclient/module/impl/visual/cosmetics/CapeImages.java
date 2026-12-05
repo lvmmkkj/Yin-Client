@@ -7,6 +7,7 @@ import org.apache.logging.log4j.LogManager;
 import org.lwjgl.opengl.GL11;
 
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReadParam;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
 import java.awt.Graphics2D;
@@ -23,15 +24,17 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * As imagens que o usuário coloca na pasta de capas. Ficam só neste computador: o arquivo é
- * lido aqui, recortado no formato da capa e nunca é enviado a lugar nenhum.
+ * As imagens de capa do usuário, escolhidas no menu ou postas na pasta. Ficam só neste
+ * computador: o arquivo é lido aqui, recortado no formato da capa e nunca é enviado a lugar
+ * nenhum.
  */
 public final class CapeImages {
 
     public static final int WIDTH = 160;
     public static final int HEIGHT = 256;
-    private static final long MAX_BYTES = 5 * 1024 * 1024;
-    private static final int MAX_SIDE = 4096;
+    private static final long MAX_BYTES = 20 * 1024 * 1024;
+    private static final int MAX_SIDE = 12000;
+    private static final int MAX_NAME = 32;
     private static final int MAX_FILES = 40;
     private static final long REFRESH_MILLIS = 2000;
 
@@ -60,6 +63,71 @@ public final class CapeImages {
             names = list(folder);
         }
         return names;
+    }
+
+    /**
+     * Guarda na pasta uma cópia da imagem escolhida, já recortada no formato da capa. O original
+     * não é alterado. Pode rodar fora da thread do jogo; depois, chame {@link #refresh}.
+     *
+     * @return o nome do arquivo criado
+     * @throws IllegalArgumentException com o motivo, se a imagem não puder ser usada
+     */
+    public String add(File source) throws IOException {
+        if (!source.isFile()) {
+            throw new IllegalArgumentException("Arquivo não encontrado.");
+        }
+        if (source.length() > MAX_BYTES) {
+            throw new IllegalArgumentException("A imagem passa de 20 MB.");
+        }
+        BufferedImage image;
+        try {
+            image = read(source);
+        } catch (IOException | RuntimeException e) {
+            LogManager.getLogger("YinClient").warn("Imagem ilegível: " + source.getName(), e);
+            image = null;
+        }
+        if (image == null) {
+            throw new IllegalArgumentException("Não deu para ler a imagem. Use PNG, JPG, GIF ou BMP.");
+        }
+        if (list(folder()).size() >= MAX_FILES) {
+            throw new IllegalArgumentException("A pasta já tem " + MAX_FILES + " imagens. Apague alguma.");
+        }
+        File target = freeFile(folder(), baseName(source.getName()));
+        if (!ImageIO.write(image, "png", target)) {
+            throw new IOException("Sem gravador de PNG");
+        }
+        return target.getName();
+    }
+
+    /** Faz um arquivo recém-guardado aparecer na hora. */
+    public void refresh(String name) {
+        nextAt = 0;
+        Entry entry = loaded.get(name);
+        if (entry != null) {
+            entry.checkAt = 0;
+        }
+    }
+
+    /** O nome do original sem extensão e só com caracteres seguros. */
+    static String baseName(String fileName) {
+        int dot = fileName.lastIndexOf('.');
+        String base = dot > 0 ? fileName.substring(0, dot) : fileName;
+        StringBuilder clean = new StringBuilder();
+        for (int i = 0; i < base.length() && clean.length() < MAX_NAME; i++) {
+            char c = base.charAt(i);
+            clean.append(Character.isLetterOrDigit(c) || c == '-' || c == ' ' ? c : '_');
+        }
+        String result = clean.toString().trim();
+        return result.isEmpty() ? "capa" : result;
+    }
+
+    /** Não sobrescreve nada: com o nome em uso, numera. */
+    static File freeFile(File folder, String base) {
+        File file = new File(folder, base + ".png");
+        for (int i = 2; file.exists(); i++) {
+            file = new File(folder, base + " " + i + ".png");
+        }
+        return file;
     }
 
     static List<String> list(File folder) {
@@ -97,10 +165,16 @@ public final class CapeImages {
             try {
                 reader.setInput(in);
                 // As medidas são conferidas antes de abrir a imagem inteira na memória.
-                if (reader.getWidth(0) > MAX_SIDE || reader.getHeight(0) > MAX_SIDE) {
+                int width = reader.getWidth(0);
+                int height = reader.getHeight(0);
+                if (width > MAX_SIDE || height > MAX_SIDE) {
                     return null;
                 }
-                return fit(reader.read(0));
+                // Fotos grandes são lidas puladas, ainda com o dobro de detalhe da capa.
+                int step = Math.max(1, Math.min(width / (2 * WIDTH), height / (2 * HEIGHT)));
+                ImageReadParam part = reader.getDefaultReadParam();
+                part.setSourceSubsampling(step, step, 0, 0);
+                return fit(reader.read(0, part));
             } finally {
                 reader.dispose();
             }
