@@ -76,6 +76,11 @@ Executar assim mesmo**. Para instalar à mão, coloque o `yinclient-<versão>.ja
 O client **se atualiza sozinho**: baixa a versão nova ao abrir e faz a troca quando o jogo fecha. Dá para
 desligar em **Aparência**.
 
+## Versões novas do Minecraft
+
+Há uma edição em Fabric, ainda no começo, para a **26.3**, a **1.21.11** e a **1.21.1**: veja
+[moderno/](moderno/README.md).
+
 ## Como usar
 
 | Ação | Atalho padrão |

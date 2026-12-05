@@ -1,0 +1,42 @@
+package com.yinclient.moderno.module;
+
+import com.yinclient.moderno.core.Platform;
+import com.yinclient.module.Category;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Supplier;
+
+/** Lista dos módulos disponíveis nas versões novas. */
+public final class Modules {
+
+    private Modules() {
+    }
+
+    public static List<YinModule> create(Platform platform) {
+        List<YinModule> modules = new ArrayList<>();
+        Supplier<String> fps = () -> Integer.toString(platform.fps());
+        modules.add(new TextHud("FPS Display", Category.PERFORMANCE, 99, 1,
+                "FPS", "0000 FPS", fps, () -> fps.get() + " FPS"));
+        modules.add(new Keystrokes(platform));
+        modules.add(new CpsCounter(platform));
+        modules.add(new ToggleSprint(platform));
+        Supplier<String> ping = () -> platform.ping() < 0 ? "-" : Integer.toString(platform.ping());
+        modules.add(new TextHud("Ping Display", Category.PVP, 99, 10,
+                "Ping", "0000 ms", ping, () -> ping.get() + " ms"));
+        modules.add(new Coordinates(platform));
+        modules.add(new DirectionHud(platform));
+        Supplier<String> address = () -> platform.serverAddress() == null ? "Mundo local" : platform.serverAddress();
+        modules.add(new TextHud("Server Address", Category.UTILITY, 99, 99,
+                "Servidor", "Mundo local", address, address));
+        long started = System.nanoTime();
+        Supplier<String> time = () -> clock((System.nanoTime() - started) / 1_000_000_000L);
+        modules.add(new TextHud("Session Timer", Category.UTILITY, 99, 90,
+                "Sessão", "00:00:00", time, time));
+        return modules;
+    }
+
+    private static String clock(long seconds) {
+        return String.format("%02d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60);
+    }
+}

@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "yinclient",
+  "version": "${version}",
+  "name": "Yin Client",
+  "description": "Client em português com HUD editável.",
+  "authors": ["lvmmkkj"],
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.yinclient.moderno.YinModerno"]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.0",
+    "minecraft": "${minecraft}",
+    "java": ">=${java}",
+    "fabric-api": "*"
+  }
+}

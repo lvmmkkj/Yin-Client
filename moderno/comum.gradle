@@ -1,0 +1,32 @@
+// O que é igual em todas as versões: código comum, recursos e nome do arquivo.
+version = rootProject.file('versao.txt').text.trim()
+base.archivesName = "yinclient-fabric-${minecraft_version}"
+
+sourceSets.main {
+    java {
+        srcDir rootProject.file('comum/java')
+        // Classes do client 1.8.9 que não dependem do jogo.
+        srcDir rootProject.file('../src/main/java')
+        include 'com/yinclient/moderno/**'
+        include 'com/yinclient/setting/**'
+        include 'com/yinclient/module/Category.java'
+        include 'com/yinclient/module/hud/ClickTracker.java'
+        include 'com/yinclient/module/hud/HudPosition.java'
+        include 'com/yinclient/module/hud/TextFormat.java'
+        include 'com/yinclient/render/Theme.java'
+    }
+    resources.srcDir rootProject.file('comum/resources')
+}
+
+processResources {
+    def values = [version: project.version, minecraft: minecraft_version, java: java_version]
+    inputs.properties values
+    filesMatching('fabric.mod.json') {
+        expand values
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = java_version as int
+}

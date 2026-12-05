@@ -1,0 +1,136 @@
+package com.yinclient.moderno;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import com.yinclient.moderno.core.GameKey;
+import com.yinclient.moderno.core.Platform;
+import com.yinclient.moderno.core.YinCore;
+import com.yinclient.moderno.ui.View;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Options;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.multiplayer.ServerData;
+
+import java.nio.file.Path;
+
+final class GamePlatform implements Platform {
+
+    private YinCore core;
+
+    void attach(YinCore core) {
+        this.core = core;
+    }
+
+    private static Minecraft game() {
+        return Minecraft.getInstance();
+    }
+
+    @Override
+    public Path configDirectory() {
+        return FabricLoader.getInstance().getConfigDir();
+    }
+
+    @Override
+    public boolean inWorld() {
+        return game().player != null && game().level != null;
+    }
+
+    @Override
+    public boolean hudHidden() {
+        return game().gui.hud.isHidden() || game().getDebugOverlay().showDebugScreen();
+    }
+
+    @Override
+    public boolean screenOpen() {
+        return game().gui.screen() != null;
+    }
+
+    @Override
+    public int fps() {
+        return game().getFps();
+    }
+
+    @Override
+    public int ping() {
+        if (!inWorld() || game().getConnection() == null) {
+            return -1;
+        }
+        PlayerInfo info = game().getConnection().getPlayerInfo(game().player.getUUID());
+        return info == null ? -1 : info.getLatency();
+    }
+
+    @Override
+    public String serverAddress() {
+        ServerData server = game().getCurrentServer();
+        return server == null ? null : server.ip;
+    }
+
+    @Override
+    public double x() {
+        return game().player.getX();
+    }
+
+    @Override
+    public double y() {
+        return game().player.getY();
+    }
+
+    @Override
+    public double z() {
+        return game().player.getZ();
+    }
+
+    @Override
+    public float yaw() {
+        return game().player.getYRot();
+    }
+
+    private static KeyMapping mapping(GameKey key) {
+        Options options = game().options;
+        switch (key) {
+            case FORWARD:
+                return options.keyUp;
+            case LEFT:
+                return options.keyLeft;
+            case BACK:
+                return options.keyDown;
+            case RIGHT:
+                return options.keyRight;
+            case JUMP:
+                return options.keyJump;
+            case ATTACK:
+                return options.keyAttack;
+            default:
+                return options.keyUse;
+        }
+    }
+
+    @Override
+    public boolean keyDown(GameKey key) {
+        return mapping(key).isDown();
+    }
+
+    @Override
+    public String keyName(GameKey key) {
+        return mapping(key).getTranslatedKeyMessage().getString();
+    }
+
+    @Override
+    public void holdSprint(boolean held) {
+        // Com a opção "correr: alternar" do próprio jogo, pressionar de novo desligaria a corrida.
+        if (!game().options.toggleSprint().get()) {
+            game().options.keySprint.setDown(held);
+        }
+    }
+
+    @Override
+    public boolean menuKeyDown() {
+        return InputConstants.isKeyDown(InputConstants.KEY_RSHIFT);
+    }
+
+    @Override
+    public void open(View view) {
+        game().gui.setScreen(view == null ? null : new GameScreen(view));
+    }
+}
