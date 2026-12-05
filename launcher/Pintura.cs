@@ -478,7 +478,7 @@ namespace YinLauncher
             RectangleF c = Secao(g, 302, 84, "PrismLauncher");
             Desenho.Bloco(g, prism ?? "Não encontrado", 12.5F, false, prism == null ? Desenho.Atencao : Desenho.Apagado,
                 new RectangleF(c.X + 15, c.Y + 34, Util - 322, 38), StringAlignment.Near, StringAlignment.Center);
-            Botao(g, "abrirprism", prism == null ? "Baixar" : "Abrir", new RectangleF(c.Right - 288, c.Y + 36, 130, 34),
+            Botao(g, "abrirprism", prism == null ? "Instalar" : "Abrir", new RectangleF(c.Right - 288, c.Y + 36, 130, 34),
                 delegate { AbrirPrism(); });
             Botao(g, "procurar", "Procurar...", new RectangleF(c.Right - 148, c.Y + 36, 130, 34),
                 delegate { Procurar(); });

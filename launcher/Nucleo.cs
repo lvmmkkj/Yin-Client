@@ -91,6 +91,9 @@ namespace YinLauncher
         public const string SiteDoPrism = "https://prismlauncher.org/download/windows/";
         public const string Versoes = "https://api.github.com/repos/lvmmkkj/Yin-Client/releases?per_page=8";
         public const string Forge = "11.15.1.2318";
+        public const string PrismRecente =
+            "https://api.github.com/repos/PrismLauncher/PrismLauncher/releases/latest";
+        private const string PrismDownloads = "https://github.com/PrismLauncher/PrismLauncher/releases/download/";
         private const string NomeDaInstancia = "Yin Client";
         private const string Icone = "yinclient";
 
@@ -119,6 +122,69 @@ namespace YinLauncher
                 }
             }
             return null;
+        }
+
+        /// <summary>O instalador oficial para Windows, na versão publicada pelo próprio PrismLauncher.</summary>
+        /// <param name="arm">Se o processador é ARM.</param>
+        public static Publicacao LerPrism(string json, bool arm)
+        {
+            try
+            {
+                Dictionary<string, object> raiz =
+                    new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(json);
+                string versao = (string)raiz["tag_name"];
+                if (!Regex.IsMatch(versao, @"^\d{1,4}(\.\d{1,4}){1,3}$"))
+                {
+                    throw new InvalidDataException("A versão do Prism tem um formato inesperado.");
+                }
+                string arquivo = "PrismLauncher-Windows-MSVC-" + (arm ? "arm64-" : "") + "Setup-" + versao + ".exe";
+                foreach (object item in (System.Collections.IEnumerable)raiz["assets"])
+                {
+                    Dictionary<string, object> anexo = (Dictionary<string, object>)item;
+                    if ((string)anexo["name"] != arquivo)
+                    {
+                        continue;
+                    }
+                    string endereco = (string)anexo["browser_download_url"];
+                    string assinatura = (string)anexo["digest"];
+                    if (endereco != PrismDownloads + versao + "/" + arquivo
+                        || !Regex.IsMatch(assinatura, "^sha256:[0-9a-f]{64}$"))
+                    {
+                        throw new InvalidDataException("O instalador do Prism tem endereço ou assinatura inesperados.");
+                    }
+                    return new Publicacao
+                    {
+                        Versao = versao,
+                        Arquivo = arquivo,
+                        Endereco = endereco,
+                        Sha256 = assinatura.Substring(7)
+                    };
+                }
+                throw new InvalidDataException("Não achei o instalador do Prism para Windows.");
+            }
+            catch (InvalidDataException)
+            {
+                throw;
+            }
+            catch (Exception erro)
+            {
+                throw new InvalidDataException("O GitHub respondeu de um jeito inesperado.", erro);
+            }
+        }
+
+        /// <summary>Só grava o instalador se ele for exatamente o publicado, em uma pasta nova.</summary>
+        /// <returns>O caminho do instalador.</returns>
+        public static string GuardarInstalador(string temporaria, Publicacao publicacao, byte[] conteudo)
+        {
+            if (!Instalacao.Confere(publicacao, conteudo))
+            {
+                throw new InvalidDataException("O instalador baixado não confere com o publicado. Tente de novo.");
+            }
+            string pasta = Path.Combine(temporaria, "YinClient-Prism-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(pasta);
+            string arquivo = Path.Combine(pasta, publicacao.Arquivo);
+            File.WriteAllBytes(arquivo, conteudo);
+            return arquivo;
         }
 
         /// <summary>A pasta de dados: a do próprio programa na versão portátil, senão a do usuário.</summary>

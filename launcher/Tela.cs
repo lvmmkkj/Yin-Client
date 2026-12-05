@@ -25,6 +25,12 @@ namespace YinLauncher
         public Func<string, int, byte[]> Baixar = Instalacao.Baixar;
         public Action<ProcessStartInfo> Abrir = delegate(ProcessStartInfo pedido) { Process.Start(pedido); };
         public Func<string, string> AcharPrism = Nucleo.AcharPrism;
+        public string PastaTemporaria = Path.GetTempPath();
+        public Func<string, bool> Confirmar = delegate(string pergunta)
+        {
+            return MessageBox.Show(pergunta, "Yin Client", MessageBoxButtons.OKCancel, MessageBoxIcon.Question)
+                == DialogResult.OK;
+        };
     }
 
     public sealed partial class Tela : Form
@@ -36,6 +42,7 @@ namespace YinLauncher
         private readonly Ajustes ajustes;
         private readonly BackgroundWorker busca = new BackgroundWorker();
         private readonly BackgroundWorker trabalho = new BackgroundWorker();
+        private readonly BackgroundWorker obtencao = new BackgroundWorker();
         private readonly Timer despedida = new Timer();
         private readonly List<int> memorias = new List<int>();
 
@@ -46,6 +53,8 @@ namespace YinLauncher
         private Publicacao publicacao;
         private List<Novidade> notas;
         private bool procurando = true;
+        private bool instaladorAberto;
+        private string falhaDoPrism;
         private int pagina;
         private int memoriaAtual;
         private string instanciaNome = "";
@@ -92,6 +101,8 @@ namespace YinLauncher
             busca.RunWorkerCompleted += Encontrar;
             trabalho.DoWork += Preparar;
             trabalho.RunWorkerCompleted += Lancar;
+            obtencao.DoWork += ObterPrism;
+            obtencao.RunWorkerCompleted += InstalarPrism;
             despedida.Interval = 2500;
             despedida.Tick += delegate
             {
@@ -108,7 +119,7 @@ namespace YinLauncher
             // Quem acabou de instalar o Prism ou mexeu nas instâncias volta e já vê a mudança.
             Activated += delegate
             {
-                if (!trabalho.IsBusy && !despedida.Enabled)
+                if (!trabalho.IsBusy && !obtencao.IsBusy && !despedida.Enabled)
                 {
                     Recarregar();
                 }
@@ -200,7 +211,7 @@ namespace YinLauncher
             versaoTexto = instalada == null ? "Client não instalado"
                 : baixar ? "Versão " + instalada + " → " + publicacao.Versao : "Versão " + instalada;
             Invalidate();
-            if (trabalho.IsBusy || despedida.Enabled)
+            if (trabalho.IsBusy || obtencao.IsBusy || despedida.Enabled)
             {
                 botaoAtivo = false;
                 return;
@@ -208,9 +219,18 @@ namespace YinLauncher
             botaoAtivo = true;
             if (prism == null)
             {
-                botaoTexto = "BAIXAR O PRISMLAUNCHER";
-                Dizer("Instale o PrismLauncher e volte aqui. Se já tiver, aponte o caminho em Configurações.",
-                    Desenho.Atencao);
+                if (falhaDoPrism != null)
+                {
+                    botaoTexto = "ABRIR O SITE DO PRISM";
+                    Dizer(falhaDoPrism + " Você pode baixar pelo site.", Desenho.Ruim);
+                }
+                else
+                {
+                    botaoTexto = "INSTALAR O PRISMLAUNCHER";
+                    Dizer(instaladorAberto ? "Termine a instalação na janela do Prism e volte aqui."
+                        : "O Yin joga pelo PrismLauncher. Se já tiver, aponte o caminho em Configurações.",
+                        Desenho.Atencao);
+                }
             }
             else if (instancia == null)
             {
@@ -347,7 +367,7 @@ namespace YinLauncher
         {
             if (prism == null)
             {
-                Abrir(new ProcessStartInfo(Nucleo.SiteDoPrism));
+                PedirPrism();
             }
             else if (Escolhida() == null)
             {
@@ -360,6 +380,54 @@ namespace YinLauncher
                 Dizer("Conferindo o client...", Desenho.Apagado);
                 trabalho.RunWorkerAsync(new object[] { Escolhida(), publicacao });
             }
+        }
+
+        /// <summary>Baixa e abre o instalador oficial, depois que a pessoa concordar.</summary>
+        private void PedirPrism()
+        {
+            if (falhaDoPrism != null)
+            {
+                falhaDoPrism = null;
+                Abrir(new ProcessStartInfo(Nucleo.SiteDoPrism));
+                return;
+            }
+            if (obtencao.IsBusy || !ambiente.Confirmar("Vou baixar o instalador oficial do PrismLauncher "
+                + "(cerca de 25 MB, do GitHub do projeto) e abri-lo. A instalação é feita na janela dele.\n\n"
+                + "O PrismLauncher é um programa de terceiros. Continuar?"))
+            {
+                return;
+            }
+            botaoTexto = "BAIXANDO O PRISM...";
+            botaoAtivo = false;
+            Dizer("Isso pode levar um minuto.", Desenho.Apagado);
+            obtencao.RunWorkerAsync();
+        }
+
+        private void ObterPrism(object origem, DoWorkEventArgs evento)
+        {
+            bool arm = Environment.GetEnvironmentVariable("PROCESSOR_ARCHITECTURE") == "ARM64";
+            Publicacao alvo = Nucleo.LerPrism(
+                Encoding.UTF8.GetString(ambiente.Baixar(Nucleo.PrismRecente, 1024 * 1024)), arm);
+            evento.Result = Nucleo.GuardarInstalador(ambiente.PastaTemporaria, alvo,
+                ambiente.Baixar(alvo.Endereco, 80 * 1024 * 1024));
+        }
+
+        private void InstalarPrism(object origem, RunWorkerCompletedEventArgs evento)
+        {
+            if (evento.Error != null)
+            {
+                falhaDoPrism = evento.Error is WebException ? "O download do Prism falhou."
+                    : evento.Error.Message;
+            }
+            else if (Abrir(new ProcessStartInfo((string)evento.Result)))
+            {
+                instaladorAberto = true;
+            }
+            else
+            {
+                falhaDoPrism = "O instalador do Prism não abriu.";
+            }
+            Recarregar();
         }
 
         private void Criar()
@@ -466,7 +534,15 @@ namespace YinLauncher
 
         private void AbrirPrism()
         {
-            Abrir(new ProcessStartInfo(prism ?? Nucleo.SiteDoPrism));
+            if (prism == null)
+            {
+                Mostrar(0);
+                PedirPrism();
+            }
+            else
+            {
+                Abrir(new ProcessStartInfo(prism));
+            }
         }
 
         private void AbrirPasta(string nome)
