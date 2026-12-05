@@ -8,9 +8,10 @@ cosméticos.
 > **English:** Yin Client is a client mod for Minecraft: Java Edition 1.8.9 (Forge) with HUD elements, visual and
 > performance options, settings profiles and cosmetics.
 
-> **Contas:** por enquanto, o seletor de contas do client entra apenas com **nomes offline** (as chamadas
-> contas piratas), em servidores que aceitam esse tipo de acesso. O login Microsoft dentro do client ainda
-> aguarda liberação.
+> **Contas:** quer jogar com a sua **conta original**? Abra o jogo por um launcher em que você já entrou com a
+> conta Microsoft, como o Minecraft Launcher oficial ou o PrismLauncher: o client usa essa conta, com o seu
+> nick e a sua skin, em qualquer servidor. O que ainda aguarda liberação é o login Microsoft **dentro** do
+> client; até lá, o seletor de contas da tela inicial entra apenas com **nomes offline**.
 
 ![Tela inicial](docs/inicio.png)
 
