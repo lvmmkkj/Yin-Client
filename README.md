@@ -79,7 +79,8 @@ desligar em **Aparência**.
 
 ## Versões novas do Minecraft
 
-Há uma edição em Fabric, ainda no começo, para a **26.3**, a **1.21.11** e a **1.21.1**: veja
+Há uma edição em Fabric, ainda no começo, para a **26.3**, **1.21.11**, **1.21.10**, **1.21.8**, **1.21.4**,
+**1.21.1**, **1.20.4** e **1.20.1**: veja
 [moderno/](moderno/README.md).
 
 ## Como usar

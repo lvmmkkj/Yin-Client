@@ -1,0 +1,43 @@
+package com.yinclient.moderno;
+
+import com.yinclient.moderno.core.Canvas;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+
+final class GameCanvas implements Canvas {
+
+    private final GuiGraphics graphics;
+    private final Font font;
+
+    GameCanvas(GuiGraphics graphics, Font font) {
+        this.graphics = graphics;
+        this.font = font;
+    }
+
+    @Override
+    public void fill(int x, int y, int width, int height, int argb) {
+        graphics.fill(x, y, x + width, y + height, argb);
+    }
+
+    @Override
+    public void text(String text, int x, int y, int argb, boolean shadow) {
+        graphics.drawString(font, text, x, y, argb, shadow);
+    }
+
+    @Override
+    public int textWidth(String text) {
+        return font.width(text);
+    }
+
+    @Override
+    public void push(float x, float y, float scale) {
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(x, y);
+        graphics.pose().scale(scale, scale);
+    }
+
+    @Override
+    public void pop() {
+        graphics.pose().popMatrix();
+    }
+}

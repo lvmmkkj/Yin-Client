@@ -6,7 +6,12 @@ Edição em **Fabric** para as versões recentes do Minecraft, separada do clien
 | --- | --- | --- |
 | 26.3 | 25 | `mc-26.3` |
 | 1.21.11 | 21 | `mc-1.21.11` |
+| 1.21.10 | 21 | `mc-1.21.10` |
+| 1.21.8 | 21 | `mc-1.21.8` |
+| 1.21.4 | 21 | `mc-1.21.4` (mesmos arquivos da 1.21.1) |
 | 1.21.1 | 21 | `mc-1.21.1` |
+| 1.20.4 | 17 | `mc-1.20.4` |
+| 1.20.1 | 17 | `mc-1.20.1` |
 
 ## Recursos
 

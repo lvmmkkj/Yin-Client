@@ -1,0 +1,39 @@
+package com.yinclient.moderno;
+
+import com.yinclient.moderno.core.YinCore;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.minecraft.client.Minecraft;
+
+/** Entrada do client no Minecraft 1.20.4. */
+public final class YinModerno implements ClientModInitializer {
+
+    private YinCore core;
+
+    @Override
+    public void onInitializeClient() {
+        GamePlatform platform = new GamePlatform();
+        ClientLifecycleEvents.CLIENT_STARTED.register(client -> {
+            core = new YinCore(platform);
+            platform.attach(core);
+        });
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (core != null) {
+                core.tick();
+            }
+        });
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
+            if (core != null) {
+                core.flush();
+            }
+        });
+        HudRenderCallback.EVENT.register((graphics, delta) -> {
+            if (core != null) {
+                core.renderHud(new GameCanvas(graphics, Minecraft.getInstance().font),
+                        graphics.guiWidth(), graphics.guiHeight());
+            }
+        });
+    }
+}

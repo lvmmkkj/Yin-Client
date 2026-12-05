@@ -5,6 +5,10 @@ base.archivesName = "yinclient-fabric-${minecraft_version}"
 sourceSets.main {
     java {
         srcDir rootProject.file('comum/java')
+        // Versões com a mesma ligação com o jogo usam os arquivos de outra pasta.
+        if (project.hasProperty('fontes_de')) {
+            srcDir rootProject.file("${project.property('fontes_de')}/src/main/java")
+        }
         // Classes do client 1.8.9 que não dependem do jogo.
         srcDir rootProject.file('../src/main/java')
         include 'com/yinclient/moderno/**'

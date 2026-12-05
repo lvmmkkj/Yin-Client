@@ -24,8 +24,33 @@ namespace YinLauncher
             new Edicao { Jogo = Classica },
             new Edicao
             {
+                Jogo = "1.20.1", FabricApi = "0.92.13+1.20.1",
+                FabricApiSha256 = "a3800ddf4f17e659702a3dd3df7cf8422d7362be257bbe56770b530487f682ca"
+            },
+            new Edicao
+            {
+                Jogo = "1.20.4", FabricApi = "0.97.3+1.20.4",
+                FabricApiSha256 = "5c11c93b21e0fbcd83dd11c6059479143f3d422bceac4153c3e55806ba9371f1"
+            },
+            new Edicao
+            {
                 Jogo = "1.21.1", FabricApi = "0.116.19+1.21.1",
                 FabricApiSha256 = "45eaea339da225d036151f1781566fd57359679f565e4677e040e448617db86d"
+            },
+            new Edicao
+            {
+                Jogo = "1.21.4", FabricApi = "0.119.4+1.21.4",
+                FabricApiSha256 = "d183bacb845167f09264c2f90322b7ecffe8826debda6f60e597889264bef4af"
+            },
+            new Edicao
+            {
+                Jogo = "1.21.8", FabricApi = "0.136.1+1.21.8",
+                FabricApiSha256 = "24c2c9c7fa1f969982ddf142a5f17b356b88a5eb1cb1ece9c287a588f3451233"
+            },
+            new Edicao
+            {
+                Jogo = "1.21.10", FabricApi = "0.138.4+1.21.10",
+                FabricApiSha256 = "4dd5d07067d5cf3e874d2780806c3da223819d39b28d6296c1005a36f2d0a5e4"
             },
             new Edicao
             {

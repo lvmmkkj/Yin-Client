@@ -228,24 +228,24 @@ namespace YinLauncher
             Estrelas(g, tempo);
             Emblema(g, 770, 212, tempo);
 
-            Desenho.Escrever(g, "Pronto para jogar?", 16, false, Desenho.Apagado, Margem + 3, 50);
-            Desenho.Escrever(g, "YIN", 54, true, Desenho.Destaque, Margem, 70);
+            Desenho.Escrever(g, "Pronto para jogar?", 16, false, Desenho.Apagado, Margem + 3, 38);
+            Desenho.Escrever(g, "YIN", 54, true, Desenho.Destaque, Margem, 56);
             Desenho.Escrever(g, "CLIENT", 54, true, Desenho.Texto,
-                Margem + Desenho.Largura(g, "YIN", 54, true) + 16, 70);
+                Margem + Desenho.Largura(g, "YIN", 54, true) + 16, 56);
 
-            PintarVersoes(g, new RectangleF(Margem, 152, 330, 34));
-            float x = Etiqueta(g, Margem, 196, instanciaNome, Desenho.Destaque);
-            Etiqueta(g, x + 8, 196, versaoTexto, Desenho.Violeta);
+            PintarVersoes(g, new RectangleF(Margem, 134, 330, 66));
+            float x = Etiqueta(g, Margem, 208, instanciaNome, Desenho.Destaque);
+            Etiqueta(g, x + 8, 208, versaoTexto, Desenho.Violeta);
 
-            PintarJogar(g, new RectangleF(Margem, 236, 330, 68));
+            PintarJogar(g, new RectangleF(Margem, 248, 330, 64));
 
             if (avisoTexto.Length > 0)
             {
                 using (SolidBrush ponto = new SolidBrush(avisoCor))
                 {
-                    g.FillEllipse(ponto, Margem + 2, 323, 8, 8);
+                    g.FillEllipse(ponto, Margem + 2, 330, 8, 8);
                 }
-                Desenho.Bloco(g, avisoTexto, 13, false, avisoCor, new RectangleF(Margem + 14, 317, 340, 56),
+                Desenho.Bloco(g, avisoTexto, 13, false, avisoCor, new RectangleF(Margem + 14, 324, 340, 56),
                     StringAlignment.Near, StringAlignment.Near);
             }
 
@@ -264,15 +264,19 @@ namespace YinLauncher
                 StringAlignment.Near);
         }
 
-        /// <summary>A escolha da versão do jogo, uma ao lado da outra.</summary>
+        private const int VersoesPorLinha = 5;
+
+        /// <summary>A escolha da versão do jogo, em uma grade.</summary>
         private void PintarVersoes(Graphics g, RectangleF r)
         {
             Desenho.Caixa(g, r, 9, Desenho.Controle);
-            float passo = r.Width / Edicao.Todas.Length;
+            float passo = r.Width / VersoesPorLinha;
+            float linha = r.Height / ((Edicao.Todas.Length + VersoesPorLinha - 1) / VersoesPorLinha);
             for (int i = 0; i < Edicao.Todas.Length; i++)
             {
                 string jogo = Edicao.Todas[i].Jogo;
-                RectangleF parte = new RectangleF(r.X + i * passo, r.Y, passo, r.Height);
+                RectangleF parte = new RectangleF(r.X + i % VersoesPorLinha * passo, r.Y + i / VersoesPorLinha * linha,
+                    passo, linha);
                 bool em = !Ocupado() && Registrar("versao" + jogo, parte, delegate { EscolherVersao(jogo); });
                 bool ativa = jogo == Versao.Jogo;
                 RectangleF dentro = parte;
