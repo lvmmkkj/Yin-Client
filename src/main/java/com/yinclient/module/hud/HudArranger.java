@@ -3,14 +3,15 @@ package com.yinclient.module.hud;
 import com.yinclient.module.Module;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Organiza os elementos ligados conforme o tamanho da tela. A barra de chefe, o placar e a
- * vida sobre as cabeças ficam de fora, porque acompanham lugares do próprio jogo.
+ * Organiza os elementos ligados conforme o tamanho da tela. A barra de chefe e o placar não
+ * são movidos, porque acompanham lugares do próprio jogo; os outros desviam deles.
  */
 public final class HudArranger {
 
@@ -24,8 +25,10 @@ public final class HudArranger {
                 "Spotify Integration");
         put(HudLayout.Zone.RIGHT_BOTTOM, "ArmorStatus");
         put(HudLayout.Zone.TOP, "Direction HUD", "Server Address", "Biome Display");
-        put(HudLayout.Zone.LOW, "Combo Counter", "Reach Display", "Cooldowns");
+        put(HudLayout.Zone.LOW, "Combo Counter", "Reach Display", "Health Tags", "Cooldowns");
     }
+
+    private static final List<String> FIXED = Arrays.asList("Bossbar", "Scoreboard");
 
     private static void put(HudLayout.Zone zone, String... names) {
         for (String name : names) {
@@ -52,6 +55,13 @@ public final class HudArranger {
                             items.add(new HudLayout.Item(place.getValue(), element.getWidth(), element.getHeight()));
                         }
                     }
+                }
+            }
+            for (Module module : modules) {
+                if (module instanceof HudModule && module.isEnabled() && FIXED.contains(module.getName())) {
+                    HudModule element = (HudModule) module;
+                    items.add(HudLayout.Item.fixed(element.getX(screenWidth), element.getY(screenHeight),
+                            element.getWidth(), element.getHeight()));
                 }
             }
             double scale = HudLayout.arrange(items, screenWidth, screenHeight);
