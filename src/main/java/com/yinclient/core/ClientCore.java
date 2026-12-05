@@ -37,6 +37,7 @@ import com.yinclient.module.impl.utility.AutoText;
 import com.yinclient.module.impl.utility.NickHider;
 import com.yinclient.module.impl.visual.Freelook;
 import com.yinclient.module.impl.performance.FpsBoost;
+import com.yinclient.module.impl.performance.FpsDisplay;
 import com.yinclient.module.impl.performance.ParticleLimiter;
 import com.yinclient.module.impl.performance.RenderDistanceLimiter;
 import com.yinclient.module.impl.pvp.ArmorStatus;
@@ -303,6 +304,7 @@ public final class ClientCore {
         modules.register(new HurtCam());
         modules.register(new BlockOverlay());
         modules.register(new FpsBoost());
+        modules.register(new FpsDisplay());
         modules.register(new ParticleLimiter());
         modules.register(new RenderDistanceLimiter());
         modules.register(new ReachDisplay());

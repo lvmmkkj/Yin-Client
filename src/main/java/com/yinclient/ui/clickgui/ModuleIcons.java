@@ -40,6 +40,7 @@ final class ModuleIcons {
         ICONS.put("Hurt Cam", new ItemStack(Items.rotten_flesh));
         ICONS.put("Block Overlay", new ItemStack(Blocks.grass));
         ICONS.put("FPS Boost", new ItemStack(Items.redstone));
+        ICONS.put("FPS Display", new ItemStack(Items.comparator));
         ICONS.put("Particle Limiter", new ItemStack(Items.blaze_powder));
         ICONS.put("Render Distance Limiter", new ItemStack(Items.painting));
         ICONS.put("Reach Display", new ItemStack(Items.fishing_rod));

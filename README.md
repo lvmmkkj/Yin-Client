@@ -41,7 +41,7 @@ cosméticos.
 
 | Categoria | Módulos |
 | --- | --- |
-| Desempenho | FPS Boost, Particle Limiter, Render Distance Limiter |
+| Desempenho | FPS Boost, FPS Display, Particle Limiter, Render Distance Limiter |
 | PvP | ToggleSneak / Sprint, Keystrokes, Mouse Strokes, CPS Counter, ArmorStatus, PotionStatus, Ping Display, Reach Display, Combo Counter, Hitboxes, Hurt Cam, Block Overlay, Crosshair, Bossbar, Scoreboard, Cooldowns, Tab Editor |
 | Visuais | Fullbright, Zoom, FOV Changer, Time Changer, Weather Changer, Clear Water, Clear Glass, Minimal View Bobbing, Health Tags, Nick Display, Chat Background, Freelook |
 | Utilidades | Coordinates, Biome Display, Direction HUD, Server Address, Session Timer, World Info, AutoGG, AutoText, Nick Hider, Flight Speed, Screenshot Uploader, Discord RPC, Spotify Integration |
