@@ -18,7 +18,10 @@ public class ServerAddress extends TextHudModule {
             return "Um jogador";
         }
         ServerData server = mc.getCurrentServerData();
-        return server == null || server.serverIP == null ? "-" : server.serverIP;
+        if (server == null || server.serverIP == null) {
+            return mc.theWorld == null && isPreview() ? "mc.exemplo.com" : "-";
+        }
+        return server.serverIP;
     }
 
     @Override

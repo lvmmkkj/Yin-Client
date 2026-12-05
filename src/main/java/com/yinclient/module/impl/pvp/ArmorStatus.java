@@ -35,14 +35,13 @@ public class ArmorStatus extends HudModule {
     private ItemStack[] stacks() {
         ItemStack[] result = new ItemStack[showHeld.get() ? 5 : 4];
         Minecraft mc = Minecraft.getMinecraft();
-        if (mc.thePlayer == null) {
-            return result;
-        }
-        for (int i = 0; i < 4; i++) {
-            result[i] = mc.thePlayer.inventory.armorInventory[3 - i];
-        }
-        if (showHeld.get()) {
-            result[4] = mc.thePlayer.getCurrentEquippedItem();
+        if (mc.thePlayer != null) {
+            for (int i = 0; i < 4; i++) {
+                result[i] = mc.thePlayer.inventory.armorInventory[3 - i];
+            }
+            if (showHeld.get()) {
+                result[4] = mc.thePlayer.getCurrentEquippedItem();
+            }
         }
         if (isEmpty(result) && isPreview()) {
             result[0] = new ItemStack(Items.diamond_helmet);

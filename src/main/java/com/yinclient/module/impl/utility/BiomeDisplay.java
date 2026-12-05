@@ -17,7 +17,7 @@ public class BiomeDisplay extends TextHudModule {
         Minecraft mc = Minecraft.getMinecraft();
         Entity viewer = mc.getRenderViewEntity();
         if (mc.theWorld == null || viewer == null) {
-            return "-";
+            return isPreview() ? "Plains" : "-";
         }
         BlockPos position = new BlockPos(viewer.posX, viewer.posY, viewer.posZ);
         // Fora dos pedaços carregados, o cliente devolveria um bioma inventado.

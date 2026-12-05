@@ -53,6 +53,9 @@ public class WorldInfo extends HudModule {
         if (mc.theWorld == null) {
             cachedClock = -1;
             cached.clear();
+            if (isPreview()) {
+                example(cached);
+            }
             return cached;
         }
         long time = mc.theWorld.getWorldTime();
@@ -85,6 +88,22 @@ public class WorldInfo extends HudModule {
             lines.add(TextFormat.line(textEntities.get(), Integer.toString(mc.theWorld.loadedEntityList.size())));
         }
         return lines;
+    }
+
+    /** Linhas de exemplo para o editor aberto fora de um mundo. */
+    private void example(List<String> lines) {
+        if (day.get()) {
+            lines.add(TextFormat.line(textDay.get(), "1"));
+        }
+        if (clock.get()) {
+            lines.add(TextFormat.line(textClock.get(), clockText(6000)));
+        }
+        if (difficulty.get()) {
+            lines.add(TextFormat.line(textDifficulty.get(), DIFFICULTIES[2]));
+        }
+        if (entities.get()) {
+            lines.add(TextFormat.line(textEntities.get(), "42"));
+        }
     }
 
     @Override
