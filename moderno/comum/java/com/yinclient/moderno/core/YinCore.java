@@ -106,6 +106,9 @@ public final class YinCore {
         Config next = configOf(name);
         if (next.exists()) {
             for (YinModule module : modules) {
+                if (Preset.PERSONAL.contains(module.name())) {
+                    continue;
+                }
                 module.setEnabled(false);
                 module.resetSettings();
             }
