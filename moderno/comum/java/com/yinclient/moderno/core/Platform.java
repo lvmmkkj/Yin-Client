@@ -45,6 +45,9 @@ public interface Platform extends Performance, Gameplay, Scene, Social, Menus {
 
     boolean sprinting();
 
+    /** Recarrega as texturas do jogo, como F3+T. */
+    void reloadTextures();
+
     /** Verdadeiro com uma pérola do Ender na mão principal. */
     boolean holdingPearl();
 

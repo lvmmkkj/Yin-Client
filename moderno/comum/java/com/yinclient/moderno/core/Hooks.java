@@ -205,6 +205,21 @@ public final class Hooks {
         return color;
     }
 
+    /** O modo de vidro que as texturas carregadas têm: 0 original, 1 limpo, 2 limpo com o colorido. */
+    public static volatile int glassApplied;
+
+    public static int glassMode() {
+        int mode = 0;
+        if (core != null) {
+            for (YinModule module : core.modules()) {
+                if (module.isEnabled()) {
+                    mode = Math.max(mode, module.glassMode());
+                }
+            }
+        }
+        return mode;
+    }
+
     public static boolean minimalBobbing() {
         return any(YinModule::hidesCameraBobbing);
     }

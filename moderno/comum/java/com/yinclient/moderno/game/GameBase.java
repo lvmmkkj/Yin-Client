@@ -353,6 +353,11 @@ public abstract class GameBase implements Platform {
     }
 
     @Override
+    public void reloadTextures() {
+        Minecraft.getInstance().reloadResourcePacks();
+    }
+
+    @Override
     public boolean sprinting() {
         LocalPlayer player = Minecraft.getInstance().player;
         return player != null && player.isSprinting();

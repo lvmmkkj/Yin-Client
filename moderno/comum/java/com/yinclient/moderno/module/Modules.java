@@ -48,6 +48,11 @@ public final class Modules {
         modules.add(new TimeChanger());
         modules.add(new WeatherChanger());
         modules.add(new ChatBackground());
+        // O vidro limpo ainda não funciona na 1.21.10, na 1.21.11 e na 26.3, que montam as texturas de outro jeito.
+        String game = platform.gameVersion();
+        if (!game.startsWith("26") && !game.equals("1.21.11") && !game.equals("1.21.10")) {
+            modules.add(new ClearGlass(platform));
+        }
         modules.add(new MainMenu());
         TabIcons team = new TabIcons(platform);
         modules.add(team);

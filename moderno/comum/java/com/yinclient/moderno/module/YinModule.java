@@ -131,6 +131,11 @@ public abstract class YinModule {
         return original;
     }
 
+    /** 0 deixa o vidro como está, 1 limpa o vidro comum e 2 também o colorido. */
+    public int glassMode() {
+        return 0;
+    }
+
     /** Verdadeiro para a câmera não balançar ao andar (a mão continua balançando). */
     public boolean hidesCameraBobbing() {
         return false;
