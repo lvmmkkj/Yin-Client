@@ -54,6 +54,9 @@ public interface Platform extends Performance, Gameplay, Scene, Social, Menus {
     /** Quantas pérolas do Ender há no inventário. */
     int pearls();
 
+    /** Item do jogo que ilustra o módulo no menu; um papel quando não há escolha. */
+    Object moduleIcon(String module);
+
     /** Uma pérola do Ender, para desenhar o ícone. */
     Object pearlStack();
 

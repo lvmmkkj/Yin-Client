@@ -347,6 +347,69 @@ public abstract class GameBase implements Platform {
         return total;
     }
 
+    private final java.util.Map<String, ItemStack> icons = new java.util.HashMap<>();
+
+    @Override
+    public Object moduleIcon(String module) {
+        return icons.computeIfAbsent(module, name -> new ItemStack(iconItem(name)));
+    }
+
+    private static net.minecraft.world.item.Item iconItem(String name) {
+        switch (name) {
+            case "Toggle Sprint": return Items.IRON_BOOTS;
+            case "Fullbright": return Items.TORCH;
+            case "Keystrokes": return Items.OAK_SIGN;
+            case "CPS Counter": return Items.WOODEN_SWORD;
+            case "Coordinates": return Items.FILLED_MAP;
+            case "ArmorStatus": return Items.DIAMOND_CHESTPLATE;
+            case "PotionStatus": return Items.POTION;
+            case "Ping Display": return Items.REPEATER;
+            case "Session Timer": return Items.CLOCK;
+            case "FOV Changer": return Items.ITEM_FRAME;
+            case "Flight Speed": return Items.FIREWORK_STAR;
+            case "Screenshot Uploader": return Items.PAINTING;
+            case "Zoom": return Items.ENDER_EYE;
+            case "Biome Display": return Items.OAK_SAPLING;
+            case "Direction HUD": return Items.COMPASS;
+            case "Server Address": return Items.NAME_TAG;
+            case "Time Changer": return Items.CLOCK;
+            case "Weather Changer": return Items.SNOWBALL;
+            case "Hurt Cam": return Items.ROTTEN_FLESH;
+            case "Block Overlay": return Items.GRASS_BLOCK;
+            case "FPS Boost": return Items.REDSTONE;
+            case "FPS Display": return Items.COMPARATOR;
+            case "Particle Limiter": return Items.BLAZE_POWDER;
+            case "Entity Culling": return Items.BRICKS;
+            case "Smart Animations": return Items.LAVA_BUCKET;
+            case "Render Distance": return Items.PAINTING;
+            case "Reach Display": return Items.FISHING_ROD;
+            case "Combo Counter": return Items.IRON_SWORD;
+            case "Hitboxes": return Items.GLASS;
+            case "Crosshair": return Items.ARROW;
+            case "Bossbar": return Items.NETHER_STAR;
+            case "Scoreboard": return Items.PAPER;
+            case "Mouse Strokes": return Items.FEATHER;
+            case "Clear Water": return Items.WATER_BUCKET;
+            case "Clear Glass": return Items.GLASS_PANE;
+            case "Minimal View Bobbing": return Items.LEATHER_BOOTS;
+            case "World Info": return Items.BOOK;
+            case "AutoGG": return Items.CAKE;
+            case "Cosmetics": return Items.LEATHER_CHESTPLATE;
+            case "Nick Display": return Items.NAME_TAG;
+            case "Chat Background": return Items.WRITABLE_BOOK;
+            case "AutoText": return Items.WRITABLE_BOOK;
+            case "Cooldowns": return Items.ENDER_PEARL;
+            case "Freelook": return Items.SPYGLASS;
+            case "Nick Hider": return Items.PLAYER_HEAD;
+            case "Skins": return Items.PLAYER_HEAD;
+            case "Tab Icons": return Items.GOLDEN_HELMET;
+            case "Discord RPC": return Items.JUKEBOX;
+            case "Spotify Integration": return Items.MUSIC_DISC_CAT;
+            case "Main Menu": return Items.OAK_DOOR;
+            default: return Items.PAPER;
+        }
+    }
+
     @Override
     public Object pearlStack() {
         return new ItemStack(Items.ENDER_PEARL);

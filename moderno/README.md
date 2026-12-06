@@ -15,7 +15,7 @@ Edição em **Fabric** para as versões recentes do Minecraft, separada do clien
 
 ## Recursos
 
-- Menu de mods no `Shift` direito, dentro de um mundo ou servidor.
+- Menu de mods no `Shift` direito, dentro de um mundo ou servidor, no estilo do client 1.8.9: categorias na lateral, busca, filtro "Ativos", cartões com ícone, opções e chave de ligar, mais Cosméticos e Perfis.
 - Editor de HUD: arraste os elementos e use a roda do mouse para mudar o tamanho.
 - Desempenho: **FPS Boost** (ajustes gráficos desfeitos ao desligar, sem mexer no que você salvou nas opções),
   **Entity Culling**, **Particle Limiter** e **Render Distance**.
