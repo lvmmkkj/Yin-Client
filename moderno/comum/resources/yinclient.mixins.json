@@ -3,9 +3,9 @@
   "package": "com.yinclient.moderno.mixin",
   "compatibilityLevel": "JAVA_17",
   "client": [
-    "AttackMixin", "BlockOutlineMixin", "BossOverlayAccess", "BossbarMixin", "CameraMixin", "CrosshairMixin",
-    "EntityRenderMixin", "FovMixin", "OptionAccess", "OptionsMixin", "ParticleEngineMixin", "PlayerFovMixin",
-    "ScoreboardMixin", "ScrollMixin", "TimeMixin", "TurnMixin", "WeatherMixin", "WorldMixin"
+    "AttackMixin", "BlockOutlineMixin", "BossOverlayAccess", "BossbarMixin", "CameraMixin", "ClickMixin", "CrosshairMixin",
+    "EntityRenderMixin", "FontMixin", "FovMixin", "OptionAccess", "OptionsMixin", "ParticleEngineMixin", "PlayerFovMixin",
+    "ScoreboardMixin", "ScrollMixin", "SplitterMixin", "TimeMixin", "TurnMixin", "WeatherMixin", "WorldMixin"
   ],
   "injectors": { "defaultRequire": 1 }
 }

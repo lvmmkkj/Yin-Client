@@ -1,0 +1,66 @@
+package com.yinclient.moderno;
+
+import com.mojang.blaze3d.platform.NativeImage;
+import com.yinclient.moderno.core.Picture;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+
+/** Imagens carregadas pelo client nesta versão do jogo. */
+public final class Pictures {
+
+    private static int count;
+
+    private Pictures() {
+    }
+
+    private static final class Loaded implements Picture {
+        private final ResourceLocation id;
+        private final int width;
+        private final int height;
+        private boolean released;
+
+        private Loaded(ResourceLocation id, int width, int height) {
+            this.id = id;
+            this.width = width;
+            this.height = height;
+        }
+
+        @Override
+        public int width() {
+            return width;
+        }
+
+        @Override
+        public int height() {
+            return height;
+        }
+
+        @Override
+        public void release() {
+            if (!released) {
+                released = true;
+                Minecraft.getInstance().getTextureManager().release(id);
+            }
+        }
+    }
+
+    public static Picture load(byte[] png) throws IOException {
+        NativeImage image = NativeImage.read(new ByteArrayInputStream(png));
+        ResourceLocation id = ResourceLocation.fromNamespaceAndPath("yinclient", "captura/" + ++count);
+        Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(image));
+        return new Loaded(id, image.getWidth(), image.getHeight());
+    }
+
+    static void draw(GuiGraphics graphics, Picture picture, int x, int y, int width, int height) {
+        Loaded loaded = (Loaded) picture;
+        if (!loaded.released) {
+            graphics.blit(RenderType::guiTextured, loaded.id, x, y, 0.0F, 0.0F, width, height, loaded.width, loaded.height, loaded.width, loaded.height);
+        }
+    }
+}

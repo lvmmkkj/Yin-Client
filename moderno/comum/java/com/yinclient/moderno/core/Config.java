@@ -20,9 +20,17 @@ public final class Config {
     private final Path file;
     private final Path backup;
 
-    public Config(Path directory) {
-        file = directory.resolve("perfil.json");
-        backup = directory.resolve("perfil.backup.json");
+    private final Path temporary;
+
+    public Config(Path directory, String name) {
+        file = directory.resolve(name + ".json");
+        backup = directory.resolve(name + ".backup.json");
+        temporary = directory.resolve(name + ".tmp");
+    }
+
+    /** Verdadeiro quando este perfil já foi gravado alguma vez. */
+    public boolean exists() {
+        return Files.isRegularFile(file) || Files.isRegularFile(backup);
     }
 
     /** Aplica o perfil salvo; sem arquivo legível, os módulos ficam no padrão. */
@@ -77,7 +85,6 @@ public final class Config {
         }
         try {
             Files.createDirectories(file.getParent());
-            Path temporary = file.resolveSibling("perfil.tmp");
             Files.write(temporary, new GsonBuilder().setPrettyPrinting().create().toJson(root)
                     .getBytes(StandardCharsets.UTF_8));
             if (Files.isRegularFile(file)) {

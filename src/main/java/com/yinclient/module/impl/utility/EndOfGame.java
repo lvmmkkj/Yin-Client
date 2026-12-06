@@ -5,7 +5,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** Reconhece avisos de fim de partida no chat, ignorando falas de jogadores. */
-final class EndOfGame {
+public final class EndOfGame {
 
     /** Cargo entre colchetes, nome e um símbolo separador, qualquer que seja o servidor. */
     private static final Pattern RANKED_SPEECH =
@@ -15,7 +15,7 @@ final class EndOfGame {
     }
 
     /** @param triggers palavras ou frases separadas por ponto e vírgula. */
-    static boolean matches(String line, String triggers) {
+    public static boolean matches(String line, String triggers) {
         String text = line.toLowerCase(Locale.ROOT);
         if (RANKED_SPEECH.matcher(text).find()) {
             return false;

@@ -28,11 +28,20 @@ Edição em **Fabric** para as versões recentes do Minecraft, separada do clien
   **FOV Changer**, **Time Changer** e **Weather Changer** mudam o campo de visão, o horário e o clima só na
   sua tela. A espessura das linhas de Hitboxes e Block Overlay só pode ser ajustada na 1.21.11 e na 26.3.
 - FPS, Coordenadas, Bússola, Endereço do servidor e Tempo de sessão.
-- Perfil salvo sozinho em `config/yinclient/perfil.json`.
+- Utilidades: **AutoGG** (manda `gg` quando o servidor anuncia o fim da partida), **AutoText** (cinco mensagens
+  ou comandos por atalho), **Nick Hider** (troca o seu nick e, se quiser, o dos outros no que aparece na tela),
+  **Discord RPC**, **Spotify Integration** (Windows) e **Screenshot Uploader** (prévia, botões no chat e a tela
+  de capturas no `F4`; copiar a imagem não funciona no macOS). Um link só é gerado depois de você confirmar:
+  a imagem vai para o catbox.moe e quem tiver o link consegue vê-la.
+- Textos e teclas são trocados no próprio menu: clique na opção e digite (`Ctrl+V` cola) ou aperte a tecla.
+- **Perfis prontos** no menu: PvP, BedWars, Desempenho, Sobrevivência e Minimalista. O perfil **Padrão**
+  continua guardado, e a criação de um perfil não mexe em AutoGG, AutoText, Discord, Spotify e Nick Hider.
+- Tudo é salvo sozinho em `config/yinclient/`.
 
-Os módulos vêm desligados: ligue os que quiser no menu.
+Os módulos vêm desligados (menos o Screenshot Uploader): ligue os que quiser no menu.
 
-Esta edição ainda está no começo: cosméticos, skins, equipe e os demais módulos do client 1.8.9 não estão nela.
+Esta edição ainda está no começo: tela inicial, cosméticos, skins, equipe e parte dos módulos do client 1.8.9
+não estão nela.
 
 ## Instalar
 
@@ -63,5 +72,5 @@ Cada arquivo fica em `mc-<versão>/build/libs/`.
 
 - `comum/` tem os módulos, o menu, o editor de HUD e o perfil. Só `game/` e `mixin/` tocam no jogo, e apenas no
   que é igual em todas as versões; `java-1x/` serve às anteriores à 26, e as demais
-  pastas `java-*` às versões que desenham no mundo ou leem o placar do mesmo jeito.
+  pastas `java-*` às versões que desenham, leem o placar ou tratam o texto e o chat do mesmo jeito.
 - Cada pasta `mc-<versão>` só faz a ligação com o jogo.

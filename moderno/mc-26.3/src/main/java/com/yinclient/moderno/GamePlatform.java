@@ -145,6 +145,46 @@ final class GamePlatform extends GameBase {
     }
 
     @Override
+    public String codeName(int code) {
+        return com.mojang.blaze3d.platform.InputConstants.Type.KEYBOARD.getOrCreate(code).getDisplayName().getString();
+    }
+
+    @Override
+    public java.util.List<String> onlineNames() {
+        java.util.List<String> names = new java.util.ArrayList<>();
+        if (game().getConnection() != null) {
+            for (PlayerInfo info : game().getConnection().getOnlinePlayers()) {
+                names.add(info.getProfile().name());
+            }
+        }
+        return names;
+    }
+
+    @Override
+    public void tell(Object line) {
+        if (game().player != null) {
+            game().player.sendSystemMessage((net.minecraft.network.chat.Component) line);
+        }
+    }
+
+    @Override
+    public void openFile(Path path) {
+        com.mojang.blaze3d.Blaze3D.openPath(path);
+    }
+
+    @Override
+    public void openLink(String address) {
+        com.mojang.blaze3d.Blaze3D.openUri(java.net.URI.create(address));
+    }
+
+    @Override
+    protected net.minecraft.network.chat.Style button(net.minecraft.network.chat.Style style, String command,
+                                                      net.minecraft.network.chat.Component help) {
+        return style.withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/" + command))
+                .withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(help));
+    }
+
+    @Override
     public void open(View view) {
         game().gui.setScreen(view == null ? null : new GameScreen(view));
     }

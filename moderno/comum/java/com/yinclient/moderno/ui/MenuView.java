@@ -1,6 +1,8 @@
 package com.yinclient.moderno.ui;
 
 import com.yinclient.moderno.core.Canvas;
+import com.yinclient.moderno.core.KeySetting;
+import com.yinclient.moderno.core.Preset;
 import com.yinclient.moderno.core.YinCore;
 import com.yinclient.moderno.module.YinModule;
 import com.yinclient.module.Category;
@@ -10,6 +12,7 @@ import com.yinclient.setting.ColorSetting;
 import com.yinclient.setting.ModeSetting;
 import com.yinclient.setting.NumberSetting;
 import com.yinclient.setting.Setting;
+import com.yinclient.setting.StringSetting;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -31,6 +34,11 @@ public final class MenuView implements View {
     private int offset;
     private int rows;
     private int visibleRows = 1;
+    private boolean profiles;
+    private String warning = "";
+    /** Opção de texto recebendo digitação, ou de tecla esperando uma. */
+    private StringSetting editing;
+    private KeySetting capturing;
 
     public MenuView(YinCore core) {
         this.core = core;
@@ -73,23 +81,32 @@ public final class MenuView implements View {
             if (modulesOf(each).isEmpty()) {
                 continue;
             }
-            button(canvas, left + 6, y, SIDEBAR - 12, 16, shortName(each), each == category, mouseX, mouseY, b -> {
+            button(canvas, left + 6, y, SIDEBAR - 12, 16, shortName(each), each == category && !profiles, mouseX, mouseY, b -> {
+                profiles = false;
                 category = each;
                 selected = null;
                 offset = 0;
             });
             y += 20;
         }
+        button(canvas, left + 6, top + panelHeight - 40, SIDEBAR - 12, 16, "Perfis", profiles, mouseX, mouseY, b -> {
+            profiles = true;
+            selected = null;
+            offset = 0;
+            warning = "";
+        });
         button(canvas, left + 6, top + panelHeight - 22, SIDEBAR - 12, 16, "Editar HUD", false, mouseX, mouseY,
                 b -> core.platform().open(new HudEditorView(core)));
 
         int x = left + SIDEBAR + 8;
         int inner = panelWidth - SIDEBAR - 16;
-        String title = selected == null ? category.getDisplayName() : selected.name();
+        String title = selected != null ? selected.name() : profiles ? "Perfis prontos" : category.getDisplayName();
         canvas.text(fit(canvas, title, inner), x, top + 9, Theme.TEXT, true);
         int listTop = top + HEADER;
         visibleRows = Math.max(1, (panelHeight - HEADER - FOOTER) / ROW);
-        if (selected == null) {
+        if (profiles) {
+            drawProfiles(canvas, x, listTop, inner, top + panelHeight - 18, mouseX, mouseY);
+        } else if (selected == null) {
             drawModules(canvas, x, listTop, inner, mouseX, mouseY);
         } else {
             YinModule module = selected;
@@ -156,6 +173,30 @@ public final class MenuView implements View {
         }
     }
 
+    private void drawProfiles(Canvas canvas, int x, int top, int width, int footer, int mouseX, int mouseY) {
+        Preset[] presets = Preset.values();
+        rows = presets.length + 1;
+        clampOffset();
+        String hint = warning;
+        for (int i = offset; i < rows && i < offset + visibleRows; i++) {
+            Preset preset = i == 0 ? null : presets[i - 1];
+            String name = preset == null ? YinCore.STANDARD : preset.title();
+            boolean active = name.equals(core.profile());
+            int y = top + (i - offset) * ROW;
+            row(canvas, x, y, width, mouseX, mouseY);
+            canvas.text(fit(canvas, name, width - 70), x + 6, y + 6, active ? Theme.ACCENT : Theme.TEXT, false);
+            String state = active ? "Em uso" : "Usar";
+            canvas.text(state, x + width - 6 - canvas.textWidth(state), y + 6, Theme.TEXT_MUTED, false);
+            Hit hit = new Hit(x, y, width, ROW - 2, b -> warning = core.useProfile(preset) ? ""
+                    : "O perfil atual não pôde ser salvo.");
+            if (hint.isEmpty() && hit.contains(mouseX, mouseY)) {
+                hint = preset == null ? "Os seus módulos e posições." : preset.summary();
+            }
+            hits.add(hit);
+        }
+        canvas.text(fit(canvas, hint, width), x, footer, Theme.TEXT_MUTED, false);
+    }
+
     private void drawSettings(Canvas canvas, int x, int top, int width, int mouseX, int mouseY) {
         List<Setting<?>> settings = new ArrayList<>();
         for (Setting<?> setting : selected.settings()) {
@@ -169,8 +210,19 @@ public final class MenuView implements View {
             Setting<?> setting = settings.get(i);
             int y = top + (i - offset) * ROW;
             row(canvas, x, y, width, mouseX, mouseY);
-            canvas.text(fit(canvas, setting.getName(), width - 112), x + 6, y + 6, Theme.TEXT, false);
             int right = x + width - 6;
+            if (setting == editing) {
+                // Enquanto se digita, a linha inteira mostra o fim do texto.
+                String typed = editing.get() + "_";
+                while (typed.length() > 1 && canvas.textWidth(typed) > width - 12) {
+                    typed = typed.substring(1);
+                }
+                canvas.fill(x, y + ROW - 3, width, 1, Theme.ACCENT);
+                canvas.text(typed, x + 6, y + 6, Theme.TEXT, false);
+                hits.add(new Hit(x, y, width, ROW - 2, b -> editing = (StringSetting) setting));
+                continue;
+            }
+            canvas.text(fit(canvas, setting.getName(), width - 112), x + 6, y + 6, Theme.TEXT, false);
             if (setting instanceof BooleanSetting) {
                 BooleanSetting flag = (BooleanSetting) setting;
                 toggle(canvas, right - 24, y + 4, flag.get());
@@ -188,6 +240,18 @@ public final class MenuView implements View {
                         b -> number.set(number.get() + number.getStep()));
                 String value = format(number.get());
                 canvas.text(value, right - 38 - canvas.textWidth(value) / 2, y + 6, Theme.TEXT, false);
+            } else if (setting instanceof StringSetting) {
+                StringSetting text = (StringSetting) setting;
+                String value = fit(canvas, text.get().isEmpty() ? "(vazio)" : text.get(), 96);
+                canvas.text(value, right - canvas.textWidth(value), y + 6, Theme.ACCENT, false);
+                hits.add(new Hit(x, y, width, ROW - 2, b -> editing = text));
+            } else if (setting instanceof KeySetting) {
+                KeySetting key = (KeySetting) setting;
+                String value = key == capturing ? "Aperte..." : key.get() == KeySetting.NONE ? "Nenhuma"
+                        : core.platform().codeName(key.get());
+                value = fit(canvas, value, 96);
+                canvas.text(value, right - canvas.textWidth(value), y + 6, Theme.ACCENT, false);
+                hits.add(new Hit(x, y, width, ROW - 2, b -> capturing = key));
             } else if (setting instanceof ColorSetting) {
                 ColorSetting color = (ColorSetting) setting;
                 canvas.fill(right - 24, y + 4, 24, 12, 0xFF000000 | color.current());
@@ -258,12 +322,51 @@ public final class MenuView implements View {
 
     @Override
     public void click(int mouseX, int mouseY, int button) {
+        editing = null;
+        capturing = null;
         for (Hit hit : hits) {
             if (hit.contains(mouseX, mouseY)) {
                 hit.action.accept(button);
                 return;
             }
         }
+    }
+
+    @Override
+    public boolean key(int code, Key kind) {
+        if (capturing != null) {
+            if (kind == Key.BACKSPACE || kind == Key.DELETE) {
+                capturing.set(KeySetting.NONE);
+            } else if (kind != Key.ESCAPE) {
+                capturing.set(code);
+            }
+            capturing = null;
+            return true;
+        }
+        if (editing == null) {
+            return false;
+        }
+        String text = editing.get();
+        if (kind == Key.ESCAPE || kind == Key.ENTER) {
+            editing = null;
+        } else if (kind == Key.BACKSPACE && !text.isEmpty()) {
+            editing.set(text.substring(0, text.offsetByCodePoints(text.length(), -1)));
+        } else if (kind == Key.DELETE) {
+            editing.set("");
+        } else if (kind == Key.PASTE) {
+            typed(core.platform().clipboard());
+        }
+        return true;
+    }
+
+    @Override
+    public void typed(String text) {
+        if (editing == null || text == null) {
+            return;
+        }
+        StringBuilder clean = new StringBuilder(editing.get());
+        text.codePoints().filter(c -> c >= ' ' && c != 127 && c != '\u00a7').forEach(clean::appendCodePoint);
+        editing.set(clean.toString());
     }
 
     @Override

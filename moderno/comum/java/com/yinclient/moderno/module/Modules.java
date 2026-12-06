@@ -53,6 +53,12 @@ public final class Modules {
         Supplier<String> time = () -> clock((System.nanoTime() - started) / 1_000_000_000L);
         modules.add(new TextHud("Session Timer", Category.UTILITY, 99, 90,
                 "Sessão", "00:00:00", time, time));
+        modules.add(new AutoGG(platform));
+        modules.add(new AutoText(platform));
+        modules.add(new NickHider(platform));
+        modules.add(new DiscordRpc(platform));
+        modules.add(new SpotifyHud(platform));
+        modules.add(new Screenshots(platform));
         return modules;
     }
 

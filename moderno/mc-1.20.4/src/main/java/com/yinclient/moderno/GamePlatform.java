@@ -137,6 +137,48 @@ final class GamePlatform extends GameBase {
     }
 
     @Override
+    public String codeName(int code) {
+        return com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM.getOrCreate(code).getDisplayName().getString();
+    }
+
+    @Override
+    public java.util.List<String> onlineNames() {
+        java.util.List<String> names = new java.util.ArrayList<>();
+        if (game().getConnection() != null) {
+            for (PlayerInfo info : game().getConnection().getOnlinePlayers()) {
+                names.add(info.getProfile().getName());
+            }
+        }
+        return names;
+    }
+
+    @Override
+    public void tell(Object line) {
+        if (game().player != null) {
+            game().player.displayClientMessage((net.minecraft.network.chat.Component) line, false);
+        }
+    }
+
+    @Override
+    public void openFile(Path path) {
+        net.minecraft.Util.getPlatform().openFile(path.toFile());
+    }
+
+    @Override
+    public void openLink(String address) {
+        net.minecraft.Util.getPlatform().openUri(java.net.URI.create(address));
+    }
+
+    @Override
+    protected net.minecraft.network.chat.Style button(net.minecraft.network.chat.Style style, String command,
+                                                      net.minecraft.network.chat.Component help) {
+        return style.withClickEvent(new net.minecraft.network.chat.ClickEvent(
+                net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND, "/" + command))
+                .withHoverEvent(new net.minecraft.network.chat.HoverEvent(
+                        net.minecraft.network.chat.HoverEvent.Action.SHOW_TEXT, help));
+    }
+
+    @Override
     public void open(View view) {
         game().setScreen(view == null ? null : new GameScreen(view));
     }

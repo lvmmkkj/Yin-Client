@@ -58,7 +58,27 @@ final class GameScreen extends Screen {
     }
 
     @Override
+    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        if (view.key(event.key(), com.yinclient.moderno.game.Keys.kind(event.key(), event.hasControlDown()))) {
+            return true;
+        }
+        return super.keyPressed(event);
+    }
+
+    @Override
+    public boolean charTyped(net.minecraft.client.input.CharacterEvent event) {
+        view.typed(event.codepointAsString());
+        return true;
+    }
+
+    @Override
+    protected void init() {
+        minecraft.onTextInputFocusChange(this, true);
+    }
+
+    @Override
     public void removed() {
+        minecraft.onTextInputFocusChange(this, false);
         view.closed();
     }
 

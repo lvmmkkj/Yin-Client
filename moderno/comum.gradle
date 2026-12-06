@@ -27,6 +27,16 @@ sourceSets.main {
                 srcDir rootProject.file('comum/java-placar-1x')
             }
         }
+        // O desenho de texto e o clique no chat mudaram depois da 1.21.4.
+        if (minecraft_version in ['1.20.1', '1.20.4', '1.21.1', '1.21.4']) {
+            srcDir rootProject.file('comum/java-ate-1214')
+        } else {
+            srcDir rootProject.file('comum/java-desde-1218')
+        }
+        // A 1.21.4 divide as fontes com a 1.21.1, menos o desenho de imagens, que é outro.
+        if (minecraft_version == '1.21.1') {
+            srcDir rootProject.file('comum/java-imagem-1211')
+        }
         // Versões com a mesma ligação com o jogo usam os arquivos de outra pasta.
         if (project.hasProperty('fontes_de')) {
             srcDir rootProject.file("${project.property('fontes_de')}/src/main/java")
@@ -45,11 +55,21 @@ sourceSets.main {
         include 'com/yinclient/module/impl/visual/ZoomLevel.java'
         include 'com/yinclient/module/impl/pvp/ComboTracker.java'
         include 'com/yinclient/module/impl/visual/FovMath.java'
+        include 'com/yinclient/module/impl/utility/EndOfGame.java'
+        include 'com/yinclient/module/impl/utility/NameMask.java'
+        include 'com/yinclient/discord/**'
+        include 'com/yinclient/spotify/**'
+        include 'com/yinclient/screenshot/ShotImages.java'
+        include 'com/yinclient/screenshot/ShotLibrary.java'
+        include 'com/yinclient/screenshot/ShotLinks.java'
+        include 'com/yinclient/screenshot/ShotUploader.java'
     }
     resources.srcDir rootProject.file('comum/resources')
 }
 
 processResources {
+    // O mesmo aplicativo do Discord do client 1.8.9.
+    from rootProject.file('../src/main/resources/yinclient-discord.properties')
     def values = [version: project.version, minecraft: minecraft_version, java: java_version]
     inputs.properties values
     filesMatching('fabric.mod.json') {

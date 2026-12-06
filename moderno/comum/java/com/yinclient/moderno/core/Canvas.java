@@ -19,6 +19,9 @@ public interface Canvas {
     /** Ícone de um item do jogo, com 16 de lado. */
     void item(Object stack, int x, int y);
 
+    /** Imagem carregada por {@link Social#picture}, esticada para o tamanho dado. */
+    void picture(Picture picture, int x, int y, int width, int height);
+
     /** Desloca e escala o que for desenhado até o {@link #pop()} correspondente. */
     void push(float x, float y, float scale);
 

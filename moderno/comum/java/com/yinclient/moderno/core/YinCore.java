@@ -4,10 +4,16 @@ import com.yinclient.moderno.module.Hud;
 import com.yinclient.moderno.module.Modules;
 import com.yinclient.moderno.module.YinModule;
 import com.yinclient.moderno.ui.MenuView;
+import com.yinclient.setting.BooleanSetting;
 import com.yinclient.setting.Setting;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 /** Ponto central: módulos, perfil, tecla do menu e desenho do HUD. */
 public final class YinCore {
@@ -16,14 +22,21 @@ public final class YinCore {
     private static final int SAVE_DELAY = 20;
 
     private final Platform platform;
-    private final Config config;
+    /** O perfil de sempre; os demais são os prontos. */
+    public static final String STANDARD = "Padrão";
+
+    private final Path directory;
+    private Config config;
+    private String profile;
     private final List<YinModule> modules;
     private boolean menuKeyWasDown;
     private int saveIn = -1;
 
     public YinCore(Platform platform) {
         this.platform = platform;
-        config = new Config(platform.configDirectory().resolve("yinclient"));
+        directory = platform.configDirectory().resolve("yinclient");
+        profile = activeProfile();
+        config = configOf(profile);
         modules = Collections.unmodifiableList(Modules.create(platform));
         config.load(modules);
         Hooks.attach(this);
@@ -32,6 +45,89 @@ public final class YinCore {
             for (Setting<?> setting : module.settings()) {
                 watch(setting);
             }
+        }
+    }
+
+    public String profile() {
+        return profile;
+    }
+
+    private Config configOf(String name) {
+        for (Preset preset : Preset.values()) {
+            if (preset.title().equals(name)) {
+                return new Config(directory, "perfil-" + preset.name().toLowerCase(Locale.ROOT));
+            }
+        }
+        return new Config(directory, "perfil");
+    }
+
+    private String activeProfile() {
+        try {
+            String name = new String(Files.readAllBytes(directory.resolve("ativo.txt")), StandardCharsets.UTF_8)
+                    .trim();
+            for (Preset preset : Preset.values()) {
+                if (preset.title().equals(name)) {
+                    return name;
+                }
+            }
+        } catch (IOException e) {
+            // Sem escolha gravada, vale o perfil padrão.
+        }
+        return STANDARD;
+    }
+
+    /**
+     * Troca de perfil, guardando o atual antes. Um perfil pronto é montado na primeira vez; depois
+     * disso os ajustes feitos nele são mantidos.
+     *
+     * @param preset o perfil pronto, ou {@code null} para o padrão.
+     * @return falso quando o perfil atual não pôde ser gravado e a troca foi cancelada.
+     */
+    public boolean useProfile(Preset preset) {
+        String name = preset == null ? STANDARD : preset.title();
+        if (name.equals(profile)) {
+            return true;
+        }
+        if (!config.save(modules)) {
+            return false;
+        }
+        Config next = configOf(name);
+        if (next.exists()) {
+            for (YinModule module : modules) {
+                module.setEnabled(false);
+                module.resetSettings();
+            }
+            next.load(modules);
+        } else if (preset != null) {
+            build(preset);
+        }
+        config = next;
+        profile = name;
+        save();
+        try {
+            Files.write(directory.resolve("ativo.txt"), name.getBytes(StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            System.err.println("[Yin Client] Não foi possível lembrar o perfil: " + e.getMessage());
+        }
+        return true;
+    }
+
+    /** Aparência pessoal e escolhas como o Discord ficam; o restante volta ao de fábrica. */
+    private void build(Preset preset) {
+        for (YinModule module : modules) {
+            if (Preset.PERSONAL.contains(module.name())) {
+                continue;
+            }
+            module.setEnabled(false);
+            module.resetSettings();
+            if (preset == Preset.DESEMPENHO && module.name().equals("FPS Boost")) {
+                for (Setting<?> setting : module.settings()) {
+                    if (setting.getName().equals("Sem luz suave") || setting.getName().equals("Poucas partículas")) {
+                        ((BooleanSetting) setting).set(true);
+                    }
+                }
+            }
+            module.setEnabled(preset.modules().contains(module.name()));
         }
     }
 

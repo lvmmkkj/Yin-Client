@@ -1,6 +1,16 @@
 package com.yinclient.moderno.game;
 
+import com.yinclient.moderno.core.ChatButton;
 import com.yinclient.moderno.core.Hooks;
+import com.yinclient.moderno.core.Picture;
+import com.yinclient.moderno.Pictures;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
+
+import java.io.IOException;
+import java.nio.file.Path;
 import com.yinclient.moderno.core.Platform;
 import com.yinclient.moderno.mixin.BossOverlayAccess;
 import com.yinclient.moderno.mixin.OptionAccess;
@@ -43,6 +53,104 @@ import java.util.function.UnaryOperator;
 public abstract class GameBase implements Platform {
 
     private final BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
+
+    static {
+        // Copiar imagens usa a área de transferência do Java, que o jogo deixa desligada no Windows.
+        if (System.getProperty("os.name", "").startsWith("Windows")) {
+            System.setProperty("java.awt.headless", "false");
+        }
+    }
+
+    protected GameBase() {
+        ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+            if (!overlay) {
+                Hooks.chat(message.getString().replaceAll("\u00a7.", ""));
+            }
+        });
+    }
+
+    /** O estilo de um botão do chat: o clique e a dica mudam entre as versões. */
+    protected abstract Style button(Style style, String command, Component help);
+
+    @Override
+    public boolean codeDown(int code) {
+        return code > 0 && rawKeyDown(code);
+    }
+
+    @Override
+    public String nickname() {
+        return Minecraft.getInstance().getUser().getName();
+    }
+
+    @Override
+    public float health() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        return player == null ? 0 : player.getHealth();
+    }
+
+    @Override
+    public String gameVersion() {
+        return modVersion("minecraft");
+    }
+
+    @Override
+    public String clientVersion() {
+        return modVersion("yinclient");
+    }
+
+    private static String modVersion(String mod) {
+        return FabricLoader.getInstance().getModContainer(mod)
+                .map(found -> found.getMetadata().getVersion().getFriendlyString()).orElse("?");
+    }
+
+    @Override
+    public Path gameDirectory() {
+        return FabricLoader.getInstance().getGameDir();
+    }
+
+    @Override
+    public void sendChat(String message) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) {
+            return;
+        }
+        if (message.startsWith("/")) {
+            player.connection.sendCommand(message.substring(1));
+        } else {
+            player.connection.sendChat(message);
+        }
+    }
+
+    @Override
+    public Object line(String text, ChatButton... buttons) {
+        MutableComponent line = Component.literal("[Yin] ").withStyle(style -> style.withColor(0x6C8CFF))
+                .append(Component.literal(text).withStyle(style -> style.withColor(0xFFFFFF)));
+        for (ChatButton each : buttons) {
+            line.append(Component.literal("[" + each.label + "] ").withStyle(style ->
+                    button(style.withColor(each.color), each.command, Component.literal(each.help))));
+        }
+        return line;
+    }
+
+    @Override
+    public String clipboard() {
+        return Minecraft.getInstance().keyboardHandler.getClipboard();
+    }
+
+    @Override
+    public void clipboard(String text) {
+        Minecraft.getInstance().keyboardHandler.setClipboard(text);
+    }
+
+    @Override
+    public void runLater(Runnable task) {
+        Minecraft.getInstance().execute(task);
+    }
+
+    @Override
+    public Picture picture(byte[] png) throws IOException {
+        return Pictures.load(png);
+    }
 
     private static Options options() {
         return Minecraft.getInstance().options;

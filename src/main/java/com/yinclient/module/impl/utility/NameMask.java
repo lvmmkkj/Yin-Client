@@ -5,7 +5,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** Substituição de nomes em um texto. */
-final class NameMask {
+public final class NameMask {
 
     private static final Pattern WORD = Pattern.compile("(?<![A-Za-z0-9_])[A-Za-z0-9_]{3,16}(?![A-Za-z0-9_])");
     private static final Pattern COLOR = Pattern.compile("\u00a7.");
@@ -14,7 +14,7 @@ final class NameMask {
     }
 
     /** Devolve o mesmo objeto quando não há o que trocar. */
-    static String apply(String text, String name, String alias) {
+    public static String apply(String text, String name, String alias) {
         // Nomes muito curtos trocariam pedaços de palavras comuns.
         if (name == null || name.length() < 3 || alias.isEmpty() || !text.contains(name)) {
             return text;
@@ -26,7 +26,7 @@ final class NameMask {
      * Troca palavras inteiras que sejam nomes conhecidos. Os códigos de cor separam palavras,
      * para um nome colado a uma cor também ser encontrado.
      */
-    static String words(String text, Map<String, String> aliases) {
+    public static String words(String text, Map<String, String> aliases) {
         if (aliases.isEmpty() || text.length() < 3) {
             return text;
         }

@@ -20,6 +20,20 @@ public interface View {
     default void scroll(int mouseX, int mouseY, int direction) {
     }
 
+    /** As teclas que as telas tratam de um jeito próprio. */
+    enum Key {
+        ESCAPE, ENTER, BACKSPACE, DELETE, PASTE, OTHER
+    }
+
+    /** @return verdadeiro quando a tela usou a tecla e o jogo não deve tratá-la. */
+    default boolean key(int code, Key kind) {
+        return false;
+    }
+
+    /** Texto digitado. */
+    default void typed(String text) {
+    }
+
     /** Chamado quando a tela deixa de ser mostrada. */
     default void closed() {
     }

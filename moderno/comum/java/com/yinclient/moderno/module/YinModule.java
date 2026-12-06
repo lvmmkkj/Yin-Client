@@ -160,6 +160,24 @@ public abstract class YinModule {
         return false;
     }
 
+    /** Um aviso do servidor no chat, sem as cores. */
+    public void chat(String line) {
+    }
+
+    /** Verdadeiro quando o módulo troca textos desenhados na tela. */
+    public boolean changesText() {
+        return false;
+    }
+
+    public String mask(String text) {
+        return text;
+    }
+
+    /** @return verdadeiro para um comando do próprio client, que não vai ao servidor. */
+    public boolean command(String command) {
+        return false;
+    }
+
     /** O jogo está fechando. */
     public void shutdown() {
     }

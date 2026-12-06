@@ -205,6 +205,50 @@ public final class Hooks {
         return false;
     }
 
+    public static void chat(String line) {
+        if (core != null) {
+            for (YinModule module : core.modules()) {
+                if (module.isEnabled()) {
+                    module.chat(line);
+                }
+            }
+        }
+    }
+
+    public static boolean masking() {
+        if (core != null) {
+            for (YinModule module : core.modules()) {
+                if (module.isEnabled() && module.changesText()) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    public static String mask(String text) {
+        String result = text;
+        if (core != null && text != null) {
+            for (YinModule module : core.modules()) {
+                if (module.isEnabled() && module.changesText()) {
+                    result = module.mask(result);
+                }
+            }
+        }
+        return result;
+    }
+
+    public static boolean command(String command) {
+        if (core != null && command != null) {
+            for (YinModule module : core.modules()) {
+                if (module.isEnabled() && module.command(command)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     public static void beforeOptionsSave() {
         if (core != null) {
             saving = true;

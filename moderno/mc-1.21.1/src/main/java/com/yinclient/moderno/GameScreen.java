@@ -57,6 +57,20 @@ final class GameScreen extends Screen {
     }
 
     @Override
+    public boolean keyPressed(int key, int scancode, int modifiers) {
+        if (view.key(key, com.yinclient.moderno.game.Keys.kind(key, hasControlDown()))) {
+            return true;
+        }
+        return super.keyPressed(key, scancode, modifiers);
+    }
+
+    @Override
+    public boolean charTyped(char typed, int modifiers) {
+        view.typed(String.valueOf(typed));
+        return true;
+    }
+
+    @Override
     public void removed() {
         view.closed();
     }
