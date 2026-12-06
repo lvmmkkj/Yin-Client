@@ -351,7 +351,18 @@ public abstract class GameBase implements Platform {
 
     @Override
     public Object moduleIcon(String module) {
-        return icons.computeIfAbsent(module, name -> new ItemStack(iconItem(name)));
+        ItemStack cached = icons.get(module);
+        if (cached != null) {
+            return cached;
+        }
+        try {
+            ItemStack stack = new ItemStack(iconItem(module));
+            icons.put(module, stack);
+            return stack;
+        } catch (RuntimeException e) {
+            // Os componentes do item podem não estar prontos neste instante; tenta de novo no próximo quadro.
+            return ItemStack.EMPTY;
+        }
     }
 
     private static net.minecraft.world.item.Item iconItem(String name) {
