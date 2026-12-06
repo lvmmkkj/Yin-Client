@@ -35,6 +35,8 @@ public final class MenuView implements View {
     private static final int CONTROL = Theme.CONTROL_HEIGHT;
     private static final int CARD = PAD + ICON + 3 + CONTROL + PAD;
     private static final int ROW = 22;
+    private static final int LIST_ROW = 38;
+    private static final int ARROW = 22;
     private static final int[] COLORS = {0xFFFFFFFF, 0xFF7C6CFF, 0xFF6C8CFF, 0xFF5FD38D, 0xFFF2C94C, 0xFFE5636B};
 
     private final YinCore core;
@@ -329,6 +331,15 @@ public final class MenuView implements View {
             rows = 0;
             return;
         }
+        if (listLayout()) {
+            visibleRows = Math.max(1, (contentHeight + GAP) / LIST_ROW);
+            rows = modules.size();
+            clampOffset();
+            for (int i = offset; i < rows && i < offset + visibleRows; i++) {
+                listRow(canvas, modules.get(i), x, top + (i - offset) * LIST_ROW, width, mouseX, mouseY, dt);
+            }
+            return;
+        }
         int columns = Math.max(1, Math.min(4, (width + GAP) / (86 + GAP)));
         int cardWidth = (width - (columns - 1) * GAP) / columns;
         rows = (modules.size() + columns - 1) / columns;
@@ -344,6 +355,68 @@ public final class MenuView implements View {
                         cardWidth, mouseX, mouseY, dt);
             }
         }
+    }
+
+    private boolean listLayout() {
+        for (YinModule module : core.modules()) {
+            if (module instanceof AppearanceModule) {
+                return ((AppearanceModule) module).listLayout();
+            }
+        }
+        return true;
+    }
+
+    /** Uma linha da lista: barra de destaque, ícone, nome, descrição, seta e interruptor. */
+    private void listRow(Canvas canvas, YinModule module, int x, int y, int width, int mouseX, int mouseY,
+                         float dt) {
+        float target = module.isEnabled() ? 1 : 0;
+        float now = lit.getOrDefault(module, target);
+        now += (target - now) * Math.min(1, dt * 14);
+        lit.put(module, now);
+        boolean has = configurable(module);
+        int height = LIST_ROW - GAP;
+        int switchX = x + width - PAD - Theme.SWITCH_WIDTH;
+        int arrowX = switchX - GAP - ARROW;
+        int controlY = y + (height - CONTROL) / 2;
+        hits.add(new Hit(switchX, controlY, Theme.SWITCH_WIDTH, CONTROL, b -> module.setEnabled(!module.isEnabled())));
+        if (has) {
+            hits.add(new Hit(arrowX, controlY, ARROW, CONTROL, b -> {
+                selected = module;
+                offset = 0;
+            }));
+        }
+        hits.add(new Hit(x, y, width, height, b -> {
+            if (b == 0) {
+                module.setEnabled(!module.isEnabled());
+            } else if (b == 1 && has) {
+                selected = module;
+                offset = 0;
+            }
+        }));
+
+        boolean hover = mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height;
+        int base = hover ? Theme.SURFACE_HOVER : Theme.SURFACE;
+        Shapes.rounded(canvas, x, y, width, height, Theme.RADIUS, base);
+        if (now > 0.02F) {
+            Shapes.rounded(canvas, x + 1, y + 6, 2, height - 12, 1, Shapes.mix(base, Theme.ACCENT, now));
+        }
+        int textX = x + PAD + 4 + ICON + PAD;
+        Object icon = core.platform().moduleIcon(module.name());
+        if (icon != null) {
+            canvas.item(icon, x + PAD + 4, y + (height - ICON) / 2);
+        }
+        int textWidth = arrowX - textX - PAD;
+        canvas.text(fit(canvas, module.name(), textWidth), textX, y + 5,
+                now > 0.5F ? Theme.ACCENT : Theme.TEXT, false);
+        canvas.text(fit(canvas, ModuleInfo.of(module.name()), textWidth), textX, y + 18, Theme.TEXT_MUTED, false);
+        boolean overArrow = has && mouseX >= arrowX && mouseX < arrowX + ARROW && mouseY >= controlY
+                && mouseY < controlY + CONTROL;
+        Shapes.rounded(canvas, arrowX, controlY, ARROW, CONTROL, Theme.RADIUS,
+                overArrow ? Theme.CONTROL_HOVER : Theme.CONTROL);
+        String arrow = has ? ">" : "";
+        canvas.text(arrow, arrowX + (ARROW - canvas.textWidth(arrow)) / 2, controlY + 3,
+                Theme.TEXT, false);
+        pill(canvas, switchX, controlY + 1, now);
     }
 
     private void card(Canvas canvas, YinModule module, int x, int y, int width, int mouseX, int mouseY, float dt) {

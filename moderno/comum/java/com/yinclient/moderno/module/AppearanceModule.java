@@ -28,7 +28,11 @@ public final class AppearanceModule extends YinModule {
     private static final String LARGE = "Grande";
 
     private final ModeSetting size = register(new ModeSetting("Tamanho do menu", NORMAL, NORMAL, LARGE, COMPACT));
-    private final NumberSetting opacity = register(new NumberSetting("Opacidade do menu (%)", 96, 60, 100, 2));
+    private static final String LIST = "Lista";
+    private static final String CARDS = "Cartões";
+
+    private final ModeSetting layout = register(new ModeSetting("Layout dos módulos", LIST, LIST, CARDS));
+    private final NumberSetting opacity =register(new NumberSetting("Opacidade do menu (%)", 96, 60, 100, 2));
     private final NumberSetting overlay = register(new NumberSetting("Escurecer o jogo (%)", 40, 0, 80, 5));
     private final NumberSetting radius = register(new NumberSetting("Cantos do menu", 8, 0, 12, 1));
 
@@ -62,6 +66,11 @@ public final class AppearanceModule extends YinModule {
     /** Altura do painel de mods, conforme o tamanho escolhido. */
     public int menuHeight() {
         return COMPACT.equals(size.get()) ? 232 : LARGE.equals(size.get()) ? 300 : 264;
+    }
+
+    /** Se os módulos aparecem em lista (como na 1.8.9) ou em cartões. */
+    public boolean listLayout() {
+        return !CARDS.equals(layout.get());
     }
 
     private int accentColor() {
