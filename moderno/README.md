@@ -44,7 +44,8 @@ Edição em **Fabric** para as versões recentes do Minecraft, separada do clien
   Yin Client pode compartilhar a própria skin e ver a dos outros, se os dois lados quiserem. Contas originais nunca
   têm a skin trocada.
 - **Cosmetics**: capas, asas, acessórios na cabeça e no rosto, itens no corpo e auras no seu personagem, com cores e
-  efeitos. Ligue o módulo, escolha os itens nas opções dele ou use um **Conjunto pronto** (ou **Sortear um visual**).
+  efeitos. Abra a tela **Cosméticos** (link na tela inicial) para ver a prévia girando e escolher itens, cores e
+  **Conjuntos prontos**, ou ajuste tamanhos e efeitos nas opções do módulo.
   Os cosméticos aparecem em você, na visão em terceira pessoa. As capas com imagem própria ainda são só da 1.8.9.
 - **Perfis prontos** no menu: PvP, BedWars, Desempenho, Sobrevivência e Minimalista. O perfil **Padrão**
   continua guardado, e a criação de um perfil não mexe em AutoGG, AutoText, Discord, Spotify e Nick Hider.
@@ -52,7 +53,7 @@ Edição em **Fabric** para as versões recentes do Minecraft, separada do clien
 
 Os módulos vêm desligados (menos o Screenshot Uploader): ligue os que quiser no menu.
 
-Esta edição ainda está no começo: a tela de cosméticos com prévia, nomes da equipe sobre a cabeça e parte dos módulos do client 1.8.9
+Esta edição ainda está no começo: nomes da equipe sobre a cabeça e parte dos módulos do client 1.8.9
 não estão nela.
 
 ## Instalar

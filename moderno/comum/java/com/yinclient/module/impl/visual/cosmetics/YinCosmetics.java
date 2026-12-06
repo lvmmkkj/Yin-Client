@@ -90,12 +90,29 @@ public final class YinCosmetics extends YinModule {
         return true;
     }
 
+    public int chosen(Slot slot) {
+        return selected(slot);
+    }
+
+    public void choose(Slot slot, int index) {
+        choices.get(slot).set(slot.option(index));
+    }
+
+    public ColorSetting paint(Slot slot) {
+        return colors.get(slot);
+    }
+
+    /** O visual de quem está no menu: o mesmo desenho do jogo, num instante dado. */
+    public Recorder preview(float age) {
+        return dress(false, 0, 0, 0, age);
+    }
+
     private int selected(Slot slot) {
         return Math.max(0, choices.get(slot).getModes().indexOf(choices.get(slot).get()));
     }
 
     /** Veste um conjunto pronto. */
-    private void wear(Outfit set) {
+    public void wear(Outfit set) {
         for (Slot slot : Slot.values()) {
             choices.get(slot).set(slot.option(set.item(slot)));
             if (set.item(slot) != 0) {
@@ -107,7 +124,7 @@ public final class YinCosmetics extends YinModule {
     }
 
     /** Sorteia um item e uma cor para cada lugar; alguns ficam vazios. */
-    private void roll() {
+    public void roll() {
         for (Slot slot : Slot.values()) {
             boolean empty = slot != Slot.CAPE && random.nextInt(100) < 35;
             choices.get(slot).set(slot.option(empty ? 0 : 1 + random.nextInt(slot.count() - 1)));

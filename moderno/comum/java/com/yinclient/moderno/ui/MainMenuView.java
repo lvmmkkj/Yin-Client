@@ -138,6 +138,17 @@ public final class MainMenuView implements View {
                 "Sair", false, () -> platform.openGame(Menus.Destination.QUIT));
         y += step + 2;
         link(canvas, dt, layout.left + slide(6), y, "Idioma", () -> platform.openGame(Menus.Destination.LANGUAGE));
+        com.yinclient.module.impl.visual.cosmetics.YinCosmetics cosmetics = null;
+        for (com.yinclient.moderno.module.YinModule module : core.modules()) {
+            if (module instanceof com.yinclient.module.impl.visual.cosmetics.YinCosmetics) {
+                cosmetics = (com.yinclient.module.impl.visual.cosmetics.YinCosmetics) module;
+            }
+        }
+        if (cosmetics != null) {
+            com.yinclient.module.impl.visual.cosmetics.YinCosmetics shown = cosmetics;
+            link(canvas, dt, layout.left + slide(6) + canvas.textWidth("Idioma") + 14, y, "Cosméticos",
+                    () -> platform.open(new CosmeticsView(platform, shown)));
+        }
     }
 
     /** @return deslocamento da entrada: os itens deslizam um depois do outro. */
