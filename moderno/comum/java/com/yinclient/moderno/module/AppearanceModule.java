@@ -23,6 +23,11 @@ public final class AppearanceModule extends YinModule {
             Theme.BLUE, Theme.GRAPHITE, Theme.PLUM));
     private final ModeSetting preset = register(new ModeSetting("Cor de destaque", PRESETS[0], PRESETS));
     private final ColorSetting accent = register(new ColorSetting("Cor personalizada", 0xFF6C8CFF));
+    private static final String COMPACT = "Compacto";
+    private static final String NORMAL = "Normal";
+    private static final String LARGE = "Grande";
+
+    private final ModeSetting size = register(new ModeSetting("Tamanho do menu", NORMAL, NORMAL, LARGE, COMPACT));
     private final NumberSetting opacity = register(new NumberSetting("Opacidade do menu (%)", 96, 60, 100, 2));
     private final NumberSetting overlay = register(new NumberSetting("Escurecer o jogo (%)", 40, 0, 80, 5));
     private final NumberSetting radius = register(new NumberSetting("Cantos do menu", 8, 0, 12, 1));
@@ -47,6 +52,16 @@ public final class AppearanceModule extends YinModule {
     public void applyTheme() {
         Theme.apply(palette.get(), accentColor(), opacity.get().intValue(), overlay.get().intValue(),
                 radius.get().intValue());
+    }
+
+    /** Largura do painel de mods, conforme o tamanho escolhido. */
+    public int menuWidth() {
+        return COMPACT.equals(size.get()) ? 380 : LARGE.equals(size.get()) ? 500 : 440;
+    }
+
+    /** Altura do painel de mods, conforme o tamanho escolhido. */
+    public int menuHeight() {
+        return COMPACT.equals(size.get()) ? 232 : LARGE.equals(size.get()) ? 300 : 264;
     }
 
     private int accentColor() {

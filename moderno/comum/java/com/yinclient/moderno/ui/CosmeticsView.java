@@ -79,8 +79,10 @@ public final class CosmeticsView implements View {
         int listHeight = Math.max(ROW, top + panelHeight - 6 - footer - y);
         int columns = inner >= 240 ? 3 : 2;
         int cell = (inner - (columns - 1) * 3) / columns;
-        visible = Math.max(1, listHeight / ROW);
         int lines = (slot.count() + columns - 1) / columns;
+        // Poucas linhas esticam até ocupar a lista, em vez de deixar um vão antes das cores.
+        int rowHeight = lines > 0 ? Math.min(ROW + 6, Math.max(ROW, listHeight / lines)) : ROW;
+        visible = Math.max(1, listHeight / rowHeight);
         offset = Math.max(0, Math.min(offset, lines - visible));
         for (int line = offset; line < lines && line < offset + visible; line++) {
             for (int c = 0; c < columns; c++) {
@@ -88,12 +90,13 @@ public final class CosmeticsView implements View {
                 if (index >= slot.count()) {
                     break;
                 }
-                button(canvas, x + c * (cell + 3), y + (line - offset) * ROW, cell, slot.option(index),
-                        cosmetics.chosen(slot) == index, mouseX, mouseY, () -> cosmetics.choose(slot, index));
+                buttonTall(canvas, x + c * (cell + 3), y + (line - offset) * rowHeight, cell, rowHeight - 1,
+                        slot.option(index), cosmetics.chosen(slot) == index, mouseX, mouseY,
+                        () -> cosmetics.choose(slot, index));
             }
         }
         if (lines > visible) {
-            int track = visible * ROW - 2;
+            int track = visible * rowHeight - 2;
             int thumb = Math.max(8, track * visible / lines);
             canvas.fill(x + inner + 2, y, 2, track, Theme.CONTROL);
             canvas.fill(x + inner + 2, y + (track - thumb) * offset / Math.max(1, lines - visible), 2, thumb, Theme.ACCENT);
@@ -296,10 +299,16 @@ public final class CosmeticsView implements View {
 
     private void button(Canvas canvas, int x, int y, int width, String label, boolean active, int mouseX, int mouseY,
                         Runnable action) {
-        Hit hit = new Hit(x, y, width, ROW - 1, action);
-        canvas.fill(x, y, width, ROW - 1, active ? Theme.ACCENT : hit.contains(mouseX, mouseY) ? Theme.CONTROL_HOVER : Theme.CONTROL);
+        buttonTall(canvas, x, y, width, ROW - 1, label, active, mouseX, mouseY, action);
+    }
+
+    private void buttonTall(Canvas canvas, int x, int y, int width, int height, String label, boolean active,
+                            int mouseX, int mouseY, Runnable action) {
+        Hit hit = new Hit(x, y, width, height, action);
+        canvas.fill(x, y, width, height, active ? Theme.ACCENT : hit.contains(mouseX, mouseY) ? Theme.CONTROL_HOVER : Theme.CONTROL);
         String shown = MenuView.fit(canvas, label, width - 4);
-        canvas.text(shown, x + (width - canvas.textWidth(shown)) / 2, y + 3, active ? Theme.ON_ACCENT : Theme.TEXT, false);
+        canvas.text(shown, x + (width - canvas.textWidth(shown)) / 2, y + (height - 8) / 2,
+                active ? Theme.ON_ACCENT : Theme.TEXT, false);
         hits.add(hit);
     }
 

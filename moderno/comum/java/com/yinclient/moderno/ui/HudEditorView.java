@@ -34,7 +34,7 @@ public final class HudEditorView implements View {
         }
         canvas.fill(0, 0, width, height, Theme.OVERLAY);
         String help = MenuView.fit(canvas, HELP, width - 8);
-        canvas.text(help, (width - canvas.textWidth(help)) / 2, height / 3, Theme.TEXT, true);
+        canvas.text(help, (width - canvas.textWidth(help)) / 2, height / 3, Theme.TEXT, false);
         Hud hovered = dragged != null ? dragged : at(mouseX, mouseY);
         // O HUD do jogo continua desenhado por baixo; aqui entram só os contornos.
         for (YinModule module : core.modules()) {

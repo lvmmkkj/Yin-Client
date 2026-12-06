@@ -86,8 +86,8 @@ public final class MenuView implements View {
         long now = System.nanoTime();
         float dt = lastFrame == 0 ? 0.016F : Math.min(0.1F, (now - lastFrame) / 1.0E9F);
         lastFrame = now;
-        int panelWidth = Math.min(440, width - 16);
-        int panelHeight = Math.min(264, height - 16);
+        int panelWidth = Math.min(menuWidth(), width - 16);
+        int panelHeight = Math.min(menuHeight(), height - 16);
         int left = (width - panelWidth) / 2;
         int top = (height - panelHeight) / 2;
         canvas.fill(0, 0, width, height, Theme.OVERLAY);
@@ -152,6 +152,25 @@ public final class MenuView implements View {
                 : "Perfil: " + core.profile();
         canvas.text(fit(canvas, footer, inner), x, top + panelHeight - FOOTER + 4,
                 warning.isEmpty() ? Theme.TEXT_MUTED : Theme.DANGER, false);
+    }
+
+    /** Tamanho do painel escolhido na Aparência; sem ela, o tamanho normal. */
+    private int menuWidth() {
+        for (YinModule module : core.modules()) {
+            if (module instanceof AppearanceModule) {
+                return ((AppearanceModule) module).menuWidth();
+            }
+        }
+        return 440;
+    }
+
+    private int menuHeight() {
+        for (YinModule module : core.modules()) {
+            if (module instanceof AppearanceModule) {
+                return ((AppearanceModule) module).menuHeight();
+            }
+        }
+        return 264;
     }
 
     private YinCosmetics cosmetics() {
