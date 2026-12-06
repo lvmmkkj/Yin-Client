@@ -28,6 +28,7 @@ public final class CosmeticsView implements View {
     private Slot slot = Slot.CAPE;
     private float yaw = 200;
     private boolean dragging;
+    private float factor = 1;
     private int lastX;
     private int offset;
     private int visible = 1;
@@ -41,6 +42,14 @@ public final class CosmeticsView implements View {
 
     @Override
     public void render(Canvas canvas, int width, int height, int mouseX, int mouseY) {
+        factor = Scale.factor(platform);
+        canvas.push(0, 0, factor);
+        draw(canvas, Math.round(width / factor), Math.round(height / factor), Math.round(mouseX / factor),
+                Math.round(mouseY / factor));
+        canvas.pop();
+    }
+
+    private void draw(Canvas canvas, int width, int height, int mouseX, int mouseY) {
         hits.clear();
         int panelWidth = Math.min(420, width - 16);
         int panelHeight = Math.min(262, height - 16);
@@ -333,7 +342,9 @@ public final class CosmeticsView implements View {
     }
 
     @Override
-    public void click(int mouseX, int mouseY, int button) {
+    public void click(int rawX, int rawY, int button) {
+        int mouseX = Math.round(rawX / factor);
+        int mouseY = Math.round(rawY / factor);
         for (Hit hit : hits) {
             if (button == 0 && hit.contains(mouseX, mouseY)) {
                 hit.action.run();
@@ -345,7 +356,8 @@ public final class CosmeticsView implements View {
     }
 
     @Override
-    public void drag(int mouseX, int mouseY) {
+    public void drag(int rawX, int rawY) {
+        int mouseX = Math.round(rawX / factor);
         if (dragging) {
             yaw = (yaw - (mouseX - lastX) * 1.5F + 360) % 360;
             lastX = mouseX;

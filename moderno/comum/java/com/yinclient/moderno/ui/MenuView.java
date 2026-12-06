@@ -47,6 +47,7 @@ public final class MenuView implements View {
     private boolean searching;
     private YinModule selected;
     private int offset;
+    private float factor = 1;
     private int rows;
     private int visibleRows = 1;
     private boolean profiles;
@@ -82,6 +83,15 @@ public final class MenuView implements View {
 
     @Override
     public void render(Canvas canvas, int width, int height, int mouseX, int mouseY) {
+        // Escala própria, como na tela inicial: o texto e os cartões ficam nítidos em qualquer janela.
+        factor = Scale.factor(core.platform());
+        canvas.push(0, 0, factor);
+        draw(canvas, Math.round(width / factor), Math.round(height / factor), Math.round(mouseX / factor),
+                Math.round(mouseY / factor));
+        canvas.pop();
+    }
+
+    private void draw(Canvas canvas, int width, int height, int mouseX, int mouseY) {
         hits.clear();
         long now = System.nanoTime();
         float dt = lastFrame == 0 ? 0.016F : Math.min(0.1F, (now - lastFrame) / 1.0E9F);
@@ -538,7 +548,9 @@ public final class MenuView implements View {
     }
 
     @Override
-    public void click(int mouseX, int mouseY, int button) {
+    public void click(int rawX, int rawY, int button) {
+        int mouseX = Math.round(rawX / factor);
+        int mouseY = Math.round(rawY / factor);
         editing = null;
         capturing = null;
         searching = false;
