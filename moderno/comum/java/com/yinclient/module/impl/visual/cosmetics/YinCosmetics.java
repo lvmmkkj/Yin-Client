@@ -7,6 +7,7 @@ import com.yinclient.setting.ColorSetting;
 import com.yinclient.setting.ModeSetting;
 import com.yinclient.setting.NumberSetting;
 import com.yinclient.setting.Setting;
+import com.yinclient.setting.StringSetting;
 
 import java.util.EnumMap;
 import java.util.Locale;
@@ -37,9 +38,16 @@ public final class YinCosmetics extends YinModule {
     private final NumberSetting auraSize;
     private final NumberSetting auraSpeed;
     private final Random random = new Random();
+    private final StringSetting capeImage;
+    private final CosmeticAccess access;
+    private final CapeFiles files;
 
-    public YinCosmetics() {
+    /** @param directory a pasta de dados do client, onde ficam as capas e as decisões de acesso */
+    public YinCosmetics(java.io.File directory) {
         super("Cosmetics", Category.VISUAL);
+        access = new CosmeticAccess(directory);
+        files = new CapeFiles(new java.io.File(directory, "capas"));
+        capeImage = register(new StringSetting("Imagem da capa", "", 120));
         String[] outfits = new String[Outfit.values().length + 1];
         outfits[0] = NONE;
         for (int i = 0; i < Outfit.values().length; i++) {
@@ -82,6 +90,9 @@ public final class YinCosmetics extends YinModule {
 
     @Override
     public boolean listed(Setting<?> setting) {
+        if (setting == capeImage) {
+            return false;
+        }
         for (Slot slot : Slot.values()) {
             if (setting == seconds.get(slot)) {
                 return Efeito.TWO.equals(effects.get(slot).get());
@@ -94,7 +105,40 @@ public final class YinCosmetics extends YinModule {
         return selected(slot);
     }
 
+    public CosmeticAccess access() {
+        return access;
+    }
+
+    public CapeFiles files() {
+        return files;
+    }
+
+    /** O arquivo escolhido para a capa, ou vazio para os desenhos do client. */
+    public String capeImage() {
+        return capeImage.get();
+    }
+
+    /** Veste uma imagem da pasta; só depois de as regras serem aceitas. */
+    public void useImage(String name) {
+        if (access.isSuspended() || !access.acceptedRules()) {
+            return;
+        }
+        capeImage.set(name);
+        if (selected(Slot.CAPE) == 0) {
+            choose(Slot.CAPE, 1);
+            capeImage.set(name);
+        }
+        setEnabled(true);
+    }
+
+    public void clearImage() {
+        capeImage.set("");
+    }
+
     public void choose(Slot slot, int index) {
+        if (slot == Slot.CAPE) {
+            capeImage.set("");
+        }
         choices.get(slot).set(slot.option(index));
     }
 
@@ -113,6 +157,7 @@ public final class YinCosmetics extends YinModule {
 
     /** Veste um conjunto pronto. */
     public void wear(Outfit set) {
+        capeImage.set("");
         for (Slot slot : Slot.values()) {
             choices.get(slot).set(slot.option(set.item(slot)));
             if (set.item(slot) != 0) {
@@ -125,6 +170,7 @@ public final class YinCosmetics extends YinModule {
 
     /** Sorteia um item e uma cor para cada lugar; alguns ficam vazios. */
     public void roll() {
+        capeImage.set("");
         for (Slot slot : Slot.values()) {
             boolean empty = slot != Slot.CAPE && random.nextInt(100) < 35;
             choices.get(slot).set(slot.option(empty ? 0 : 1 + random.nextInt(slot.count() - 1)));
@@ -162,6 +208,10 @@ public final class YinCosmetics extends YinModule {
         for (Slot slot : Slot.values()) {
             loadout.wear(slot, selected(slot), tone(slot));
         }
+        if (!capeImage.get().isEmpty() && !access.isSuspended() && access.acceptedRules()) {
+            // Sem o arquivo, a capa volta ao desenho escolhido.
+            loadout.capeCells = files.cells(capeImage.get());
+        }
         loadout.capeDetail(capeDetail.current()).wingSize(wingSize.get().intValue());
         loadout.capeFlow = capeFlow.get().intValue();
         loadout.wingFlap = wingFlap.get().intValue();
@@ -177,6 +227,9 @@ public final class YinCosmetics extends YinModule {
 
     @Override
     public Recorder dress(boolean sneaking, float swing, float headYaw, float headPitch, float age) {
+        if (access.isSuspended()) {
+            return null;
+        }
         Loadout loadout = own();
         if (loadout.isEmpty()) {
             return null;

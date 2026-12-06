@@ -47,14 +47,15 @@ Edição em **Fabric** para as versões recentes do Minecraft, separada do clien
 - **Cosmetics**: capas, asas, acessórios na cabeça e no rosto, itens no corpo e auras no seu personagem, com cores e
   efeitos. Abra a tela **Cosméticos** (link na tela inicial) para ver a prévia girando e escolher itens, cores e
   **Conjuntos prontos**, ou ajuste tamanhos e efeitos nas opções do módulo.
-  Os cosméticos aparecem em você, na visão em terceira pessoa. As capas com imagem própria ainda são só da 1.8.9.
+  Os cosméticos aparecem em você, na visão em terceira pessoa. Na aba **Imagem** da tela de cosméticos você aceita as regras e usa uma imagem PNG ou JPG sua como capa (ela
+  vira uma grade de cores, mais simples que no 1.8.9; os arquivos ficam em `config/yinclient/capas` e nunca saem do computador).
 - **Perfis prontos** no menu: PvP, BedWars, Desempenho, Sobrevivência e Minimalista. O perfil **Padrão**
   continua guardado, e a criação de um perfil não mexe em AutoGG, AutoText, Discord, Spotify e Nick Hider.
 - Tudo é salvo sozinho em `config/yinclient/`.
 
 Os módulos vêm desligados (menos o Screenshot Uploader): ligue os que quiser no menu.
 
-Esta edição ainda está no começo: as capas com imagem própria e os módulos Chat Background e Clear Glass do client 1.8.9
+Esta edição ainda está no começo: o ícone do cargo ao lado do nome sobre a cabeça e os módulos Chat Background e Clear Glass do client 1.8.9
 não estão nela.
 
 ## Instalar

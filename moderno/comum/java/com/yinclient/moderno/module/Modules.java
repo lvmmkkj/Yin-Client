@@ -51,7 +51,8 @@ public final class Modules {
         TabIcons team = new TabIcons(platform);
         modules.add(team);
         modules.add(new Skins(platform, team));
-        modules.add(new com.yinclient.module.impl.visual.cosmetics.YinCosmetics());
+        modules.add(new com.yinclient.module.impl.visual.cosmetics.YinCosmetics(
+                platform.gameDirectory().resolve("config").resolve("yinclient").toFile()));
         modules.add(new Coordinates(platform));
         modules.add(new DirectionHud(platform));
         Supplier<String> address = () -> platform.serverAddress() == null ? "Mundo local" : platform.serverAddress();
