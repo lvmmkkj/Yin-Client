@@ -53,12 +53,12 @@ final class GamePlatform extends GameBase {
 
     @Override
     public boolean hudHidden() {
-        return game().gui.hud.isHidden() || game().getDebugOverlay().showDebugScreen();
+        return game().options.hideGui || game().getDebugOverlay().showDebugScreen();
     }
 
     @Override
     public boolean screenOpen() {
-        return game().gui.screen() != null;
+        return game().screen != null;
     }
 
     @Override
@@ -141,7 +141,7 @@ final class GamePlatform extends GameBase {
 
     @Override
     protected boolean rawKeyDown(int code) {
-        return InputConstants.isKeyDown(code);
+        return InputConstants.isKeyDown(game().getWindow(), code);
     }
 
     @Override
@@ -162,7 +162,7 @@ final class GamePlatform extends GameBase {
 
     @Override
     public String codeName(int code) {
-        return com.mojang.blaze3d.platform.InputConstants.Type.KEYBOARD.getOrCreate(code).getDisplayName().getString();
+        return com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM.getOrCreate(code).getDisplayName().getString();
     }
 
     @Override
@@ -185,12 +185,12 @@ final class GamePlatform extends GameBase {
 
     @Override
     public void openFile(Path path) {
-        com.mojang.blaze3d.Blaze3D.openPath(path);
+        net.minecraft.util.Util.getPlatform().openPath(path);
     }
 
     @Override
     public void openLink(String address) {
-        com.mojang.blaze3d.Blaze3D.openUri(java.net.URI.create(address));
+        net.minecraft.util.Util.getPlatform().openUri(java.net.URI.create(address));
     }
 
     @Override
@@ -202,24 +202,24 @@ final class GamePlatform extends GameBase {
 
     @Override
     public boolean titleOpen() {
-        return game().gui.screen() instanceof net.minecraft.client.gui.screens.TitleScreen;
+        return game().screen instanceof net.minecraft.client.gui.screens.TitleScreen;
     }
 
     @Override
     public void openGame(Destination target) {
-        net.minecraft.client.gui.screens.Screen parent = game().gui.screen();
+        net.minecraft.client.gui.screens.Screen parent = game().screen;
         switch (target) {
             case SINGLEPLAYER:
-                game().gui.setScreen(new net.minecraft.client.gui.screens.worldselection.SelectWorldScreen(parent));
+                game().setScreen(new net.minecraft.client.gui.screens.worldselection.SelectWorldScreen(parent));
                 break;
             case MULTIPLAYER:
-                game().gui.setScreen(new net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen(parent));
+                game().setScreen(new net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen(parent));
                 break;
             case OPTIONS:
-                game().gui.setScreen(new net.minecraft.client.gui.screens.options.OptionsScreen(parent, game().options));
+                game().setScreen(new net.minecraft.client.gui.screens.options.OptionsScreen(parent, game().options, false));
                 break;
             case LANGUAGE:
-                game().gui.setScreen(new net.minecraft.client.gui.screens.options.LanguageSelectScreen(parent, game().options, game().getLanguageManager()));
+                game().setScreen(new net.minecraft.client.gui.screens.options.LanguageSelectScreen(parent, game().options, game().getLanguageManager()));
                 break;
             default:
                 game().stop();
@@ -228,7 +228,7 @@ final class GamePlatform extends GameBase {
 
     @Override
     public void open(View view) {
-        game().gui.setScreen(view == null ? null : new GameScreen(view));
+        game().setScreen(view == null ? null : new GameScreen(view));
     }
 
     @Override
@@ -238,7 +238,7 @@ final class GamePlatform extends GameBase {
 
     @Override
     protected net.minecraft.client.gui.components.BossHealthOverlay bossOverlay() {
-        return Minecraft.getInstance().gui.hud.getBossOverlay();
+        return Minecraft.getInstance().gui.getBossOverlay();
     }
 
     @Override

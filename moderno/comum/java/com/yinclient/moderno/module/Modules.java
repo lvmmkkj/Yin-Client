@@ -15,6 +15,7 @@ public final class Modules {
 
     public static List<YinModule> create(Platform platform) {
         List<YinModule> modules = new ArrayList<>();
+        modules.add(new AppearanceModule());
         Supplier<String> fps = () -> Integer.toString(platform.fps());
         modules.add(new TextHud("FPS Display", Category.PERFORMANCE, 99, 1,
                 "FPS", "0000 FPS", fps, () -> fps.get() + " FPS"));

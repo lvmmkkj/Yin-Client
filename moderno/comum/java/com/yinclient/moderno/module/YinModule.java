@@ -45,6 +45,11 @@ public abstract class YinModule {
         return true;
     }
 
+    /** Verdadeiro para um módulo que não aparece nas listas, como a Aparência. */
+    public boolean hidden() {
+        return false;
+    }
+
     public final boolean isEnabled() {
         return enabled;
     }

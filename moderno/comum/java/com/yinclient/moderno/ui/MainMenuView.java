@@ -11,12 +11,17 @@ import com.yinclient.ui.MenuScale;
 import com.yinclient.ui.menu.MainMenuLayout;
 import com.yinclient.ui.menu.SocialLinks;
 
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+
+import javax.imageio.ImageIO;
 
 /** Tela inicial do client: ações à esquerda e a marca animada no espaço livre. */
 public final class MainMenuView implements View {
@@ -33,6 +38,8 @@ public final class MainMenuView implements View {
     private final Map<Object, Float> lit = new HashMap<>();
     private final long openedAt = System.currentTimeMillis();
     private Picture logo;
+    private byte[] logoBytes;
+    private int logoAccent;
     private boolean logoTried;
     private long last = openedAt;
     private float factor = 1;
@@ -70,11 +77,41 @@ public final class MainMenuView implements View {
         logoTried = true;
         try (InputStream in = MainMenuView.class.getResourceAsStream("/assets/yinclient/icons/logo.png")) {
             if (in != null) {
-                logo = platform.picture(in.readAllBytes());
+                logoBytes = in.readAllBytes();
             }
         } catch (IOException | RuntimeException e) {
             System.err.println("[Yin Client] Não foi possível carregar a marca: " + e.getMessage());
         }
+    }
+
+    /** A marca é branca na imagem; aqui ela ganha a cor de destaque, como na 1.8.9. */
+    private void tintLogo() {
+        int accent = Theme.ACCENT;
+        if (logoBytes == null || (logo != null && accent == logoAccent)) {
+            return;
+        }
+        logoAccent = accent;
+        try {
+            logo = platform.picture(tint(logoBytes, accent));
+        } catch (IOException | RuntimeException e) {
+            System.err.println("[Yin Client] Não foi possível pintar a marca: " + e.getMessage());
+        }
+    }
+
+    private static byte[] tint(byte[] png, int argb) throws IOException {
+        BufferedImage image = ImageIO.read(new ByteArrayInputStream(png));
+        if (image == null) {
+            return png;
+        }
+        int rgb = argb & 0x00FFFFFF;
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                image.setRGB(x, y, image.getRGB(x, y) & 0xFF000000 | rgb);
+            }
+        }
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ImageIO.write(image, "png", out);
+        return out.toByteArray();
     }
 
     @Override
@@ -82,6 +119,7 @@ public final class MainMenuView implements View {
         if (!logoTried) {
             loadLogo();
         }
+        tintLogo();
         long now = System.currentTimeMillis();
         float dt = Math.min(0.1F, (now - last) / 1000.0F);
         last = now;

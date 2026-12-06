@@ -4,6 +4,7 @@ import com.yinclient.moderno.core.Canvas;
 import com.yinclient.moderno.core.KeySetting;
 import com.yinclient.moderno.core.Preset;
 import com.yinclient.moderno.core.YinCore;
+import com.yinclient.moderno.module.AppearanceModule;
 import com.yinclient.moderno.module.YinModule;
 import com.yinclient.module.Category;
 import com.yinclient.render.Theme;
@@ -114,6 +115,16 @@ public final class MenuView implements View {
         if (cosmetics != null) {
             y += entry(canvas, "Cosméticos", false, entryX, y, entryW, mouseX, mouseY,
                     () -> core.platform().open(new CosmeticsView(core.platform(), cosmetics)));
+        }
+        for (YinModule each : core.modules()) {
+            if (each.hidden() && each.name().equals(AppearanceModule.NAME)) {
+                y += entry(canvas, AppearanceModule.NAME, !profiles && selected == each, entryX, y, entryW, mouseX,
+                        mouseY, () -> {
+                            profiles = false;
+                            selected = each;
+                            offset = 0;
+                        });
+            }
         }
         entry(canvas, "Perfis", profiles, entryX, y, entryW, mouseX, mouseY, () -> {
             profiles = true;
@@ -239,7 +250,7 @@ public final class MenuView implements View {
     private List<YinModule> modulesOf(Category wanted) {
         List<YinModule> found = new ArrayList<>();
         for (YinModule module : core.modules()) {
-            if (module.category() == wanted) {
+            if (module.category() == wanted && !module.hidden()) {
                 found.add(module);
             }
         }
@@ -250,7 +261,7 @@ public final class MenuView implements View {
         List<YinModule> found = new ArrayList<>();
         String wanted = query.trim().toLowerCase(java.util.Locale.ROOT);
         for (YinModule module : core.modules()) {
-            if ((category == null || module.category() == category) && (!onlyEnabled || module.isEnabled())
+            if (!module.hidden() && (category == null || module.category() == category) && (!onlyEnabled || module.isEnabled())
                     && (wanted.isEmpty() || module.name().toLowerCase(java.util.Locale.ROOT).contains(wanted))) {
                 found.add(module);
             }
@@ -340,7 +351,10 @@ public final class MenuView implements View {
         } else {
             Shapes.rounded(canvas, x, y, width, CARD, Theme.RADIUS, base);
         }
-        canvas.item(core.platform().moduleIcon(module.name()), x + PAD, y + PAD);
+        Object icon = core.platform().moduleIcon(module.name());
+        if (icon != null) {
+            canvas.item(icon, x + PAD, y + PAD);
+        }
         canvas.text(fit(canvas, module.name(), width - 3 * PAD - ICON), x + PAD + ICON + PAD, y + PAD + 4,
                 Theme.TEXT, false);
         boolean overOptions = has && mouseX >= x + PAD && mouseX < x + PAD + optionsWidth && mouseY >= controlY

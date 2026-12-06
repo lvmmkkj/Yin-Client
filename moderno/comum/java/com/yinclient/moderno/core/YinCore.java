@@ -1,5 +1,6 @@
 package com.yinclient.moderno.core;
 
+import com.yinclient.moderno.module.AppearanceModule;
 import com.yinclient.moderno.module.Hud;
 import com.yinclient.moderno.module.Modules;
 import com.yinclient.moderno.module.YinModule;
@@ -40,6 +41,7 @@ public final class YinCore {
         config = configOf(profile);
         modules = Collections.unmodifiableList(Modules.create(platform));
         config.load(modules);
+        applyAppearance();
         Hooks.attach(this);
         for (YinModule module : modules) {
             module.onChange(this::changed);
@@ -110,6 +112,7 @@ public final class YinCore {
                 module.resetSettings();
             }
             next.load(modules);
+            applyAppearance();
         } else if (preset != null) {
             build(preset);
         }
@@ -122,6 +125,15 @@ public final class YinCore {
             System.err.println("[Yin Client] Não foi possível lembrar o perfil: " + e.getMessage());
         }
         return true;
+    }
+
+    /** Aplica as cores escolhidas na Aparência, depois de carregar um perfil. */
+    private void applyAppearance() {
+        for (YinModule module : modules) {
+            if (module instanceof AppearanceModule) {
+                ((AppearanceModule) module).applyTheme();
+            }
+        }
     }
 
     /** Aparência pessoal e escolhas como o Discord ficam; o restante volta ao de fábrica. */

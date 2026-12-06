@@ -1,18 +1,18 @@
 package com.yinclient.moderno.mixin;
 
 import com.yinclient.moderno.core.Hooks;
-import net.minecraft.client.gui.Hud;
+import net.minecraft.client.gui.Gui;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(Hud.class)
-public class CrosshairMixin {
+@Mixin(Gui.class)
+public class ScoreboardMixin {
 
-    @Inject(method = "extractCrosshair", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "displayScoreboardSidebar", at = @At("HEAD"), cancellable = true)
     private void yin$replace(CallbackInfo info) {
-        if (Hooks.hidesCrosshair()) {
+        if (Hooks.hidesScoreboard()) {
             info.cancel();
         }
     }

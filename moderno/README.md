@@ -4,7 +4,7 @@ Edição em **Fabric** para as versões recentes do Minecraft, separada do clien
 
 | Minecraft | Java | Pasta |
 | --- | --- | --- |
-| 26.3 | 25 | `mc-26.3` |
+| 26.1 | 25 | `mc-26.1` |
 | 1.21.11 | 21 | `mc-1.21.11` |
 | 1.21.10 | 21 | `mc-1.21.10` |
 | 1.21.8 | 21 | `mc-1.21.8` |
@@ -26,7 +26,7 @@ Edição em **Fabric** para as versões recentes do Minecraft, separada do clien
 - Visuais: **Zoom** (segure `C`; a roda do mouse ajusta), **Fullbright** e **Freelook** (segure `Alt` esquerdo).
   As teclas do Zoom e do Freelook podem ser trocadas no menu. Alguns servidores proíbem o Freelook.
   **FOV Changer**, **Time Changer** e **Weather Changer** mudam o campo de visão, o horário e o clima só na
-  sua tela. A espessura das linhas de Hitboxes e Block Overlay só pode ser ajustada na 1.21.11 e na 26.3.
+  sua tela. A espessura das linhas de Hitboxes e Block Overlay só pode ser ajustada na 1.21.11 e na 26.1.
 - FPS, Coordenadas, Bússola, Bioma, Informações do mundo (dia, horário, dificuldade), Velocidade do voo, Endereço do servidor e Tempo de sessão.
 - Nick Display (seu nome em terceira pessoa), Minimal View Bobbing (a câmera não balança, a mão sim) e Clear Water (sem a textura azul debaixo d'água; a névoa continua a do jogo).
 - Cooldowns (recarga da pérola do Ender), Mouse Strokes (modelos Moderno, Clássico, Retrô, Setas e Minimalista, rastro, botões, CPS e velocidade do giro) Smart Animations (água, lava e fogo atualizam menos) Chat Background (cor, transparência ou nenhum fundo nas linhas do chat) e Clear Glass (vidro só com a moldura; recarrega as texturas ao ligar e desligar).

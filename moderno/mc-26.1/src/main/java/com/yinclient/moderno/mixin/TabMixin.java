@@ -28,7 +28,7 @@ public class TabMixin {
     private void yin$icon(GuiGraphicsExtractor graphics, int width, int x, int y, PlayerInfo info, CallbackInfo callback) {
         Minecraft mc = Minecraft.getInstance();
         // O jogo desenha o rosto antes do nome nesses dois casos.
-        boolean faces = mc.getConnection() != null && mc.getConnection().onlineMode();
+        boolean faces = mc.getConnection() != null && mc.getConnection().getConnection().isEncrypted();
         Hooks.tabIcon(new GameCanvas(graphics, mc.font), info, x + (faces ? 9 : 0) + 1, y);
     }
 }

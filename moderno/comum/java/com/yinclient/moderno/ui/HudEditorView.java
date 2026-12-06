@@ -28,6 +28,10 @@ public final class HudEditorView implements View {
         this.canvas = canvas;
         this.width = width;
         this.height = height;
+        // Fora de um mundo não há jogo por baixo: usa o fundo da tela inicial, em vez de um preto sólido.
+        if (!core.platform().inWorld()) {
+            MenuBackground.draw(canvas, width, height, mouseX, mouseY);
+        }
         canvas.fill(0, 0, width, height, Theme.OVERLAY);
         String help = MenuView.fit(canvas, HELP, width - 8);
         canvas.text(help, (width - canvas.textWidth(help)) / 2, height / 3, Theme.TEXT, true);

@@ -23,7 +23,7 @@ public enum Preset {
 
     /** Escolhas pessoais que um perfil pronto nunca altera. */
     static final Set<String> PERSONAL = Collections.unmodifiableSet(new HashSet<>(
-            Arrays.asList("AutoGG", "AutoText", "Discord RPC", "Spotify Integration", "Nick Hider")));
+            Arrays.asList("AutoGG", "AutoText", "Discord RPC", "Spotify Integration", "Nick Hider", "Aparência")));
 
     private final String title;
     private final String summary;

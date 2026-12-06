@@ -5,14 +5,14 @@ base.archivesName = "yinclient-fabric-${minecraft_version}"
 sourceSets.main {
     java {
         srcDir rootProject.file('comum/java')
-        // A 26.3 mudou o desenho de entidades, a câmera e a mira, e tem os próprios mixins.
+        // A 26.1 (e a 26.3, que a precedeu) mudou o desenho de entidades, a câmera e a mira, e tem os próprios mixins.
         if (!minecraft_version.startsWith('26')) {
             srcDir rootProject.file('comum/java-1x')
         }
         // O desenho dentro do mundo: vértices da 1.20, vértices da 1.21 ou os "gizmos" a partir da 1.21.11.
         if (minecraft_version.startsWith('1.20')) {
             srcDir rootProject.file('comum/java-120')
-        } else if (minecraft_version in ['1.21.11', '26.3']) {
+        } else if (minecraft_version in ['1.21.11', '26.1']) {
             srcDir rootProject.file('comum/java-gizmo')
         } else {
             srcDir rootProject.file('comum/java-121')
