@@ -21,9 +21,12 @@ Edição em **Fabric** para as versões recentes do Minecraft, separada do clien
   **Entity Culling**, **Particle Limiter** e **Render Distance**.
 - PvP: Keystrokes, CPS, Toggle Sprint, Ping, **ArmorStatus**, **PotionStatus**, **Combo Counter**,
   **Reach Display** e **Crosshair** (cinco formatos, com cor, tamanho e contorno; também esconde o indicador de
-  ataque do jogo).
+  ataque do jogo), **Hitboxes** (escondidas pelo que estiver na frente), **Block Overlay**, **Hurt Cam**,
+  **Scoreboard** e **Bossbar** (movem, redimensionam ou ocultam o placar e as barras de chefe).
 - Visuais: **Zoom** (segure `C`; a roda do mouse ajusta), **Fullbright** e **Freelook** (segure `Alt` esquerdo).
   As teclas do Zoom e do Freelook podem ser trocadas no menu. Alguns servidores proíbem o Freelook.
+  **FOV Changer**, **Time Changer** e **Weather Changer** mudam o campo de visão, o horário e o clima só na
+  sua tela. A espessura das linhas de Hitboxes e Block Overlay só pode ser ajustada na 1.21.11 e na 26.3.
 - FPS, Coordenadas, Bússola, Endereço do servidor e Tempo de sessão.
 - Perfil salvo sozinho em `config/yinclient/perfil.json`.
 
@@ -59,5 +62,6 @@ Cada arquivo fica em `mc-<versão>/build/libs/`.
 ## Organização
 
 - `comum/` tem os módulos, o menu, o editor de HUD e o perfil. Só `game/` e `mixin/` tocam no jogo, e apenas no
-  que é igual em todas as versões; `java-1x/` serve às anteriores à 26.
+  que é igual em todas as versões; `java-1x/` serve às anteriores à 26, e as demais
+  pastas `java-*` às versões que desenham no mundo ou leem o placar do mesmo jeito.
 - Cada pasta `mc-<versão>` só faz a ligação com o jogo.

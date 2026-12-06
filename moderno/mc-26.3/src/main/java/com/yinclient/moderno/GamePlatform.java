@@ -148,4 +148,19 @@ final class GamePlatform extends GameBase {
     public void open(View view) {
         game().gui.setScreen(view == null ? null : new GameScreen(view));
     }
+
+    @Override
+    protected float partialTick() {
+        return Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
+    }
+
+    @Override
+    protected net.minecraft.client.gui.components.BossHealthOverlay bossOverlay() {
+        return Minecraft.getInstance().gui.hud.getBossOverlay();
+    }
+
+    @Override
+    public boolean lineWidth() {
+        return true;
+    }
 }

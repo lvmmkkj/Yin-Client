@@ -2,7 +2,16 @@ package com.yinclient.moderno.game;
 
 import com.yinclient.moderno.core.Hooks;
 import com.yinclient.moderno.core.Platform;
+import com.yinclient.moderno.mixin.BossOverlayAccess;
 import com.yinclient.moderno.mixin.OptionAccess;
+import net.minecraft.client.gui.components.BossHealthOverlay;
+import net.minecraft.client.gui.components.LerpingBossEvent;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import com.yinclient.module.impl.performance.OptionOverride;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.CameraType;
@@ -334,9 +343,121 @@ public abstract class GameBase implements Platform {
 
     @Override
     public OptionOverride<Double> gamma(UnaryOperator<Double> target) {
-        OptionInstance<Double> option = options().gamma();
-        // Sempre direto no valor: o jogo recusaria um brilho acima do máximo.
+        return raw(options().gamma(), target);
+    }
+
+    /** Sempre direto no valor: o jogo recusaria um número fora dos limites do menu. */
+    private static <T> OptionOverride<T> raw(OptionInstance<T> option, UnaryOperator<T> target) {
         return new OptionOverride<>(option::get, value -> ((OptionAccess) (Object) option).yin$setRaw(value), target);
+    }
+
+    /** Fração do tick já passada neste quadro; a consulta muda entre as versões. */
+    protected abstract float partialTick();
+
+    /** As barras de chefe ficam em lugares diferentes conforme a versão. */
+    protected abstract BossHealthOverlay bossOverlay();
+
+    @Override
+    public boolean lineWidth() {
+        return false;
+    }
+
+    @Override
+    public List<Target> targets() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) {
+            return Collections.emptyList();
+        }
+        float partial = partialTick();
+        Entity viewer = mc.getCameraEntity();
+        List<Target> targets = new ArrayList<>();
+        for (Entity entity : mc.level.entitiesForRendering()) {
+            String type = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).getPath();
+            if (entity.isInvisible() || "armor_stand".equals(type)
+                    || entity == viewer && options().getCameraType().isFirstPerson()) {
+                continue;
+            }
+            Vec3 now = entity.getPosition(partial);
+            AABB box = entity.getBoundingBox();
+            double dx = now.x - entity.getX();
+            double dy = now.y - entity.getY();
+            double dz = now.z - entity.getZ();
+            Vec3 look = entity.getViewVector(partial);
+            targets.add(new Target("player".equals(type), entity instanceof LivingEntity,
+                    new double[]{box.minX + dx, box.minY + dy, box.minZ + dz,
+                            box.maxX + dx, box.maxY + dy, box.maxZ + dz},
+                    new double[]{now.x, now.y + entity.getEyeHeight(), now.z},
+                    new double[]{look.x, look.y, look.z}));
+        }
+        return targets;
+    }
+
+    @Override
+    public double[] targetBlock() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.getCameraEntity() == null || !(mc.hitResult instanceof BlockHitResult)
+                || mc.hitResult.getType() != HitResult.Type.BLOCK) {
+            return null;
+        }
+        BlockPos pos = ((BlockHitResult) mc.hitResult).getBlockPos();
+        VoxelShape shape = mc.level.getBlockState(pos)
+                .getShape(mc.level, pos, CollisionContext.of(mc.getCameraEntity()));
+        if (shape.isEmpty()) {
+            return null;
+        }
+        AABB box = shape.bounds().move(pos);
+        return new double[]{box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ};
+    }
+
+    @Override
+    public Motion motion() {
+        LocalPlayer player = self();
+        if (player == null) {
+            return null;
+        }
+        Motion motion = new Motion();
+        motion.flying = player.getAbilities().flying;
+        motion.speed = player.getAttributeValue(Attributes.MOVEMENT_SPEED);
+        motion.walkSpeed = player.getAbilities().getWalkingSpeed();
+        motion.sprinting = player.isSprinting();
+        motion.bowTicks = player.isUsingItem() && player.getUseItem().getItem() == Items.BOW
+                ? player.getTicksUsingItem() : -1;
+        motion.scoping = options().getCameraType().isFirstPerson() && player.isScoping();
+        motion.effectScale = options().fovEffectScale().get().floatValue();
+        return motion;
+    }
+
+    @Override
+    public OptionOverride<Integer> fieldOfView(UnaryOperator<Integer> target) {
+        return raw(options().fov(), target);
+    }
+
+    @Override
+    public OptionOverride<Double> damageTilt(UnaryOperator<Double> target) {
+        return override(options().damageTiltStrength(), target);
+    }
+
+    @Override
+    public Sidebar sidebar() {
+        return Sidebars.read();
+    }
+
+    /** Na ordem das cores do jogo: rosa, azul, vermelho, verde, amarelo, roxo e branco. */
+    private static final int[] BOSS_COLORS = {0xFFEC00B8, 0xFF00B7EC, 0xFFEC3500, 0xFF1DEC00,
+            0xFFE9EC00, 0xFF7B00EC, 0xFFECECEC};
+
+    @Override
+    public List<Boss> bossBars() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) {
+            return Collections.emptyList();
+        }
+        List<Boss> bosses = new ArrayList<>();
+        for (LerpingBossEvent event : ((BossOverlayAccess) bossOverlay()).yin$events().values()) {
+            bosses.add(new Boss(event.getName(), event.getProgress(),
+                    BOSS_COLORS[event.getColor().ordinal() % BOSS_COLORS.length]));
+        }
+        return bosses;
     }
 
     @Override

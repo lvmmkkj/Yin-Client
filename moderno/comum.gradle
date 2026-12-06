@@ -9,6 +9,24 @@ sourceSets.main {
         if (!minecraft_version.startsWith('26')) {
             srcDir rootProject.file('comum/java-1x')
         }
+        // O desenho dentro do mundo: vértices da 1.20, vértices da 1.21 ou os "gizmos" a partir da 1.21.11.
+        if (minecraft_version.startsWith('1.20')) {
+            srcDir rootProject.file('comum/java-120')
+        } else if (minecraft_version in ['1.21.11', '26.3']) {
+            srcDir rootProject.file('comum/java-gizmo')
+        } else {
+            srcDir rootProject.file('comum/java-121')
+            if (minecraft_version != '1.21.10') {
+                srcDir rootProject.file('comum/java-121-mundo')
+            }
+        }
+        // O placar mudou na 1.20.4; a 1.20.1 lê o dela na própria pasta.
+        if (minecraft_version != '1.20.1') {
+            srcDir rootProject.file('comum/java-placar')
+            if (!minecraft_version.startsWith('26')) {
+                srcDir rootProject.file('comum/java-placar-1x')
+            }
+        }
         // Versões com a mesma ligação com o jogo usam os arquivos de outra pasta.
         if (project.hasProperty('fontes_de')) {
             srcDir rootProject.file("${project.property('fontes_de')}/src/main/java")
@@ -26,6 +44,7 @@ sourceSets.main {
         include 'com/yinclient/module/impl/performance/OptionOverride.java'
         include 'com/yinclient/module/impl/visual/ZoomLevel.java'
         include 'com/yinclient/module/impl/pvp/ComboTracker.java'
+        include 'com/yinclient/module/impl/visual/FovMath.java'
     }
     resources.srcDir rootProject.file('comum/resources')
 }

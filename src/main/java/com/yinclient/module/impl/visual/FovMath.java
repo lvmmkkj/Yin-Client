@@ -1,7 +1,7 @@
 package com.yinclient.module.impl.visual;
 
 /** Variações do campo de visão do jogo, recalculadas só com os efeitos escolhidos. */
-final class FovMath {
+public final class FovMath {
 
     private static final double SPRINT = 1.3;
 
@@ -13,7 +13,7 @@ final class FovMath {
      * @param bowTicks há quantos ticks o arco está puxado, ou negativo sem arco
      * @return o multiplicador aplicado ao campo de visão
      */
-    static float effects(boolean flying, double speed, float walkSpeed, boolean sprinting, int bowTicks,
+    public static float effects(boolean flying, double speed, float walkSpeed, boolean sprinting, int bowTicks,
                          boolean keepFlight, boolean keepSprint, boolean keepPotions, boolean keepBow) {
         float result = flying && keepFlight ? 1.1F : 1.0F;
         if (walkSpeed > 0) {

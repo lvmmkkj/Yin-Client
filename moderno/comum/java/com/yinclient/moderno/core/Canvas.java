@@ -11,6 +11,11 @@ public interface Canvas {
 
     int textWidth(String text);
 
+    /** Texto do próprio jogo, que guarda as cores e fontes dele. */
+    void rich(Object text, int x, int y, int argb, boolean shadow);
+
+    int richWidth(Object text);
+
     /** Ícone de um item do jogo, com 16 de lado. */
     void item(Object stack, int x, int y);
 

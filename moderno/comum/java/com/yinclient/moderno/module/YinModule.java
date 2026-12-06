@@ -1,6 +1,7 @@
 package com.yinclient.moderno.module;
 
 import com.yinclient.moderno.core.Canvas;
+import com.yinclient.moderno.core.WorldPainter;
 import com.yinclient.module.Category;
 import com.yinclient.setting.Setting;
 
@@ -122,6 +123,41 @@ public abstract class YinModule {
 
     /** Desenho sobre a tela que não é um elemento móvel. */
     public void overlay(Canvas canvas, int width, int height) {
+    }
+
+    /** Desenho dentro do mundo, uma vez por quadro. */
+    public void world(WorldPainter painter, boolean outlineWanted) {
+    }
+
+    /** Verdadeiro para o contorno do jogo no bloco mirado não ser desenhado. */
+    public boolean hidesBlockOutline() {
+        return false;
+    }
+
+    /** Multiplicador do campo de visão no lugar do calculado pelo jogo. */
+    public float fovModifier(float original) {
+        return original;
+    }
+
+    /** Horário do dia que a tela mostra. */
+    public long skyTime(long time) {
+        return time;
+    }
+
+    public float rain(float strength) {
+        return strength;
+    }
+
+    public float thunder(float strength) {
+        return strength;
+    }
+
+    public boolean hidesScoreboard() {
+        return false;
+    }
+
+    public boolean hidesBossBar() {
+        return false;
     }
 
     /** O jogo está fechando. */

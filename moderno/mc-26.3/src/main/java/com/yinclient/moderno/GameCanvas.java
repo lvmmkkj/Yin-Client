@@ -30,6 +30,16 @@ final class GameCanvas implements Canvas {
     }
 
     @Override
+    public void rich(Object text, int x, int y, int argb, boolean shadow) {
+        graphics.text(font, (net.minecraft.network.chat.Component) text, x, y, argb, shadow);
+    }
+
+    @Override
+    public int richWidth(Object text) {
+        return font.width((net.minecraft.network.chat.Component) text);
+    }
+
+    @Override
     public void item(Object stack, int x, int y) {
         graphics.item((net.minecraft.world.item.ItemStack) stack, x, y);
     }

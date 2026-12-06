@@ -109,6 +109,102 @@ public final class Hooks {
         return false;
     }
 
+    /** O jogo ia desenhar o contorno do bloco e um módulo ficou no lugar dele. */
+    private static boolean outlineWanted;
+
+    public static boolean replacesBlockOutline() {
+        if (core != null) {
+            for (YinModule module : core.modules()) {
+                if (module.isEnabled() && module.hidesBlockOutline()) {
+                    outlineWanted = true;
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    public static void world(WorldPainter painter) {
+        if (core != null && core.platform().inWorld()) {
+            for (YinModule module : core.modules()) {
+                if (module.isEnabled()) {
+                    module.world(painter, outlineWanted);
+                }
+            }
+        }
+        outlineWanted = false;
+    }
+
+    public static float fovModifier(Object entity, float original) {
+        float result = original;
+        if (core != null && core.platform().isSelf(entity)) {
+            for (YinModule module : core.modules()) {
+                if (module.isEnabled()) {
+                    result = module.fovModifier(result);
+                }
+            }
+        }
+        return result;
+    }
+
+    public static long skyTime(long time) {
+        long result = time;
+        if (core != null) {
+            for (YinModule module : core.modules()) {
+                if (module.isEnabled()) {
+                    result = module.skyTime(result);
+                }
+            }
+        }
+        return result;
+    }
+
+    public static float rain(float strength) {
+        float result = strength;
+        if (core != null) {
+            for (YinModule module : core.modules()) {
+                if (module.isEnabled()) {
+                    result = module.rain(result);
+                }
+            }
+        }
+        return result;
+    }
+
+    public static float thunder(float strength) {
+        float result = strength;
+        if (core != null) {
+            for (YinModule module : core.modules()) {
+                if (module.isEnabled()) {
+                    result = module.thunder(result);
+                }
+            }
+        }
+        return result;
+    }
+
+    public static boolean hidesScoreboard() {
+        if (core != null) {
+            for (YinModule module : core.modules()) {
+                if (module.isEnabled() && module.hidesScoreboard()) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    public static boolean hidesBossBar() {
+        if (core != null) {
+            for (YinModule module : core.modules()) {
+                if (module.isEnabled() && module.hidesBossBar()) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     public static void beforeOptionsSave() {
         if (core != null) {
             saving = true;

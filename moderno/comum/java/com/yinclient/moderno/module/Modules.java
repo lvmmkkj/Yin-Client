@@ -33,9 +33,17 @@ public final class Modules {
         modules.add(ComboCounter.create(platform));
         modules.add(ReachDisplay.create(platform));
         modules.add(new Crosshair(platform));
+        modules.add(new Hitboxes(platform));
+        modules.add(new BlockOverlay(platform));
+        modules.add(new HurtCam(platform));
+        modules.add(new ScoreboardHud(platform));
+        modules.add(new Bossbar(platform));
         modules.add(new Zoom(platform));
         modules.add(new Fullbright(platform));
         modules.add(new Freelook(platform));
+        modules.add(new FovChanger(platform));
+        modules.add(new TimeChanger());
+        modules.add(new WeatherChanger());
         modules.add(new Coordinates(platform));
         modules.add(new DirectionHud(platform));
         Supplier<String> address = () -> platform.serverAddress() == null ? "Mundo local" : platform.serverAddress();

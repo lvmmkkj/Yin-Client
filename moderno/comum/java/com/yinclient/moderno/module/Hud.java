@@ -109,6 +109,11 @@ public abstract class Hud extends YinModule {
         canvas.text(text, x, y, faded(color.current()), shadow.get());
     }
 
+    /** Texto do jogo, que mantém as próprias cores; a escolhida vale para o que não tem cor. */
+    protected final void rich(Canvas canvas, Object text, int x, int y) {
+        canvas.rich(text, x, y, faded(color.current()), shadow.get());
+    }
+
     /** Texto centrado, reduzido quando não couber, para nunca ser cortado. */
     protected final void centered(Canvas canvas, String text, int x, int y, int width) {
         int wide = Math.max(1, canvas.textWidth(text));
