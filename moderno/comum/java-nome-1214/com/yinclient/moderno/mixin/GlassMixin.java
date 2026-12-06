@@ -18,8 +18,18 @@ public abstract class GlassMixin {
     @Shadow
     private NativeImage originalImage;
 
+    private boolean yin$done;
+
+    @Inject(method = "increaseMipLevel", at = @At("HEAD"))
+    private void yin$mips(int levels, CallbackInfo info) {
+        yin$glass(info);
+    }
+
     @Inject(method = "<init>", at = @At("RETURN"))
     private void yin$glass(CallbackInfo info) {
+        if (yin$done) {
+            return;
+        }
         String path = ((SpriteContents) (Object) this).name().getPath();
         boolean clear = path.equals("block/glass");
         boolean stained = path.endsWith("_stained_glass");
@@ -28,6 +38,7 @@ public abstract class GlassMixin {
         }
         int mode = Hooks.glassMode();
         Hooks.glassApplied = mode;
+        yin$done = true;
         if (mode == 0 || stained && mode < 2) {
             return;
         }
