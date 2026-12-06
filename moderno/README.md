@@ -37,7 +37,7 @@ Edição em **Fabric** para as versões recentes do Minecraft, separada do clien
 - Textos e teclas são trocados no próprio menu: clique na opção e digite (`Ctrl+V` cola) ou aperte a tecla.
 - **Tela inicial do Yin** (módulo Main Menu, ligado por padrão): fundo animado, Um jogador, Multijogador, Mods, Opções,
   Idioma, Sair e links das redes. Desligue o módulo para voltar à tela inicial do Minecraft.
-- **Tab Icons** (ligado por padrão): ícone ao lado do nick na lista do Tab com o cargo da equipe, o X de quem perdeu o
+- **Tab Icons** (ligado por padrão; o cargo e o texto da equipe também aparecem escritos antes do nome sobre a cabeça): ícone ao lado do nick na lista do Tab com o cargo da equipe, o X de quem perdeu o
   acesso aos cosméticos e o selo de quem usa o Yin Client (cor e exibição ajustáveis).
 - **Skins** para contas offline (módulo Skins): clique na conta na tela inicial, ou escolha uma tecla no módulo, e use um
   PNG da pasta `config/yinclient/skins`, copie a skin de um nick original ou troque o formato dos braços. Quem usa o
@@ -53,7 +53,7 @@ Edição em **Fabric** para as versões recentes do Minecraft, separada do clien
 
 Os módulos vêm desligados (menos o Screenshot Uploader): ligue os que quiser no menu.
 
-Esta edição ainda está no começo: nomes da equipe sobre a cabeça e parte dos módulos do client 1.8.9
+Esta edição ainda está no começo: as capas com imagem própria e parte dos módulos do client 1.8.9
 não estão nela.
 
 ## Instalar

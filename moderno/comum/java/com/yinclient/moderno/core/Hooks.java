@@ -160,6 +160,24 @@ public final class Hooks {
         }
     }
 
+    /** Verdadeiro enquanto o jogo desenha um ser vivo, que é quando o nome sobre a cabeça é montado. */
+    public static volatile boolean drawing;
+
+    /** O cargo da equipe a escrever antes do nome sobre a cabeça, ou {@code null}. */
+    public static String nameTag(String name, java.util.UUID id) {
+        if (core != null) {
+            for (YinModule module : core.modules()) {
+                if (module.isEnabled()) {
+                    String text = module.nameTag(name, id);
+                    if (text != null) {
+                        return text;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
     public static boolean minimalBobbing() {
         return any(YinModule::hidesCameraBobbing);
     }

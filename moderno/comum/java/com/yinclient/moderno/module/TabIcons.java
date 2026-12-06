@@ -111,6 +111,23 @@ final class TabIcons extends YinModule {
     }
 
     @Override
+    public String nameTag(String name, UUID id) {
+        if (name == null || team.isBlocked(name, id)) {
+            return null;
+        }
+        boolean own = name.equalsIgnoreCase(platform.nickname());
+        StaffService.Member member = own && staff.getSelf() != null ? staff.getSelf() : staff.find(name);
+        if (member == null) {
+            member = team.find(id);
+        }
+        if (member == null) {
+            return null;
+        }
+        String text = member.role.isStaff() ? member.role.tag(member.tag) : member.role.custom(member.tag);
+        return text.isEmpty() ? null : text;
+    }
+
+    @Override
     public boolean hasTabIcon(String name, UUID id) {
         return kind(name, id) != null;
     }

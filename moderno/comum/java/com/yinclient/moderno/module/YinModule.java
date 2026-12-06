@@ -116,6 +116,11 @@ public abstract class YinModule {
     public void attack(Object target) {
     }
 
+    /** Texto, com códigos de cor, que vai antes do nome do jogador sobre a cabeça; {@code null} sem nada. */
+    public String nameTag(String name, java.util.UUID id) {
+        return null;
+    }
+
     /** Verdadeiro para a câmera não balançar ao andar (a mão continua balançando). */
     public boolean hidesCameraBobbing() {
         return false;
