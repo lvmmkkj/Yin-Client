@@ -12,6 +12,16 @@ public final class YinModerno implements ClientModInitializer {
 
     private YinCore core;
 
+    /**
+     * Nestas versões a interface usa profundidade, e o chat esconderia o HUD mesmo desenhado depois.
+     * Com ela limpa, o HUD fica por cima, como nas versões mais novas.
+     */
+    private static void front(net.minecraft.client.gui.GuiGraphics graphics) {
+        graphics.flush();
+        com.mojang.blaze3d.systems.RenderSystem.depthMask(true);
+        org.lwjgl.opengl.GL11.glClear(org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT);
+    }
+
     @Override
     public void onInitializeClient() {
         GamePlatform platform = new GamePlatform();
@@ -31,6 +41,7 @@ public final class YinModerno implements ClientModInitializer {
         });
         HudRenderCallback.EVENT.register((graphics, delta) -> {
             if (core != null) {
+                front(graphics);
                 core.renderHud(new GameCanvas(graphics, Minecraft.getInstance().font),
                         graphics.guiWidth(), graphics.guiHeight());
             }
