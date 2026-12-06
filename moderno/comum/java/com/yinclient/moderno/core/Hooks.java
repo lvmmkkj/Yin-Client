@@ -31,6 +31,33 @@ public final class Hooks {
         return true;
     }
 
+    /** Verdadeiro quando o nome do jogador no Tab precisa abrir espaço para um ícone. */
+    public static boolean tabRoom(Object info) {
+        if (core != null) {
+            String name = core.platform().profileName(info);
+            java.util.UUID id = core.platform().profileId(info);
+            for (YinModule module : core.modules()) {
+                if (module.isEnabled() && module.hasTabIcon(name, id)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    public static void tabIcon(Canvas canvas, Object info, int x, int y) {
+        if (core != null) {
+            String name = core.platform().profileName(info);
+            java.util.UUID id = core.platform().profileId(info);
+            for (YinModule module : core.modules()) {
+                if (module.isEnabled() && module.hasTabIcon(name, id)) {
+                    module.tabIcon(canvas, name, id, x, y);
+                    return;
+                }
+            }
+        }
+    }
+
     public static boolean allowsParticle() {
         if (core != null) {
             for (YinModule module : core.modules()) {

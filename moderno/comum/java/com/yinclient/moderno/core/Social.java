@@ -42,6 +42,14 @@ public interface Social {
 
     void openLink(String address);
 
+    /** Prova à Mojang, com a sessão do jogo, que esta conta é quem diz ser. */
+    void prove(String proofId) throws Exception;
+
+    /** Nick e conta de um jogador da lista do servidor ({@code info} é o dado do jogo). */
+    String profileName(Object info);
+
+    java.util.UUID profileId(Object info);
+
     /** Executa na thread do jogo. */
     void runLater(Runnable task);
 

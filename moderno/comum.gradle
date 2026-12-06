@@ -59,6 +59,11 @@ sourceSets.main {
         include 'com/yinclient/module/impl/utility/NameMask.java'
         include 'com/yinclient/discord/**'
         include 'com/yinclient/spotify/**'
+        include 'com/yinclient/staff/client/StaffService.java'
+        include 'com/yinclient/staff/client/SkinShare.java'
+        include 'com/yinclient/staff/client/TeamList.java'
+        include 'com/yinclient/staff/client/HostPort.java'
+        include 'com/yinclient/staff/common/**'
         include 'com/yinclient/ui/MenuScale.java'
         include 'com/yinclient/ui/menu/MainMenuLayout.java'
         include 'com/yinclient/ui/menu/ParticleField.java'
@@ -76,6 +81,7 @@ processResources {
     from rootProject.file('../src/main/resources/yinclient-discord.properties')
     from(rootProject.file('../src/main/resources')) {
         include 'yinclient-redes.properties'
+        include 'yinclient-equipe.properties'
         include 'assets/yinclient/icons/logo.png'
     }
     def values = [version: project.version, minecraft: minecraft_version, java: java_version]

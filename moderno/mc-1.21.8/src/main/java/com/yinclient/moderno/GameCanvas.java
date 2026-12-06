@@ -4,12 +4,12 @@ import com.yinclient.moderno.core.Canvas;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 
-final class GameCanvas implements Canvas {
+public final class GameCanvas implements Canvas {
 
     private final GuiGraphics graphics;
     private final Font font;
 
-    GameCanvas(GuiGraphics graphics, Font font) {
+    public GameCanvas(GuiGraphics graphics, Font font) {
         this.graphics = graphics;
         this.font = font;
     }

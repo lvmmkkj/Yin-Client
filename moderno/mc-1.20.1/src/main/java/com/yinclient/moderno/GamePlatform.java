@@ -137,6 +137,22 @@ final class GamePlatform extends GameBase {
     }
 
     @Override
+    public String profileName(Object info) {
+        return ((net.minecraft.client.multiplayer.PlayerInfo) info).getProfile().getName();
+    }
+
+    @Override
+    public java.util.UUID profileId(Object info) {
+        return ((net.minecraft.client.multiplayer.PlayerInfo) info).getProfile().getId();
+    }
+
+    @Override
+    public void prove(String proofId) throws Exception {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        mc.getMinecraftSessionService().joinServer(mc.getUser().getGameProfile(), mc.getUser().getAccessToken(), proofId);
+    }
+
+    @Override
     public String codeName(int code) {
         return com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM.getOrCreate(code).getDisplayName().getString();
     }

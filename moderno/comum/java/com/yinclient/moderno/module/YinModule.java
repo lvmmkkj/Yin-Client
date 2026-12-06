@@ -187,6 +187,15 @@ public abstract class YinModule {
     public void shutdown() {
     }
 
+    /** Verdadeiro quando o jogador tem um ícone ao lado do nome no Tab. */
+    public boolean hasTabIcon(String name, java.util.UUID id) {
+        return false;
+    }
+
+    /** Desenha o ícone do jogador, 8x8, a partir de (x, y). */
+    public void tabIcon(Canvas canvas, String name, java.util.UUID id, int x, int y) {
+    }
+
     public void tick() {
     }
 
