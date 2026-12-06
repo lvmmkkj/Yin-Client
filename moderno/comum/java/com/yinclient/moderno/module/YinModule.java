@@ -160,6 +160,11 @@ public abstract class YinModule {
         return false;
     }
 
+    /** Verdadeiro quando o módulo mostra a tela inicial dele no lugar da do jogo. */
+    public boolean replacesTitle() {
+        return false;
+    }
+
     /** Um aviso do servidor no chat, sem as cores. */
     public void chat(String line) {
     }

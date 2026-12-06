@@ -34,13 +34,15 @@ Edição em **Fabric** para as versões recentes do Minecraft, separada do clien
   de capturas no `F4`; copiar a imagem não funciona no macOS). Um link só é gerado depois de você confirmar:
   a imagem vai para o catbox.moe e quem tiver o link consegue vê-la.
 - Textos e teclas são trocados no próprio menu: clique na opção e digite (`Ctrl+V` cola) ou aperte a tecla.
+- **Tela inicial do Yin** (módulo Main Menu, ligado por padrão): fundo animado, Um jogador, Multijogador, Mods, Opções,
+  Idioma, Sair e links das redes. Desligue o módulo para voltar à tela inicial do Minecraft.
 - **Perfis prontos** no menu: PvP, BedWars, Desempenho, Sobrevivência e Minimalista. O perfil **Padrão**
   continua guardado, e a criação de um perfil não mexe em AutoGG, AutoText, Discord, Spotify e Nick Hider.
 - Tudo é salvo sozinho em `config/yinclient/`.
 
 Os módulos vêm desligados (menos o Screenshot Uploader): ligue os que quiser no menu.
 
-Esta edição ainda está no começo: tela inicial, cosméticos, skins, equipe e parte dos módulos do client 1.8.9
+Esta edição ainda está no começo: cosméticos, skins, equipe e parte dos módulos do client 1.8.9
 não estão nela.
 
 ## Instalar

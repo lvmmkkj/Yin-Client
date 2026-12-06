@@ -5,7 +5,7 @@
   "client": [
     "AttackMixin", "BlockOutlineMixin", "BossOverlayAccess", "BossbarMixin", "CameraMixin", "ClickMixin", "CrosshairMixin",
     "EntityRenderMixin", "FontMixin", "FovMixin", "OptionAccess", "OptionsMixin", "ParticleEngineMixin", "PlayerFovMixin",
-    "ScoreboardMixin", "ScrollMixin", "SplitterMixin", "TimeMixin", "TurnMixin", "WeatherMixin", "WorldMixin"
+    "ScoreboardMixin", "ScrollMixin", "SplitterMixin", "TimeMixin", "TitleMixin", "TurnMixin", "WeatherMixin", "WorldMixin"
   ],
   "injectors": { "defaultRequire": 1 }
 }

@@ -50,6 +50,16 @@ final class GameCanvas implements Canvas {
     }
 
     @Override
+    public void gradient(int x, int y, int width, int height, int topArgb, int bottomArgb) {
+        graphics.fillGradient(x, y, x + width, y + height, topArgb, bottomArgb);
+    }
+
+    @Override
+    public void turn(float degrees) {
+        graphics.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(degrees));
+    }
+
+    @Override
     public void push(float x, float y, float scale) {
         graphics.pose().pushPose();
         graphics.pose().translate(x, y, 0);

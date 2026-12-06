@@ -3,6 +3,7 @@ package com.yinclient.moderno.core;
 import com.yinclient.moderno.module.Hud;
 import com.yinclient.moderno.module.Modules;
 import com.yinclient.moderno.module.YinModule;
+import com.yinclient.moderno.ui.MainMenuView;
 import com.yinclient.moderno.ui.MenuView;
 import com.yinclient.setting.BooleanSetting;
 import com.yinclient.setting.Setting;
@@ -46,6 +47,17 @@ public final class YinCore {
                 watch(setting);
             }
         }
+    }
+
+    /** Abre a tela inicial do client, se algum módulo a pede e a do jogo está aberta. */
+    public boolean openTitle() {
+        for (YinModule module : modules) {
+            if (module.isEnabled() && module.replacesTitle()) {
+                platform.open(new MainMenuView(this));
+                return true;
+            }
+        }
+        return false;
     }
 
     public String profile() {
@@ -148,6 +160,9 @@ public final class YinCore {
     }
 
     public void tick() {
+        if (platform.titleOpen()) {
+            openTitle();
+        }
         boolean down = platform.menuKeyDown();
         if (down && !menuKeyWasDown && platform.inWorld() && !platform.screenOpen()) {
             platform.open(new MenuView(this));

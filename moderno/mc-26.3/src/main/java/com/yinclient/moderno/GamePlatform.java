@@ -185,6 +185,32 @@ final class GamePlatform extends GameBase {
     }
 
     @Override
+    public boolean titleOpen() {
+        return game().gui.screen() instanceof net.minecraft.client.gui.screens.TitleScreen;
+    }
+
+    @Override
+    public void openGame(Destination target) {
+        net.minecraft.client.gui.screens.Screen parent = game().gui.screen();
+        switch (target) {
+            case SINGLEPLAYER:
+                game().gui.setScreen(new net.minecraft.client.gui.screens.worldselection.SelectWorldScreen(parent));
+                break;
+            case MULTIPLAYER:
+                game().gui.setScreen(new net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen(parent));
+                break;
+            case OPTIONS:
+                game().gui.setScreen(new net.minecraft.client.gui.screens.options.OptionsScreen(parent, game().options));
+                break;
+            case LANGUAGE:
+                game().gui.setScreen(new net.minecraft.client.gui.screens.options.LanguageSelectScreen(parent, game().options, game().getLanguageManager()));
+                break;
+            default:
+                game().stop();
+        }
+    }
+
+    @Override
     public void open(View view) {
         game().gui.setScreen(view == null ? null : new GameScreen(view));
     }

@@ -59,6 +59,10 @@ sourceSets.main {
         include 'com/yinclient/module/impl/utility/NameMask.java'
         include 'com/yinclient/discord/**'
         include 'com/yinclient/spotify/**'
+        include 'com/yinclient/ui/MenuScale.java'
+        include 'com/yinclient/ui/menu/MainMenuLayout.java'
+        include 'com/yinclient/ui/menu/ParticleField.java'
+        include 'com/yinclient/ui/menu/SocialLinks.java'
         include 'com/yinclient/screenshot/ShotImages.java'
         include 'com/yinclient/screenshot/ShotLibrary.java'
         include 'com/yinclient/screenshot/ShotLinks.java'
@@ -70,6 +74,10 @@ sourceSets.main {
 processResources {
     // O mesmo aplicativo do Discord do client 1.8.9.
     from rootProject.file('../src/main/resources/yinclient-discord.properties')
+    from(rootProject.file('../src/main/resources')) {
+        include 'yinclient-redes.properties'
+        include 'assets/yinclient/icons/logo.png'
+    }
     def values = [version: project.version, minecraft: minecraft_version, java: java_version]
     inputs.properties values
     filesMatching('fabric.mod.json') {

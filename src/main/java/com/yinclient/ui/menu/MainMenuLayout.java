@@ -1,23 +1,23 @@
 package com.yinclient.ui.menu;
 
 /** Medidas da tela inicial, calculadas a partir do tamanho da janela. */
-final class MainMenuLayout {
+public final class MainMenuLayout {
 
-    static final int BUTTON_HEIGHT = 22;
-    static final int SPACING = 4;
+    public static final int BUTTON_HEIGHT = 22;
+    public static final int SPACING = 4;
     /** Marca, nome, cinco linhas de botões e os atalhos. */
-    static final int HEIGHT = 46 + 5 * (BUTTON_HEIGHT + SPACING) + 16;
+    public static final int HEIGHT = 46 + 5 * (BUTTON_HEIGHT + SPACING) + 16;
     private static final int EMBLEM_SPACE = 130;
 
-    final int left;
-    final int width;
-    final int top;
+    public final int left;
+    public final int width;
+    public final int top;
     /** Raio da marca grande; 0 quando não há lugar para ela. */
-    final float emblem;
-    final float emblemX;
-    final float emblemY;
+    public final float emblem;
+    public final float emblemX;
+    public final float emblemY;
 
-    MainMenuLayout(int screenWidth, int screenHeight) {
+    public MainMenuLayout(int screenWidth, int screenHeight) {
         left = Math.max(12, Math.min(72, screenWidth * 9 / 100));
         width = Math.max(100, Math.min(180, screenWidth - 2 * left));
         top = Math.max(4, (screenHeight - HEIGHT) / 2);

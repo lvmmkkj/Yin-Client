@@ -205,6 +205,11 @@ public final class Hooks {
         return false;
     }
 
+    /** @return verdadeiro quando a tela inicial do client ocupou o lugar da do jogo. */
+    public static boolean replacesTitle() {
+        return core != null && core.openTitle();
+    }
+
     public static void chat(String line) {
         if (core != null) {
             for (YinModule module : core.modules()) {

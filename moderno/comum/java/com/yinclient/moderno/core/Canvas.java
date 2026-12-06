@@ -22,6 +22,12 @@ public interface Canvas {
     /** Imagem carregada por {@link Social#picture}, esticada para o tamanho dado. */
     void picture(Picture picture, int x, int y, int width, int height);
 
+    /** Degradê vertical, do alto para a base. */
+    void gradient(int x, int y, int width, int height, int topArgb, int bottomArgb);
+
+    /** Gira o que for desenhado até o {@link #pop()}, em graus, no sentido horário. */
+    void turn(float degrees);
+
     /** Desloca e escala o que for desenhado até o {@link #pop()} correspondente. */
     void push(float x, float y, float scale);
 

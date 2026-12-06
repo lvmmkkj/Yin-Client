@@ -1,19 +1,19 @@
 package com.yinclient.ui.menu;
 
 /** Posições dos pontos do fundo animado, calculadas a partir do tempo: nada para guardar. */
-final class ParticleField {
+public final class ParticleField {
 
-    static final float MARGIN = 24;
+    public static final float MARGIN = 24;
 
     private ParticleField() {
     }
 
-    static int count(int width, int height) {
+    public static int count(int width, int height) {
         return Math.max(30, Math.min(84, width * height / 3600));
     }
 
     /** @return {x, y} do ponto no instante dado; ele sai de um lado e reaparece no outro. */
-    static float[] position(int index, long millis, int width, int height) {
+    public static float[] position(int index, long millis, int width, int height) {
         double seconds = millis % 3600000L / 1000.0;
         double speedX = (fraction(index * 0.3819660) - 0.5) * 9;
         double speedY = -(1.5 + fraction(index * 0.8191725) * 5);
@@ -25,7 +25,7 @@ final class ParticleField {
     }
 
     /** Opacidade da ligação entre dois pontos: 1 juntos, 0 a partir de {@code reach}. */
-    static float link(float dx, float dy, float reach) {
+    public static float link(float dx, float dy, float reach) {
         double distance = Math.sqrt(dx * dx + dy * dy);
         return distance >= reach ? 0 : (float) (1 - distance / reach);
     }
