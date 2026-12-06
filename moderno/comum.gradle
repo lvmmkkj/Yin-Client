@@ -78,7 +78,6 @@ sourceSets.main {
         include 'com/yinclient/staff/client/HostPort.java'
         include 'com/yinclient/module/impl/visual/cosmetics/Slot.java'
         include 'com/yinclient/module/impl/visual/cosmetics/CosmeticAccess.java'
-        include 'com/yinclient/module/impl/visual/cosmetics/CapeFiles.java'
         include 'com/yinclient/module/impl/visual/cosmetics/Outfit.java'
         include 'com/yinclient/module/impl/visual/cosmetics/Loadout.java'
         include 'com/yinclient/module/impl/visual/cosmetics/Efeito.java'

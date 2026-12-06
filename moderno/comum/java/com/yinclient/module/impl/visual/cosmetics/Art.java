@@ -72,17 +72,15 @@ public final class Art {
         Solid.sink.translate(0, 0, 0.145F);
         float lift = 6 + (Math.min(1.0F, swing) * 55 + (float) Math.sin(age * 0.08F) * 2) * loadout.capeFlow / 100;
         Solid.sink.rotate(sneaking ? lift * 0.5F : lift, 1, 0, 0);
-        int[] image = loadout.capeCells;
-        int columns = image != null ? CapeFiles.COLUMNS : Pano.COLUMNS;
-        int rows = image != null ? CapeFiles.ROWS : Pano.ROWS;
+        int columns = Pano.COLUMNS;
+        int rows = Pano.ROWS;
         double width = 10.0 / columns;
         double height = 16.0 / rows;
         for (int row = 0; row < rows; row++) {
             for (int column = 0; column < columns; column++) {
                 double x = -5 + column * width;
                 double y = row * height;
-                // Visto das costas, a imagem começa pelo lado de x positivo.
-                int color = image != null ? image[row * columns + columns - 1 - column] : Pano.color(loadout.item(Slot.CAPE), loadout.color(Slot.CAPE), loadout.capeDetail,
+                int color = Pano.color(loadout.item(Slot.CAPE), loadout.color(Slot.CAPE), loadout.capeDetail,
                         column, row, age);
                 Solid.quad(color, x, y, 0, x + width, y, 0, x + width, y + height, 0, x, y + height, 0);
             }

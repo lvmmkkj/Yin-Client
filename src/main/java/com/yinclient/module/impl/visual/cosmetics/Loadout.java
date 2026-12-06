@@ -24,8 +24,6 @@ public final class Loadout {
     float faceLift;
     /** Textura da imagem do usuário, ou -1 para o desenho do client. */
     int capeTexture = -1;
-    /** As cores da imagem da capa, por linha, nas versões novas; {@code null} para o desenho do client. */
-    int[] capeCells;
 
     public Loadout() {
         for (int i = 0; i < colors.length; i++) {

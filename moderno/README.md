@@ -45,17 +45,16 @@ Edição em **Fabric** para as versões recentes do Minecraft, separada do clien
   Yin Client pode compartilhar a própria skin e ver a dos outros, se os dois lados quiserem. Contas originais nunca
   têm a skin trocada.
 - **Cosmetics**: capas, asas, acessórios na cabeça e no rosto, itens no corpo e auras no seu personagem, com cores e
-  efeitos. Abra a tela **Cosméticos** (link na tela inicial) para ver a prévia girando e escolher itens, cores e
-  **Conjuntos prontos**, ou ajuste tamanhos e efeitos nas opções do módulo.
-  Os cosméticos aparecem em você, na visão em terceira pessoa. Na aba **Imagem** da tela de cosméticos você aceita as regras e usa uma imagem PNG ou JPG sua como capa (ela
-  vira uma grade de cores, mais simples que no 1.8.9; os arquivos ficam em `config/yinclient/capas` e nunca saem do computador).
+  efeitos. Abra a tela **Cosméticos** (link na tela inicial): o personagem gira na prévia (ou fica de frente ou de costas)
+  e você troca item, cor, efeito de cor (fixa, pulsar ou duas cores) e tamanho de cada lugar, veste
+  **Conjuntos prontos**, sorteia um visual ou tira tudo. Os cosméticos aparecem em você, na visão em terceira pessoa.
 - **Perfis prontos** no menu: PvP, BedWars, Desempenho, Sobrevivência e Minimalista. O perfil **Padrão**
   continua guardado, e a criação de um perfil não mexe em AutoGG, AutoText, Discord, Spotify e Nick Hider.
 - Tudo é salvo sozinho em `config/yinclient/`.
 
 Os módulos vêm desligados (menos o Screenshot Uploader): ligue os que quiser no menu.
 
-Diferenças em relação ao client 1.8.9: o Clear Water não mexe na névoa debaixo d'água e as capas com imagem aparecem como uma grade de cores, não como textura.
+Diferenças em relação ao client 1.8.9: o Clear Water não mexe na névoa debaixo d'água e não há capa com imagem própria.
 
 ## Instalar
 

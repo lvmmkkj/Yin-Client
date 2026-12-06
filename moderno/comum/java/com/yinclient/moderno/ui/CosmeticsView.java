@@ -32,9 +32,7 @@ public final class CosmeticsView implements View {
     private int offset;
     private int visible = 1;
     private int outfit = -1;
-    private boolean imageTab;
-    private String status = "";
-    private boolean choosing;
+    private boolean autoSpin = true;
 
     public CosmeticsView(Platform platform, YinCosmetics cosmetics) {
         this.platform = platform;
@@ -45,7 +43,7 @@ public final class CosmeticsView implements View {
     public void render(Canvas canvas, int width, int height, int mouseX, int mouseY) {
         hits.clear();
         int panelWidth = Math.min(420, width - 16);
-        int panelHeight = Math.min(236, height - 16);
+        int panelHeight = Math.min(262, height - 16);
         int left = (width - panelWidth) / 2;
         int top = (height - panelHeight) / 2;
         canvas.fill(0, 0, width, height, Theme.OVERLAY);
@@ -53,8 +51,13 @@ public final class CosmeticsView implements View {
         canvas.fill(left, top, PREVIEW, panelHeight, Theme.SIDEBAR);
         canvas.text("COSMÉTICOS", left + 8, top + 8, Theme.ACCENT, true);
 
-        drawPreview(canvas, left, top + HEADER, PREVIEW, panelHeight - HEADER - 22);
+        drawPreview(canvas, left, top + HEADER, PREVIEW, panelHeight - HEADER - 40);
         int bottom = top + panelHeight - 18;
+        int third = (PREVIEW - 8 - 4) / 3;
+        button(canvas, left + 4, bottom - 17, third, "Frente", false, mouseX, mouseY, () -> yaw = 180);
+        button(canvas, left + 6 + third, bottom - 17, third, "Costas", false, mouseX, mouseY, () -> yaw = 0);
+        button(canvas, left + 8 + 2 * third, bottom - 17, PREVIEW - 8 - 2 * third - 4, autoSpin ? "Girar" : "Parado",
+                autoSpin, mouseX, mouseY, () -> autoSpin = !autoSpin);
         button(canvas, left + 4, bottom, PREVIEW - 8, cosmetics.isEnabled() ? "Cosméticos: ligados" : "Cosméticos: desligados",
                 cosmetics.isEnabled(), mouseX, mouseY, () -> cosmetics.setEnabled(!cosmetics.isEnabled()));
 
@@ -62,28 +65,18 @@ public final class CosmeticsView implements View {
         int inner = panelWidth - PREVIEW - 16;
         int y = top + 6;
         Slot[] slots = Slot.values();
-        int tab = (inner - slots.length * 2) / (slots.length + 1);
+        int tab = (inner - (slots.length - 1) * 2) / slots.length;
         for (int i = 0; i < slots.length; i++) {
             Slot each = slots[i];
-            button(canvas, x + i * (tab + 2), y, tab, each.title(), !imageTab && each == slot, mouseX, mouseY, () -> {
+            button(canvas, x + i * (tab + 2), y, tab, each.title(), each == slot, mouseX, mouseY, () -> {
                 slot = each;
-                imageTab = false;
                 offset = 0;
             });
         }
-        button(canvas, x + slots.length * (tab + 2), y, tab, "Imagem", imageTab, mouseX, mouseY, () -> {
-            imageTab = true;
-            offset = 0;
-        });
         y += 20;
 
-        int footer = 16 + 4 + 14 + 4 + 16;
+        int footer = 16 + 4 + 14 + 4 + 16 + 2 + 15 + 2 + 15;
         int listHeight = Math.max(ROW, top + panelHeight - 6 - footer - y);
-        if (imageTab) {
-            drawImages(canvas, x, y, inner, listHeight, mouseX, mouseY);
-            drawFooter(canvas, x, top + panelHeight - 6 - footer + 2 + 4, inner, mouseX, mouseY);
-            return;
-        }
         int columns = inner >= 240 ? 3 : 2;
         int cell = (inner - (columns - 1) * 3) / columns;
         visible = Math.max(1, listHeight / ROW);
@@ -142,112 +135,32 @@ public final class CosmeticsView implements View {
             cosmetics.wear(outfits[outfit]);
         });
         button(canvas, x + half + 4, y, inner - half - 4, "Sortear um visual", false, mouseX, mouseY, cosmetics::roll);
-        canvas.text("Tamanhos e efeitos: Mods do Yin Client > Cosmetics", x, y + 20, Theme.TEXT_MUTED, false);
+        y += ROW + 2;
+        com.yinclient.setting.ModeSetting effect = cosmetics.effect(slot);
+        button(canvas, x, y, half, "Cor: " + effect.get(), false, mouseX, mouseY, effect::cycle);
+        com.yinclient.setting.NumberSetting adjust = cosmetics.adjust(slot);
+        int step = 22;
+        button(canvas, x + half + 4, y, step, "-", false, mouseX, mouseY, () -> nudge(adjust, -1));
+        button(canvas, x + inner - step, y, step, "+", false, mouseX, mouseY, () -> nudge(adjust, 1));
+        String label = adjust.getName().replace(" (%)", "");
+        int mid = inner - half - 4 - 2 * step;
+        String shown = MenuView.fit(canvas, label.length() > 0 ? label.split(" ")[0] + " " + format(adjust.get()) : "", mid);
+        canvas.text(shown, x + half + 4 + step + (mid - canvas.textWidth(shown)) / 2, y + 3, Theme.TEXT_MUTED, false);
+        y += ROW + 2;
+        button(canvas, x, y, inner, "Tirar tudo", false, mouseX, mouseY, cosmetics::clear);
     }
 
-    private void drawImages(Canvas canvas, int x, int y, int inner, int height, int mouseX, int mouseY) {
-        com.yinclient.module.impl.visual.cosmetics.CosmeticAccess access = cosmetics.access();
-        if (access.isSuspended()) {
-            canvas.text("Cosméticos suspensos nesta instalação.", x, y + 2, Theme.DANGER, false);
-            return;
-        }
-        if (!access.acceptedRules()) {
-            int line = y;
-            for (String text : wrap(canvas, com.yinclient.module.impl.visual.cosmetics.CosmeticAccess.RULES, inner)) {
-                canvas.text(text, x, line, Theme.TEXT_MUTED, false);
-                line += 10;
-            }
-            button(canvas, x, line + 4, Math.min(inner, 140), "Li e aceito as regras", false, mouseX, mouseY,
-                    access::acceptRules);
-            return;
-        }
-        com.yinclient.module.impl.visual.cosmetics.CapeFiles files = cosmetics.files();
-        int half = (inner - 4) / 2;
-        button(canvas, x, y, half, choosing ? "Escolhendo..." : "Escolher imagem...", false, mouseX, mouseY, this::pick);
-        button(canvas, x + half + 4, y, inner - half - 4, "Abrir a pasta", false, mouseX, mouseY,
-                () -> platform.openFile(files.folder().toPath()));
-        int top = y + ROW + 2;
-        java.util.List<String> names = files.names();
-        int rows = Math.max(1, (height - ROW * 2 - 4) / ROW);
-        int cell = (inner - 3) / 2;
-        int lines = (names.size() + 1) / 2;
-        offset = Math.max(0, Math.min(offset, lines - rows));
-        for (int line = offset; line < lines && line < offset + rows; line++) {
-            for (int c = 0; c < 2; c++) {
-                int index = line * 2 + c;
-                if (index >= names.size()) {
-                    break;
-                }
-                String name = names.get(index);
-                button(canvas, x + c * (cell + 3), top + (line - offset) * ROW, cell, name.replaceAll("\\.[^.]*$", ""),
-                        name.equals(cosmetics.capeImage()), mouseX, mouseY, () -> cosmetics.useImage(name));
-            }
-        }
-        if (names.isEmpty()) {
-            canvas.text("Nenhuma imagem ainda.", x, top + 3, Theme.TEXT_MUTED, false);
-        }
-        int bottom = top + rows * ROW;
-        if (!cosmetics.capeImage().isEmpty()) {
-            button(canvas, x, bottom, inner, "Voltar à capa do client", false, mouseX, mouseY, cosmetics::clearImage);
-        } else {
-            canvas.text(MenuView.fit(canvas, status, inner), x, bottom + 3, Theme.TEXT_MUTED, false);
-        }
+    private static void nudge(com.yinclient.setting.NumberSetting setting, int direction) {
+        double value = setting.get() + direction * setting.getStep();
+        setting.set(Math.max(setting.getMin(), Math.min(setting.getMax(), value)));
     }
 
-    private static java.util.List<String> wrap(Canvas canvas, String text, int width) {
-        java.util.List<String> lines = new ArrayList<>();
-        StringBuilder current = new StringBuilder();
-        for (String word : text.split(" ")) {
-            String next = current.length() == 0 ? word : current + " " + word;
-            if (canvas.textWidth(next) > width && current.length() > 0) {
-                lines.add(current.toString());
-                current = new StringBuilder(word);
-            } else {
-                current = new StringBuilder(next);
-            }
-        }
-        if (current.length() > 0) {
-            lines.add(current.toString());
-        }
-        return lines;
-    }
-
-    /** A janela do sistema para escolher o arquivo, fora da thread do jogo. */
-    private void pick() {
-        if (choosing) {
-            return;
-        }
-        choosing = true;
-        Thread worker = new Thread(() -> {
-            try {
-                java.awt.FileDialog dialog = new java.awt.FileDialog((java.awt.Frame) null, "Escolher imagem da capa",
-                        java.awt.FileDialog.LOAD);
-                dialog.setFilenameFilter((dir, name) -> name.toLowerCase(java.util.Locale.ROOT).matches(".*\\.(png|jpe?g)"));
-                dialog.setVisible(true);
-                String file = dialog.getFile();
-                if (file == null) {
-                    status = "";
-                } else {
-                    String added = cosmetics.files().add(new java.io.File(dialog.getDirectory(), file));
-                    platform.runLater(() -> {
-                        cosmetics.useImage(added);
-                        status = "Imagem aplicada.";
-                    });
-                }
-            } catch (java.io.IOException | IllegalArgumentException e) {
-                status = e.getMessage() == null ? "Não foi possível usar essa imagem." : e.getMessage();
-            } catch (Exception | LinkageError e) {
-                status = "A janela não abriu: ponha a imagem na pasta.";
-            } finally {
-                choosing = false;
-            }
-        }, "YinClient-Arquivo");
-        worker.setDaemon(true);
-        worker.start();
+    private static String format(double value) {
+        return value == Math.rint(value) ? Long.toString(Math.round(value)) : Double.toString(value);
     }
 
     private void drawPreview(Canvas canvas, int x, int y, int width, int height) {
-        if (!dragging) {
+        if (!dragging && autoSpin) {
             yaw = (yaw + 0.6F) % 360;
         }
         float age = (System.currentTimeMillis() - opened) / 50.0F;
