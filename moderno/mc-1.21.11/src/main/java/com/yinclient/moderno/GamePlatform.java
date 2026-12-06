@@ -2,9 +2,10 @@ package com.yinclient.moderno;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.yinclient.moderno.core.GameKey;
-import com.yinclient.moderno.core.Platform;
 import com.yinclient.moderno.core.YinCore;
+import com.yinclient.moderno.game.GameBase;
 import com.yinclient.moderno.ui.View;
+import com.yinclient.module.impl.performance.OptionOverride;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -13,8 +14,10 @@ import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.multiplayer.ServerData;
 
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.List;
 
-final class GamePlatform implements Platform {
+final class GamePlatform extends GameBase {
 
     private YinCore core;
 
@@ -24,6 +27,18 @@ final class GamePlatform implements Platform {
 
     private static Minecraft game() {
         return Minecraft.getInstance();
+    }
+
+    @Override
+    protected List<OptionOverride<?>> fastGraphics(Options options) {
+        // Sem o ajuste único das versões anteriores: cada efeito caro tem a sua opção.
+        return Arrays.asList(
+                override(options.cutoutLeaves(), value -> false),
+                override(options.improvedTransparency(), value -> false),
+                override(options.vignette(), value -> false),
+                override(options.weatherRadius(), value -> Math.min(value, 3)),
+                override(options.chunkSectionFadeInTime(), value -> 0.0),
+                override(options.textureFiltering(), GameBase::lowest));
     }
 
     @Override

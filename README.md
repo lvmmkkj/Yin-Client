@@ -80,7 +80,7 @@ desligar em **Aparência**.
 ## Versões novas do Minecraft
 
 Há uma edição em Fabric, ainda no começo, para a **26.3**, **1.21.11**, **1.21.10**, **1.21.8**, **1.21.4**,
-**1.21.1**, **1.20.4** e **1.20.1**: veja
+**1.21.1**, **1.20.4** e **1.20.1**, com módulos de desempenho próprios: veja
 [moderno/](moderno/README.md).
 
 ## Como usar
@@ -111,6 +111,9 @@ podem ser registrados.
 
 ## Privacidade
 
+- Nas versões novas, o launcher baixa do [Modrinth](https://modrinth.com) os mods de desempenho Sodium,
+  Lithium, FerriteCore e ImmediatelyFast, em versões fixadas e conferidas. Dá para desligar em
+  **Configurações**.
 - O launcher consulta o GitHub para saber das versões e das novidades. Se você pedir para instalar o
   PrismLauncher, ele baixa o instalador oficial do GitHub daquele projeto. Ele não lê nem guarda contas.
 - Ao abrir, o client pergunta ao GitHub qual é a versão mais recente e, se houver uma nova, baixa o arquivo e

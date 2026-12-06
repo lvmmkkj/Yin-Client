@@ -18,6 +18,10 @@ public final class Modules {
         Supplier<String> fps = () -> Integer.toString(platform.fps());
         modules.add(new TextHud("FPS Display", Category.PERFORMANCE, 99, 1,
                 "FPS", "0000 FPS", fps, () -> fps.get() + " FPS"));
+        modules.add(new FpsBoost(platform));
+        modules.add(new EntityCulling(platform));
+        modules.add(new ParticleLimiter(platform));
+        modules.add(new RenderDistanceLimiter(platform));
         modules.add(new Keystrokes(platform));
         modules.add(new CpsCounter(platform));
         modules.add(new ToggleSprint(platform));

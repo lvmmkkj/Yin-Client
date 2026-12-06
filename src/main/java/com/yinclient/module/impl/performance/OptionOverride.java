@@ -8,7 +8,7 @@ import java.util.function.UnaryOperator;
  * Troca temporária de uma opção do jogo, guardando a escolha do jogador. Um valor
  * mudado por fora enquanto a troca está ativa passa a ser a nova escolha dele.
  */
-final class OptionOverride<T> {
+public final class OptionOverride<T> {
 
     private final Supplier<T> reader;
     private final Consumer<T> writer;
@@ -18,14 +18,14 @@ final class OptionOverride<T> {
     private boolean active;
 
     /** @param target recebe a escolha do jogador e devolve o valor a usar. */
-    OptionOverride(Supplier<T> reader, Consumer<T> writer, UnaryOperator<T> target) {
+    public OptionOverride(Supplier<T> reader, Consumer<T> writer, UnaryOperator<T> target) {
         this.reader = reader;
         this.writer = writer;
         this.target = target;
     }
 
     /** Aplica ou reaplica a troca. Devolve true se o valor em uso mudou. */
-    boolean apply() {
+    public boolean apply() {
         if (active) {
             sync();
         } else {
@@ -37,7 +37,7 @@ final class OptionOverride<T> {
     }
 
     /** Devolve a escolha do jogador. Retorna true se o valor em uso mudou. */
-    boolean release() {
+    public boolean release() {
         if (!active) {
             return false;
         }
@@ -47,14 +47,14 @@ final class OptionOverride<T> {
     }
 
     /** Coloca a escolha do jogador enquanto o jogo grava as opções. */
-    void suspend() {
+    public void suspend() {
         if (active) {
             sync();
             writer.accept(original);
         }
     }
 
-    void resume() {
+    public void resume() {
         if (active) {
             applied = target.apply(original);
             writer.accept(applied);

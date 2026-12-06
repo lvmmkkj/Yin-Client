@@ -27,7 +27,7 @@ public final class YinModerno implements ClientModInitializer {
         });
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
             if (core != null) {
-                core.flush();
+                core.shutdown();
             }
         });
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("yinclient", "hud"), (graphics, delta) -> {

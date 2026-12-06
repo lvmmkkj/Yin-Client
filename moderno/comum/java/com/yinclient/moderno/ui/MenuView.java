@@ -101,6 +101,17 @@ public final class MenuView implements View {
             });
             button(canvas, x + 64, bottom, 70, 16, "Restaurar", false, mouseX, mouseY, b -> module.resetSettings());
         }
+        drawScrollBar(canvas, left + panelWidth - 5, listTop, visibleRows * ROW - 2);
+    }
+
+    /** Mostra que a lista continua; a roda do mouse rola. */
+    private void drawScrollBar(Canvas canvas, int x, int y, int height) {
+        if (rows <= visibleRows) {
+            return;
+        }
+        int size = Math.max(8, height * visibleRows / rows);
+        canvas.fill(x, y, 2, height, Theme.CONTROL);
+        canvas.fill(x, y + (height - size) * offset / (rows - visibleRows), 2, size, Theme.ACCENT);
     }
 
     private List<YinModule> modulesOf(Category wanted) {

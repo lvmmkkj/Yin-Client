@@ -17,6 +17,8 @@ Edição em **Fabric** para as versões recentes do Minecraft, separada do clien
 
 - Menu de mods no `Shift` direito, dentro de um mundo ou servidor.
 - Editor de HUD: arraste os elementos e use a roda do mouse para mudar o tamanho.
+- Desempenho: **FPS Boost** (ajustes gráficos desfeitos ao desligar, sem mexer no que você salvou nas opções),
+  **Entity Culling**, **Particle Limiter** e **Render Distance**.
 - FPS, Keystrokes, CPS, Toggle Sprint, Ping, Coordenadas, Bússola, Endereço do servidor e Tempo de sessão.
 - Perfil salvo sozinho em `config/yinclient/perfil.json`.
 
@@ -28,6 +30,11 @@ Esta edição ainda está no começo: cosméticos, skins, equipe e os demais mó
 
 O **launcher do Yin** faz tudo: escolha a versão, crie a instância e jogue. Os arquivos destas versões entram
 nas publicações junto com os do client 1.8.9.
+
+Junto, o launcher instala [Sodium](https://modrinth.com/mod/sodium), [Lithium](https://modrinth.com/mod/lithium),
+[FerriteCore](https://modrinth.com/mod/ferrite-core) e [ImmediatelyFast](https://modrinth.com/mod/immediatelyfast),
+projetos de terceiros que fazem a maior parte do ganho de FPS. Dá para desligar em **Configurações**; um mod que
+você já tenha na pasta fica como está.
 
 Para instalar à mão:
 
@@ -46,5 +53,6 @@ Cada arquivo fica em `mc-<versão>/build/libs/`.
 
 ## Organização
 
-- `comum/` tem os módulos, o menu, o editor de HUD e o perfil, sem depender de uma versão do jogo.
+- `comum/` tem os módulos, o menu, o editor de HUD e o perfil. Só `game/` e `mixin/` tocam no jogo, e apenas no
+  que é igual em todas as versões; `java-culling/` serve às anteriores à 26.
 - Cada pasta `mc-<versão>` só faz a ligação com o jogo.

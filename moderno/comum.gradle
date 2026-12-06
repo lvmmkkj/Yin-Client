@@ -5,6 +5,10 @@ base.archivesName = "yinclient-fabric-${minecraft_version}"
 sourceSets.main {
     java {
         srcDir rootProject.file('comum/java')
+        // A 26.3 mudou a assinatura do desenho de entidades e tem o próprio mixin.
+        if (!minecraft_version.startsWith('26')) {
+            srcDir rootProject.file('comum/java-culling')
+        }
         // Versões com a mesma ligação com o jogo usam os arquivos de outra pasta.
         if (project.hasProperty('fontes_de')) {
             srcDir rootProject.file("${project.property('fontes_de')}/src/main/java")
@@ -18,6 +22,8 @@ sourceSets.main {
         include 'com/yinclient/module/hud/HudPosition.java'
         include 'com/yinclient/module/hud/TextFormat.java'
         include 'com/yinclient/render/Theme.java'
+        include 'com/yinclient/module/impl/performance/Occlusion.java'
+        include 'com/yinclient/module/impl/performance/OptionOverride.java'
     }
     resources.srcDir rootProject.file('comum/resources')
 }

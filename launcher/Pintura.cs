@@ -513,28 +513,42 @@ namespace YinLauncher
             Botao(g, "procurar", "Procurar...", new RectangleF(c.Right - 148, c.Y + 36, 130, 34),
                 delegate { Procurar(); });
 
-            RectangleF d = new RectangleF(Margem, 398, Util, 52);
-            Registrar("alternar", d, delegate { AlternarFechar(); });
-            Desenho.Cartao(g, d);
-            Desenho.Escrever(g, "Fechar o launcher quando o jogo abrir", 13.5F, false, Desenho.Texto, d.X + 18,
-                d.Y + 17);
-            RectangleF chave = new RectangleF(d.Right - 62, d.Y + 15, 44, 22);
-            Desenho.Caixa(g, chave, 10.5F, ajustes.FecharAoJogar ? Desenho.Destaque : Desenho.ControleAceso);
-            using (SolidBrush bola = new SolidBrush(Color.White))
+            // Nas versões em Fabric há uma escolha a mais, e tudo se aperta um pouco.
+            bool fabric = Versao.Fabric;
+            Interruptor(g, "alternar", new RectangleF(Margem, fabric ? 394 : 398, Util, fabric ? 44 : 52),
+                "Fechar o launcher quando o jogo abrir", ajustes.FecharAoJogar, delegate { AlternarFechar(); });
+            if (fabric)
             {
-                g.FillEllipse(bola, ajustes.FecharAoJogar ? chave.Right - 19 : chave.X + 3, chave.Y + 3, 16, 16);
+                Interruptor(g, "desempenho", new RectangleF(Margem, 444, Util, 44),
+                    "Mods de desempenho (Sodium, Lithium e mais)", ajustes.Desempenho,
+                    delegate { AlternarDesempenho(); });
             }
+            float botoes = fabric ? 498 : 464;
 
             float terco = (Util - 24) / 3F;
-            Botao(g, "mods", "Pasta de mods", new RectangleF(Margem, 464, terco, 38),
+            Botao(g, "mods", "Pasta de mods", new RectangleF(Margem, botoes, terco, 38),
                 delegate { AbrirPasta("mods"); });
-            Botao(g, "capturas", "Capturas de tela", new RectangleF(Margem + terco + 12, 464, terco, 38),
+            Botao(g, "capturas", "Capturas de tela", new RectangleF(Margem + terco + 12, botoes, terco, 38),
                 delegate { AbrirPasta("screenshots"); });
-            Botao(g, "recarregar", "Procurar de novo", new RectangleF(Margem + (terco + 12) * 2, 464, terco, 38),
+            Botao(g, "recarregar", "Procurar de novo", new RectangleF(Margem + (terco + 12) * 2, botoes, terco, 38),
                 delegate { Recarregar(); });
             Desenho.Bloco(g, "A conta e o download do jogo ficam com o PrismLauncher. O Yin não pede nem guarda senhas.",
-                12, false, Desenho.Apagado, new RectangleF(Margem, 520, Util, 40), StringAlignment.Center,
+                12, false, Desenho.Apagado, new RectangleF(Margem, botoes + (fabric ? 42 : 56), Util, 36), StringAlignment.Center,
                 StringAlignment.Center);
+        }
+
+        private void Interruptor(Graphics g, string nome, RectangleF r, string texto, bool ligado, Action acao)
+        {
+            Registrar(nome, r, delegate { acao(); });
+            Desenho.Cartao(g, r);
+            Desenho.Bloco(g, texto, 13.5F, false, Desenho.Texto, new RectangleF(r.X + 15, r.Y, r.Width - 90, r.Height),
+                StringAlignment.Near, StringAlignment.Center);
+            RectangleF chave = new RectangleF(r.Right - 62, r.Y + (r.Height - 22) / 2, 44, 22);
+            Desenho.Caixa(g, chave, 10.5F, ligado ? Desenho.Destaque : Desenho.ControleAceso);
+            using (SolidBrush bola = new SolidBrush(Color.White))
+            {
+                g.FillEllipse(bola, ligado ? chave.Right - 19 : chave.X + 3, chave.Y + 3, 16, 16);
+            }
         }
 
         private static RectangleF Secao(Graphics g, float y, float altura, string titulo)

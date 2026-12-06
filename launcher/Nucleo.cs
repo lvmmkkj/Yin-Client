@@ -15,6 +15,8 @@ namespace YinLauncher
         public string Prism = "";
         public string Instancia = "";
         public bool FecharAoJogar = true;
+        /// <summary>Instalar os mods de desempenho nas versões em Fabric.</summary>
+        public bool Desempenho = true;
         /// <summary>A versão do jogo escolhida no launcher.</summary>
         public string Versao = Edicao.Classica;
         private readonly Dictionary<string, string> outras = new Dictionary<string, string>();
@@ -81,6 +83,10 @@ namespace YinLauncher
                         {
                             ajustes.Lembrar(chave.Substring(10), valor);
                         }
+                        else if (chave == "desempenho")
+                        {
+                            ajustes.Desempenho = valor != "nao";
+                        }
                         else if (chave == "fechar")
                         {
                             ajustes.FecharAoJogar = valor != "nao";
@@ -105,7 +111,8 @@ namespace YinLauncher
                 "prism=" + Prism,
                 "instancia=" + Instancia,
                 "fechar=" + (FecharAoJogar ? "sim" : "nao"),
-                "versao=" + Versao
+                "versao=" + Versao,
+                "desempenho=" + (Desempenho ? "sim" : "nao")
             };
             foreach (KeyValuePair<string, string> outra in outras)
             {

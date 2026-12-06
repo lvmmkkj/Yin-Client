@@ -73,6 +73,27 @@ public abstract class YinModule {
     protected void disable() {
     }
 
+    /** Falso para não desenhar a entidade, vista de uma câmera no ponto dado. */
+    public boolean rendersEntity(Object entity, double cameraX, double cameraY, double cameraZ) {
+        return true;
+    }
+
+    /** Falso para descartar uma partícula antes de ela entrar na tela. */
+    public boolean allowsParticle() {
+        return true;
+    }
+
+    /** O jogo vai gravar as opções: devolver as escolhas do jogador. */
+    public void beforeOptionsSave() {
+    }
+
+    public void afterOptionsSave() {
+    }
+
+    /** O jogo está fechando. */
+    public void shutdown() {
+    }
+
     public void tick() {
     }
 

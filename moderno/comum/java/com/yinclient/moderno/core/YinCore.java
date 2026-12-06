@@ -26,6 +26,7 @@ public final class YinCore {
         config = new Config(platform.configDirectory().resolve("yinclient"));
         modules = Collections.unmodifiableList(Modules.create(platform));
         config.load(modules);
+        Hooks.attach(this);
         for (YinModule module : modules) {
             module.onChange(this::changed);
             for (Setting<?> setting : module.settings()) {
@@ -70,6 +71,16 @@ public final class YinCore {
     public void flush() {
         if (saveIn >= 0) {
             save();
+        }
+    }
+
+    /** Grava o perfil e desfaz o que os módulos mudaram no jogo. */
+    public void shutdown() {
+        flush();
+        for (YinModule module : modules) {
+            if (module.isEnabled()) {
+                module.shutdown();
+            }
         }
     }
 

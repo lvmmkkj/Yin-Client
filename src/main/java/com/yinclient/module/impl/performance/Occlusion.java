@@ -1,10 +1,10 @@
 package com.yinclient.module.impl.performance;
 
 /** Linha de visão através da grade de blocos. */
-final class Occlusion {
+public final class Occlusion {
 
     /** Verdadeiro para um bloco que esconde tudo o que está atrás. */
-    interface Opaque {
+    public interface Opaque {
         boolean at(int x, int y, int z);
     }
 
@@ -68,7 +68,7 @@ final class Occlusion {
     }
 
     /** @return verdadeiro se algum canto ou o centro da caixa pode ser visto do olho. */
-    static boolean visible(Opaque blocks, double eyeX, double eyeY, double eyeZ,
+    public static boolean visible(Opaque blocks, double eyeX, double eyeY, double eyeZ,
                            double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
         if (clear(blocks, eyeX, eyeY, eyeZ, (minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2)) {
             return true;

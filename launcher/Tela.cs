@@ -57,6 +57,7 @@ namespace YinLauncher
         private bool procurando = true;
         private bool instaladorAberto;
         private string falhaDoPrism;
+        private string avisoDosExtras;
         private int pagina;
         private int memoriaAtual;
         private string instanciaNome = "";
@@ -335,6 +336,13 @@ namespace YinLauncher
             Conferir();
         }
 
+        private void AlternarDesempenho()
+        {
+            ajustes.Desempenho = !ajustes.Desempenho;
+            Guardar();
+            Invalidate();
+        }
+
         private void AlternarFechar()
         {
             ajustes.FecharAoJogar = !ajustes.FecharAoJogar;
@@ -417,7 +425,8 @@ namespace YinLauncher
                 botaoTexto = "PREPARANDO...";
                 botaoAtivo = false;
                 Dizer("Conferindo o client...", Desenho.Apagado);
-                trabalho.RunWorkerAsync(new object[] { Versao, Escolhida(), Publicada() });
+                avisoDosExtras = null;
+                trabalho.RunWorkerAsync(new object[] { Versao, Escolhida(), Publicada(), ajustes.Desempenho });
             }
         }
 
@@ -555,7 +564,55 @@ namespace YinLauncher
                     Instalacao.InstalarNaInstancia(instancia, alvo, conteudo);
                 }
             }
+            avisoDosExtras = PrepararExtras(edicao, instancia.Mods, (bool)pedido[3]);
             evento.Result = instancia;
+        }
+
+        /// <returns>O aviso quando algum mod de desempenho não veio; o jogo abre mesmo sem ele.</returns>
+        private string PrepararExtras(Edicao edicao, string mods, bool ligados)
+        {
+            if (!edicao.Fabric)
+            {
+                return null;
+            }
+            List<string> faltaram = new List<string>();
+            try
+            {
+                ModExtra.Alternar(edicao.Jogo, mods, ligados);
+            }
+            catch (Exception erro)
+            {
+                if (!(erro is IOException) && !(erro is UnauthorizedAccessException))
+                {
+                    throw;
+                }
+                return "Feche o Minecraft para ligar ou desligar os mods de desempenho.";
+            }
+            if (!ligados)
+            {
+                return null;
+            }
+            foreach (ModExtra mod in ModExtra.De(edicao.Jogo))
+            {
+                if (!mod.Falta(mods))
+                {
+                    continue;
+                }
+                try
+                {
+                    mod.Colocar(mods, ambiente.Baixar(mod.Endereco, 20 * 1024 * 1024));
+                }
+                catch (Exception erro)
+                {
+                    if (!(erro is WebException) && !(erro is IOException) && !(erro is UnauthorizedAccessException))
+                    {
+                        throw;
+                    }
+                    faltaram.Add(mod.Nome);
+                }
+            }
+            return faltaram.Count == 0 ? null
+                : "Não consegui instalar: " + string.Join(", ", faltaram.ToArray()) + ". O jogo abre sem.";
         }
 
         private void Lancar(object origem, RunWorkerCompletedEventArgs evento)
@@ -578,7 +635,8 @@ namespace YinLauncher
             despedida.Start();
             Conferir();
             botaoTexto = "ABRINDO...";
-            Dizer("O PrismLauncher vai abrir o jogo.", Desenho.Bom);
+            Dizer(avisoDosExtras ?? "O PrismLauncher vai abrir o jogo.",
+                avisoDosExtras == null ? Desenho.Bom : Desenho.Atencao);
         }
 
         private bool Abrir(ProcessStartInfo pedido)
