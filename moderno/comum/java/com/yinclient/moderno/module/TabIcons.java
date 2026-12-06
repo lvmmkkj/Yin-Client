@@ -123,6 +123,11 @@ final class TabIcons extends YinModule {
         if (member == null) {
             return null;
         }
+        int glyph = member.role == Role.AJUDANTE ? 1 : member.role == Role.MODERADOR ? 2
+                : member.role == Role.DESENVOLVEDOR ? 3 : member.role == Role.DONO ? 4 : 0;
+        if (glyph > 0) {
+            return String.valueOf((char) (0xE000 + glyph));
+        }
         String text = member.role.isStaff() ? member.role.tag(member.tag) : member.role.custom(member.tag);
         return text.isEmpty() ? null : text;
     }

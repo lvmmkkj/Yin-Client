@@ -19,8 +19,25 @@ public class TagMixin {
             AbstractClientPlayer player = (AbstractClientPlayer) (Object) this;
             String prefix = Hooks.nameTag(player.getName().getString(), player.getUUID());
             if (prefix != null) {
-                info.setReturnValue(Component.literal(prefix + " §r").append(info.getReturnValue()));
+                info.setReturnValue(yin$build(prefix).append(info.getReturnValue()));
             }
         }
+    }
+
+    private static net.minecraft.network.chat.MutableComponent yin$build(String prefix) {
+        net.minecraft.network.chat.MutableComponent result = Component.literal("");
+        StringBuilder text = new StringBuilder();
+        for (char c : prefix.toCharArray()) {
+            if (c >= '' && c <= '') {
+                if (text.length() > 0) {
+                    result.append(Component.literal(text.toString()));
+                    text.setLength(0);
+                }
+                result.append(com.yinclient.moderno.NameIcon.of(c));
+            } else {
+                text.append(c);
+            }
+        }
+        return result.append(Component.literal(text + " §r"));
     }
 }
