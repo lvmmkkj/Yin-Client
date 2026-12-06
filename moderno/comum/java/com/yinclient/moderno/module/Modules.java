@@ -62,6 +62,9 @@ public final class Modules {
                 "Bioma", "Extreme Hills", biome, () -> "Bioma: " + biome.get()));
         modules.add(new WorldInfo(platform));
         modules.add(new FlightSpeed(platform));
+        modules.add(new OptionFlag("Nick Display", Category.VISUAL, OptionFlag.Effect.OWN_NAME));
+        modules.add(new OptionFlag("Minimal View Bobbing", Category.VISUAL, OptionFlag.Effect.MINIMAL_BOBBING));
+        modules.add(new OptionFlag("Clear Water", Category.VISUAL, OptionFlag.Effect.WATER_OVERLAY));
         long started = System.nanoTime();
         Supplier<String> time = () -> clock((System.nanoTime() - started) / 1_000_000_000L);
         modules.add(new TextHud("Session Timer", Category.UTILITY, 99, 90,

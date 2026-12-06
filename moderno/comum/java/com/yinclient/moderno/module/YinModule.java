@@ -116,6 +116,21 @@ public abstract class YinModule {
     public void attack(Object target) {
     }
 
+    /** Verdadeiro para a câmera não balançar ao andar (a mão continua balançando). */
+    public boolean hidesCameraBobbing() {
+        return false;
+    }
+
+    /** Verdadeiro para a textura sobre a tela debaixo d'água não ser desenhada. */
+    public boolean hidesWaterOverlay() {
+        return false;
+    }
+
+    /** Verdadeiro para o nome do próprio jogador aparecer em terceira pessoa. */
+    public boolean showsOwnName() {
+        return false;
+    }
+
     /** Verdadeiro para a mira do jogo não ser desenhada. */
     public boolean hidesCrosshair() {
         return false;

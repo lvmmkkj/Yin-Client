@@ -160,6 +160,29 @@ public final class Hooks {
         }
     }
 
+    public static boolean minimalBobbing() {
+        return any(YinModule::hidesCameraBobbing);
+    }
+
+    public static boolean hidesWaterOverlay() {
+        return any(YinModule::hidesWaterOverlay);
+    }
+
+    public static boolean showsOwnName() {
+        return any(YinModule::showsOwnName);
+    }
+
+    private static boolean any(java.util.function.Predicate<YinModule> test) {
+        if (core != null) {
+            for (YinModule module : core.modules()) {
+                if (module.isEnabled() && test.test(module)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     public static boolean hidesCrosshair() {
         if (core != null) {
             for (YinModule module : core.modules()) {
