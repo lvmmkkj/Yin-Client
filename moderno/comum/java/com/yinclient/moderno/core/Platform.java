@@ -45,6 +45,15 @@ public interface Platform extends Performance, Gameplay, Scene, Social, Menus {
 
     boolean sprinting();
 
+    /** Verdadeiro com uma pérola do Ender na mão principal. */
+    boolean holdingPearl();
+
+    /** Quantas pérolas do Ender há no inventário. */
+    int pearls();
+
+    /** Uma pérola do Ender, para desenhar o ícone. */
+    Object pearlStack();
+
     double x();
 
     double y();

@@ -326,6 +326,33 @@ public abstract class GameBase implements Platform {
     }
 
     @Override
+    public boolean holdingPearl() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        return player != null && player.getMainHandItem().is(Items.ENDER_PEARL);
+    }
+
+    @Override
+    public int pearls() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) {
+            return 0;
+        }
+        int total = 0;
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            ItemStack stack = player.getInventory().getItem(slot);
+            if (stack.is(Items.ENDER_PEARL)) {
+                total += stack.getCount();
+            }
+        }
+        return total;
+    }
+
+    @Override
+    public Object pearlStack() {
+        return new ItemStack(Items.ENDER_PEARL);
+    }
+
+    @Override
     public boolean sprinting() {
         LocalPlayer player = Minecraft.getInstance().player;
         return player != null && player.isSprinting();

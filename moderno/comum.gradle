@@ -66,6 +66,7 @@ sourceSets.main {
         include 'com/yinclient/module/impl/performance/OptionOverride.java'
         include 'com/yinclient/module/impl/visual/ZoomLevel.java'
         include 'com/yinclient/module/impl/pvp/ComboTracker.java'
+        include 'com/yinclient/module/impl/pvp/CooldownTracker.java'
         include 'com/yinclient/module/impl/visual/FovMath.java'
         include 'com/yinclient/module/impl/utility/EndOfGame.java'
         include 'com/yinclient/module/impl/utility/NameMask.java'

@@ -4,20 +4,20 @@ package com.yinclient.module.impl.pvp;
  * Começa a contagem quando a quantidade de pérolas diminui logo depois de um uso. Clicar em
  * um baú com a pérola na mão, ou largá-la sem usar, não conta.
  */
-final class CooldownTracker {
+public final class CooldownTracker {
 
     /** Prazo, em ticks, entre o clique e a pérola sair do inventário. */
-    static final int ARMED_TICKS = 10;
+    public static final int ARMED_TICKS = 10;
 
     private int armed;
     private int remaining;
     private int lastCount = -1;
 
-    void arm() {
+    public void arm() {
         armed = ARMED_TICKS;
     }
 
-    void tick(int count, int duration) {
+    public void tick(int count, int duration) {
         if (remaining > 0) {
             remaining--;
         }
@@ -32,11 +32,11 @@ final class CooldownTracker {
         lastCount = count;
     }
 
-    int getRemaining() {
+    public int getRemaining() {
         return remaining;
     }
 
-    void reset() {
+    public void reset() {
         armed = 0;
         remaining = 0;
         lastCount = -1;

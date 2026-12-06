@@ -29,6 +29,7 @@ Edição em **Fabric** para as versões recentes do Minecraft, separada do clien
   sua tela. A espessura das linhas de Hitboxes e Block Overlay só pode ser ajustada na 1.21.11 e na 26.3.
 - FPS, Coordenadas, Bússola, Bioma, Informações do mundo (dia, horário, dificuldade), Velocidade do voo, Endereço do servidor e Tempo de sessão.
 - Nick Display (seu nome em terceira pessoa), Minimal View Bobbing (a câmera não balança, a mão sim) e Clear Water (sem a textura azul debaixo d'água; a névoa continua a do jogo).
+- Cooldowns (recarga da pérola do Ender), Mouse Strokes (ponteiro do giro do mouse, rastro, botões e CPS) e Smart Animations (água, lava e fogo atualizam menos).
 - Utilidades: **AutoGG** (manda `gg` quando o servidor anuncia o fim da partida), **AutoText** (cinco mensagens
   ou comandos por atalho), **Nick Hider** (troca o seu nick e, se quiser, o dos outros no que aparece na tela),
   **Discord RPC**, **Spotify Integration** (Windows) e **Screenshot Uploader** (prévia, botões no chat e a tela
@@ -53,7 +54,7 @@ Edição em **Fabric** para as versões recentes do Minecraft, separada do clien
 
 Os módulos vêm desligados (menos o Screenshot Uploader): ligue os que quiser no menu.
 
-Esta edição ainda está no começo: as capas com imagem própria e parte dos módulos do client 1.8.9
+Esta edição ainda está no começo: as capas com imagem própria e os módulos Chat Background e Clear Glass do client 1.8.9
 não estão nela.
 
 ## Instalar

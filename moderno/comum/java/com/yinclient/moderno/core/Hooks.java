@@ -178,6 +178,17 @@ public final class Hooks {
         return null;
     }
 
+    public static boolean allowsTextureAnimation() {
+        if (core != null) {
+            for (YinModule module : core.modules()) {
+                if (module.isEnabled() && !module.allowsTextureAnimation()) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     public static boolean minimalBobbing() {
         return any(YinModule::hidesCameraBobbing);
     }

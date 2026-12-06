@@ -121,6 +121,11 @@ public abstract class YinModule {
         return null;
     }
 
+    /** Falso para as texturas animadas do jogo não avançarem neste tick. */
+    public boolean allowsTextureAnimation() {
+        return true;
+    }
+
     /** Verdadeiro para a câmera não balançar ao andar (a mão continua balançando). */
     public boolean hidesCameraBobbing() {
         return false;

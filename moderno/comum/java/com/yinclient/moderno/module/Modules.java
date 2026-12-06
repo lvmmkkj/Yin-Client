@@ -19,6 +19,7 @@ public final class Modules {
         modules.add(new TextHud("FPS Display", Category.PERFORMANCE, 99, 1,
                 "FPS", "0000 FPS", fps, () -> fps.get() + " FPS"));
         modules.add(new FpsBoost(platform));
+        modules.add(new SmartAnimations());
         modules.add(new EntityCulling(platform));
         modules.add(new ParticleLimiter(platform));
         modules.add(new RenderDistanceLimiter(platform));
@@ -32,6 +33,8 @@ public final class Modules {
         modules.add(new PotionStatus(platform));
         modules.add(ComboCounter.create(platform));
         modules.add(ReachDisplay.create(platform));
+        modules.add(new Cooldowns(platform));
+        modules.add(new MouseStrokes(platform));
         modules.add(new Crosshair(platform));
         modules.add(new Hitboxes(platform));
         modules.add(new BlockOverlay(platform));
