@@ -57,6 +57,10 @@ final class TabIcons extends YinModule {
         }, line -> platform.runLater(() -> platform.tell(platform.line(line))), share.get());
     }
 
+    StaffService staff() {
+        return staff;
+    }
+
     private static String setting(String key) {
         Properties properties = new Properties();
         try (InputStream in = TabIcons.class.getResourceAsStream("/yinclient-equipe.properties")) {

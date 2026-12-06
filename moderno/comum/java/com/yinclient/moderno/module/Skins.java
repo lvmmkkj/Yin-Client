@@ -1,0 +1,94 @@
+package com.yinclient.moderno.module;
+
+import com.yinclient.moderno.core.KeySetting;
+import com.yinclient.moderno.core.Picture;
+import com.yinclient.moderno.core.Platform;
+import com.yinclient.moderno.ui.SkinsView;
+import com.yinclient.module.Category;
+import com.yinclient.skin.SkinLibrary;
+import com.yinclient.staff.client.SkinShare;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.Collections;
+import java.util.UUID;
+
+/**
+ * Skins para contas offline: escolhe um PNG da pasta ou copia a skin de um nick original. Quem
+ * usa o client pode compartilhar a própria skin e ver a dos outros, se os dois lados quiserem.
+ */
+public final class Skins extends YinModule {
+
+    private static final int SHARE_TICKS = 10;
+
+    private final KeySetting key = register(new KeySetting("Tecla das skins", KeySetting.NONE));
+    private final Platform platform;
+    private final SkinLibrary library;
+    private final SkinShare share;
+    private final KeyWatch edge = new KeyWatch();
+    private int ticks;
+
+    Skins(Platform platform, TabIcons team) {
+        super("Skins", Category.VISUAL);
+        this.platform = platform;
+        setEnabled(true);
+        File directory = platform.gameDirectory().resolve("config").resolve("yinclient").toFile();
+        library = new SkinLibrary(directory, new SkinLibrary.Textures() {
+            @Override
+            public Object create(byte[] png) {
+                try {
+                    return platform.picture(png);
+                } catch (IOException | RuntimeException e) {
+                    return null;
+                }
+            }
+
+            @Override
+            public void drop(Object texture) {
+                ((Picture) texture).release();
+            }
+        }, platform::runLater);
+        share = new SkinShare(directory, team.staff(), line -> platform.runLater(() -> platform.tell(platform.line(line))));
+        team.staff().onSkinPackets(share::receive);
+        library.connect(share);
+    }
+
+    public SkinLibrary library() {
+        return library;
+    }
+
+    public SkinShare share() {
+        return share;
+    }
+
+    /** Abre a tela de skins. */
+    public void open() {
+        platform.open(new SkinsView(platform, this));
+    }
+
+    @Override
+    public void tick() {
+        if (key.get() != KeySetting.NONE && edge.pressed(platform, key.get())) {
+            open();
+        }
+        // Duas vezes por segundo, para ficar longe do limite de pedidos do servidor.
+        if (++ticks >= SHARE_TICKS) {
+            ticks = 0;
+            boolean offline = platform.offlineAccount();
+            share.tick(platform.nickname(), offline ? library.outgoing(platform.nickname()) : null,
+                    offline ? platform.offlinePlayers() : Collections.<String>emptyList());
+        }
+    }
+
+    @Override
+    public SkinLibrary.Look skin(String name, UUID id) {
+        if (name == null) {
+            return null;
+        }
+        if (name.equals(platform.nickname())) {
+            return platform.offlineAccount() ? library.chosen(name) : null;
+        }
+        // Só jogadores de servidor offline: a skin de uma conta original nunca é trocada.
+        return id != null && id.version() == 3 ? library.shared(name) : null;
+    }
+}

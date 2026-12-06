@@ -187,6 +187,11 @@ public abstract class YinModule {
     public void shutdown() {
     }
 
+    /** A skin que este módulo veste no jogador, ou {@code null}. */
+    public com.yinclient.skin.SkinLibrary.Look skin(String name, java.util.UUID id) {
+        return null;
+    }
+
     /** Verdadeiro quando o jogador tem um ícone ao lado do nome no Tab. */
     public boolean hasTabIcon(String name, java.util.UUID id) {
         return false;

@@ -57,6 +57,11 @@ public final class Pictures {
         return new Loaded(id, image.getWidth(), image.getHeight());
     }
 
+    /** O identificador da textura de uma imagem carregada. */
+    public static ResourceLocation location(Picture picture) {
+        return ((Loaded) picture).id;
+    }
+
     static void draw(GuiGraphics graphics, Picture picture, int x, int y, int width, int height) {
         Loaded loaded = (Loaded) picture;
         if (!loaded.released) {

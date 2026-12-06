@@ -38,13 +38,17 @@ Edição em **Fabric** para as versões recentes do Minecraft, separada do clien
   Idioma, Sair e links das redes. Desligue o módulo para voltar à tela inicial do Minecraft.
 - **Tab Icons** (ligado por padrão): ícone ao lado do nick na lista do Tab com o cargo da equipe, o X de quem perdeu o
   acesso aos cosméticos e o selo de quem usa o Yin Client (cor e exibição ajustáveis).
+- **Skins** para contas offline (módulo Skins): clique na conta na tela inicial, ou escolha uma tecla no módulo, e use um
+  PNG da pasta `config/yinclient/skins`, copie a skin de um nick original ou troque o formato dos braços. Quem usa o
+  Yin Client pode compartilhar a própria skin e ver a dos outros, se os dois lados quiserem. Contas originais nunca
+  têm a skin trocada.
 - **Perfis prontos** no menu: PvP, BedWars, Desempenho, Sobrevivência e Minimalista. O perfil **Padrão**
   continua guardado, e a criação de um perfil não mexe em AutoGG, AutoText, Discord, Spotify e Nick Hider.
 - Tudo é salvo sozinho em `config/yinclient/`.
 
 Os módulos vêm desligados (menos o Screenshot Uploader): ligue os que quiser no menu.
 
-Esta edição ainda está no começo: cosméticos, skins, nomes da equipe sobre a cabeça e parte dos módulos do client 1.8.9
+Esta edição ainda está no começo: cosméticos, nomes da equipe sobre a cabeça e parte dos módulos do client 1.8.9
 não estão nela.
 
 ## Instalar

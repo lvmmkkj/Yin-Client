@@ -4,6 +4,7 @@ import com.yinclient.moderno.core.Canvas;
 import com.yinclient.moderno.core.Menus;
 import com.yinclient.moderno.core.Picture;
 import com.yinclient.moderno.core.Platform;
+import com.yinclient.moderno.module.Skins;
 import com.yinclient.moderno.core.YinCore;
 import com.yinclient.render.Theme;
 import com.yinclient.ui.MenuScale;
@@ -28,6 +29,7 @@ public final class MainMenuView implements View {
     private final Platform platform;
     private final SocialLinks social = SocialLinks.load();
     private final List<Hit> hits = new ArrayList<>();
+    private Hit accountHit;
     private final Map<Object, Float> lit = new HashMap<>();
     private final long openedAt = System.currentTimeMillis();
     private Picture logo;
@@ -190,8 +192,16 @@ public final class MainMenuView implements View {
         int card = Math.max(100, 20 + canvas.textWidth(name));
         int x = menuWidth - card - 8;
         Shapes.rounded(canvas, x, 8, card, 24, Theme.RADIUS + 2, 0xB0000000 | Theme.PANEL & 0x00FFFFFF);
-        canvas.text("Conta", x + 10, 11, Theme.TEXT_MUTED, false);
+        Skins skins = null;
+        for (com.yinclient.moderno.module.YinModule module : core.modules()) {
+            if (module instanceof Skins) {
+                skins = (Skins) module;
+            }
+        }
+        boolean changeable = skins != null && platform.offlineAccount();
+        canvas.text(changeable ? "Conta · trocar a skin" : "Conta", x + 10, 11, Theme.TEXT_MUTED, false);
         canvas.text(name, x + 10, 21, Theme.TEXT, false);
+        accountHit = changeable ? new Hit(x, 8, card, 24, skins::open) : null;
     }
 
     /** Redes do desenvolvedor no canto inferior direito, acima do aviso da Mojang. */
@@ -256,6 +266,11 @@ public final class MainMenuView implements View {
         }
         int x = Math.round(rawX / factor);
         int y = Math.round(rawY / factor);
+        if (accountHit != null && accountHit.contains(x, y)) {
+            platform.click();
+            accountHit.action.run();
+            return;
+        }
         for (Hit hit : hits) {
             if (hit.contains(x, y)) {
                 platform.click();

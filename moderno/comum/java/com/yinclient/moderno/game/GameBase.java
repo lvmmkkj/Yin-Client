@@ -90,6 +90,30 @@ public abstract class GameBase implements Platform {
     }
 
     @Override
+    public boolean offlineAccount() {
+        net.minecraft.client.User user = Minecraft.getInstance().getUser();
+        java.util.UUID id = user.getProfileId();
+        String token = user.getAccessToken();
+        return id == null || id.version() != 4 || token == null || token.indexOf('.') < 0;
+    }
+
+    @Override
+    public java.util.Collection<String> offlinePlayers() {
+        java.util.List<String> result = new java.util.ArrayList<>();
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.getConnection() != null) {
+            for (net.minecraft.client.multiplayer.PlayerInfo info : mc.getConnection().getOnlinePlayers()) {
+                String name = profileName(info);
+                java.util.UUID id = profileId(info);
+                if (id != null && id.version() == 3 && name != null && !name.equalsIgnoreCase(nickname())) {
+                    result.add(name);
+                }
+            }
+        }
+        return result;
+    }
+
+    @Override
     public String nickname() {
         return Minecraft.getInstance().getUser().getName();
     }

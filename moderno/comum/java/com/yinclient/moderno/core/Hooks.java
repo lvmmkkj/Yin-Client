@@ -58,6 +58,23 @@ public final class Hooks {
         }
     }
 
+    /** A skin que o client veste neste jogador, ou {@code null} para a do jogo. */
+    public static com.yinclient.skin.SkinLibrary.Look skin(Object info) {
+        if (core != null) {
+            String name = core.platform().profileName(info);
+            java.util.UUID id = core.platform().profileId(info);
+            for (YinModule module : core.modules()) {
+                if (module.isEnabled()) {
+                    com.yinclient.skin.SkinLibrary.Look look = module.skin(name, id);
+                    if (look != null) {
+                        return look;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
     public static boolean allowsParticle() {
         if (core != null) {
             for (YinModule module : core.modules()) {

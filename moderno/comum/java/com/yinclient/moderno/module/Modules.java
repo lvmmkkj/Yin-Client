@@ -45,7 +45,9 @@ public final class Modules {
         modules.add(new TimeChanger());
         modules.add(new WeatherChanger());
         modules.add(new MainMenu());
-        modules.add(new TabIcons(platform));
+        TabIcons team = new TabIcons(platform);
+        modules.add(team);
+        modules.add(new Skins(platform, team));
         modules.add(new Coordinates(platform));
         modules.add(new DirectionHud(platform));
         Supplier<String> address = () -> platform.serverAddress() == null ? "Mundo local" : platform.serverAddress();

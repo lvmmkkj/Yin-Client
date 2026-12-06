@@ -50,6 +50,12 @@ public interface Social {
 
     java.util.UUID profileId(Object info);
 
+    /** Verdadeiro quando a conta em uso é offline (sem sessão da Mojang). */
+    boolean offlineAccount();
+
+    /** Nicks de jogadores de servidor offline presentes, fora o próprio. */
+    java.util.Collection<String> offlinePlayers();
+
     /** Executa na thread do jogo. */
     void runLater(Runnable task);
 
