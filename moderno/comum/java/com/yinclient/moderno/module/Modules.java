@@ -54,6 +54,14 @@ public final class Modules {
         Supplier<String> address = () -> platform.serverAddress() == null ? "Mundo local" : platform.serverAddress();
         modules.add(new TextHud("Server Address", Category.UTILITY, 99, 99,
                 "Servidor", "Mundo local", address, address));
+        Supplier<String> biome = () -> {
+            String raw = platform.inWorld() ? platform.biome() : "plains";
+            return raw == null ? "-" : biomeName(raw);
+        };
+        modules.add(new TextHud("Biome Display", Category.UTILITY, 50, 22,
+                "Bioma", "Extreme Hills", biome, () -> "Bioma: " + biome.get()));
+        modules.add(new WorldInfo(platform));
+        modules.add(new FlightSpeed(platform));
         long started = System.nanoTime();
         Supplier<String> time = () -> clock((System.nanoTime() - started) / 1_000_000_000L);
         modules.add(new TextHud("Session Timer", Category.UTILITY, 99, 90,
@@ -65,6 +73,17 @@ public final class Modules {
         modules.add(new SpotifyHud(platform));
         modules.add(new Screenshots(platform));
         return modules;
+    }
+
+    private static String biomeName(String raw) {
+        StringBuilder name = new StringBuilder();
+        for (String word : raw.split("_")) {
+            if (!word.isEmpty()) {
+                name.append(name.length() == 0 ? "" : " ").append(Character.toUpperCase(word.charAt(0)))
+                        .append(word.substring(1));
+            }
+        }
+        return name.toString();
     }
 
     private static String clock(long seconds) {

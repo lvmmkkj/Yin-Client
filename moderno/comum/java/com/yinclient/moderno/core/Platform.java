@@ -26,6 +26,25 @@ public interface Platform extends Performance, Gameplay, Scene, Social, Menus {
     /** Endereço do servidor, ou {@code null} no mundo local. */
     String serverAddress();
 
+    /** Bioma sob o jogador, como nome do registro ("plains"), ou {@code null} sem dado. */
+    String biome();
+
+    /** Tempo do mundo em ticks; 0 corresponde às 6h. */
+    long worldTime();
+
+    /** Dificuldade de 0 (pacífico) a 3 (difícil). */
+    int difficulty();
+
+    /** Quantidade de entidades carregadas no mundo. */
+    int entityCount();
+
+    /** Velocidade de voo do jogador, ou -1 fora do criativo e do espectador. */
+    float flySpeed();
+
+    void flySpeed(float speed);
+
+    boolean sprinting();
+
     double x();
 
     double y();

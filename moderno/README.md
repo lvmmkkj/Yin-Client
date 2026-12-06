@@ -27,7 +27,7 @@ Edição em **Fabric** para as versões recentes do Minecraft, separada do clien
   As teclas do Zoom e do Freelook podem ser trocadas no menu. Alguns servidores proíbem o Freelook.
   **FOV Changer**, **Time Changer** e **Weather Changer** mudam o campo de visão, o horário e o clima só na
   sua tela. A espessura das linhas de Hitboxes e Block Overlay só pode ser ajustada na 1.21.11 e na 26.3.
-- FPS, Coordenadas, Bússola, Endereço do servidor e Tempo de sessão.
+- FPS, Coordenadas, Bússola, Bioma, Informações do mundo (dia, horário, dificuldade), Velocidade do voo, Endereço do servidor e Tempo de sessão.
 - Utilidades: **AutoGG** (manda `gg` quando o servidor anuncia o fim da partida), **AutoText** (cinco mensagens
   ou comandos por atalho), **Nick Hider** (troca o seu nick e, se quiser, o dos outros no que aparece na tela),
   **Discord RPC**, **Spotify Integration** (Windows) e **Screenshot Uploader** (prévia, botões no chat e a tela

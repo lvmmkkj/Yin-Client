@@ -245,4 +245,9 @@ final class GamePlatform extends GameBase {
     public boolean lineWidth() {
         return true;
     }
+
+    @Override
+    protected long dayTime(net.minecraft.client.multiplayer.ClientLevel level) {
+        return level.getOverworldClockTime();
+    }
 }

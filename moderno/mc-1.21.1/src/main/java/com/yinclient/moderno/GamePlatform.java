@@ -234,4 +234,9 @@ final class GamePlatform extends GameBase {
     protected net.minecraft.client.gui.components.BossHealthOverlay bossOverlay() {
         return Minecraft.getInstance().gui.getBossOverlay();
     }
+
+    @Override
+    protected long dayTime(net.minecraft.client.multiplayer.ClientLevel level) {
+        return level.getDayTime();
+    }
 }

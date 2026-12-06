@@ -268,6 +268,70 @@ public abstract class GameBase implements Platform {
     }
 
     @Override
+    public String biome() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) {
+            return null;
+        }
+        // O texto da chave termina com "minecraft:plains]"; vale para todas as versões.
+        String key = mc.level.getBiome(mc.player.blockPosition()).unwrapKey().map(Object::toString).orElse("");
+        int end = key.lastIndexOf(']');
+        String name = key.substring(key.lastIndexOf(' ') + 1, end < 0 ? key.length() : end);
+        return name.isEmpty() ? null : name.substring(name.indexOf(':') + 1);
+    }
+
+    /** O horário do dia muda de lugar na versão mais nova. */
+    protected abstract long dayTime(net.minecraft.client.multiplayer.ClientLevel level);
+
+    @Override
+    public long worldTime() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.level == null ? 0 : dayTime(mc.level);
+    }
+
+    @Override
+    public int difficulty() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.level == null ? 2 : mc.level.getDifficulty().getId();
+    }
+
+    @Override
+    public int entityCount() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) {
+            return 0;
+        }
+        int count = 0;
+        for (Entity ignored : mc.level.entitiesForRendering()) {
+            count++;
+        }
+        return count;
+    }
+
+    @Override
+    public float flySpeed() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null || !player.getAbilities().instabuild && !player.isSpectator()) {
+            return -1;
+        }
+        return player.getAbilities().getFlyingSpeed();
+    }
+
+    @Override
+    public void flySpeed(float speed) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player != null) {
+            player.getAbilities().setFlyingSpeed(speed);
+        }
+    }
+
+    @Override
+    public boolean sprinting() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        return player != null && player.isSprinting();
+    }
+
+    @Override
     public Object world() {
         return Minecraft.getInstance().level;
     }
