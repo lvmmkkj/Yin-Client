@@ -5,9 +5,9 @@ base.archivesName = "yinclient-fabric-${minecraft_version}"
 sourceSets.main {
     java {
         srcDir rootProject.file('comum/java')
-        // A 26.3 mudou a assinatura do desenho de entidades e tem o próprio mixin.
+        // A 26.3 mudou o desenho de entidades, a câmera e a mira, e tem os próprios mixins.
         if (!minecraft_version.startsWith('26')) {
-            srcDir rootProject.file('comum/java-culling')
+            srcDir rootProject.file('comum/java-1x')
         }
         // Versões com a mesma ligação com o jogo usam os arquivos de outra pasta.
         if (project.hasProperty('fontes_de')) {
@@ -24,6 +24,8 @@ sourceSets.main {
         include 'com/yinclient/render/Theme.java'
         include 'com/yinclient/module/impl/performance/Occlusion.java'
         include 'com/yinclient/module/impl/performance/OptionOverride.java'
+        include 'com/yinclient/module/impl/visual/ZoomLevel.java'
+        include 'com/yinclient/module/impl/pvp/ComboTracker.java'
     }
     resources.srcDir rootProject.file('comum/resources')
 }

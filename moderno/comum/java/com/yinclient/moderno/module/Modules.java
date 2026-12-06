@@ -28,6 +28,14 @@ public final class Modules {
         Supplier<String> ping = () -> platform.ping() < 0 ? "-" : Integer.toString(platform.ping());
         modules.add(new TextHud("Ping Display", Category.PVP, 99, 10,
                 "Ping", "0000 ms", ping, () -> ping.get() + " ms"));
+        modules.add(new ArmorStatus(platform));
+        modules.add(new PotionStatus(platform));
+        modules.add(ComboCounter.create(platform));
+        modules.add(ReachDisplay.create(platform));
+        modules.add(new Crosshair(platform));
+        modules.add(new Zoom(platform));
+        modules.add(new Fullbright(platform));
+        modules.add(new Freelook(platform));
         modules.add(new Coordinates(platform));
         modules.add(new DirectionHud(platform));
         Supplier<String> address = () -> platform.serverAddress() == null ? "Mundo local" : platform.serverAddress();

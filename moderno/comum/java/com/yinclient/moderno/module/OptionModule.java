@@ -22,8 +22,8 @@ abstract class OptionModule extends YinModule {
 
     private final List<Entry> entries = new ArrayList<>();
 
-    OptionModule(String name) {
-        super(name, Category.PERFORMANCE);
+    OptionModule(String name, Category category) {
+        super(name, category);
     }
 
     final void option(BooleanSupplier wanted, OptionOverride<?> override) {

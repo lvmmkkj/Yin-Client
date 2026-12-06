@@ -42,6 +42,73 @@ public final class Hooks {
         return true;
     }
 
+    public static float fovDivisor() {
+        float divisor = 1.0F;
+        if (core != null) {
+            for (YinModule module : core.modules()) {
+                if (module.isEnabled()) {
+                    divisor *= module.fovDivisor();
+                }
+            }
+        }
+        return divisor;
+    }
+
+    public static boolean scroll(double amount) {
+        if (core != null && amount != 0) {
+            for (YinModule module : core.modules()) {
+                if (module.isEnabled() && module.scroll(amount > 0 ? 1 : -1)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    public static boolean turn(Object entity, double x, double y) {
+        if (core != null && core.platform().isSelf(entity)) {
+            for (YinModule module : core.modules()) {
+                if (module.isEnabled() && module.turn(x, y)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    public static float[] cameraAngles() {
+        if (core != null) {
+            for (YinModule module : core.modules()) {
+                float[] angles = module.isEnabled() ? module.cameraAngles() : null;
+                if (angles != null) {
+                    return angles;
+                }
+            }
+        }
+        return null;
+    }
+
+    public static void attack(Object target) {
+        if (core != null) {
+            for (YinModule module : core.modules()) {
+                if (module.isEnabled()) {
+                    module.attack(target);
+                }
+            }
+        }
+    }
+
+    public static boolean hidesCrosshair() {
+        if (core != null) {
+            for (YinModule module : core.modules()) {
+                if (module.isEnabled() && module.hidesCrosshair()) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     public static void beforeOptionsSave() {
         if (core != null) {
             saving = true;

@@ -8,7 +8,7 @@ import com.yinclient.setting.ModeSetting;
 import java.util.function.Supplier;
 
 /** Elemento de uma única linha de texto. */
-final class TextHud extends Hud {
+class TextHud extends Hud {
 
     private static final int PADDING = 4;
 

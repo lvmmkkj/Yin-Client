@@ -2,6 +2,9 @@
   "required": true,
   "package": "com.yinclient.moderno.mixin",
   "compatibilityLevel": "JAVA_17",
-  "client": ["EntityRenderMixin", "OptionAccess", "OptionsMixin", "ParticleEngineMixin"],
+  "client": [
+    "AttackMixin", "CameraMixin", "CrosshairMixin", "EntityRenderMixin", "FovMixin", "OptionAccess",
+    "OptionsMixin", "ParticleEngineMixin", "ScrollMixin", "TurnMixin"
+  ],
   "injectors": { "defaultRequire": 1 }
 }

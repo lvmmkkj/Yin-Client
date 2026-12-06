@@ -30,6 +30,11 @@ final class GameCanvas implements Canvas {
     }
 
     @Override
+    public void item(Object stack, int x, int y) {
+        graphics.renderItem((net.minecraft.world.item.ItemStack) stack, x, y);
+    }
+
+    @Override
     public void push(float x, float y, float scale) {
         graphics.pose().pushMatrix();
         graphics.pose().translate(x, y);

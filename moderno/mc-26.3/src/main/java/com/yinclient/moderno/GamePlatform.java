@@ -140,8 +140,8 @@ final class GamePlatform extends GameBase {
     }
 
     @Override
-    public boolean menuKeyDown() {
-        return InputConstants.isKeyDown(InputConstants.KEY_RSHIFT);
+    protected boolean rawKeyDown(int code) {
+        return InputConstants.isKeyDown(code);
     }
 
     @Override

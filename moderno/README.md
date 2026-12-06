@@ -19,7 +19,12 @@ Edição em **Fabric** para as versões recentes do Minecraft, separada do clien
 - Editor de HUD: arraste os elementos e use a roda do mouse para mudar o tamanho.
 - Desempenho: **FPS Boost** (ajustes gráficos desfeitos ao desligar, sem mexer no que você salvou nas opções),
   **Entity Culling**, **Particle Limiter** e **Render Distance**.
-- FPS, Keystrokes, CPS, Toggle Sprint, Ping, Coordenadas, Bússola, Endereço do servidor e Tempo de sessão.
+- PvP: Keystrokes, CPS, Toggle Sprint, Ping, **ArmorStatus**, **PotionStatus**, **Combo Counter**,
+  **Reach Display** e **Crosshair** (cinco formatos, com cor, tamanho e contorno; também esconde o indicador de
+  ataque do jogo).
+- Visuais: **Zoom** (segure `C`; a roda do mouse ajusta), **Fullbright** e **Freelook** (segure `Alt` esquerdo).
+  As teclas do Zoom e do Freelook podem ser trocadas no menu. Alguns servidores proíbem o Freelook.
+- FPS, Coordenadas, Bússola, Endereço do servidor e Tempo de sessão.
 - Perfil salvo sozinho em `config/yinclient/perfil.json`.
 
 Os módulos vêm desligados: ligue os que quiser no menu.
@@ -54,5 +59,5 @@ Cada arquivo fica em `mc-<versão>/build/libs/`.
 ## Organização
 
 - `comum/` tem os módulos, o menu, o editor de HUD e o perfil. Só `game/` e `mixin/` tocam no jogo, e apenas no
-  que é igual em todas as versões; `java-culling/` serve às anteriores à 26.
+  que é igual em todas as versões; `java-1x/` serve às anteriores à 26.
 - Cada pasta `mc-<versão>` só faz a ligação com o jogo.

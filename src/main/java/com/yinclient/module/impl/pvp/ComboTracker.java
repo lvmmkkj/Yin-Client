@@ -4,7 +4,7 @@ package com.yinclient.module.impl.pvp;
  * Conta golpes seguidos. Um golpe só vale quando o alvo passa a mostrar dano, e o
  * combo acaba quando o jogador é ferido, troca de alvo ou fica sem acertar.
  */
-final class ComboTracker {
+public final class ComboTracker {
 
     /** Prazo para o servidor confirmar o dano no alvo, em ticks. */
     static final int CONFIRM_TICKS = 20;
@@ -19,12 +19,12 @@ final class ComboTracker {
     private int idle;
     private int selfHurt;
 
-    int getCombo() {
+    public int getCombo() {
         return combo;
     }
 
     /** @param targetHurt tempo de dano que o alvo mostrava no momento do golpe. */
-    void attack(int target, int targetHurt) {
+    public void attack(int target, int targetHurt) {
         // Cliques repetidos antes da confirmação não renovam o prazo nem a referência.
         if (pendingTarget != target) {
             pendingTarget = target;
@@ -34,7 +34,7 @@ final class ComboTracker {
     }
 
     /** Alvo aguardando confirmação, ou -1. */
-    int getPendingTarget() {
+    public int getPendingTarget() {
         return pendingTarget;
     }
 
@@ -43,7 +43,7 @@ final class ComboTracker {
      * @param targetHurt tempo de dano do alvo pendente, ou -1 se ele sumiu.
      * @param timeout    ticks sem acertar até o combo acabar.
      */
-    void tick(int ownHurt, int targetHurt, int timeout) {
+    public void tick(int ownHurt, int targetHurt, int timeout) {
         boolean wasHit = ownHurt > selfHurt;
         selfHurt = ownHurt;
         if (wasHit) {
@@ -69,7 +69,7 @@ final class ComboTracker {
         }
     }
 
-    void reset() {
+    public void reset() {
         combo = 0;
         comboTarget = NONE;
         pendingTarget = NONE;

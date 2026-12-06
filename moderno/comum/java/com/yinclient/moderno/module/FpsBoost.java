@@ -3,6 +3,7 @@ package com.yinclient.moderno.module;
 import com.yinclient.moderno.core.Performance.EntityKind;
 import com.yinclient.moderno.core.Performance.Tweak;
 import com.yinclient.moderno.core.Platform;
+import com.yinclient.module.Category;
 import com.yinclient.module.impl.performance.OptionOverride;
 import com.yinclient.setting.BooleanSetting;
 import com.yinclient.setting.NumberSetting;
@@ -30,7 +31,7 @@ final class FpsBoost extends OptionModule {
     private final NumberSetting decorRange = register(new NumberSetting("Alcance dos quadros", 48, 24, 64, 4));
 
     FpsBoost(Platform platform) {
-        super("FPS Boost");
+        super("FPS Boost", Category.PERFORMANCE);
         this.platform = platform;
         tweak(noClouds, Tweak.CLOUDS);
         tweak(noShadows, Tweak.ENTITY_SHADOWS);

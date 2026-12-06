@@ -1,7 +1,7 @@
 package com.yinclient.module.impl.visual;
 
 /** Quanto a visão está aproximada: o ajuste pela roda e a transição entre os valores. */
-final class ZoomLevel {
+public final class ZoomLevel {
 
     static final float MIN = 1.5F;
     static final float MAX = 30.0F;
@@ -15,13 +15,13 @@ final class ZoomLevel {
     private float current = 1.0F;
     private long lastNanos;
 
-    void scroll(int direction, float configured) {
+    public void scroll(int direction, float configured) {
         float from = chosen > 0 ? chosen : configured;
         chosen = Math.max(MIN, Math.min(MAX, direction > 0 ? from * STEP : from / STEP));
     }
 
     /** Divisor do campo de visão para este quadro; 1 significa sem aproximação. */
-    float update(boolean holding, float configured, boolean animated, long now) {
+    public float update(boolean holding, float configured, boolean animated, long now) {
         float elapsed = Math.max(0, Math.min(LONGEST_FRAME, (now - lastNanos) / 1.0e9F));
         lastNanos = now;
         if (!holding) {
@@ -39,7 +39,7 @@ final class ZoomLevel {
         return current;
     }
 
-    void reset() {
+    public void reset() {
         chosen = 0;
         current = 1.0F;
     }

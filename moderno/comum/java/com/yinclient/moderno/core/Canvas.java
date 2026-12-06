@@ -11,6 +11,9 @@ public interface Canvas {
 
     int textWidth(String text);
 
+    /** Ícone de um item do jogo, com 16 de lado. */
+    void item(Object stack, int x, int y);
+
     /** Desloca e escala o que for desenhado até o {@link #pop()} correspondente. */
     void push(float x, float y, float scale);
 

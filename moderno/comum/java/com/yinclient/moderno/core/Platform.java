@@ -5,7 +5,7 @@ import com.yinclient.moderno.ui.View;
 import java.nio.file.Path;
 
 /** Acesso ao jogo, implementado por versão. */
-public interface Platform extends Performance {
+public interface Platform extends Performance, Gameplay {
 
     Path configDirectory();
 

@@ -36,6 +36,7 @@ public final class HudEditorView implements View {
         for (YinModule module : core.modules()) {
             if (module.isEnabled() && module instanceof Hud) {
                 Hud hud = (Hud) module;
+                hud.editing(true);
                 outline(hud.x(canvas, width), hud.y(canvas, height), hud.width(canvas), hud.height(canvas),
                         hud == hovered ? Theme.ACCENT : 0x60FFFFFF);
             }
@@ -99,6 +100,11 @@ public final class HudEditorView implements View {
 
     @Override
     public void closed() {
+        for (YinModule module : core.modules()) {
+            if (module instanceof Hud) {
+                ((Hud) module).editing(false);
+            }
+        }
         core.flush();
     }
 }

@@ -1,5 +1,6 @@
 package com.yinclient.moderno.module;
 
+import com.yinclient.moderno.core.Canvas;
 import com.yinclient.module.Category;
 import com.yinclient.setting.Setting;
 
@@ -88,6 +89,39 @@ public abstract class YinModule {
     }
 
     public void afterOptionsSave() {
+    }
+
+    /** Divisor do campo de visão neste quadro; 1 não muda nada. */
+    public float fovDivisor() {
+        return 1.0F;
+    }
+
+    /** Verdadeiro se o módulo usou a roda do mouse, que então não chega ao jogo. */
+    public boolean scroll(int direction) {
+        return false;
+    }
+
+    /** Verdadeiro se o movimento do mouse foi usado no lugar de virar o jogador. */
+    public boolean turn(double x, double y) {
+        return false;
+    }
+
+    /** Giro e inclinação da câmera, ou {@code null} para a do jogo. */
+    public float[] cameraAngles() {
+        return null;
+    }
+
+    /** Chamado quando o jogador golpeia uma entidade. */
+    public void attack(Object target) {
+    }
+
+    /** Verdadeiro para a mira do jogo não ser desenhada. */
+    public boolean hidesCrosshair() {
+        return false;
+    }
+
+    /** Desenho sobre a tela que não é um elemento móvel. */
+    public void overlay(Canvas canvas, int width, int height) {
     }
 
     /** O jogo está fechando. */

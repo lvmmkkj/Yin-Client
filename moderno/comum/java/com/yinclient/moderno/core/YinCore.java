@@ -94,6 +94,9 @@ public final class YinCore {
         for (YinModule module : modules) {
             if (module.isEnabled()) {
                 module.frame();
+                if (visible) {
+                    module.overlay(canvas, width, height);
+                }
                 if (visible && module instanceof Hud) {
                     ((Hud) module).draw(canvas, width, height);
                 }

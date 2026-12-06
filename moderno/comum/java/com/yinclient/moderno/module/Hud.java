@@ -16,6 +16,7 @@ public abstract class Hud extends YinModule {
     private static final String BORDER = "Borda";
     private static final String TEXT = "Texto";
 
+    private boolean editing;
     private final NumberSetting positionX;
     private final NumberSetting positionY;
     private final NumberSetting scale = register(new NumberSetting("Escala", 1.0, 0.5, 3.0, 0.1));
@@ -29,6 +30,15 @@ public abstract class Hud extends YinModule {
         super(name, category);
         positionX = register(new NumberSetting("X (%)", defaultX, 0, 100, 0.01));
         positionY = register(new NumberSetting("Y (%)", defaultY, 0, 100, 0.01));
+    }
+
+    /** No editor, elementos vazios mostram um exemplo. */
+    public final void editing(boolean value) {
+        editing = value;
+    }
+
+    protected final boolean editing() {
+        return editing;
     }
 
     @Override
