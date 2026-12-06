@@ -58,17 +58,18 @@ public final class CosmeticsView implements View {
         canvas.fill(0, 0, width, height, Theme.OVERLAY);
         canvas.fill(left, top, panelWidth, panelHeight, Theme.PANEL);
         canvas.fill(left, top, PREVIEW, panelHeight, Theme.SIDEBAR);
-        canvas.text("COSMÉTICOS", left + 8, top + 8, Theme.ACCENT, true);
+        canvas.text("Cosméticos", left + 8, top + 8, Theme.ACCENT, true);
+        int use = 44;
+        buttonTall(canvas, left + PREVIEW - use - 6, top + 6, use, 15, "Usar", cosmetics.isEnabled(), mouseX, mouseY,
+                () -> cosmetics.setEnabled(!cosmetics.isEnabled()));
 
         drawPreview(canvas, left, top + HEADER, PREVIEW, panelHeight - HEADER - 40);
         int bottom = top + panelHeight - 18;
         int third = (PREVIEW - 8 - 4) / 3;
-        button(canvas, left + 4, bottom - 17, third, "Frente", false, mouseX, mouseY, () -> yaw = 180);
-        button(canvas, left + 6 + third, bottom - 17, third, "Costas", false, mouseX, mouseY, () -> yaw = 0);
-        button(canvas, left + 8 + 2 * third, bottom - 17, PREVIEW - 8 - 2 * third - 4, autoSpin ? "Girar" : "Parado",
+        button(canvas, left + 4, bottom, third, "Frente", false, mouseX, mouseY, () -> yaw = 180);
+        button(canvas, left + 6 + third, bottom, third, "Costas", false, mouseX, mouseY, () -> yaw = 0);
+        button(canvas, left + 8 + 2 * third, bottom, PREVIEW - 8 - 2 * third - 4, autoSpin ? "Girar" : "Parado",
                 autoSpin, mouseX, mouseY, () -> autoSpin = !autoSpin);
-        button(canvas, left + 4, bottom, PREVIEW - 8, cosmetics.isEnabled() ? "Cosméticos: ligados" : "Cosméticos: desligados",
-                cosmetics.isEnabled(), mouseX, mouseY, () -> cosmetics.setEnabled(!cosmetics.isEnabled()));
 
         int x = left + PREVIEW + 8;
         int inner = panelWidth - PREVIEW - 16;
@@ -141,12 +142,12 @@ public final class CosmeticsView implements View {
 
         int half = (inner - 4) / 2;
         Outfit[] outfits = Outfit.values();
-        String set = outfit < 0 ? "Conjuntos" : outfits[outfit].title();
-        button(canvas, x, y, half, "Conjunto: " + set, false, mouseX, mouseY, () -> {
+        String set = outfit < 0 ? "Conjuntos prontos" : "Conjunto: " + outfits[outfit].title();
+        button(canvas, x, y, half, set, false, mouseX, mouseY, () -> {
             outfit = (outfit + 1) % outfits.length;
             cosmetics.wear(outfits[outfit]);
         });
-        button(canvas, x + half + 4, y, inner - half - 4, "Sortear um visual", false, mouseX, mouseY, cosmetics::roll);
+        button(canvas, x + half + 4, y, inner - half - 4, "Sortear", false, mouseX, mouseY, cosmetics::roll);
         y += ROW + 2;
         com.yinclient.setting.ModeSetting effect = cosmetics.effect(slot);
         button(canvas, x, y, half, "Cor: " + effect.get(), false, mouseX, mouseY, effect::cycle);

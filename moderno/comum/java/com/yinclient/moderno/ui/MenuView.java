@@ -588,7 +588,7 @@ public final class MenuView implements View {
     }
 
     /** Chave arredondada; {@code amount} vai de 0 (desligada) a 1 (ligada). */
-    private static void pill(Canvas canvas, int x, int y, float amount) {
+    static void pill(Canvas canvas, int x, int y, float amount) {
         Shapes.rounded(canvas, x, y, Theme.SWITCH_WIDTH, 12, 6, Shapes.mix(Theme.CONTROL_HOVER, Theme.ACCENT, amount));
         Shapes.circle(canvas, x + 6 + (Theme.SWITCH_WIDTH - 12) * amount, y + 6, 4, 0xFFFFFFFF);
     }
