@@ -47,6 +47,7 @@ public final class Modules {
         modules.add(new FovChanger(platform));
         modules.add(new TimeChanger());
         modules.add(new WeatherChanger());
+        modules.add(new ChatBackground());
         modules.add(new MainMenu());
         TabIcons team = new TabIcons(platform);
         modules.add(team);

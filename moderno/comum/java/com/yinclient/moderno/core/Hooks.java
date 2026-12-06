@@ -189,6 +189,22 @@ public final class Hooks {
         return true;
     }
 
+    /** Quantas vezes o desenho do chat está aberto neste momento. */
+    public static volatile int chatDepth;
+
+    /** A cor do fundo de uma linha do chat, no lugar da do jogo. */
+    public static int chatBackground(int original) {
+        int color = original;
+        if (core != null) {
+            for (YinModule module : core.modules()) {
+                if (module.isEnabled()) {
+                    color = module.chatBackground(color);
+                }
+            }
+        }
+        return color;
+    }
+
     public static boolean minimalBobbing() {
         return any(YinModule::hidesCameraBobbing);
     }

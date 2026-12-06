@@ -126,6 +126,11 @@ public abstract class YinModule {
         return true;
     }
 
+    /** A cor do fundo de uma linha do chat; {@code original} traz a transparência do jogo. */
+    public int chatBackground(int original) {
+        return original;
+    }
+
     /** Verdadeiro para a câmera não balançar ao andar (a mão continua balançando). */
     public boolean hidesCameraBobbing() {
         return false;
