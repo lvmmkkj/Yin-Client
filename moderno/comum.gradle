@@ -20,6 +20,12 @@ sourceSets.main {
                 srcDir rootProject.file('comum/java-121-mundo')
             }
         }
+        // Os cosméticos entram como uma camada do modelo do jogador, e a camada mudou com a versão.
+        if (minecraft_version == '1.21.1') {
+            srcDir rootProject.file('comum/java-camada-1211')
+        } else if (minecraft_version in ['1.21.4', '1.21.8']) {
+            srcDir rootProject.file('comum/java-camada-estado')
+        }
         // O placar mudou na 1.20.4; a 1.20.1 lê o dela na própria pasta.
         if (minecraft_version != '1.20.1') {
             srcDir rootProject.file('comum/java-placar')
@@ -63,6 +69,15 @@ sourceSets.main {
         include 'com/yinclient/staff/client/SkinShare.java'
         include 'com/yinclient/staff/client/TeamList.java'
         include 'com/yinclient/staff/client/HostPort.java'
+        include 'com/yinclient/module/impl/visual/cosmetics/Slot.java'
+        include 'com/yinclient/module/impl/visual/cosmetics/Outfit.java'
+        include 'com/yinclient/module/impl/visual/cosmetics/Loadout.java'
+        include 'com/yinclient/module/impl/visual/cosmetics/Efeito.java'
+        include 'com/yinclient/module/impl/visual/cosmetics/Pano.java'
+        include 'com/yinclient/module/impl/visual/cosmetics/Art.java'
+        include 'com/yinclient/module/impl/visual/cosmetics/Solid.java'
+        include 'com/yinclient/module/impl/visual/cosmetics/Recorder.java'
+        include 'com/yinclient/module/impl/visual/cosmetics/YinCosmetics.java'
         include 'com/yinclient/skin/SkinLibrary.java'
         include 'com/yinclient/skin/SkinChoices.java'
         include 'com/yinclient/skin/SkinImages.java'

@@ -4,7 +4,7 @@
   "compatibilityLevel": "JAVA_17",
   "client": [
     "AttackMixin", "BlockOutlineMixin", "BossOverlayAccess", "BossbarMixin", "CameraMixin", "ClickMixin", "CrosshairMixin",
-    "EntityRenderMixin", "FontMixin", "FovMixin", "OptionAccess", "OptionsMixin", "ParticleEngineMixin", "PlayerFovMixin",
+    "EntityRenderMixin", "FontMixin", "FovMixin", "LayerAdder", "OptionAccess", "OptionsMixin", "ParticleEngineMixin", "PlayerFovMixin", "PlayerLayerMixin",
     "ScoreboardMixin", "ScrollMixin", "SkinMixin", "SplitterMixin", "TabMixin", "TimeMixin", "TitleMixin", "TurnMixin", "WeatherMixin", "WorldMixin"
   ],
   "injectors": { "defaultRequire": 1 }

@@ -187,6 +187,12 @@ public abstract class YinModule {
     public void shutdown() {
     }
 
+    /** As peças que este módulo desenha sobre o jogador, ou {@code null}. */
+    public com.yinclient.module.impl.visual.cosmetics.Recorder dress(boolean sneaking, float swing, float headYaw,
+                                                                      float headPitch, float age) {
+        return null;
+    }
+
     /** A skin que este módulo veste no jogador, ou {@code null}. */
     public com.yinclient.skin.SkinLibrary.Look skin(String name, java.util.UUID id) {
         return null;

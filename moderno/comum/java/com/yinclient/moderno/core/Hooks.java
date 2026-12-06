@@ -58,6 +58,24 @@ public final class Hooks {
         }
     }
 
+    /** As peças de cosméticos a desenhar no jogador, ou {@code null} se não há. */
+    public static com.yinclient.module.impl.visual.cosmetics.Recorder dress(boolean sneaking, float swing,
+                                                                             float headYaw, float headPitch,
+                                                                             float age) {
+        if (core != null) {
+            for (YinModule module : core.modules()) {
+                if (module.isEnabled()) {
+                    com.yinclient.module.impl.visual.cosmetics.Recorder pieces =
+                            module.dress(sneaking, swing, headYaw, headPitch, age);
+                    if (pieces != null && !pieces.isEmpty()) {
+                        return pieces;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
     /** A skin que o client veste neste jogador, ou {@code null} para a do jogo. */
     public static com.yinclient.skin.SkinLibrary.Look skin(Object info) {
         if (core != null) {
