@@ -53,6 +53,7 @@ public final class MenuView implements View {
     private int rows;
     private int visibleRows = 1;
     private boolean profiles;
+    private String profileHint = "";
     private String warning = "";
     private long lastFrame;
     /** Opção de texto recebendo digitação, ou de tecla esperando uma. */
@@ -161,7 +162,7 @@ public final class MenuView implements View {
         }
         drawScrollBar(canvas, x + inner - 3, listTop, contentHeight);
         String footer = !warning.isEmpty() ? warning : capturing != null ? "Aperte uma tecla (Esc limpa)"
-                : "Perfil: " + core.profile();
+                : profiles && !profileHint.isEmpty() ? profileHint : "Perfil: " + core.profile();
         canvas.text(fit(canvas, footer, inner), x, top + panelHeight - FOOTER + 4,
                 warning.isEmpty() ? Theme.TEXT_MUTED : Theme.DANGER, false);
     }
@@ -475,6 +476,7 @@ public final class MenuView implements View {
         rows = presets.length + 1;
         clampOffset();
         String hint = warning;
+        profileHint = "";
         for (int i = offset; i < rows && i < offset + visibleRows; i++) {
             Preset preset = i == 0 ? null : presets[i - 1];
             String name = preset == null ? YinCore.STANDARD : preset.title();
@@ -495,8 +497,9 @@ public final class MenuView implements View {
             }
             hits.add(hit);
         }
-        if (warning.isEmpty() && !hint.isEmpty()) {
-            canvas.text(fit(canvas, hint, width), x, top + visibleRows * ROW + 2, Theme.TEXT_MUTED, false);
+        if (warning.isEmpty()) {
+            // Fica no rodapé, para não cair em cima da lista.
+            profileHint = hint;
         }
     }
 

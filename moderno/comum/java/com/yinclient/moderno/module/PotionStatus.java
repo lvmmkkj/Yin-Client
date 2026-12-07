@@ -22,6 +22,11 @@ final class PotionStatus extends Hud {
         this.platform = platform;
     }
 
+    @Override
+    public boolean hidesEffects() {
+        return true;
+    }
+
     private List<String[]> effects() {
         List<String[]> active = platform.effects();
         return active.isEmpty() && editing() ? SAMPLE : active;

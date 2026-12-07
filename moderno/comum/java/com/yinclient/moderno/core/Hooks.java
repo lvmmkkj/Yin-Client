@@ -339,6 +339,17 @@ public final class Hooks {
         return false;
     }
 
+    public static boolean hidesEffects() {
+        if (core != null) {
+            for (YinModule module : core.modules()) {
+                if (module.isEnabled() && module.hidesEffects()) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     public static boolean hidesBossBar() {
         if (core != null) {
             for (YinModule module : core.modules()) {

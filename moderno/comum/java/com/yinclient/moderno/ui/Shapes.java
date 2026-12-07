@@ -24,30 +24,80 @@ public final class Shapes {
         return result;
     }
 
-    /** Retângulo de cantos arredondados. */
+    /** Amostras por pixel na borda; mais que isso não muda o resultado visível. */
+    private static final int SAMPLES = 4;
+
+    /** Retângulo de cantos arredondados, com a borda suavizada por transparência parcial. */
     public static void rounded(Canvas canvas, int x, int y, int width, int height, int radius, int argb) {
         int r = Math.max(0, Math.min(radius, Math.min(width, height) / 2));
         if (r == 0) {
             canvas.fill(x, y, width, height, argb);
             return;
         }
+        float[] cover = new float[r];
         for (int i = 0; i < r; i++) {
-            double dy = r - i - 0.5;
-            int inset = r - (int) Math.round(Math.sqrt(r * (double) r - dy * dy));
-            canvas.fill(x + inset, y + i, width - 2 * inset, 1, argb);
-            canvas.fill(x + inset, y + height - 1 - i, width - 2 * inset, 1, argb);
+            // Cobertura de cada pixel do canto, na linha i, medida em subamostras.
+            for (int c = 0; c < r; c++) {
+                float sum = 0;
+                for (int s = 0; s < SAMPLES; s++) {
+                    double yy = i + (s + 0.5) / SAMPLES;
+                    double dy = r - yy;
+                    double inset = r - Math.sqrt(Math.max(0, r * (double) r - dy * dy));
+                    sum += (float) Math.max(0, Math.min(1, c + 1 - inset));
+                }
+                cover[c] = sum / SAMPLES;
+            }
+            int solid = r;
+            for (int c = 0; c < r; c++) {
+                if (cover[c] >= 0.999F) {
+                    solid = c;
+                    break;
+                }
+            }
+            canvas.fill(x + solid, y + i, width - 2 * solid, 1, argb);
+            canvas.fill(x + solid, y + height - 1 - i, width - 2 * solid, 1, argb);
+            for (int c = 0; c < solid; c++) {
+                if (cover[c] > 0.001F) {
+                    int edge = alpha(argb, cover[c]);
+                    canvas.fill(x + c, y + i, 1, 1, edge);
+                    canvas.fill(x + width - 1 - c, y + i, 1, 1, edge);
+                    canvas.fill(x + c, y + height - 1 - i, 1, 1, edge);
+                    canvas.fill(x + width - 1 - c, y + height - 1 - i, 1, 1, edge);
+                }
+            }
         }
         canvas.fill(x, y + r, width, height - 2 * r, argb);
     }
 
+    /** Círculo com a borda suavizada por transparência parcial. */
     public static void circle(Canvas canvas, float cx, float cy, float radius, int argb) {
         int r = Math.max(1, Math.round(radius));
         int x = Math.round(cx);
         int y = Math.round(cy);
-        for (int dy = -r; dy <= r; dy++) {
-            int half = (int) Math.round(Math.sqrt(Math.max(0, r * (double) r - dy * (double) dy)));
-            if (half > 0) {
-                canvas.fill(x - half, y + dy, 2 * half, 1, argb);
+        float[] cover = new float[r];
+        for (int j = -r; j < r; j++) {
+            for (int c = 0; c < r; c++) {
+                float sum = 0;
+                for (int s = 0; s < SAMPLES; s++) {
+                    double yy = j + (s + 0.5) / SAMPLES;
+                    double half = Math.sqrt(Math.max(0, r * (double) r - yy * yy));
+                    sum += (float) Math.max(0, Math.min(c + 1, half) - c);
+                }
+                cover[c] = sum / SAMPLES;
+            }
+            int inner = 0;
+            while (inner < r && cover[inner] >= 0.999F) {
+                inner++;
+            }
+            if (inner > 0) {
+                canvas.fill(x - inner, y + j, 2 * inner, 1, argb);
+            }
+            for (int c = inner; c < r; c++) {
+                if (cover[c] > 0.001F) {
+                    int edge = alpha(argb, cover[c]);
+                    canvas.fill(x + c, y + j, 1, 1, edge);
+                    canvas.fill(x - 1 - c, y + j, 1, 1, edge);
+                }
             }
         }
     }

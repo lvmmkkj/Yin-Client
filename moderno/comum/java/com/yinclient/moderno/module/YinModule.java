@@ -196,6 +196,11 @@ public abstract class YinModule {
         return false;
     }
 
+    /** Verdadeiro quando o módulo substitui a lista de efeitos de poção do jogo. */
+    public boolean hidesEffects() {
+        return false;
+    }
+
     public boolean hidesBossBar() {
         return false;
     }
