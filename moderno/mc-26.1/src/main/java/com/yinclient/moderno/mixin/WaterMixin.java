@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ScreenEffectRenderer.class)
 public class WaterMixin {
 
-    @Inject(method = "submitWater", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "renderWater", at = @At("HEAD"), cancellable = true)
     private static void yin$overlay(CallbackInfo info) {
         if (Hooks.hidesWaterOverlay()) {
             info.cancel();

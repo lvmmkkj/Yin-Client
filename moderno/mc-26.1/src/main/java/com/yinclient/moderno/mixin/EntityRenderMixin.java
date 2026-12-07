@@ -14,7 +14,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class EntityRenderMixin {
 
     @Inject(method = "shouldRender", at = @At("RETURN"), cancellable = true)
-    private void yin$cull(Entity entity, Frustum frustum, double x, double y, double z, float partialTick,
+    /** Na 26.1 shouldRender não recebe mais o partialTick. */
+    private void yin$cull(Entity entity, Frustum frustum, double x, double y, double z,
                           CallbackInfoReturnable<Boolean> info) {
         if (info.getReturnValueZ() && !Hooks.draws(entity, x, y, z)) {
             info.setReturnValue(false);
