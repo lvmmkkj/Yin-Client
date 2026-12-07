@@ -351,8 +351,6 @@ public abstract class GameBase implements Platform {
 
     @Override
     public Object moduleIcon(String module) {
-        // Na 26.3 o item pode ainda não ter os componentes ligados ao abrir a tela inicial; sem ícone por
-        // enquanto, em vez de derrubar o jogo. Nada entra no cache até o item ficar pronto.
         ItemStack cached = icons.get(module);
         if (cached != null) {
             return cached;
@@ -361,8 +359,9 @@ public abstract class GameBase implements Platform {
             ItemStack stack = new ItemStack(iconItem(module));
             icons.put(module, stack);
             return stack;
-        } catch (RuntimeException notReady) {
-            return null;
+        } catch (RuntimeException e) {
+            // Os componentes do item podem não estar prontos neste instante; tenta de novo no próximo quadro.
+            return ItemStack.EMPTY;
         }
     }
 
