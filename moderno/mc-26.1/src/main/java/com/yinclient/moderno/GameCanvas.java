@@ -70,4 +70,14 @@ public final class GameCanvas implements Canvas {
     public void pop() {
         graphics.pose().popMatrix();
     }
+
+    @Override
+    public void clip(int x, int y, int width, int height) {
+        graphics.enableScissor(x, y, x + width, y + height);
+    }
+
+    @Override
+    public void unclip() {
+        graphics.disableScissor();
+    }
 }

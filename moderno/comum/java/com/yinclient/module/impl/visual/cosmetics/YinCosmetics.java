@@ -144,6 +144,13 @@ public final class YinCosmetics extends YinModule {
         return dress(false, 0, 0, 0, age);
     }
 
+    /** Só um item, na cor dada, para a miniatura do catálogo. */
+    public Recorder thumbnail(Slot slot, int index, int argb) {
+        Recorder recorder = new Recorder();
+        Art.draw(recorder, new Loadout().wear(slot, index, argb), false, 0, 0, 0, 0);
+        return recorder;
+    }
+
     private int selected(Slot slot) {
         return Math.max(0, choices.get(slot).getModes().indexOf(choices.get(slot).get()));
     }

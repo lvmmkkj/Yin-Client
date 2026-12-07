@@ -9,35 +9,64 @@ import com.yinclient.module.impl.visual.cosmetics.Slot;
 import com.yinclient.module.impl.visual.cosmetics.YinCosmetics;
 import com.yinclient.render.Theme;
 import com.yinclient.setting.ColorSetting;
+import com.yinclient.setting.ModeSetting;
+import com.yinclient.setting.NumberSetting;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
-/** Catálogo de cosméticos com uma prévia do personagem que gira. */
+/**
+ * Catálogo de cosméticos no layout do client 1.8.9: palco com o personagem à esquerda e, à direita,
+ * conjuntos prontos, peças, cores e a grade de itens com miniaturas.
+ */
 public final class CosmeticsView implements View {
 
     private static final int HEADER = 22;
-    private static final int PREVIEW = 138;
+    private static final int PAD = 6;
     private static final int ROW = 15;
+    private static final int GAP = Theme.GAP;
+    private static final int LINE = 9;
+    private static final int MIN_CARD = 58;
+    private static final int THUMB = 40;
+    /** Lado da miniatura renderizada; é reduzido ao tamanho do cartão. */
+    private static final int RENDER = 64;
+    private static final int SCROLL_STEP = 12;
+    private static final int STAGE_PERCENT = 46;
     private static final int[] SWATCHES = {0xFFECEEF4, 0xFF23252E, 0xFF8B7BFF, 0xFF4F8BFF, 0xFF4CD3F0, 0xFFF272B6,
             0xFFE5484D, 0xFFF29A4B, 0xFFF5C84C, 0xFF9B6B4A};
 
     private final Platform platform;
     private final YinCosmetics cosmetics;
     private final List<Hit> hits = new ArrayList<>();
+    private final Map<Integer, Thumb> thumbs = new HashMap<>();
     private final long opened = System.currentTimeMillis();
     private Slot slot = Slot.CAPE;
     private float yaw = 200;
     private boolean dragging;
     private float factor = 1;
     private int lastX;
-    private int offset;
-    private int visible = 1;
-    private int outfit = -1;
+    private int scroll;
+    private int maxScroll;
+    private int clipTop;
+    private int clipBottom;
+    private int stageX;
+    private int stageY;
+    private int stageWidth;
+    private int stageHeight;
+    private int catalogX;
+    private int catalogY;
+    private int catalogWidth;
+    private int catalogHeight;
     private boolean autoSpin = true;
+    private boolean headFocus;
+    private float zoom = 1;
     private Picture preview;
     private float previewYaw = Float.NaN;
+    private float previewScale = Float.NaN;
+    private float previewCy = Float.NaN;
     private long previewAt;
     private int previewWidth;
     private int previewHeight;
@@ -58,125 +87,307 @@ public final class CosmeticsView implements View {
 
     private void draw(Canvas canvas, int width, int height, int mouseX, int mouseY) {
         hits.clear();
-        int panelWidth = Math.min(420, width - 16);
-        int panelHeight = Math.min(262, height - 16);
+        int panelWidth = Math.min(440, width - 16);
+        int panelHeight = Math.min(280, height - 16);
         int left = (width - panelWidth) / 2;
         int top = (height - panelHeight) / 2;
         canvas.fill(0, 0, width, height, Theme.OVERLAY);
         Shapes.rounded(canvas, left, top, panelWidth, panelHeight, Theme.PANEL_RADIUS, Theme.PANEL);
-        Shapes.rounded(canvas, left, top, PREVIEW, panelHeight, Theme.PANEL_RADIUS, Theme.SIDEBAR);
-        canvas.text("Cosméticos", left + 8, top + 8, Theme.ACCENT, true);
-        int use = 44;
-        buttonTall(canvas, left + PREVIEW - use - 6, top + 6, use, 15, "Usar", cosmetics.isEnabled(), mouseX, mouseY,
+
+        canvas.text("Cosméticos", left + PAD + 2, top + 7, Theme.ACCENT, true);
+        clipTop = Integer.MIN_VALUE;
+        clipBottom = Integer.MAX_VALUE;
+        int right = left + panelWidth - PAD;
+        int clear = canvas.textWidth("Tirar tudo") + 10;
+        right -= clear;
+        button(canvas, right, top + 4, clear, ROW, "Tirar tudo", false, mouseX, mouseY, cosmetics::clear);
+        int use = canvas.textWidth("Usar") + 10;
+        right -= use + GAP;
+        button(canvas, right, top + 4, use, ROW, "Usar", cosmetics.isEnabled(), mouseX, mouseY,
                 () -> cosmetics.setEnabled(!cosmetics.isEnabled()));
 
-        drawPreview(canvas, left, top + HEADER, PREVIEW, panelHeight - HEADER - 40);
-        int bottom = top + panelHeight - 18;
-        int third = (PREVIEW - 8 - 4) / 3;
-        button(canvas, left + 4, bottom, third, "Frente", false, mouseX, mouseY, () -> yaw = 180);
-        button(canvas, left + 6 + third, bottom, third, "Costas", false, mouseX, mouseY, () -> yaw = 0);
-        button(canvas, left + 8 + 2 * third, bottom, PREVIEW - 8 - 2 * third - 4, autoSpin ? "Girar" : "Parado",
-                autoSpin, mouseX, mouseY, () -> autoSpin = !autoSpin);
+        int bodyTop = top + HEADER;
+        int bodyHeight = panelHeight - HEADER - PAD;
+        int inner = panelWidth - 2 * PAD;
+        stageX = left + PAD;
+        stageY = bodyTop;
+        stageWidth = inner * STAGE_PERCENT / 100;
+        stageHeight = bodyHeight - ROW - GAP;
+        drawStage(canvas);
 
-        int x = left + PREVIEW + 8;
-        int inner = panelWidth - PREVIEW - 16;
-        int y = top + 6;
-        Slot[] slots = Slot.values();
-        int tab = (inner - (slots.length - 1) * 2) / slots.length;
-        for (int i = 0; i < slots.length; i++) {
-            Slot each = slots[i];
-            button(canvas, x + i * (tab + 2), y, tab, each.title(), each == slot, mouseX, mouseY, () -> {
-                slot = each;
-                offset = 0;
-            });
-        }
-        y += 20;
+        int buttons = (stageWidth - 4 * GAP) / 5;
+        int by = stageY + stageHeight + GAP;
+        button(canvas, stageX, by, buttons, ROW, "Corpo", !headFocus, mouseX, mouseY, () -> headFocus = false);
+        button(canvas, stageX + (buttons + GAP), by, buttons, ROW, "Cabeça", headFocus, mouseX, mouseY,
+                () -> headFocus = true);
+        button(canvas, stageX + 2 * (buttons + GAP), by, buttons, ROW, "Frente", !autoSpin && yaw == 180, mouseX,
+                mouseY, () -> face(180));
+        button(canvas, stageX + 3 * (buttons + GAP), by, buttons, ROW, "Costas", !autoSpin && yaw == 0, mouseX,
+                mouseY, () -> face(0));
+        button(canvas, stageX + 4 * (buttons + GAP), by, stageWidth - 4 * (buttons + GAP), ROW,
+                autoSpin ? "Girar" : "Parado", autoSpin, mouseX, mouseY, () -> autoSpin = !autoSpin);
 
-        int footer = 16 + 4 + 14 + 4 + 16 + 2 + 15 + 2 + 15;
-        int listHeight = Math.max(ROW, top + panelHeight - 6 - footer - y);
-        int columns = inner >= 240 ? 3 : 2;
-        int cell = (inner - (columns - 1) * 3) / columns;
-        int lines = (slot.count() + columns - 1) / columns;
-        // Poucas linhas esticam até ocupar a lista, em vez de deixar um vão antes das cores.
-        int rowHeight = lines > 0 ? Math.min(ROW + 6, Math.max(ROW, listHeight / lines)) : ROW;
-        visible = Math.max(1, listHeight / rowHeight);
-        offset = Math.max(0, Math.min(offset, lines - visible));
-        for (int line = offset; line < lines && line < offset + visible; line++) {
-            for (int c = 0; c < columns; c++) {
-                int index = line * columns + c;
-                if (index >= slot.count()) {
-                    break;
-                }
-                buttonTall(canvas, x + c * (cell + 3), y + (line - offset) * rowHeight, cell, rowHeight - 1,
-                        slot.option(index), cosmetics.chosen(slot) == index, mouseX, mouseY,
-                        () -> cosmetics.choose(slot, index));
-            }
-        }
-        if (lines > visible) {
-            int track = visible * rowHeight - 2;
-            int thumb = Math.max(8, track * visible / lines);
-            canvas.fill(x + inner + 2, y, 2, track, Theme.CONTROL);
-            canvas.fill(x + inner + 2, y + (track - thumb) * offset / Math.max(1, lines - visible), 2, thumb, Theme.ACCENT);
-        }
-        drawFooter(canvas, x, top + panelHeight - 6 - footer + 2 + 4, inner, mouseX, mouseY);
+        catalogX = stageX + stageWidth + 8;
+        catalogY = bodyTop;
+        catalogWidth = left + panelWidth - PAD - 4 - catalogX;
+        catalogHeight = bodyHeight;
+        drawCatalog(canvas, mouseX, mouseY);
     }
 
-    private void drawFooter(Canvas canvas, int x, int y, int inner, int mouseX, int mouseY) {
+    private void face(float angle) {
+        autoSpin = false;
+        yaw = angle;
+    }
 
+    private void drawStage(Canvas canvas) {
+        Shapes.rounded(canvas, stageX, stageY, stageWidth, stageHeight, Theme.RADIUS + 2, Theme.SURFACE);
+        canvas.text(MenuView.fit(canvas, "Arraste para girar, roda para aproximar", stageWidth - 8), stageX + 4,
+                stageY + 4, Theme.TEXT_MUTED, false);
+        drawPreview(canvas, stageX, stageY + 14, stageWidth, stageHeight - 14);
+    }
+
+    private void drawCatalog(Canvas canvas, int mouseX, int mouseY) {
+        // Só o que cabe na área aparece; o resto rola com a roda do mouse.
+        canvas.clip(catalogX, catalogY, catalogWidth, catalogHeight);
+        clipTop = catalogY;
+        clipBottom = catalogY + catalogHeight;
+        int y = catalogY - scroll;
+        int x = catalogX;
+        int width = catalogWidth;
+
+        canvas.text("Conjuntos prontos", x + 1, y, Theme.TEXT_MUTED, false);
+        y += LINE + GAP;
+        int column = 0;
+        int line = 0;
+        for (Outfit set : Outfit.values()) {
+            int button = canvas.textWidth(set.title()) + 16;
+            if (column > 0 && column + button > width) {
+                column = 0;
+                line += ROW + GAP;
+            }
+            int bx = x + column;
+            int by = y + line;
+            button(canvas, bx, by, button, ROW, "", false, mouseX, mouseY, () -> cosmetics.wear(set));
+            // Todo conjunto tem aura, e a cor dela é a mais viva.
+            Shapes.circle(canvas, bx + 7, by + ROW / 2.0F, 2.5F, set.color(Slot.AURA));
+            canvas.text(set.title(), bx + 13, by + 3, Theme.TEXT, false);
+            column += button + GAP;
+        }
+        int shuffle = canvas.textWidth("Sortear") + 10;
+        if (column > 0 && column + shuffle > width) {
+            column = 0;
+            line += ROW + GAP;
+        }
+        button(canvas, x + column, y + line, shuffle, ROW, "Sortear", false, mouseX, mouseY, cosmetics::roll);
+        y += line + ROW + GAP * 2;
+
+        column = 0;
+        line = 0;
+        for (Slot each : Slot.values()) {
+            int button = canvas.textWidth(each.title()) + 10;
+            if (column > 0 && column + button > width) {
+                column = 0;
+                line += ROW + GAP;
+            }
+            int bx = x + column;
+            int by = y + line;
+            button(canvas, bx, by, button, ROW, each.title(), slot == each, mouseX, mouseY, () -> {
+                slot = each;
+                scroll = 0;
+            });
+            // Um ponto marca os lugares em uso.
+            if (cosmetics.chosen(each) != 0 && slot != each) {
+                Shapes.circle(canvas, bx + button - 3, by + 3, 1.5F, Theme.ACCENT);
+            }
+            column += button + GAP;
+        }
+        y += line + ROW + GAP * 2;
+
+        if (cosmetics.chosen(slot) != 0 || slot == Slot.CAPE) {
+            drawSwatches(canvas, x, y, width, mouseX, mouseY);
+            y += 12 + GAP * 2;
+        }
         ColorSetting paint = cosmetics.paint(slot);
-        int size = Math.min(14, (inner - 11 * 2) / 11);
+        int half = (width - GAP) / 2;
+        ModeSetting effect = cosmetics.effect(slot);
+        button(canvas, x, y, half, ROW, "Cor: " + effect.get(), false, mouseX, mouseY, effect::cycle);
+        button(canvas, x + half + GAP, y, width - half - GAP, ROW, "Arco-íris", paint.isRainbow(), mouseX, mouseY,
+                () -> paint.setRainbow(!paint.isRainbow()));
+        y += ROW + GAP;
+        NumberSetting adjust = cosmetics.adjust(slot);
+        int step = 22;
+        button(canvas, x, y, step, ROW, "-", false, mouseX, mouseY, () -> nudge(adjust, -1));
+        button(canvas, x + width - step, y, step, ROW, "+", false, mouseX, mouseY, () -> nudge(adjust, 1));
+        String label = adjust.getName().replace(" (%)", "");
+        int middle = width - 2 * step - 2 * GAP;
+        String shown = MenuView.fit(canvas, label + " " + format(adjust.get()), middle);
+        canvas.text(shown, x + step + GAP + (middle - canvas.textWidth(shown)) / 2, y + 3, Theme.TEXT_MUTED, false);
+        y += ROW + GAP * 2;
+
+        y = drawCards(canvas, x, y, width, mouseX, mouseY);
+        canvas.unclip();
+
+        int used = y - (catalogY - scroll);
+        maxScroll = Math.max(0, used - catalogHeight);
+        scroll = Math.max(0, Math.min(scroll, maxScroll));
+        if (maxScroll > 0) {
+            int bar = Math.max(12, catalogHeight * catalogHeight / used);
+            int barY = catalogY + (catalogHeight - bar) * scroll / maxScroll;
+            Shapes.rounded(canvas, catalogX + catalogWidth + 2, barY, 2, bar, 1, Theme.CONTROL_HOVER);
+        }
+    }
+
+    private void drawSwatches(Canvas canvas, int x, int y, int width, int mouseX, int mouseY) {
+        ColorSetting paint = cosmetics.paint(slot);
+        int step = Math.min(17, width / SWATCHES.length);
+        float radius = Math.min(6, step / 2.0F - 1);
         for (int i = 0; i < SWATCHES.length; i++) {
-            int color = SWATCHES[i];
-            int sx = x + i * (size + 2);
-            boolean on = !paint.isRainbow() && (paint.get() | 0xFF000000) == color;
-            Shapes.rounded(canvas, sx - 1, y - 1, size + 2, size + 2, 2, on ? Theme.TEXT : Theme.CONTROL);
-            Shapes.rounded(canvas, sx, y, size, size, 2, color);
-            hits.add(new Hit(sx, y, size, size, () -> {
+            int value = SWATCHES[i];
+            int sx = x + i * step;
+            float centerX = sx + step / 2.0F;
+            boolean on = !paint.isRainbow() && (paint.get() & 0x00FFFFFF) == (value & 0x00FFFFFF);
+            if (on) {
+                Shapes.ring(canvas, centerX, y + 6, radius + 1.5F, 0.8F, Theme.TEXT);
+            }
+            Shapes.circle(canvas, centerX, y + 6, radius, value);
+            hits.add(new Hit(sx, y, step, 12, clipTop, clipBottom, () -> {
                 paint.setRainbow(false);
-                paint.set(color);
+                paint.set(value);
             }));
         }
-        int rx = x + SWATCHES.length * (size + 2);
-        for (int i = 0; i < size; i++) {
-            canvas.fill(rx + i, y, 1, size, 0xFF000000 | java.awt.Color.HSBtoRGB(i / (float) size, 0.7F, 1.0F));
-        }
-        if (paint.isRainbow()) {
-            canvas.fill(rx - 1, y - 1, size + 2, 1, Theme.TEXT);
-            canvas.fill(rx - 1, y + size, size + 2, 1, Theme.TEXT);
-        }
-        hits.add(new Hit(rx, y, size, size, () -> paint.setRainbow(!paint.isRainbow())));
-        y += size + 6;
-
-        int half = (inner - 4) / 2;
-        Outfit[] outfits = Outfit.values();
-        String set = outfit < 0 ? "Conjuntos prontos" : "Conjunto: " + outfits[outfit].title();
-        button(canvas, x, y, half, set, false, mouseX, mouseY, () -> {
-            outfit = (outfit + 1) % outfits.length;
-            cosmetics.wear(outfits[outfit]);
-        });
-        button(canvas, x + half + 4, y, inner - half - 4, "Sortear", false, mouseX, mouseY, cosmetics::roll);
-        y += ROW + 2;
-        com.yinclient.setting.ModeSetting effect = cosmetics.effect(slot);
-        button(canvas, x, y, half, "Cor: " + effect.get(), false, mouseX, mouseY, effect::cycle);
-        com.yinclient.setting.NumberSetting adjust = cosmetics.adjust(slot);
-        int step = 22;
-        button(canvas, x + half + 4, y, step, "-", false, mouseX, mouseY, () -> nudge(adjust, -1));
-        button(canvas, x + inner - step, y, step, "+", false, mouseX, mouseY, () -> nudge(adjust, 1));
-        String label = adjust.getName().replace(" (%)", "");
-        int mid = inner - half - 4 - 2 * step;
-        String shown = MenuView.fit(canvas, label.length() > 0 ? label.split(" ")[0] + " " + format(adjust.get()) : "", mid);
-        canvas.text(shown, x + half + 4 + step + (mid - canvas.textWidth(shown)) / 2, y + 3, Theme.TEXT_MUTED, false);
-        y += ROW + 2;
-        button(canvas, x, y, inner, "Tirar tudo", false, mouseX, mouseY, cosmetics::clear);
     }
 
-    private static void nudge(com.yinclient.setting.NumberSetting setting, int direction) {
+    private static void nudge(NumberSetting setting, int direction) {
         double value = setting.get() + direction * setting.getStep();
         setting.set(Math.max(setting.getMin(), Math.min(setting.getMax(), value)));
     }
 
     private static String format(double value) {
         return value == Math.rint(value) ? Long.toString(Math.round(value)) : Double.toString(value);
+    }
+
+    /** A grade de itens; devolve a coordenada de baixo do que foi desenhado. */
+    private int drawCards(Canvas canvas, int x, int y, int width, int mouseX, int mouseY) {
+        int columns = Math.max(1, (width + GAP) / (MIN_CARD + GAP));
+        int card = (width - (columns - 1) * GAP) / columns;
+        int count = slot.count();
+        for (int first = 0; first < count; first += columns) {
+            int last = Math.min(count, first + columns);
+            int lines = 1;
+            for (int i = first; i < last; i++) {
+                lines = Math.max(lines, wrap(canvas, slot.option(i), card - 4).size());
+            }
+            int height = THUMB + lines * LINE + 6;
+            for (int i = first; i < last; i++) {
+                drawCard(canvas, i, x + (i - first) * (card + GAP), y, card, height, mouseX, mouseY);
+            }
+            y += height + GAP;
+        }
+        return y;
+    }
+
+    private void drawCard(Canvas canvas, int index, int x, int y, int width, int height, int mouseX, int mouseY) {
+        boolean chosen = cosmetics.chosen(slot) == index;
+        Hit hit = new Hit(x, y, width, height, clipTop, clipBottom, () -> cosmetics.choose(slot, index));
+        hits.add(hit);
+        int base = hit.contains(mouseX, mouseY) ? Theme.SURFACE_HOVER : Theme.SURFACE;
+        Shapes.rounded(canvas, x, y, width, height, Theme.RADIUS + 1,
+                chosen ? Shapes.mix(base, Theme.ACCENT, 0.25F) : base);
+        if (chosen) {
+            canvas.fill(x + 2, y, width - 4, 1, Theme.ACCENT);
+            canvas.fill(x + 2, y + height - 1, width - 4, 1, Theme.ACCENT);
+        }
+        int side = THUMB - 2;
+        int centerX = x + width / 2;
+        if (index == 0) {
+            float centerY = y + 3 + THUMB / 2.0F;
+            Shapes.ring(canvas, centerX, centerY, 8, 1, Theme.TEXT_MUTED);
+            Shapes.line(canvas, centerX - 5, centerY + 5, centerX + 5, centerY - 5, Theme.TEXT_MUTED);
+        } else {
+            Picture picture = thumbnail(slot, index);
+            if (picture != null) {
+                canvas.picture(picture, centerX - side / 2, y + 2, side, side);
+            }
+        }
+        int textY = y + THUMB + 4;
+        for (String line : wrap(canvas, slot.option(index), width - 4)) {
+            canvas.text(line, x + (width - canvas.textWidth(line)) / 2, textY, chosen ? Theme.TEXT : Theme.TEXT_MUTED,
+                    false);
+            textY += LINE;
+        }
+    }
+
+    /** Quebra o nome do item em até duas linhas; o que sobrar vai para a segunda, com reticências. */
+    private static List<String> wrap(Canvas canvas, String text, int width) {
+        List<String> lines = new ArrayList<>();
+        String current = "";
+        for (String word : text.split(" ")) {
+            String next = current.isEmpty() ? word : current + " " + word;
+            if (canvas.textWidth(next) <= width || current.isEmpty()) {
+                current = next;
+            } else {
+                lines.add(current);
+                current = word;
+            }
+        }
+        if (!current.isEmpty()) {
+            lines.add(current);
+        }
+        while (lines.size() > 2) {
+            lines.set(1, lines.get(1) + " " + lines.remove(2));
+        }
+        for (int i = 0; i < lines.size(); i++) {
+            lines.set(i, MenuView.fit(canvas, lines.get(i), width));
+        }
+        return lines;
+    }
+
+    /** A miniatura de um item com o personagem; gerada uma vez e refeita só quando a cor muda. */
+    private Picture thumbnail(Slot slot, int index) {
+        ColorSetting paint = cosmetics.paint(slot);
+        int color = paint.isRainbow() ? 0xFFFFFFFF : paint.get();
+        int key = slot.ordinal() * 64 + index;
+        Thumb thumb = thumbs.get(key);
+        if (thumb != null && thumb.color == color) {
+            return thumb.picture;
+        }
+        if (thumb != null && thumb.picture != null) {
+            thumb.picture.release();
+        }
+        Picture picture = null;
+        try {
+            float[] frame = frame(slot, index);
+            List<float[]> quads = new ArrayList<>();
+            List<Integer> colors = new ArrayList<>();
+            collect(figure(), quads, colors);
+            collect(cosmetics.thumbnail(slot, index, color), quads, colors);
+            float unit = Math.min(RENDER / (frame[2] / 16.0F), RENDER / (frame[3] / 16.0F)) * 0.92F;
+            byte[] png = SoftFigure.render(quads, colors, (frame[0] + 180) % 360, RENDER, RENDER, unit,
+                    RENDER / 2.0F, RENDER / 2.0F - frame[1] / 16.0F * unit);
+            picture = platform.picture(png);
+        } catch (IOException | RuntimeException e) {
+            System.err.println("[Yin Client] Não foi possível desenhar a miniatura: " + e.getMessage());
+        }
+        thumbs.put(key, new Thumb(color, picture));
+        return picture;
+    }
+
+    /** Giro (na convenção do 1.8.9), centro vertical e tamanho do recorte, em pixels do modelo (16 por bloco). */
+    private static float[] frame(Slot slot, int index) {
+        switch (slot) {
+            case CAPE:
+                return new float[]{0, 8, 12, 18};
+            case WINGS:
+                return new float[]{0, 0, 40, 30};
+            case HEAD:
+                return new float[]{155, -9, 16, 17};
+            case FACE:
+                return new float[]{165, -4, 12, 11};
+            case BODY:
+                return new float[]{index == 4 || index == 5 ? 160 : index == 6 ? 65 : 15, 6, 17, 17};
+            default:
+                return new float[]{0, 7, 30, 36};
+        }
     }
 
     private void drawPreview(Canvas canvas, int x, int y, int width, int height) {
@@ -191,13 +402,15 @@ public final class CosmeticsView implements View {
         if (worn != null) {
             collect(worn, quads, colors);
         }
-        float scale = Math.min(width / 3.0F, height / 2.25F);
+        float base = Math.min(width / 3.0F, height / 2.25F);
+        float scale = base * zoom * (headFocus ? 2.0F : 1.0F);
         float cx = width / 2.0F;
-        float cy = height * 0.5F - 0.45F * scale;
+        // O centro da figura fica no meio do palco; a cabeça, quando focada, fica no meio.
+        float cy = headFocus ? height * 0.5F + 0.25F * scale : height * 0.5F - 0.45F * scale;
         // Refaz a imagem só quando gira, quando a animação avança ou a cada 50 ms, para não pesar no quadro.
         long now = System.currentTimeMillis();
         if (preview == null || Math.abs(yaw - previewYaw) > 0.01F || now - previewAt >= 50
-                || width != previewWidth || height != previewHeight) {
+                || width != previewWidth || height != previewHeight || scale != previewScale || cy != previewCy) {
             try {
                 byte[] png = SoftFigure.render(quads, colors, yaw, width, height, scale, cx, cy);
                 Picture fresh = platform.picture(png);
@@ -206,6 +419,8 @@ public final class CosmeticsView implements View {
                 }
                 preview = fresh;
                 previewYaw = yaw;
+                previewScale = scale;
+                previewCy = cy;
                 previewAt = now;
                 previewWidth = width;
                 previewHeight = height;
@@ -253,79 +468,27 @@ public final class CosmeticsView implements View {
         r.quad(argb, x0, y1, z0, x1, y1, z0, x1, y1, z1, x0, y1, z1);
     }
 
-    /** Projeção sem perspectiva, com o brilho decidido pela inclinação da face. */
-    private static void fillQuad(Canvas canvas, float[] p, int argb, float cx, float cy, float scale, int clipX,
-                                 int clipY, int clipWidth, int clipHeight) {
-        float ux = p[3] - p[0];
-        float uy = p[4] - p[1];
-        float uz = p[5] - p[2];
-        float vx = p[9] - p[0];
-        float vy = p[10] - p[1];
-        float vz = p[11] - p[2];
-        float nx = uy * vz - uz * vy;
-        float ny = uz * vx - ux * vz;
-        float nz = ux * vy - uy * vx;
-        float length = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
-        float light = 0.75F;
-        if (length > 1e-6F) {
-            light = 0.55F + 0.45F * Math.abs((nx * 0.35F + ny * 0.5F - nz * 0.8F) / length);
-        }
-        int a = argb >>> 24;
-        int color = a << 24 | Math.min(255, Math.round((argb >> 16 & 255) * light)) << 16
-                | Math.min(255, Math.round((argb >> 8 & 255) * light)) << 8
-                | Math.min(255, Math.round((argb & 255) * light));
-        float[] sx = new float[4];
-        float[] sy = new float[4];
-        float minY = Float.MAX_VALUE;
-        float maxY = -Float.MAX_VALUE;
-        for (int v = 0; v < 4; v++) {
-            sx[v] = cx + p[v * 3] * scale;
-            sy[v] = cy + p[v * 3 + 1] * scale;
-            minY = Math.min(minY, sy[v]);
-            maxY = Math.max(maxY, sy[v]);
-        }
-        int from = Math.max(clipY, (int) Math.ceil(minY - 0.5F));
-        int to = Math.min(clipY + clipHeight - 1, (int) Math.floor(maxY - 0.5F));
-        for (int row = from; row <= to; row++) {
-            float y = row + 0.5F;
-            float lo = Float.MAX_VALUE;
-            float hi = -Float.MAX_VALUE;
-            for (int e = 0; e < 4; e++) {
-                int n = (e + 1) % 4;
-                float y0 = sy[e];
-                float y1 = sy[n];
-                if (y0 == y1 || y < Math.min(y0, y1) || y > Math.max(y0, y1)) {
-                    continue;
-                }
-                float cross = sx[e] + (sx[n] - sx[e]) * (y - y0) / (y1 - y0);
-                lo = Math.min(lo, cross);
-                hi = Math.max(hi, cross);
-            }
-            if (lo > hi) {
-                continue;
-            }
-            int start = Math.max(clipX, Math.round(lo));
-            int end = Math.min(clipX + clipWidth, Math.round(hi));
-            if (end > start) {
-                canvas.fill(start, row, end - start, 1, color);
-            }
-        }
-    }
-
-    private void button(Canvas canvas, int x, int y, int width, String label, boolean active, int mouseX, int mouseY,
-                        Runnable action) {
-        buttonTall(canvas, x, y, width, ROW - 1, label, active, mouseX, mouseY, action);
-    }
-
-    private void buttonTall(Canvas canvas, int x, int y, int width, int height, String label, boolean active,
-                            int mouseX, int mouseY, Runnable action) {
-        Hit hit = new Hit(x, y, width, height, action);
+    private void button(Canvas canvas, int x, int y, int width, int height, String label, boolean active, int mouseX,
+                        int mouseY, Runnable action) {
+        Hit hit = new Hit(x, y, width, height, clipTop, clipBottom, action);
         Shapes.rounded(canvas, x, y, width, height, Theme.RADIUS,
                 active ? Theme.ACCENT : hit.contains(mouseX, mouseY) ? Theme.CONTROL_HOVER : Theme.CONTROL);
-        String shown = MenuView.fit(canvas, label, width - 4);
-        canvas.text(shown, x + (width - canvas.textWidth(shown)) / 2, y + (height - 8) / 2,
-                active ? Theme.ON_ACCENT : Theme.TEXT, false);
+        if (!label.isEmpty()) {
+            String shown = MenuView.fit(canvas, label, width - 4);
+            canvas.text(shown, x + (width - canvas.textWidth(shown)) / 2, y + (height - 8) / 2,
+                    active ? Theme.ON_ACCENT : Theme.TEXT, false);
+        }
         hits.add(hit);
+    }
+
+    private static final class Thumb {
+        private final int color;
+        private final Picture picture;
+
+        private Thumb(int color, Picture picture) {
+            this.color = color;
+            this.picture = picture;
+        }
     }
 
     private static final class Hit {
@@ -333,18 +496,23 @@ public final class CosmeticsView implements View {
         private final int y;
         private final int width;
         private final int height;
+        private final int top;
+        private final int bottom;
         private final Runnable action;
 
-        private Hit(int x, int y, int width, int height, Runnable action) {
+        private Hit(int x, int y, int width, int height, int top, int bottom, Runnable action) {
             this.x = x;
             this.y = y;
             this.width = width;
             this.height = height;
+            this.top = top;
+            this.bottom = bottom;
             this.action = action;
         }
 
         private boolean contains(int mouseX, int mouseY) {
-            return mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height;
+            return mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height
+                    && mouseY >= top && mouseY < bottom;
         }
     }
 
@@ -378,6 +546,12 @@ public final class CosmeticsView implements View {
 
     @Override
     public void scroll(int mouseX, int mouseY, int direction) {
-        offset = Math.max(0, offset - direction);
+        int x = Math.round(mouseX / factor);
+        int y = Math.round(mouseY / factor);
+        if (x >= stageX && x < stageX + stageWidth && y >= stageY && y < stageY + stageHeight) {
+            zoom = Math.max(0.6F, Math.min(2.5F, zoom * (direction > 0 ? 1.1F : 1 / 1.1F)));
+        } else {
+            scroll = Math.max(0, Math.min(maxScroll, scroll - direction * SCROLL_STEP));
+        }
     }
 }

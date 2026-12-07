@@ -32,4 +32,9 @@ public interface Canvas {
     void push(float x, float y, float scale);
 
     void pop();
+
+    /** Corta o desenho seguinte à área dada, em unidades do que estiver na pilha; cada clip pede um unclip. */
+    void clip(int x, int y, int width, int height);
+
+    void unclip();
 }
