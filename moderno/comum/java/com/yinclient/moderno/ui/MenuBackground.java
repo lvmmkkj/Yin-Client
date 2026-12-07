@@ -57,21 +57,23 @@ public final class MenuBackground {
     }
 
     /** A marca grande, girando devagar entre anéis, para o lado livre da tela inicial. */
-    public static void emblem(Canvas canvas, Picture logo, float x, float y, float radius) {
+    public static void emblem(Canvas canvas, Picture logo, EmblemArt art, float x, float y, float radius) {
         long now = System.currentTimeMillis();
         float breath = (float) (1 + Math.sin(now / 1600.0)) / 2;
         Shapes.glow(canvas, x, y, radius * 2.1F, (int) (36 + 22 * breath) << 24 | Theme.ACCENT & 0x00FFFFFF);
-        Shapes.ring(canvas, x, y, radius * 1.32F, 1, 0x28FFFFFF);
-        Shapes.ring(canvas, x, y, radius * 1.62F, 1, 0x14FFFFFF);
         float turn = now % 40000L / 40000.0F * 360;
-        Shapes.arc(canvas, x, y, radius * 1.31F, radius * 1.34F + 1, turn * 3 % 360, turn * 3 % 360 + 70,
-                0xB0000000 | Theme.ACCENT & 0x00FFFFFF);
+        int half = art.size / 2;
+        canvas.picture(art.rings, Math.round(x) - half, Math.round(y) - half, art.size, art.size);
+        canvas.push(x, y, 1);
+        canvas.turn(turn * 3 % 360);
+        canvas.picture(art.arc, -half, -half, art.size, art.size);
+        canvas.pop();
         orbit(canvas, x, y, radius * 1.62F, -turn * 2, 2.2F);
         orbit(canvas, x, y, radius * 1.62F, -turn * 2 + 150, 1.4F);
         Shapes.circle(canvas, x, y, radius + 3, 0xB00B0E17);
         canvas.push(x, y, 1);
         canvas.turn(turn);
-        logo(canvas, logo, 0, 0, radius);
+        logo(canvas, logo, art, 0, 0, radius);
         canvas.pop();
     }
 
@@ -82,8 +84,9 @@ public final class MenuBackground {
     }
 
     /** Marca do client: a gota "yin" na cor de destaque, com a outra metade só em contorno. */
-    public static void logo(Canvas canvas, Picture logo, float x, float y, float radius) {
-        Shapes.arc(canvas, x, y, radius - Math.max(0.7F, radius * 0.022F), radius, 92, 268, 0x50FFFFFF);
+    public static void logo(Canvas canvas, Picture logo, EmblemArt art, float x, float y, float radius) {
+        int offset = art.size / 2;
+        canvas.picture(art.rim, Math.round(x) - offset, Math.round(y) - offset, art.size, art.size);
         if (logo != null) {
             // logo.png tem a gota branca com raio 120 numa grade de 256
             float half = radius * 128 / 120;

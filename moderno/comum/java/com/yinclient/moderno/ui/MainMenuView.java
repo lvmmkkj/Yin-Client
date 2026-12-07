@@ -38,6 +38,10 @@ public final class MainMenuView implements View {
     private final Map<Object, Float> lit = new HashMap<>();
     private final long openedAt = System.currentTimeMillis();
     private Picture logo;
+    private EmblemArt smallArt;
+    private EmblemArt bigArt;
+    private float bigRadius = -1;
+    private int bigAccent;
     private byte[] logoBytes;
     private int logoAccent;
     private boolean logoTried;
@@ -71,6 +75,25 @@ public final class MainMenuView implements View {
         private boolean contains(int px, int py) {
             return px >= x && px < x + width && py >= y && py < y + height;
         }
+    }
+
+    /** Traços do símbolo grande para o raio e a cor atuais; refeitos quando um dos dois muda. */
+    private EmblemArt emblemArt(float radius) {
+        int accent = Theme.ACCENT;
+        if (bigArt == null || Math.round(radius) != Math.round(bigRadius) || accent != bigAccent) {
+            try {
+                EmblemArt fresh = EmblemArt.create(platform, radius, accent);
+                if (bigArt != null) {
+                    bigArt.release();
+                }
+                bigArt = fresh;
+                bigRadius = radius;
+                bigAccent = accent;
+            } catch (IOException | RuntimeException e) {
+                System.err.println("[Yin Client] Não foi possível desenhar o símbolo: " + e.getMessage());
+            }
+        }
+        return bigArt;
     }
 
     private void loadLogo() {
@@ -148,7 +171,10 @@ public final class MainMenuView implements View {
         int shade = Math.min(menuWidth, layout.left * 2 + layout.width + 40);
         canvas.fill(0, 0, shade, menuHeight, 0x90070910);
         if (layout.emblem > 0) {
-            MenuBackground.emblem(canvas, logo, layout.emblemX, layout.emblemY, layout.emblem);
+            EmblemArt art = emblemArt(layout.emblem);
+            if (art != null) {
+                MenuBackground.emblem(canvas, logo, art, layout.emblemX, layout.emblemY, layout.emblem);
+            }
         }
         column(canvas, layout, dt);
         account(canvas, dt);
@@ -160,7 +186,16 @@ public final class MainMenuView implements View {
     private void column(Canvas canvas, MainMenuLayout layout, float dt) {
         int x = layout.left + slide(0);
         int y = layout.top;
-        MenuBackground.logo(canvas, logo, x + 14, y + 15, 14);
+        if (smallArt == null) {
+            try {
+                smallArt = EmblemArt.create(platform, 14, Theme.ACCENT);
+            } catch (IOException | RuntimeException e) {
+                System.err.println("[Yin Client] Não foi possível desenhar a borda da marca: " + e.getMessage());
+            }
+        }
+        if (smallArt != null) {
+            MenuBackground.logo(canvas, logo, smallArt, x + 14, y + 15, 14);
+        }
         canvas.push(x + 35, y + 4, 2);
         canvas.text("YIN", 0, 0, Theme.ACCENT, true);
         canvas.text(" CLIENT", canvas.textWidth("YIN"), 0, Theme.TEXT, true);

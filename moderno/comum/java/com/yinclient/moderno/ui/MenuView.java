@@ -406,17 +406,18 @@ public final class MenuView implements View {
         if (icon != null) {
             canvas.item(icon, x + PAD + 4, y + (height - ICON) / 2);
         }
-        int textWidth = arrowX - textX - PAD;
+        // Sem configurações, o texto usa o espaço da seta.
+        int textWidth = (has ? arrowX : switchX - GAP) - textX - PAD;
         canvas.text(fit(canvas, module.name(), textWidth), textX, y + 5,
                 now > 0.5F ? Theme.ACCENT : Theme.TEXT, false);
         canvas.text(fit(canvas, ModuleInfo.of(module.name()), textWidth), textX, y + 18, Theme.TEXT_MUTED, false);
-        boolean overArrow = has && mouseX >= arrowX && mouseX < arrowX + ARROW && mouseY >= controlY
-                && mouseY < controlY + CONTROL;
-        Shapes.rounded(canvas, arrowX, controlY, ARROW, CONTROL, Theme.RADIUS,
-                overArrow ? Theme.CONTROL_HOVER : Theme.CONTROL);
-        String arrow = has ? ">" : "";
-        canvas.text(arrow, arrowX + (ARROW - canvas.textWidth(arrow)) / 2, controlY + 3,
-                Theme.TEXT, false);
+        if (has) {
+            boolean overArrow = mouseX >= arrowX && mouseX < arrowX + ARROW && mouseY >= controlY
+                    && mouseY < controlY + CONTROL;
+            Shapes.rounded(canvas, arrowX, controlY, ARROW, CONTROL, Theme.RADIUS,
+                    overArrow ? Theme.CONTROL_HOVER : Theme.CONTROL);
+            canvas.text(">", arrowX + (ARROW - canvas.textWidth(">")) / 2, controlY + 3, Theme.TEXT, false);
+        }
         pill(canvas, switchX, controlY + 1, now);
     }
 
