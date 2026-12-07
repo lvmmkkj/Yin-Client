@@ -56,8 +56,8 @@ public final class CosmeticsView implements View {
         int left = (width - panelWidth) / 2;
         int top = (height - panelHeight) / 2;
         canvas.fill(0, 0, width, height, Theme.OVERLAY);
-        canvas.fill(left, top, panelWidth, panelHeight, Theme.PANEL);
-        canvas.fill(left, top, PREVIEW, panelHeight, Theme.SIDEBAR);
+        Shapes.rounded(canvas, left, top, panelWidth, panelHeight, Theme.PANEL_RADIUS, Theme.PANEL);
+        Shapes.rounded(canvas, left, top, PREVIEW, panelHeight, Theme.PANEL_RADIUS, Theme.SIDEBAR);
         canvas.text("Cosméticos", left + 8, top + 8, Theme.ACCENT, true);
         int use = 44;
         buttonTall(canvas, left + PREVIEW - use - 6, top + 6, use, 15, "Usar", cosmetics.isEnabled(), mouseX, mouseY,
@@ -122,8 +122,8 @@ public final class CosmeticsView implements View {
             int color = SWATCHES[i];
             int sx = x + i * (size + 2);
             boolean on = !paint.isRainbow() && (paint.get() | 0xFF000000) == color;
-            canvas.fill(sx - 1, y - 1, size + 2, size + 2, on ? Theme.TEXT : Theme.CONTROL);
-            canvas.fill(sx, y, size, size, color);
+            Shapes.rounded(canvas, sx - 1, y - 1, size + 2, size + 2, 2, on ? Theme.TEXT : Theme.CONTROL);
+            Shapes.rounded(canvas, sx, y, size, size, 2, color);
             hits.add(new Hit(sx, y, size, size, () -> {
                 paint.setRainbow(false);
                 paint.set(color);
@@ -315,7 +315,8 @@ public final class CosmeticsView implements View {
     private void buttonTall(Canvas canvas, int x, int y, int width, int height, String label, boolean active,
                             int mouseX, int mouseY, Runnable action) {
         Hit hit = new Hit(x, y, width, height, action);
-        canvas.fill(x, y, width, height, active ? Theme.ACCENT : hit.contains(mouseX, mouseY) ? Theme.CONTROL_HOVER : Theme.CONTROL);
+        Shapes.rounded(canvas, x, y, width, height, Theme.RADIUS,
+                active ? Theme.ACCENT : hit.contains(mouseX, mouseY) ? Theme.CONTROL_HOVER : Theme.CONTROL);
         String shown = MenuView.fit(canvas, label, width - 4);
         canvas.text(shown, x + (width - canvas.textWidth(shown)) / 2, y + (height - 8) / 2,
                 active ? Theme.ON_ACCENT : Theme.TEXT, false);
