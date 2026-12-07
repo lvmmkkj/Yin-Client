@@ -102,6 +102,19 @@ public final class Shapes {
         }
     }
 
+    /** Disco sem suavizar: um retângulo por linha, barato o bastante para brilhos que se repetem a cada quadro. */
+    public static void disc(Canvas canvas, float cx, float cy, float radius, int argb) {
+        int r = Math.max(1, Math.round(radius));
+        int x = Math.round(cx);
+        int y = Math.round(cy);
+        for (int dy = -r; dy <= r; dy++) {
+            int half = (int) Math.round(Math.sqrt(Math.max(0, r * (double) r - dy * (double) dy)));
+            if (half > 0) {
+                canvas.fill(x - half, y + dy, 2 * half, 1, argb);
+            }
+        }
+    }
+
     /** Reta de 1 de espessura. */
     public static void line(Canvas canvas, float x0, float y0, float x1, float y1, int argb) {
         float dx = x1 - x0;
@@ -141,7 +154,7 @@ public final class Shapes {
         int steps = 10;
         for (int i = 0; i < steps; i++) {
             float size = radius * (steps - i) / steps;
-            circle(canvas, cx, cy, size, alpha(argb, 1.0F / steps));
+            disc(canvas, cx, cy, size, alpha(argb, 1.0F / steps));
         }
     }
 }
