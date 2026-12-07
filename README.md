@@ -10,8 +10,8 @@ cosméticos.
 
 > **Contas:** quer jogar com a sua **conta original**? Abra o jogo por um launcher em que você já entrou com a
 > conta Microsoft, como o Minecraft Launcher oficial ou o PrismLauncher: o client usa essa conta, com o seu
-> nick e a sua skin, em qualquer servidor. O que ainda aguarda liberação é o login Microsoft **dentro** do
-> client; até lá, o seletor de contas da tela inicial entra apenas com **nomes offline**.
+> nick e a sua skin, em qualquer servidor. O login Microsoft também funciona **dentro** do client, pelo
+> seletor de contas da tela inicial.
 
 ![Tela inicial](docs/inicio.png)
 
@@ -24,7 +24,7 @@ cosméticos.
 ## Recursos
 
 - **Tela inicial animada** com acesso direto aos cosméticos, e botão em destaque no menu de pausa.
-- **Seletor de contas** na tela inicial com nomes offline.
+- **Seletor de contas** na tela inicial, com login Microsoft e nomes offline.
 - **Troca de skin** para contas offline, ao lado do seletor: copie a de um nick original ou escolha um PNG seu,
   com braços largos ou finos.
 - **Skins entre usuários do client** em servidores offline: mostrar a sua e ver as dos outros são opções
@@ -146,7 +146,7 @@ podem ser registrados.
 | Teclado sem `Shift` direito | Abra o menu pelo botão de pausa e troque a tecla em **Aparência** |
 | O Discord não mostra a atividade | Ligue o módulo e ative o compartilhamento de atividade no Discord |
 | O Discord mostra um dado com `?` | É a detecção de jogos do próprio Discord: remova a entrada em **Configurações → Jogos registrados** |
-| "O aplicativo ainda não foi liberado" no login Microsoft | A liberação do acesso ao Minecraft ainda está em análise |
+| "O aplicativo ainda não foi liberado" no login Microsoft | Atualize o client para a versão mais recente; se a mensagem continuar, confira [aka.ms/mce-reviewappid](https://aka.ms/mce-reviewappid) |
 | Servidor recusa a conta offline | O servidor exige conta original: volte para a conta do launcher em **Contas** |
 | A minha capa não aparece na lista | Use **Escolher imagem...**; se for colocar direto na pasta, só PNG ou JPG de até 20 MB aparecem |
 | Pouco FPS | Use o perfil pronto **Desempenho** |
