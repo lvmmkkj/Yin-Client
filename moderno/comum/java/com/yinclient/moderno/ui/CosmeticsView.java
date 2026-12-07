@@ -1,6 +1,7 @@
 package com.yinclient.moderno.ui;
 
 import com.yinclient.moderno.core.Canvas;
+import com.yinclient.moderno.core.Picture;
 import com.yinclient.moderno.core.Platform;
 import com.yinclient.module.impl.visual.cosmetics.Outfit;
 import com.yinclient.module.impl.visual.cosmetics.Recorder;
@@ -9,6 +10,7 @@ import com.yinclient.module.impl.visual.cosmetics.YinCosmetics;
 import com.yinclient.render.Theme;
 import com.yinclient.setting.ColorSetting;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -34,6 +36,11 @@ public final class CosmeticsView implements View {
     private int visible = 1;
     private int outfit = -1;
     private boolean autoSpin = true;
+    private Picture preview;
+    private float previewYaw = Float.NaN;
+    private long previewAt;
+    private int previewWidth;
+    private int previewHeight;
 
     public CosmeticsView(Platform platform, YinCosmetics cosmetics) {
         this.platform = platform;
@@ -184,32 +191,30 @@ public final class CosmeticsView implements View {
         if (worn != null) {
             collect(worn, quads, colors);
         }
-        double radians = Math.toRadians(yaw);
-        float cos = (float) Math.cos(radians);
-        float sin = (float) Math.sin(radians);
         float scale = Math.min(width / 3.0F, height / 2.25F);
-        float cx = x + width / 2.0F;
-        float cy = y + height * 0.5F - 0.45F * scale;
-        Integer[] order = new Integer[quads.size()];
-        float[] depth = new float[quads.size()];
-        float[][] rotated = new float[quads.size()][12];
-        for (int i = 0; i < order.length; i++) {
-            order[i] = i;
-            float[] p = quads.get(i);
-            float sum = 0;
-            for (int v = 0; v < 4; v++) {
-                float px = p[v * 3];
-                float pz = p[v * 3 + 2];
-                rotated[i][v * 3] = px * cos + pz * sin;
-                rotated[i][v * 3 + 1] = p[v * 3 + 1];
-                rotated[i][v * 3 + 2] = -px * sin + pz * cos;
-                sum += rotated[i][v * 3 + 2];
+        float cx = width / 2.0F;
+        float cy = height * 0.5F - 0.45F * scale;
+        // Refaz a imagem só quando gira, quando a animação avança ou a cada 50 ms, para não pesar no quadro.
+        long now = System.currentTimeMillis();
+        if (preview == null || Math.abs(yaw - previewYaw) > 0.01F || now - previewAt >= 50
+                || width != previewWidth || height != previewHeight) {
+            try {
+                byte[] png = SoftFigure.render(quads, colors, yaw, width, height, scale, cx, cy);
+                Picture fresh = platform.picture(png);
+                if (preview != null) {
+                    preview.release();
+                }
+                preview = fresh;
+                previewYaw = yaw;
+                previewAt = now;
+                previewWidth = width;
+                previewHeight = height;
+            } catch (IOException | RuntimeException e) {
+                System.err.println("[Yin Client] Não foi possível desenhar a prévia: " + e.getMessage());
             }
-            depth[i] = sum / 4;
         }
-        java.util.Arrays.sort(order, (a, b) -> Float.compare(depth[b], depth[a]));
-        for (int index : order) {
-            fillQuad(canvas, rotated[index], colors.get(index), cx, cy, scale, x, y, width, height);
+        if (preview != null) {
+            canvas.picture(preview, x, y, width, height);
         }
     }
 
