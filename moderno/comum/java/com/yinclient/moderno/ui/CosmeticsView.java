@@ -12,6 +12,9 @@ import com.yinclient.setting.ColorSetting;
 import com.yinclient.setting.ModeSetting;
 import com.yinclient.setting.NumberSetting;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -44,7 +47,7 @@ public final class CosmeticsView implements View {
     private final Map<Integer, Thumb> thumbs = new HashMap<>();
     private final long opened = System.currentTimeMillis();
     private Slot slot = Slot.CAPE;
-    private float yaw = 200;
+    private float yaw = 20;
     private boolean dragging;
     private float factor = 1;
     private int lastX;
@@ -64,6 +67,9 @@ public final class CosmeticsView implements View {
     private boolean headFocus;
     private float zoom = 1;
     private Picture preview;
+    /** Os pixels da skin do jogador (64 x 64, ARGB), ou {@code null} enquanto não dá para ler. */
+    private int[] skin;
+    private long skinAt;
     private float previewYaw = Float.NaN;
     private float previewScale = Float.NaN;
     private float previewCy = Float.NaN;
@@ -120,10 +126,10 @@ public final class CosmeticsView implements View {
         button(canvas, stageX, by, buttons, ROW, "Corpo", !headFocus, mouseX, mouseY, () -> headFocus = false);
         button(canvas, stageX + (buttons + GAP), by, buttons, ROW, "Cabeça", headFocus, mouseX, mouseY,
                 () -> headFocus = true);
-        button(canvas, stageX + 2 * (buttons + GAP), by, buttons, ROW, "Frente", !autoSpin && yaw == 180, mouseX,
-                mouseY, () -> face(180));
-        button(canvas, stageX + 3 * (buttons + GAP), by, buttons, ROW, "Costas", !autoSpin && yaw == 0, mouseX,
+        button(canvas, stageX + 2 * (buttons + GAP), by, buttons, ROW, "Frente", !autoSpin && yaw == 0, mouseX,
                 mouseY, () -> face(0));
+        button(canvas, stageX + 3 * (buttons + GAP), by, buttons, ROW, "Costas", !autoSpin && yaw == 180, mouseX,
+                mouseY, () -> face(180));
         button(canvas, stageX + 4 * (buttons + GAP), by, stageWidth - 4 * (buttons + GAP), ROW,
                 autoSpin ? "Girar" : "Parado", autoSpin, mouseX, mouseY, () -> autoSpin = !autoSpin);
 
@@ -359,10 +365,10 @@ public final class CosmeticsView implements View {
             float[] frame = frame(slot, index);
             List<float[]> quads = new ArrayList<>();
             List<Integer> colors = new ArrayList<>();
-            collect(figure(), quads, colors);
+            addFigure(quads, colors);
             collect(cosmetics.thumbnail(slot, index, color), quads, colors);
             float unit = Math.min(RENDER / (frame[2] / 16.0F), RENDER / (frame[3] / 16.0F)) * 0.92F;
-            byte[] png = SoftFigure.render(quads, colors, (frame[0] + 180) % 360, RENDER, RENDER, unit,
+            byte[] png = SoftFigure.render(quads, colors, frame[0] % 360, RENDER, RENDER, unit,
                     RENDER / 2.0F, RENDER / 2.0F - frame[1] / 16.0F * unit);
             picture = platform.picture(png);
         } catch (IOException | RuntimeException e) {
@@ -397,7 +403,7 @@ public final class CosmeticsView implements View {
         float age = (System.currentTimeMillis() - opened) / 50.0F;
         List<float[]> quads = new ArrayList<>();
         List<Integer> colors = new ArrayList<>();
-        collect(figure(), quads, colors);
+        addFigure(quads, colors);
         Recorder worn = cosmetics.preview(age);
         if (worn != null) {
             collect(worn, quads, colors);
@@ -441,6 +447,127 @@ public final class CosmeticsView implements View {
             quads.add(quad);
             colors.add(recorder.color(i));
         }
+    }
+
+    /** O personagem: com a skin do jogador quando ela pode ser lida, senão com as caixas coloridas. */
+    private void addFigure(List<float[]> quads, List<Integer> colors) {
+        int[] pixels = skin();
+        if (pixels == null) {
+            collect(figure(), quads, colors);
+            return;
+        }
+        skinFigure(quads, colors, pixels);
+    }
+
+    /** A skin lida uma vez; sem ela (menu, sem jogador), tenta de novo depois de um tempo. */
+    private int[] skin() {
+        long now = System.currentTimeMillis();
+        if (skin == null && now - skinAt >= 2000) {
+            skinAt = now;
+            skin = loadSkin();
+        }
+        return skin;
+    }
+
+    private int[] loadSkin() {
+        try {
+            byte[] png = platform.localSkin();
+            if (png == null) {
+                return null;
+            }
+            BufferedImage image = ImageIO.read(new ByteArrayInputStream(png));
+            if (image == null || image.getWidth() != 64 || image.getHeight() != 64) {
+                return null;
+            }
+            int[] pixels = new int[64 * 64];
+            image.getRGB(0, 0, 64, 64, pixels, 0, 64);
+            return pixels;
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** Cada peça da skin vira um quadrado por pixel, com a cor do pixel: a textura fica igual à do jogo. */
+    private static void skinFigure(List<float[]> quads, List<Integer> colors, int[] skin) {
+        float e = 0.5F / 16;
+        // Cabeça, corpo, braços e pernas nas mesmas posições da figura; as camadas externas vêm por cima.
+        skinPart(quads, colors, skin, -0.25F, -0.5F, -0.25F, 0.25F, 0, 0.25F, 0, 0, false);
+        skinPart(quads, colors, skin, -0.25F, -0.5F, -0.25F, 0.25F, 0, 0.25F, 32, 0, true, e);
+        skinPart(quads, colors, skin, -0.25F, 0, -0.125F, 0.25F, 0.75F, 0.125F, 16, 16, false);
+        skinPart(quads, colors, skin, -0.25F, 0, -0.125F, 0.25F, 0.75F, 0.125F, 16, 32, true, e);
+        skinPart(quads, colors, skin, -0.5F, 0, -0.125F, -0.25F, 0.75F, 0.125F, 40, 16, false);
+        skinPart(quads, colors, skin, -0.5F, 0, -0.125F, -0.25F, 0.75F, 0.125F, 40, 32, true, e);
+        skinPart(quads, colors, skin, 0.25F, 0, -0.125F, 0.5F, 0.75F, 0.125F, 32, 48, false);
+        skinPart(quads, colors, skin, 0.25F, 0, -0.125F, 0.5F, 0.75F, 0.125F, 48, 48, true, e);
+        skinPart(quads, colors, skin, -0.25F, 0.75F, -0.125F, 0, 1.5F, 0.125F, 0, 16, false);
+        skinPart(quads, colors, skin, -0.25F, 0.75F, -0.125F, 0, 1.5F, 0.125F, 0, 32, true, e);
+        skinPart(quads, colors, skin, 0, 0.75F, -0.125F, 0.25F, 1.5F, 0.125F, 16, 48, false);
+        skinPart(quads, colors, skin, 0, 0.75F, -0.125F, 0.25F, 1.5F, 0.125F, 0, 48, true, e);
+    }
+
+    private static void skinPart(List<float[]> quads, List<Integer> colors, int[] skin, float x0, float y0, float z0,
+                                 float x1, float y1, float z1, int u, int v, boolean outer) {
+        skinPart(quads, colors, skin, x0, y0, z0, x1, y1, z1, u, v, outer, 0);
+    }
+
+    /** Uma caixa da skin no padrão do jogo: frente, costas, lados, topo e base, pixel por pixel. */
+    private static void skinPart(List<float[]> quads, List<Integer> colors, int[] skin, float x0, float y0, float z0,
+                                 float x1, float y1, float z1, int u, int v, boolean outer, float grow) {
+        x0 -= grow;
+        y0 -= grow;
+        z0 -= grow;
+        x1 += grow;
+        y1 += grow;
+        z1 += grow;
+        int w = Math.round((x1 - x0 - 2 * grow) * 16);
+        int h = Math.round((y1 - y0 - 2 * grow) * 16);
+        int d = Math.round((z1 - z0 - 2 * grow) * 16);
+        float fw = x1 - x0;
+        float fh = y1 - y0;
+        float fd = z1 - z0;
+        // Frente (-z), costas (+z), lado de -x, lado de +x, topo e base, como o jogo lê cada região.
+        texels(quads, colors, skin, u + d, v + d, w, h, x0, y0, z0, fw, 0, 0, 0, fh, 0, false, false, outer);
+        texels(quads, colors, skin, u + 2 * d + w, v + d, w, h, x1, y0, z1, -fw, 0, 0, 0, fh, 0, false, false, outer);
+        texels(quads, colors, skin, u, v + d, d, h, x0, y0, z0, 0, 0, fd, 0, fh, 0, false, false, outer);
+        texels(quads, colors, skin, u + d + w, v + d, d, h, x1, y0, z1, 0, 0, -fd, 0, fh, 0, false, false, outer);
+    }
+
+    /**
+     * Os pixels de uma região da skin, cada um como um quadrado da face. (ox, oy, oz) é a origem da face e
+     * (ux, uy, uz) e (vx, vy, vz) são os lados inteiros dela, em blocos.
+     */
+    private static void texels(List<float[]> quads, List<Integer> colors, int[] skin, int px, int py, int pw, int ph,
+                               float ox, float oy, float oz, float ux, float uy, float uz, float vx, float vy,
+                               float vz, boolean flipU, boolean flipV, boolean outer) {
+        if (pw <= 0 || ph <= 0) {
+            return;
+        }
+        for (int j = 0; j < ph; j++) {
+            for (int i = 0; i < pw; i++) {
+                int argb = skin[(py + j) * 64 + px + i];
+                if (argb >>> 24 == 0) {
+                    continue;
+                }
+                float s0 = i / (float) pw;
+                float s1 = (i + 1) / (float) pw;
+                float t0 = j / (float) ph;
+                float t1 = (j + 1) / (float) ph;
+                float[] q = new float[12];
+                corner(q, 0, ox, oy, oz, ux, uy, uz, vx, vy, vz, s0, t0);
+                corner(q, 1, ox, oy, oz, ux, uy, uz, vx, vy, vz, s1, t0);
+                corner(q, 2, ox, oy, oz, ux, uy, uz, vx, vy, vz, s1, t1);
+                corner(q, 3, ox, oy, oz, ux, uy, uz, vx, vy, vz, s0, t1);
+                quads.add(q);
+                colors.add(argb);
+            }
+        }
+    }
+
+    private static void corner(float[] q, int index, float ox, float oy, float oz, float ux, float uy, float uz,
+                               float vx, float vy, float vz, float s, float t) {
+        q[index * 3] = ox + ux * s + vx * t;
+        q[index * 3 + 1] = oy + uy * s + vy * t;
+        q[index * 3 + 2] = oz + uz * s + vz * t;
     }
 
     /** O personagem sem skin: caixas de cabeça, corpo, braços e pernas, no mesmo espaço dos cosméticos. */

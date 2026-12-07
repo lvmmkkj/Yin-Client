@@ -14,6 +14,11 @@ import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.core.ClientAsset;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.Resource;
+
+import java.io.InputStream;
+import java.util.Optional;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -52,16 +57,24 @@ final class GamePlatform extends GameBase {
         }
         try {
             ClientAsset.Texture body = game().player.getSkin().body();
-            if (!(game().getTextureManager().getTexture(body.texturePath()) instanceof DynamicTexture texture)) {
-                return null;
+            Identifier id = body.texturePath();
+            if (game().getTextureManager().getTexture(id) instanceof DynamicTexture texture) {
+                Path file = Files.createTempFile("yin-skin", ".png");
+                try {
+                    texture.getPixels().writeToFile(file);
+                    return Files.readAllBytes(file);
+                } finally {
+                    Files.deleteIfExists(file);
+                }
             }
-            Path file = Files.createTempFile("yin-skin", ".png");
-            try {
-                texture.getPixels().writeToFile(file);
-                return Files.readAllBytes(file);
-            } finally {
-                Files.deleteIfExists(file);
+            // Skins padrão do jogo são arquivos do pacote de recursos, não texturas baixadas.
+            Optional<Resource> resource = game().getResourceManager().getResource(id);
+            if (resource.isPresent()) {
+                try (InputStream in = resource.get().open()) {
+                    return in.readAllBytes();
+                }
             }
+            return null;
         } catch (IOException | RuntimeException e) {
             return null;
         }
