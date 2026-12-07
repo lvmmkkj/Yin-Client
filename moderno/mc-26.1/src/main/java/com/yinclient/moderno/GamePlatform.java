@@ -12,7 +12,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.core.ClientAsset;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
@@ -39,6 +43,28 @@ final class GamePlatform extends GameBase {
                 override(options.weatherRadius(), value -> Math.min(value, 3)),
                 override(options.chunkSectionFadeInTime(), value -> 0.0),
                 override(options.textureFiltering(), GameBase::lowest));
+    }
+
+    @Override
+    public byte[] localSkin() {
+        if (game().player == null) {
+            return null;
+        }
+        try {
+            ClientAsset.Texture body = game().player.getSkin().body();
+            if (!(game().getTextureManager().getTexture(body.texturePath()) instanceof DynamicTexture texture)) {
+                return null;
+            }
+            Path file = Files.createTempFile("yin-skin", ".png");
+            try {
+                texture.getPixels().writeToFile(file);
+                return Files.readAllBytes(file);
+            } finally {
+                Files.deleteIfExists(file);
+            }
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
     }
 
     @Override

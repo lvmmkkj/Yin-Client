@@ -61,4 +61,9 @@ public interface Social {
 
     /** Carrega uma imagem PNG; só na thread do jogo. */
     Picture picture(byte[] png) throws IOException;
+
+    /** Skin do jogador local como PNG, ou {@code null} quando a versão não consegue ler a textura. */
+    default byte[] localSkin() {
+        return null;
+    }
 }
