@@ -25,7 +25,9 @@ const FLOATS = 9; // x y z, u v, r g b a
 
 function face(out: number[], corners: number[][], u: number, v: number, w: number, h: number, light: number): void {
   // Cantos na ordem: alto-esquerda, alto-direita, baixo-direita, baixo-esquerda da textura.
-  const uv = [[u, v], [u + w, v], [u + w, v + h], [u, v + h]];
+  // Um nada para dentro: com a suavização de bordas, a ponta da face pegava o pixel vizinho e virava um risco.
+  const e = 0.02;
+  const uv = [[u + e, v + e], [u + w - e, v + e], [u + w - e, v + h - e], [u + e, v + h - e]];
   for (const i of [0, 1, 2, 0, 2, 3]) {
     out.push(corners[i]![0]!, corners[i]![1]!, corners[i]![2]!, uv[i]![0]! / 64, uv[i]![1]! / 64, light, light, light, 1);
   }
@@ -84,9 +86,12 @@ export async function loadSkin(dataUrl: string | null, slim?: boolean): Promise<
     paintDefault(g);
   }
   const legacy = image !== null && image.height === 32;
+  // Skins de braço fino deixam estas colunas do braço transparentes. Tem de olhar antes do
+  // fixLayers, que deixa tudo opaco; e vale o desenho mesmo que a conta diga o contrário,
+  // senão o braço largo mostra um risco preto.
+  const empty = image !== null && !legacy && g.getImageData(54, 20, 2, 12).data.every((value, i) => i % 4 !== 3 || value === 0);
+  const thin = empty || slim === true;
   if (image) fixLayers(g, legacy);
-  // Skins de braço fino deixam esta coluna do braço transparente.
-  const thin = slim ?? (image !== null && !legacy && g.getImageData(54, 20, 1, 1).data[3] === 0);
   return { image: canvas, slim: thin, legacy, version: ++versions };
 }
 

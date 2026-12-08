@@ -128,7 +128,7 @@ function thumbnailCamera(slot: number, item: number): Camera {
   const deg = (v: number) => (v * Math.PI) / 180;
   // Cabeça e rosto aparecem vestidos em uma cabeça; chapéus altos pedem mais espaço.
   if (slot === 2) {
-    const tall = [3, 7, 8, 10].includes(item);
+    const tall = [3, 7, 8, 10, 13].includes(item);
     return { yaw: deg(28), pitch: deg(16), centerY: tall ? -9 : item === 1 ? -7 : -6.5, spanY: tall ? 21 : 16, spanX: 15 };
   }
   if (slot === 3) {
