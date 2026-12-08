@@ -197,180 +197,255 @@ final class CosmeticRenderer {
         }
     }
 
+    private static final String[] ANJO = {
+            "...........cccc...",
+            "........cccccccc..",
+            "......ccccccccccc.",
+            "....cccccaaaacccc.",
+            "...cccaaaaaaaaaac.",
+            "..ccaaabaaabaaaaaa",
+            ".ccaabaaabaaabaaba",
+            "ccaabaabaabaabaaba",
+            "caabaabaabaabaa.ba",
+            ".abaabaabaab.ab...",
+            ".abaabaab.ab......",
+            "..baab.ab.........",
+            "..bab.............",
+            "...b..............",
+    };
+
+    private static final String[] DRAGAO = {
+            "......w...........",
+            "......cc..........",
+            "......cccccc......",
+            ".....ccaaaacccccc.",
+            "....ccaacaaaaaaccc",
+            "...ccaaacaacaaaaac",
+            "..ccaaaacaaacaaaaa",
+            "ccccaaaacaaaacaaaa",
+            "ccaaaaaacaaaaacaaa",
+            ".aaaaaaacaaaaaaca.",
+            ".aaaaaa.caaaa.aac.",
+            ".aaa.aa.caa.......",
+            "..a...a..c........",
+    };
+
+    private static final String[] ENERGIA = {
+            "............a.....",
+            "..........aaw.....",
+            "........aawa......",
+            "......aawa....aaw.",
+            "....aawa..aaawa...",
+            "...awa.aaawaa.....",
+            "..awaaawaa..aaaaw.",
+            "awwwwwwwwwwwwwwa..",
+            "..awaaawaa..aaaa..",
+            "...awa.aaawaa.....",
+            "....aawa..aaawa...",
+            "......aawa........",
+            "........aaw.......",
+    };
+
+    private static final String[] FADA = {
+            "...........cccc...",
+            ".........ccaaaac..",
+            ".......ccaaaawac..",
+            ".....ccaaacaaaac..",
+            "...ccaaacaaaaac...",
+            "..caaacaaaaacc....",
+            ".caacaaaaccc......",
+            "cccccccccc........",
+            ".caacaaac.........",
+            "..caaacaac........",
+            "..caaaacaac.......",
+            "...caaaacac.......",
+            "....caawacc.......",
+            ".....cccc.........",
+    };
+
+    private static final String[] MORCEGO = {
+            "....a.............",
+            "....aa............",
+            "...abbaaaaaaa.....",
+            "...abbbbabbbbaaaa.",
+            "..abbbbbabbbbbbbaa",
+            ".abbbbbbabbbbabbbb",
+            "aabbbbbbabbbbbabb.",
+            "aabbbbbbbabbbbbbb.",
+            ".bbb.bbbbab.bbbbb.",
+            ".b....bb.bb...bb..",
+            "......b...b....b..",
+    };
+
+    private static final String[] BORBOLETA = {
+            "..........kkkkk...",
+            "........kkaaaaak..",
+            "......kkaaakkaaak.",
+            "....kkaaaakwwkaak.",
+            "...kaaccaaakkaaak.",
+            "..kacccccaaaaaak..",
+            ".kaccaaaaaaakkk...",
+            "kkkkkkkkkkkk......",
+            ".kaccaaaak........",
+            "..kacaaaaak.......",
+            "..kaaakkaaak......",
+            "...kaakwkaak......",
+            "....kaakaakk......",
+            ".....kkkkk........",
+    };
+
+    private static final String[] MECANICA = {
+            "................mm",
+            "..............mmn.",
+            "............mman..",
+            "..........mman....",
+            "........mman..mmmm",
+            "......mman.mmaann.",
+            "...nnmmnmmaann....",
+            "..nwaammaaaaaammmm",
+            "..naammnnaannnnnn.",
+            "...nnnmmaann......",
+            "......mnnmmaam....",
+            ".........nnnmaam..",
+            "............nnnn..",
+    };
+
+    private static final String[] CRISTAL = {
+            "..............c...",
+            "............cca...",
+            "...........caa....",
+            "......c....aa.....",
+            "......ca......ccc.",
+            ".......aa...ccwaa.",
+            "...c....a..caaa...",
+            "ccaa..............",
+            "...aa...ccccwaaaa.",
+            ".........aaaaa....",
+            "......c...........",
+            "......aca...cc....",
+            ".......aa....caa..",
+            ".........a.....a..",
+    };
+
+    private static final String[] FENIX = {
+            "...........yyyy...",
+            "........yyyaaaayy.",
+            "......yyaaaaaaaay.",
+            "....yyaaaooaaaooa.",
+            "...yaaooaooooaoooo",
+            "..yaoooorooorooorr",
+            ".yaooroorrorrorrrr",
+            "yaorrorrorrorrorry",
+            "aorrorrorrorry.ry.",
+            ".orrorrorry..y...y",
+            ".rryrryry.y.......",
+            "..ry.ry...........",
+            "..y..y............",
+    };
+
     private static void wing(Loadout loadout, float age) {
         int color = loadout.color(Slot.WINGS);
-        int style = loadout.item(Slot.WINGS);
-        if (style == 1) {
-            // Anjo: penas compridas, médias e curtas presas a um braço curvo.
-            for (int layer = 0; layer < 3; layer++) {
-                int count = 10 - layer;
-                for (int i = 0; i < count; i++) {
-                    double t = i / (count - 1.0);
-                    double angle = 1.78 - t * (layer == 0 ? 1.0 : 0.72);
-                    double length = layer == 0 ? 8 + t * 7 : layer == 1 ? 6 + t * 2.5 : 3.4 + t;
-                    int tone = Mesh.shade(color, (float) (0.8 + layer * 0.13 + (i % 2) * 0.07));
-                    feather(tone, bez(1, 7, 20, t), bez(0, -11, -9, t), angle, length, 3.5 - layer * 0.3,
-                            layer * 0.14 + i * 0.006);
+        switch (loadout.item(Slot.WINGS)) {
+            case 1:
+                sprite(ANJO, color, 1.0F, 0);
+                break;
+            case 2:
+                sprite(DRAGAO, color, 1.0F, 0);
+                break;
+            case 3:
+                sprite(ENERGIA, color, 0.8F, age);
+                break;
+            case 4:
+                sprite(FADA, color, 0.55F, 0);
+                break;
+            case 5:
+                sprite(MORCEGO, Mesh.shade(color, 0.72F), 1.0F, 0);
+                break;
+            case 6:
+                sprite(BORBOLETA, color, 1.0F, 0);
+                break;
+            case 7:
+                sprite(MECANICA, color, 1.0F, 0);
+                break;
+            case 8:
+                sprite(CRISTAL, color, 0.85F, 0);
+                break;
+            default:
+                sprite(FENIX, color, 1.0F, 0);
+                break;
+        }
+    }
+
+    /**
+     * Asa em blocos com espessura, como um item na mão: as duas faces e só as bordas expostas.
+     *
+     * @param opacity transparência das cores principais
+     * @param pulse relógio do brilho que corre pela asa; zero deixa parada
+     */
+    private static void sprite(String[] art, int color, float opacity, float pulse) {
+        double size = 1.25;
+        for (int row = 0; row < art.length; row++) {
+            for (int column = 0; column < 18; column++) {
+                if (!filled(art, column, row)) {
+                    continue;
+                }
+                char key = art[row].charAt(column);
+                // Pequena variação de tom por bloco, como nas texturas do jogo.
+                int tone = Mesh.shade(pixel(key, color), (float) (0.95 + ((column * 7 + row * 13) % 3) * 0.05));
+                if (key == 'a' || key == 'b') {
+                    tone = Mesh.alpha(tone, opacity);
+                }
+                if (pulse > 0) {
+                    tone = Mesh.alpha(tone, (float) (0.72 + 0.28 * Math.sin(pulse * 0.2 - column * 0.45)));
+                }
+                double x = column * size;
+                double y = (row - 7) * size;
+                double x2 = x + size;
+                double y2 = y + size;
+                Mesh.quad(tone, x, y, 0.5, x2, y, 0.5, x2, y2, 0.5, x, y2, 0.5);
+                Mesh.quad(tone, x, y, -0.5, x2, y, -0.5, x2, y2, -0.5, x, y2, -0.5);
+                if (!filled(art, column, row - 1)) {
+                    Mesh.quad(Mesh.shade(tone, 1.12F), x, y, -0.5, x2, y, -0.5, x2, y, 0.5, x, y, 0.5);
+                }
+                if (!filled(art, column, row + 1)) {
+                    Mesh.quad(Mesh.shade(tone, 0.6F), x, y2, -0.5, x2, y2, -0.5, x2, y2, 0.5, x, y2, 0.5);
+                }
+                if (!filled(art, column - 1, row)) {
+                    Mesh.quad(Mesh.shade(tone, 0.75F), x, y, -0.5, x, y, 0.5, x, y2, 0.5, x, y2, -0.5);
+                }
+                if (!filled(art, column + 1, row)) {
+                    Mesh.quad(Mesh.shade(tone, 0.75F), x2, y, -0.5, x2, y, 0.5, x2, y2, 0.5, x2, y2, -0.5);
                 }
             }
-            arm(Mesh.shade(color, 1.12F), 20, -9, -11);
-        } else if (style == 2) {
-            // Dragão: membrana de borda recortada, dedos grossos e garras.
-            double[] tips = new double[]{23, -11, 22, 2, 16, 10, 8, 12, 1, 7};
-            membrane(color, 8, -6, tips, 0.34, 0);
-            Mesh.triangle(Mesh.alpha(Mesh.shade(color, 0.5F), 0.94F), 0, 0, 0, 8, -6, 0, 1, 7, 0);
-            for (int side = -1; side <= 1; side += 2) {
-                int bone = Mesh.shade(color, 1.15F);
-                stroke(bone, 0, 0, 8, -6, 2.4, 1.8, side * 0.14);
-                for (int i = 0; i < 4; i++) {
-                    stroke(bone, 8, -6, tips[i * 2], tips[i * 2 + 1], 1.4, 0.3, side * 0.14);
-                }
-                Mesh.triangle(0xFFF1E7D2, 7.2, -6.4, side * 0.16, 9, -6.2, side * 0.16, 9.6, -11, side * 0.16);
-            }
-        } else if (style == 3) {
-            // Energia: fitas de luz curvas, com um halo em volta.
-            for (int i = 0; i < 6; i++) {
-                float pulse = 0.55F + 0.45F * (float) Math.sin(age * 0.2F - i);
-                double angle = -0.9 + i * 0.36;
-                double reach = 23 - Math.abs(i - 1.5) * 2.4;
-                double px = 0;
-                double py = 0;
-                double pw = 1;
-                for (int s = 1; s <= 7; s++) {
-                    double t = s / 7.0;
-                    double qx = bez(0, Math.cos(angle - 0.4) * reach * 0.6, Math.cos(angle) * reach, t);
-                    double qy = bez(0, Math.sin(angle - 0.4) * reach * 0.6, Math.sin(angle) * reach, t);
-                    double qw = 0.2 + 2.4 * Math.sin(Math.PI * t);
-                    stroke(Mesh.alpha(color, 0.18F + 0.14F * pulse), px, py, qx, qy, pw * 1.8, qw * 1.8, 0);
-                    stroke(Mesh.alpha(Mesh.blend(color, 0xFFFFFFFF, 0.5F), 0.55F + 0.4F * pulse), px, py, qx, qy,
-                            pw * 0.55, qw * 0.55, 0.08);
-                    px = qx;
-                    py = qy;
-                    pw = qw;
-                }
-                dot(Mesh.alpha(0xFFFFFFFF, 0.5F + 0.4F * pulse), px, py, 0.6, 0.12);
-            }
-        } else if (style == 4) {
-            // Fada: duas pétalas translúcidas com borda e nervuras claras.
-            double[] upper = petal(0, 0, -0.68, 23, 12);
-            double[] lower = petal(0, 1, 0.8, 15, 8.5);
-            shape(Mesh.alpha(color, 0.4F), upper, 0.1);
-            shape(Mesh.alpha(Mesh.shade(color, 0.85F), 0.4F), lower, 0);
-            int line = Mesh.alpha(Mesh.blend(color, 0xFFFFFFFF, 0.55F), 0.9F);
-            rim(line, upper, 0.55, 0.1);
-            rim(line, lower, 0.5, 0);
-            stroke(line, 0, 0, 17, -13.8, 0.6, 0.15, 0.18);
-            stroke(line, 6, -4.9, 16, -7, 0.35, 0.1, 0.18);
-            stroke(line, 5, -4, 8, -11.5, 0.35, 0.1, 0.18);
-            stroke(line, 0, 1, 9, 10.2, 0.5, 0.12, 0.08);
-            stroke(line, 4, 5, 10, 7, 0.3, 0.1, 0.08);
-            dot(Mesh.alpha(0xFFFFFFFF, 0.85F), 15, -9.5, 0.9, 0.22);
-            dot(Mesh.alpha(0xFFFFFFFF, 0.7F), 7, 7, 0.6, 0.22);
-        } else if (style == 5) {
-            // Morcego: membrana escura bem recortada.
-            double[] tips = new double[]{22, -12, 21, 0, 15, 5, 9, 7, 2, 8};
-            membrane(Mesh.shade(color, 0.7F), 7, -8, tips, 0.45, 0);
-            Mesh.triangle(Mesh.alpha(Mesh.shade(color, 0.35F), 0.94F), 0, 0, 0, 7, -8, 0, 2, 8, 0);
-            for (int side = -1; side <= 1; side += 2) {
-                int bone = Mesh.shade(color, 0.85F);
-                stroke(bone, 0, 0, 7, -8, 1.9, 1.4, side * 0.14);
-                for (int i = 0; i < 4; i++) {
-                    stroke(bone, 7, -8, tips[i * 2], tips[i * 2 + 1], 1, 0.25, side * 0.14);
-                }
-                Mesh.triangle(bone, 6.3, -8.2, side * 0.16, 7.9, -8.4, side * 0.16, 6, -11.8, side * 0.16);
-            }
-        } else if (style == 6) {
-            // Borboleta: duas pétalas cheias, borda escura, miolo claro e pintas.
-            double[] upper = petal(0, -0.5, -0.66, 23, 15);
-            double[] lower = petal(0, 1, 0.82, 16, 11.5);
-            shape(color, upper, 0.1);
-            shape(Mesh.shade(color, 0.75F), lower, 0);
-            shape(Mesh.blend(color, 0xFFFFFFFF, 0.3F), petal(1, -1.2, -0.66, 15, 7.5), 0.14);
-            shape(Mesh.blend(color, 0xFFFFFFFF, 0.2F), petal(1, 2, 0.82, 10, 5.5), 0.04);
-            rim(0xFF1B1C27, upper, 1.3, 0.12);
-            rim(0xFF1B1C27, lower, 1.1, 0.02);
-            dot(0xFF1B1C27, 13.5, -10.5, 2.3, 0.22);
-            dot(0xFFF4F5F9, 13.5, -10.5, 1.1, 0.26);
-            dot(0xFF1B1C27, 8.2, 9, 1.6, 0.12);
-            dot(0xFFF4F5F9, 8.2, 9, 0.75, 0.16);
-            dot(0xFFF4F5F9, 17.8, -11.4, 0.55, 0.22);
-            dot(0xFFF4F5F9, 17, -7.4, 0.45, 0.22);
-            stroke(0xFF1B1C27, 0, 0, 10, -7.8, 0.9, 0.2, 0.2);
-        } else if (style == 7) {
-            // Mecânica: lâminas de metal em dois tons, filete luminoso e um eixo.
-            for (int i = 0; i < 5; i++) {
-                double angle = -0.85 + i * 0.34 + Math.sin(age * 0.06) * 0.05;
-                double reach = 23 - i * 2.3;
-                double dx = Math.cos(angle);
-                double dy = Math.sin(angle);
-                double nx = -dy;
-                double ny = dx;
-                double z = 0.5 - i * 0.1;
-                double bx = dx * reach * 0.82 - nx * 1.9;
-                double by = dy * reach * 0.82 - ny * 1.9;
-                double cx = dx * reach * 0.7 + nx * 1.7;
-                double cy = dy * reach * 0.7 + ny * 1.7;
-                double tx = dx * reach;
-                double ty = dy * reach;
-                Mesh.quad(Mesh.shade(0xFFD3D8E4, 1 - i * 0.05F), dx * 3, dy * 3, z, dx * 5 - nx * 1.7,
-                        dy * 5 - ny * 1.7, z, bx, by, z, tx, ty, z);
-                Mesh.quad(Mesh.shade(0xFF8A91A5, 1 - i * 0.05F), dx * 3, dy * 3, z, tx, ty, z, cx, cy, z,
-                        dx * 5 + nx * 1.5, dy * 5 + ny * 1.5, z);
-                for (int side = -1; side <= 1; side += 2) {
-                    stroke(color, dx * 5, dy * 5, dx * reach * 0.84, dy * reach * 0.84, 0.75, 0.3, z + side * 0.04);
-                    stroke(0xFF3E4355, dx * reach * 0.45 - nx * 1.6, dy * reach * 0.45 - ny * 1.6,
-                            dx * reach * 0.45 + nx * 1.4, dy * reach * 0.45 + ny * 1.4, 0.45, 0.45, z + side * 0.05);
-                }
-            }
-            dot(0xFF3E4355, 2, 0, 3.4, 0.62);
-            dot(0xFFB9BFCC, 2, 0, 2.5, 0.66);
-            dot(color, 2, 0, 1.6, 0.7);
-            dot(0xFFFFFFFF, 1.5, -0.5, 0.5, 0.74);
-        } else if (style == 8) {
-            // Cristal: lascas facetadas que flutuam.
-            for (int i = 0; i < 7; i++) {
-                double angle = -1.1 + i * 0.35;
-                double bob = Math.sin(age * 0.1 + i) * 0.8;
-                double from = 4 + i % 2 * 3;
-                double to = 22 - i % 3 * 3.4;
-                double dx = Math.cos(angle);
-                double dy = Math.sin(angle);
-                double middle = from + (to - from) * 0.6;
-                double half = 1.5 + (to - from) * 0.07;
-                double ax = dx * from;
-                double ay = dy * from + bob;
-                double tx = dx * to;
-                double ty = dy * to + bob;
-                Mesh.triangle(Mesh.alpha(Mesh.blend(color, 0xFFFFFFFF, 0.25F), 0.9F), ax, ay, 0,
-                        dx * middle - dy * half, dy * middle + dx * half + bob, 0, tx, ty, 0);
-                Mesh.triangle(Mesh.alpha(Mesh.shade(color, 0.68F), 0.9F), ax, ay, 0, tx, ty, 0,
-                        dx * middle + dy * half, dy * middle - dx * half + bob, 0);
-                stroke(Mesh.alpha(0xFFFFFFFF, 0.8F), ax, ay, tx, ty, 0.15, 0.35, 0.07);
-                stroke(Mesh.alpha(0xFFFFFFFF, 0.8F), ax, ay, tx, ty, 0.15, 0.35, -0.07);
-            }
-        } else {
-            // Fênix: três camadas de penas em fogo, com chamas que tremem nas pontas.
-            for (int layer = 0; layer < 3; layer++) {
-                int count = 10 - layer;
-                for (int i = 0; i < count; i++) {
-                    double t = i / (count - 1.0);
-                    double x = bez(1, 7, 20, t);
-                    double y = bez(0, -12, -11, t);
-                    double angle = 1.74 - t * (layer == 0 ? 1.05 : 0.75);
-                    double length = layer == 0 ? 7.5 + t * 6 : layer == 1 ? 5.5 + t * 2.5 : 3.4 + t;
-                    double z = layer * 0.14 + i * 0.006;
-                    int tone = layer == 0 ? Mesh.blend(color, 0xFFE8362C, (float) (0.35 + t * 0.55))
-                            : layer == 1 ? Mesh.blend(color, 0xFFF58A27, 0.55F) : Mesh.blend(color, 0xFFFFD84A, 0.5F);
-                    feather(Mesh.shade(tone, 1 + (i % 2) * 0.08F), x, y, angle, length, 3.4 - layer * 0.3, z);
-                    if (layer == 0) {
-                        double flame = length + 2.8 + Math.sin(age * 0.25 + i) * 1.4;
-                        feather(Mesh.alpha(0xFFFFC93C, 0.85F), x + Math.cos(angle) * length * 0.72,
-                                y + Math.sin(angle) * length * 0.72, angle - 0.12, flame - length * 0.72, 1.7,
-                                z + 0.03);
-                    }
-                }
-            }
-            arm(Mesh.blend(color, 0xFFFFD84A, 0.3F), 20, -11, -12);
+        }
+    }
+
+    private static boolean filled(String[] art, int column, int row) {
+        return row >= 0 && row < art.length && column >= 0 && column < 18 && art[row].charAt(column) != '.';
+    }
+
+    private static int pixel(char key, int color) {
+        switch (key) {
+            case 'b':
+                return Mesh.shade(color, 0.72F);
+            case 'c':
+                return Mesh.blend(color, 0xFFFFFFFF, 0.35F);
+            case 'k':
+                return 0xFF1B1C27;
+            case 'w':
+                return 0xFFF7F8FC;
+            case 'm':
+                return 0xFFD3D8E4;
+            case 'n':
+                return 0xFF7C8398;
+            case 'y':
+                return 0xFFFFC93C;
+            case 'o':
+                return Mesh.blend(color, 0xFFF58A27, 0.6F);
+            case 'r':
+                return Mesh.blend(color, 0xFFE8362C, 0.72F);
+            default:
+                return color;
         }
     }
 
@@ -388,48 +463,6 @@ final class CosmeticRenderer {
                 ax - nx * wa, ay - ny * wa, z);
     }
 
-    /** O braço curvo de onde saem as penas, visível dos dois lados. */
-    private static void arm(int color, double endX, double endY, double bend) {
-        for (int i = 0; i < 8; i++) {
-            double t = i / 8.0;
-            double u = (i + 1) / 8.0;
-            for (int side = -1; side <= 1; side += 2) {
-                stroke(color, bez(0.5, 6, endX, t), bez(0, bend, endY, t), bez(0.5, 6, endX, u), bez(0, bend, endY, u),
-                        2.4 - t * 1.6, 2.4 - u * 1.6, side < 0 ? -0.1 : 0.46);
-            }
-        }
-    }
-
-    /** Pena de ponta redonda, com os dois lados da haste em tons diferentes. */
-    private static void feather(int color, double x, double y, double angle, double length, double width, double z) {
-        double dx = Math.cos(angle);
-        double dy = Math.sin(angle);
-        for (int side = -1; side <= 1; side += 2) {
-            int tone = Mesh.shade(color, side < 0 ? 1.0F : 0.84F);
-            double sx = -dy * width / 2 * side;
-            double sy = dx * width / 2 * side;
-            double mx = x + dx * length * 0.76;
-            double my = y + dy * length * 0.76;
-            Mesh.quad(tone, x, y, z, x + dx * length * 0.28 + sx, y + dy * length * 0.28 + sy, z, mx + sx * 0.9,
-                    my + sy * 0.9, z, mx, my, z);
-            Mesh.quad(tone, mx, my, z, mx + sx * 0.9, my + sy * 0.9, z, x + dx * length * 0.95 + sx * 0.5,
-                    y + dy * length * 0.95 + sy * 0.5, z, x + dx * length, y + dy * length, z);
-        }
-    }
-
-    /** Contorno {x, y, x, y...} de uma pétala: fina na raiz e cheia na ponta. */
-    private static double[] petal(double x, double y, double angle, double length, double width) {
-        double[] p = new double[32];
-        for (int i = 0; i < 16; i++) {
-            double a = Math.PI * 2 * i / 16;
-            double along = (1 - Math.cos(a)) / 2;
-            double across = Math.sin(a) * width / 2 * (0.4 + 0.6 * Math.sqrt(along));
-            p[i * 2] = x + Math.cos(angle) * along * length - Math.sin(angle) * across;
-            p[i * 2 + 1] = y + Math.sin(angle) * along * length + Math.cos(angle) * across;
-        }
-        return p;
-    }
-
     /** Polígono cheio, em leque a partir do centro. */
     private static void shape(int color, double[] p, double z) {
         int n = p.length / 2;
@@ -442,52 +475,6 @@ final class CosmeticRenderer {
         for (int i = 0; i < n; i++) {
             int j = (i + 1) % n;
             Mesh.triangle(color, cx, cy, z, p[i * 2], p[i * 2 + 1], z, p[j * 2], p[j * 2 + 1], z);
-        }
-    }
-
-    /** Contorno de um polígono, visível dos dois lados. */
-    private static void rim(int color, double[] p, double width, double z) {
-        int n = p.length / 2;
-        for (int i = 0; i < n; i++) {
-            int j = (i + 1) % n;
-            stroke(color, p[i * 2], p[i * 2 + 1], p[j * 2], p[j * 2 + 1], width, width, z + 0.06);
-            stroke(color, p[i * 2], p[i * 2 + 1], p[j * 2], p[j * 2 + 1], width, width, z - 0.06);
-        }
-    }
-
-    /** Membrana entre as pontas dos dedos, com a borda curvada para dentro. */
-    private static void membrane(int color, double ex, double ey, double[] tips, double bend, double z) {
-        for (int i = 0; i + 1 < tips.length / 2; i++) {
-            double ax = tips[i * 2];
-            double ay = tips[i * 2 + 1];
-            double bx = tips[i * 2 + 2];
-            double by = tips[i * 2 + 3];
-            double mx = (ax + bx) / 2 * (1 - bend) + ex * bend;
-            double my = (ay + by) / 2 * (1 - bend) + ey * bend;
-            double px = ax;
-            double py = ay;
-            for (int s = 1; s <= 5; s++) {
-                double t = s / 5.0;
-                double qx = bez(ax, mx, bx, t);
-                double qy = bez(ay, my, by, t);
-                Mesh.triangle(Mesh.alpha(Mesh.shade(color, (float) (0.52 + 0.1 * (i % 2) + t * 0.12)), 0.94F), ex, ey, z,
-                        px, py, z, qx, qy, z);
-                stroke(Mesh.shade(color, 0.9F), px, py, qx, qy, 0.5, 0.5, z + 0.07);
-                px = qx;
-                py = qy;
-            }
-        }
-    }
-
-    /** Disco nas asas, desenhado dos dois lados. */
-    private static void dot(int color, double x, double y, double radius, double z) {
-        for (int i = 0; i < 10; i++) {
-            double a = Math.PI * 2 * i / 10;
-            double b = Math.PI * 2 * (i + 1) / 10;
-            for (int side = -1; side <= 1; side += 2) {
-                Mesh.triangle(color, x, y, side * z, x + Math.cos(a) * radius, y + Math.sin(a) * radius, side * z,
-                        x + Math.cos(b) * radius, y + Math.sin(b) * radius, side * z);
-            }
         }
     }
 
@@ -535,13 +522,6 @@ final class CosmeticRenderer {
         }
     }
 
-    private static void pyramid(int color, double x, double y, double z, double half, double height) {
-        Mesh.triangle(color, x - half, y, z - half, x + half, y, z - half, x, y - height, z);
-        Mesh.triangle(Mesh.shade(color, 0.78F), x + half, y, z - half, x + half, y, z + half, x, y - height, z);
-        Mesh.triangle(Mesh.shade(color, 0.9F), x + half, y, z + half, x - half, y, z + half, x, y - height, z);
-        Mesh.triangle(Mesh.shade(color, 0.7F), x - half, y, z + half, x - half, y, z - half, x, y - height, z);
-    }
-
     private static void head(Loadout loadout, float age) {
         int color = loadout.color(Slot.HEAD);
         switch (loadout.item(Slot.HEAD)) {
@@ -555,26 +535,28 @@ final class CosmeticRenderer {
                 break;
             }
             case 2: {
-                Mesh.box(color, -4.5, -10, -4.5, 9, 1.6, 0.7);
-                Mesh.box(color, -4.5, -10, 3.8, 9, 1.6, 0.7);
-                Mesh.box(color, -4.5, -10, -3.8, 0.7, 1.6, 7.6);
-                Mesh.box(color, 3.8, -10, -3.8, 0.7, 1.6, 7.6);
-                int shine = Mesh.blend(color, 0xFFFFFFFF, 0.4F);
-                Mesh.box(shine, -4.65, -8.8, -4.65, 9.3, 0.4, 0.2);
+                // Aro rente à cabeça e pontas em degraus de blocos.
+                Mesh.box(color, -4.6, -9.2, -4.6, 9.2, 1.6, 0.7);
+                Mesh.box(color, -4.6, -9.2, 3.9, 9.2, 1.6, 0.7);
+                Mesh.box(color, -4.6, -9.2, -3.9, 0.7, 1.6, 7.8);
+                Mesh.box(color, 3.9, -9.2, -3.9, 0.7, 1.6, 7.8);
+                int shine = Mesh.blend(color, 0xFFFFFFFF, 0.35F);
                 for (int x = -1; x <= 1; x++) {
                     for (int z = -1; z <= 1; z++) {
                         if (x != 0 || z != 0) {
                             boolean corner = x != 0 && z != 0;
-                            double height = corner ? 2.7 : 1.9;
-                            pyramid(color, x * 3.85, -10, z * 3.85, corner ? 0.85 : 1.15, height);
-                            Mesh.box(shine, x * 3.85 - 0.35, -10.6 - height, z * 3.85 - 0.35, 0.7, 0.7, 0.7);
+                            double px = x * 3.95;
+                            double pz = z * 3.95;
+                            Mesh.box(color, px - 0.65, -10.4, pz - 0.65, 1.3, 1.2, 1.3);
+                            if (corner) {
+                                Mesh.box(shine, px - 0.4, -11.6, pz - 0.4, 0.8, 1.2, 0.8);
+                            }
                         }
                     }
                 }
-                Mesh.box(0xFFE0455A, -0.7, -9.9, -4.75, 1.4, 1.3, 0.3);
-                Mesh.box(0xFF4C8DF0, -3.1, -9.6, -4.7, 0.9, 0.8, 0.25);
-                Mesh.box(0xFF4C8DF0, 2.2, -9.6, -4.7, 0.9, 0.8, 0.25);
-                Mesh.box(0xFF4C8DF0, -0.6, -9.6, 4.45, 1.2, 0.9, 0.25);
+                Mesh.box(0xFFE0455A, -0.6, -9, -4.8, 1.2, 1.2, 0.3);
+                Mesh.box(0xFF4C8DF0, -3, -8.8, -4.75, 0.9, 0.8, 0.25);
+                Mesh.box(0xFF4C8DF0, 2.1, -8.8, -4.75, 0.9, 0.8, 0.25);
                 break;
             }
             case 3: {

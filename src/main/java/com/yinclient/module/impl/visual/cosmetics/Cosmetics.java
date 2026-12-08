@@ -430,8 +430,10 @@ public class Cosmetics extends Module {
         player.rotationPitch = 0;
         GlStateManager.enableColorMaterial();
         GlStateManager.enableDepth();
+        GlStateManager.clear(GL11.GL_DEPTH_BUFFER_BIT);
         GlStateManager.pushMatrix();
-        GlStateManager.translate(x, y, 50);
+        // Longe o bastante do painel: asas e capa ficam atrás do corpo e eram cortadas por ele.
+        GlStateManager.translate(x, y, 400);
         GlStateManager.scale(-size, size, size);
         GlStateManager.rotate(180, 0, 0, 1);
         RenderHelper.enableStandardItemLighting();
@@ -446,6 +448,7 @@ public class Cosmetics extends Module {
             manager.setRenderShadow(true);
             manager.setDebugBoundingBox(hitboxes);
             GlStateManager.popMatrix();
+            GlStateManager.clear(GL11.GL_DEPTH_BUFFER_BIT);
             RenderHelper.disableStandardItemLighting();
             GlStateManager.disableRescaleNormal();
             GlStateManager.setActiveTexture(OpenGlHelper.lightmapTexUnit);
