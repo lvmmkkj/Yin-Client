@@ -26,6 +26,8 @@ public final class YinCosmetics extends YinModule {
     private final ModeSetting outfit;
     private final BooleanSetting shuffle = new BooleanSetting("Sortear um visual", false);
     private final ColorSetting capeDetail;
+    /** A capa da conta fica escondida mesmo sem capa do client, a não ser que se peça o contrário. */
+    private final ModeSetting accountCape;
     private final NumberSetting wingSize;
     private final NumberSetting animation;
     private final NumberSetting capeFlow;
@@ -54,6 +56,7 @@ public final class YinCosmetics extends YinModule {
         // Os nomes das configurações são os do client 1.8.9, para os perfis valerem nas duas edições.
         add(Slot.CAPE, "Capa", 4, "Cor da capa", 0xFF8B7BFF);
         capeDetail = register(new ColorSetting("Cor do desenho da capa", 0xFFF2F3F7));
+        accountCape = register(new ModeSetting("Capa da Mojang", "Escondida", "Escondida", "Visível"));
         add(Slot.WINGS, "Asas", 0, "Cor das asas", 0xFFECEEF4);
         wingSize = register(new NumberSetting("Tamanho das asas (%)", 100, Loadout.MIN_WINGS, Loadout.MAX_WINGS, 10));
         add(Slot.HEAD, "Acessório", 0, "Cor do acessório", 0xFFF5C84C);
@@ -137,6 +140,16 @@ public final class YinCosmetics extends YinModule {
             default:
                 return auraSize;
         }
+    }
+
+    /** Mostrar ou esconder a capa da conta quando não há capa do client. */
+    public ModeSetting accountCape() {
+        return accountCape;
+    }
+
+    @Override
+    public boolean hidesCape() {
+        return !access.isSuspended() && (selected(Slot.CAPE) != 0 || "Escondida".equals(accountCape.get()));
     }
 
     /** Tira tudo o que está vestido. */

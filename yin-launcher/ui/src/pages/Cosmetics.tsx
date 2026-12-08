@@ -4,7 +4,7 @@ import { errorText } from "../util";
 import type { Page } from "../App";
 import { Banner } from "../components/Art";
 import { IconBox, IconPlus, IconSave, IconShuffle, IconTrash } from "../components/Icons";
-import { defaultLook, lookFromSettings, OUTFITS, settingsFromLook, Slot, SLOTS, STYLES, type Look } from "../skin/catalog";
+import { ACCOUNT_CAPES, defaultLook, lookFromSettings, OUTFITS, settingsFromLook, Slot, SLOTS, STYLES, type Look } from "../skin/catalog";
 import { ColorPanel, PALETTE } from "../components/ColorPanel";
 import { CosmeticThumb, SkinViewer, useSkin } from "../skin/SkinViewer";
 import shot from "../assets/cosmeticos.jpg";
@@ -67,9 +67,10 @@ export function CosmeticsPage({ initialInstance, onNavigate }: { initialInstance
     setBusy(true);
     setError(null);
     try {
-      const wearing = look.items.some(Boolean);
+      // Esconder a capa da conta também precisa dos cosméticos ligados.
+      const wearing = look.items.some(Boolean) || look.accountCape === "Escondida";
       // O que o perfil ainda não tem vai junto, para o jogo mostrar o mesmo que a prévia.
-      const all = settingsFromLook(look, { items: [], colors: [], adjust: [], detail: "", effects: [], seconds: [], styles: [] });
+      const all = settingsFromLook(look, { items: [], colors: [], adjust: [], detail: "", effects: [], seconds: [], styles: [], accountCape: "" as Look["accountCape"] });
       const send = Object.fromEntries(Object.entries(all).filter(([key]) => key in changes || !(key in (data?.settings ?? {}))));
       await api.saveCosmetics(instanceId, wearing, send);
       setSaved(look);
@@ -150,6 +151,18 @@ export function CosmeticsPage({ initialInstance, onNavigate }: { initialInstance
                 </button>
               ))}
             </div>
+
+            {slot === Slot.CAPE && (
+              <div className="style-row">
+                <span className="small muted">Capa da Mojang</span>
+                <div className="segmented" role="group" aria-label="Capa da Mojang">
+                  {ACCOUNT_CAPES.map((choice) => (
+                    <button key={choice} type="button" aria-pressed={look.accountCape === choice} className={look.accountCape === choice ? "active" : ""} onClick={() => set({ accountCape: choice })}>{choice}</button>
+                  ))}
+                </div>
+                <span className="small muted">Com uma capa do client, ela nunca aparece.</span>
+              </div>
+            )}
 
             {slot !== Slot.CAPE && (
               <div className="style-row">

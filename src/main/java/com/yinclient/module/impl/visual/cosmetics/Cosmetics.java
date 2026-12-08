@@ -39,6 +39,8 @@ public class Cosmetics extends Module {
     private final Map<Slot, ModeSetting> choices = new EnumMap<Slot, ModeSetting>(Slot.class);
     private final Map<Slot, ColorSetting> colors = new EnumMap<Slot, ColorSetting>(Slot.class);
     private final ColorSetting capeDetail;
+    /** A capa da conta fica escondida mesmo sem capa do client, a não ser que se peça o contrário. */
+    private final ModeSetting accountCape;
     private final NumberSetting wingSize;
     private final NumberSetting animation;
     private final Map<Slot, ModeSetting> effects = new EnumMap<Slot, ModeSetting>(Slot.class);
@@ -66,6 +68,7 @@ public class Cosmetics extends Module {
         // Os nomes das configurações antigas continuam, para os perfis salvos valerem.
         add(Slot.CAPE, "Capa", 4, "Cor da capa", 0xFF8B7BFF);
         capeDetail = register(new ColorSetting("Cor do desenho da capa", 0xFFF2F3F7));
+        accountCape = register(new ModeSetting("Capa da Mojang", "Escondida", "Escondida", "Visível"));
         add(Slot.WINGS, "Asas", 0, "Cor das asas", 0xFFECEEF4);
         wingSize = register(
                 new NumberSetting("Tamanho das asas (%)", 100, Loadout.MIN_WINGS, Loadout.MAX_WINGS, 10));
@@ -190,7 +193,8 @@ public class Cosmetics extends Module {
             capeImage.set("");
         }
         choices.get(slot).set(slot.option(index));
-        if (index != 0) {
+        // Tirar a capa também precisa dos cosméticos ligados, para a da conta não voltar.
+        if (index != 0 || slot == Slot.CAPE && hidesAccountCape()) {
             setEnabled(true);
         }
     }
@@ -217,6 +221,7 @@ public class Cosmetics extends Module {
         }
         switch (slot) {
             case CAPE:
+                result.add(accountCape);
                 result.add(capeDetail);
                 result.add(capeFlow);
                 break;
@@ -290,9 +295,13 @@ public class Cosmetics extends Module {
         return !isSuspended() && player == Minecraft.getMinecraft().thePlayer && (previewing || isEnabled() && !player.isInvisible());
     }
 
-    /** Verdadeiro quando a capa do client está no lugar da capa da conta. */
+    /** Verdadeiro quando a capa da conta não deve aparecer: há uma do client, ou ela foi escondida. */
     public boolean replacesCape(AbstractClientPlayer player) {
-        return wears(player) && selected(Slot.CAPE) != 0;
+        return wears(player) && (selected(Slot.CAPE) != 0 || hidesAccountCape());
+    }
+
+    private boolean hidesAccountCape() {
+        return "Escondida".equals(accountCape.get());
     }
 
     @Override

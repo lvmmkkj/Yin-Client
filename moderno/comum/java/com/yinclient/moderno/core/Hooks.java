@@ -76,6 +76,21 @@ public final class Hooks {
         return null;
     }
 
+    /** Verdadeiro quando este é o próprio jogador e a capa da conta está escondida. */
+    public static boolean hidesCape(Object info) {
+        if (core != null) {
+            String name = core.platform().profileName(info);
+            if (name != null && name.equals(core.platform().nickname())) {
+                for (YinModule module : core.modules()) {
+                    if (module.isEnabled() && module.hidesCape()) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
     /** A skin que o client veste neste jogador, ou {@code null} para a do jogo. */
     public static com.yinclient.skin.SkinLibrary.Look skin(Object info) {
         if (core != null) {

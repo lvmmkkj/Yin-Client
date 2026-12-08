@@ -20,11 +20,15 @@ public class SkinMixin {
     @Inject(method = "getSkin", at = @At("RETURN"), cancellable = true)
     private void yin$skin(CallbackInfoReturnable<PlayerSkin> callback) {
         SkinLibrary.Look look = Hooks.skin(this);
-        if (look != null) {
+        boolean bare = Hooks.hidesCape(this);
+        if (look != null || bare) {
             PlayerSkin original = callback.getReturnValue();
-            ClientAsset.Texture body = new ClientAsset.ResourceTexture(Pictures.location((Picture) look.texture));
-            callback.setReturnValue(new PlayerSkin(body, original.cape(), original.elytra(),
-                    look.thin ? PlayerModelType.SLIM : PlayerModelType.WIDE, original.secure()));
+            ClientAsset.Texture body = look == null ? original.body()
+                    : new ClientAsset.ResourceTexture(Pictures.location((Picture) look.texture));
+            PlayerModelType model = look == null ? original.model()
+                    : look.thin ? PlayerModelType.SLIM : PlayerModelType.WIDE;
+            callback.setReturnValue(new PlayerSkin(body, bare ? null : original.cape(), original.elytra(), model,
+                    original.secure()));
         }
     }
 }

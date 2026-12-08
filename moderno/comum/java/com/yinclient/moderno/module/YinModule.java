@@ -238,6 +238,11 @@ public abstract class YinModule {
         return null;
     }
 
+    /** Verdadeiro quando a capa da conta do próprio jogador deve sumir. */
+    public boolean hidesCape() {
+        return false;
+    }
+
     /** A skin que este módulo veste no jogador, ou {@code null}. */
     public com.yinclient.skin.SkinLibrary.Look skin(String name, java.util.UUID id) {
         return null;
