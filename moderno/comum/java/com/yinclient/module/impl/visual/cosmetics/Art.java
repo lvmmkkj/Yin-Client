@@ -115,231 +115,533 @@ public final class Art {
         int color = loadout.color(Slot.WINGS);
         int style = loadout.item(Slot.WINGS);
         if (style == 1) {
-            // Penas em três camadas, cada vez menores e mais claras.
+            // Anjo: penas compridas, médias e curtas presas a um braço curvo.
             for (int layer = 0; layer < 3; layer++) {
-                for (int i = 0; i < 7; i++) {
-                    double x = i * (2.6 - layer * 0.5);
-                    double y = -i * (0.9 - layer * 0.2) + layer * 0.6;
-                    double length = (6 + i * 1.5) * (1 - layer * 0.28);
-                    Solid.quad(Solid.shade(color, 0.72F + layer * 0.14F + (i % 2) * 0.05F), x, y, layer * 0.12,
-                            x + 2.8, y - 0.8, layer * 0.12, x + 4.2, y + length, layer * 0.12, x + 2.2,
-                            y + length + 1.5, layer * 0.12);
+                int count = 10 - layer;
+                for (int i = 0; i < count; i++) {
+                    double t = i / (count - 1.0);
+                    double angle = 1.78 - t * (layer == 0 ? 1.0 : 0.72);
+                    double length = layer == 0 ? 8 + t * 7 : layer == 1 ? 6 + t * 2.5 : 3.4 + t;
+                    int tone = Solid.shade(color, (float) (0.8 + layer * 0.13 + (i % 2) * 0.07));
+                    feather(tone, bez(1, 7, 20, t), bez(0, -11, -9, t), angle, length, 3.5 - layer * 0.3,
+                            layer * 0.14 + i * 0.006);
                 }
             }
+            arm(Solid.shade(color, 1.12F), 20, -9, -11);
         } else if (style == 2) {
-            double[][] tips = {{19, -8}, {22, 1}, {17, 9}, {9, 13}, {1, 9}};
-            for (int i = 0; i + 1 < tips.length; i++) {
-                Solid.triangle(Solid.alpha(Solid.shade(color, 0.55F + 0.08F * (i % 2)), 0.92F), 6, -3, 0,
-                        tips[i][0], tips[i][1], 0, tips[i + 1][0], tips[i + 1][1], 0);
-            }
-            Solid.triangle(Solid.alpha(Solid.shade(color, 0.5F), 0.92F), 0, 0, 0, 6, -3, 0, 1, 9, 0);
-            bone(color, 0, 0, 6, -3);
-            for (int i = 0; i < 4; i++) {
-                bone(color, 6, -3, tips[i][0], tips[i][1]);
+            // Dragão: membrana de borda recortada, dedos grossos e garras.
+            double[] tips = new double[]{23, -11, 22, 2, 16, 10, 8, 12, 1, 7};
+            membrane(color, 8, -6, tips, 0.34, 0);
+            Solid.triangle(Solid.alpha(Solid.shade(color, 0.5F), 0.94F), 0, 0, 0, 8, -6, 0, 1, 7, 0);
+            for (int side = -1; side <= 1; side += 2) {
+                int bone = Solid.shade(color, 1.15F);
+                stroke(bone, 0, 0, 8, -6, 2.4, 1.8, side * 0.14);
+                for (int i = 0; i < 4; i++) {
+                    stroke(bone, 8, -6, tips[i * 2], tips[i * 2 + 1], 1.4, 0.3, side * 0.14);
+                }
+                Solid.triangle(0xFFF1E7D2, 7.2, -6.4, side * 0.16, 9, -6.2, side * 0.16, 9.6, -11, side * 0.16);
             }
         } else if (style == 3) {
+            // Energia: fitas de luz curvas, com um halo em volta.
             for (int i = 0; i < 6; i++) {
                 float pulse = 0.55F + 0.45F * (float) Math.sin(age * 0.2F - i);
-                double angle = -0.75 + i * 0.35;
-                double endX = Math.cos(angle) * (21 - i);
-                double endY = Math.sin(angle) * (21 - i);
-                Solid.triangle(Solid.alpha(color, 0.35F + 0.5F * pulse), 0, 0, 0, endX, endY, 0,
-                        endX * 0.9, endY * 0.9 + 2.4, 0);
+                double angle = -0.9 + i * 0.36;
+                double reach = 23 - Math.abs(i - 1.5) * 2.4;
+                double px = 0;
+                double py = 0;
+                double pw = 1;
+                for (int s = 1; s <= 7; s++) {
+                    double t = s / 7.0;
+                    double qx = bez(0, Math.cos(angle - 0.4) * reach * 0.6, Math.cos(angle) * reach, t);
+                    double qy = bez(0, Math.sin(angle - 0.4) * reach * 0.6, Math.sin(angle) * reach, t);
+                    double qw = 0.2 + 2.4 * Math.sin(Math.PI * t);
+                    stroke(Solid.alpha(color, 0.18F + 0.14F * pulse), px, py, qx, qy, pw * 1.8, qw * 1.8, 0);
+                    stroke(Solid.alpha(Solid.blend(color, 0xFFFFFFFF, 0.5F), 0.55F + 0.4F * pulse), px, py, qx, qy,
+                            pw * 0.55, qw * 0.55, 0.08);
+                    px = qx;
+                    py = qy;
+                    pw = qw;
+                }
+                dot(Solid.alpha(0xFFFFFFFF, 0.5F + 0.4F * pulse), px, py, 0.6, 0.12);
             }
         } else if (style == 4) {
-            // Fada: duas lâminas translúcidas em cada lado.
-            fan(Solid.alpha(color, 0.45F), 0.1, 0, 0, new double[][]{{4, -8}, {11, -13}, {18, -12}, {19, -7},
-                    {12, -2}, {0, 0}});
-            fan(Solid.alpha(Solid.shade(color, 0.85F), 0.45F), 0, 0, 1, new double[][]{{9, 3}, {13, 8}, {11, 13},
-                    {6, 11}, {0, 1}});
-            bone(Solid.shade(color, 1.2F), 0, 0, 17, -11);
-            bone(Solid.shade(color, 1.2F), 0, 1, 11, 11);
+            // Fada: duas pétalas translúcidas com borda e nervuras claras.
+            double[] upper = petal(0, 0, -0.68, 23, 12);
+            double[] lower = petal(0, 1, 0.8, 15, 8.5);
+            shape(Solid.alpha(color, 0.4F), upper, 0.1);
+            shape(Solid.alpha(Solid.shade(color, 0.85F), 0.4F), lower, 0);
+            int line = Solid.alpha(Solid.blend(color, 0xFFFFFFFF, 0.55F), 0.9F);
+            rim(line, upper, 0.55, 0.1);
+            rim(line, lower, 0.5, 0);
+            stroke(line, 0, 0, 17, -13.8, 0.6, 0.15, 0.18);
+            stroke(line, 6, -4.9, 16, -7, 0.35, 0.1, 0.18);
+            stroke(line, 5, -4, 8, -11.5, 0.35, 0.1, 0.18);
+            stroke(line, 0, 1, 9, 10.2, 0.5, 0.12, 0.08);
+            stroke(line, 4, 5, 10, 7, 0.3, 0.1, 0.08);
+            dot(Solid.alpha(0xFFFFFFFF, 0.85F), 15, -9.5, 0.9, 0.22);
+            dot(Solid.alpha(0xFFFFFFFF, 0.7F), 7, 7, 0.6, 0.22);
         } else if (style == 5) {
-            fan(Solid.shade(color, 0.4F), 0, 0, 0, new double[][]{{7, -9}, {20, -11}, {18, -2}, {15, -4}, {13, 3},
-                    {10, 0}, {8, 6}, {5, 2}, {1, 6}});
-            bone(Solid.shade(color, 0.75F), 0, 0, 7, -9);
-            bone(Solid.shade(color, 0.75F), 7, -9, 20, -11);
-            bone(Solid.shade(color, 0.75F), 7, -9, 13, 3);
-            bone(Solid.shade(color, 0.75F), 7, -9, 8, 6);
-        } else if (style == 6) {
-            fan(color, 0, 0, 0, new double[][]{{3, -9}, {10, -14}, {18, -13}, {20, -6}, {15, -1}, {0, 1}});
-            fan(Solid.shade(color, 0.7F), 0, 1, 0, new double[][]{{13, 2}, {15, 8}, {11, 13}, {5, 11}, {0, 3}});
-            dot(0xFF15161E, 13, -8, 3.2);
-            dot(0xFFF4F5F9, 13, -8, 1.4);
-            dot(0xFF15161E, 9, 6, 2.2);
-            dot(0xFFF4F5F9, 9, 6, 0.9);
-        } else if (style == 7) {
-            // Lâminas metálicas em leque, com um núcleo luminoso.
-            for (int i = 0; i < 5; i++) {
-                double angle = -0.8 + i * 0.36 + Math.sin(age * 0.06) * 0.05;
-                double reach = 21 - i * 2;
-                double dx = Math.cos(angle);
-                double dy = Math.sin(angle);
-                Solid.triangle(Solid.shade(0xFFB9BFCC, 1 - i * 0.09F), dx * 3 - dy, dy * 3 + dx, 0.05 * i,
-                        dx * reach, dy * reach, 0.05 * i, dx * 4 + dy * 1.6, dy * 4 - dx * 1.6, 0.05 * i);
-                bone(color, dx * 5, dy * 5, dx * reach * 0.8, dy * reach * 0.8);
+            // Morcego: membrana escura bem recortada.
+            double[] tips = new double[]{22, -12, 21, 0, 15, 5, 9, 7, 2, 8};
+            membrane(Solid.shade(color, 0.7F), 7, -8, tips, 0.45, 0);
+            Solid.triangle(Solid.alpha(Solid.shade(color, 0.35F), 0.94F), 0, 0, 0, 7, -8, 0, 2, 8, 0);
+            for (int side = -1; side <= 1; side += 2) {
+                int bone = Solid.shade(color, 0.85F);
+                stroke(bone, 0, 0, 7, -8, 1.9, 1.4, side * 0.14);
+                for (int i = 0; i < 4; i++) {
+                    stroke(bone, 7, -8, tips[i * 2], tips[i * 2 + 1], 1, 0.25, side * 0.14);
+                }
+                Solid.triangle(bone, 6.3, -8.2, side * 0.16, 7.9, -8.4, side * 0.16, 6, -11.8, side * 0.16);
             }
-            dot(color, 1.5, 0, 1.8);
-        } else if (style == 8) {
-            for (int i = 0; i < 6; i++) {
-                double angle = -1.0 + i * 0.38;
-                double bob = Math.sin(age * 0.1 + i) * 0.8;
-                double from = 5 + i % 2 * 2;
-                double to = 19 - i % 3 * 3;
+        } else if (style == 6) {
+            // Borboleta: duas pétalas cheias, borda escura, miolo claro e pintas.
+            double[] upper = petal(0, -0.5, -0.66, 23, 15);
+            double[] lower = petal(0, 1, 0.82, 16, 11.5);
+            shape(color, upper, 0.1);
+            shape(Solid.shade(color, 0.75F), lower, 0);
+            shape(Solid.blend(color, 0xFFFFFFFF, 0.3F), petal(1, -1.2, -0.66, 15, 7.5), 0.14);
+            shape(Solid.blend(color, 0xFFFFFFFF, 0.2F), petal(1, 2, 0.82, 10, 5.5), 0.04);
+            rim(0xFF1B1C27, upper, 1.3, 0.12);
+            rim(0xFF1B1C27, lower, 1.1, 0.02);
+            dot(0xFF1B1C27, 13.5, -10.5, 2.3, 0.22);
+            dot(0xFFF4F5F9, 13.5, -10.5, 1.1, 0.26);
+            dot(0xFF1B1C27, 8.2, 9, 1.6, 0.12);
+            dot(0xFFF4F5F9, 8.2, 9, 0.75, 0.16);
+            dot(0xFFF4F5F9, 17.8, -11.4, 0.55, 0.22);
+            dot(0xFFF4F5F9, 17, -7.4, 0.45, 0.22);
+            stroke(0xFF1B1C27, 0, 0, 10, -7.8, 0.9, 0.2, 0.2);
+        } else if (style == 7) {
+            // Mecânica: lâminas de metal em dois tons, filete luminoso e um eixo.
+            for (int i = 0; i < 5; i++) {
+                double angle = -0.85 + i * 0.34 + Math.sin(age * 0.06) * 0.05;
+                double reach = 23 - i * 2.3;
                 double dx = Math.cos(angle);
                 double dy = Math.sin(angle);
-                double middle = (from + to) / 2;
-                int tone = Solid.alpha(Solid.shade(color, 0.8F + 0.1F * (i % 3)), 0.8F);
-                Solid.quad(tone, dx * from, dy * from + bob, 0, dx * middle - dy * 1.6, dy * middle + dx * 1.6 + bob,
-                        0, dx * to, dy * to + bob, 0, dx * middle + dy * 1.6, dy * middle - dx * 1.6 + bob, 0);
+                double nx = -dy;
+                double ny = dx;
+                double z = 0.5 - i * 0.1;
+                double bx = dx * reach * 0.82 - nx * 1.9;
+                double by = dy * reach * 0.82 - ny * 1.9;
+                double cx = dx * reach * 0.7 + nx * 1.7;
+                double cy = dy * reach * 0.7 + ny * 1.7;
+                double tx = dx * reach;
+                double ty = dy * reach;
+                Solid.quad(Solid.shade(0xFFD3D8E4, 1 - i * 0.05F), dx * 3, dy * 3, z, dx * 5 - nx * 1.7,
+                        dy * 5 - ny * 1.7, z, bx, by, z, tx, ty, z);
+                Solid.quad(Solid.shade(0xFF8A91A5, 1 - i * 0.05F), dx * 3, dy * 3, z, tx, ty, z, cx, cy, z,
+                        dx * 5 + nx * 1.5, dy * 5 + ny * 1.5, z);
+                for (int side = -1; side <= 1; side += 2) {
+                    stroke(color, dx * 5, dy * 5, dx * reach * 0.84, dy * reach * 0.84, 0.75, 0.3, z + side * 0.04);
+                    stroke(0xFF3E4355, dx * reach * 0.45 - nx * 1.6, dy * reach * 0.45 - ny * 1.6,
+                            dx * reach * 0.45 + nx * 1.4, dy * reach * 0.45 + ny * 1.4, 0.45, 0.45, z + side * 0.05);
+                }
+            }
+            dot(0xFF3E4355, 2, 0, 3.4, 0.62);
+            dot(0xFFB9BFCC, 2, 0, 2.5, 0.66);
+            dot(color, 2, 0, 1.6, 0.7);
+            dot(0xFFFFFFFF, 1.5, -0.5, 0.5, 0.74);
+        } else if (style == 8) {
+            // Cristal: lascas facetadas que flutuam.
+            for (int i = 0; i < 7; i++) {
+                double angle = -1.1 + i * 0.35;
+                double bob = Math.sin(age * 0.1 + i) * 0.8;
+                double from = 4 + i % 2 * 3;
+                double to = 22 - i % 3 * 3.4;
+                double dx = Math.cos(angle);
+                double dy = Math.sin(angle);
+                double middle = from + (to - from) * 0.6;
+                double half = 1.5 + (to - from) * 0.07;
+                double ax = dx * from;
+                double ay = dy * from + bob;
+                double tx = dx * to;
+                double ty = dy * to + bob;
+                Solid.triangle(Solid.alpha(Solid.blend(color, 0xFFFFFFFF, 0.25F), 0.9F), ax, ay, 0,
+                        dx * middle - dy * half, dy * middle + dx * half + bob, 0, tx, ty, 0);
+                Solid.triangle(Solid.alpha(Solid.shade(color, 0.68F), 0.9F), ax, ay, 0, tx, ty, 0,
+                        dx * middle + dy * half, dy * middle - dx * half + bob, 0);
+                stroke(Solid.alpha(0xFFFFFFFF, 0.8F), ax, ay, tx, ty, 0.15, 0.35, 0.07);
+                stroke(Solid.alpha(0xFFFFFFFF, 0.8F), ax, ay, tx, ty, 0.15, 0.35, -0.07);
             }
         } else {
-            // Fênix: penas de fogo que oscilam do vermelho ao amarelo.
-            for (int i = 0; i < 9; i++) {
-                double x = i * 2.1;
-                double y = -i * 1.1;
-                double length = 8 + i * 1.2 + Math.sin(age * 0.25 + i) * 1.6;
-                int root = Solid.blend(color, 0xFFE8482C, i / 9.0F);
-                Solid.quad(root, x, y, 0.02 * i, x + 2.4, y - 1, 0.02 * i, x + 3, y + length * 0.55, 0.02 * i,
-                        x + 1, y + length * 0.6, 0.02 * i);
-                Solid.triangle(Solid.alpha(0xFFFFC93C, 0.85F), x + 1, y + length * 0.55, 0.02 * i, x + 3,
-                        y + length * 0.5, 0.02 * i, x + 3.4, y + length, 0.02 * i);
+            // Fênix: três camadas de penas em fogo, com chamas que tremem nas pontas.
+            for (int layer = 0; layer < 3; layer++) {
+                int count = 10 - layer;
+                for (int i = 0; i < count; i++) {
+                    double t = i / (count - 1.0);
+                    double x = bez(1, 7, 20, t);
+                    double y = bez(0, -12, -11, t);
+                    double angle = 1.74 - t * (layer == 0 ? 1.05 : 0.75);
+                    double length = layer == 0 ? 7.5 + t * 6 : layer == 1 ? 5.5 + t * 2.5 : 3.4 + t;
+                    double z = layer * 0.14 + i * 0.006;
+                    int tone = layer == 0 ? Solid.blend(color, 0xFFE8362C, (float) (0.35 + t * 0.55))
+                            : layer == 1 ? Solid.blend(color, 0xFFF58A27, 0.55F) : Solid.blend(color, 0xFFFFD84A, 0.5F);
+                    feather(Solid.shade(tone, 1 + (i % 2) * 0.08F), x, y, angle, length, 3.4 - layer * 0.3, z);
+                    if (layer == 0) {
+                        double flame = length + 2.8 + Math.sin(age * 0.25 + i) * 1.4;
+                        feather(Solid.alpha(0xFFFFC93C, 0.85F), x + Math.cos(angle) * length * 0.72,
+                                y + Math.sin(angle) * length * 0.72, angle - 0.12, flame - length * 0.72, 1.7,
+                                z + 0.03);
+                    }
+                }
+            }
+            arm(Solid.blend(color, 0xFFFFD84A, 0.3F), 20, -11, -12);
+        }
+    }
+
+    /** Ponto de uma curva de Bézier quadrática. */
+    private static double bez(double a, double b, double c, double t) {
+        return (1 - t) * (1 - t) * a + 2 * (1 - t) * t * b + t * t * c;
+    }
+
+    /** Traço de espessura variável no plano das asas. */
+    private static void stroke(int color, double ax, double ay, double bx, double by, double wa, double wb, double z) {
+        double length = Math.max(0.001, Math.hypot(bx - ax, by - ay));
+        double nx = -(by - ay) / length / 2;
+        double ny = (bx - ax) / length / 2;
+        Solid.quad(color, ax + nx * wa, ay + ny * wa, z, bx + nx * wb, by + ny * wb, z, bx - nx * wb, by - ny * wb, z,
+                ax - nx * wa, ay - ny * wa, z);
+    }
+
+    /** O braço curvo de onde saem as penas, visível dos dois lados. */
+    private static void arm(int color, double endX, double endY, double bend) {
+        for (int i = 0; i < 8; i++) {
+            double t = i / 8.0;
+            double u = (i + 1) / 8.0;
+            for (int side = -1; side <= 1; side += 2) {
+                stroke(color, bez(0.5, 6, endX, t), bez(0, bend, endY, t), bez(0.5, 6, endX, u), bez(0, bend, endY, u),
+                        2.4 - t * 1.6, 2.4 - u * 1.6, side < 0 ? -0.1 : 0.46);
             }
         }
     }
 
-    /** Leque de triângulos a partir da raiz. */
-    private static void fan(int color, double rootX, double rootY, int layer, double[][] points) {
-        double z = layer * 0.1;
-        for (int i = 0; i + 1 < points.length; i++) {
-            Solid.triangle(Solid.shade(color, 1 - 0.05F * (i % 2)), rootX, rootY, z, points[i][0], points[i][1], z,
-                    points[i + 1][0], points[i + 1][1], z);
+    /** Pena de ponta redonda, com os dois lados da haste em tons diferentes. */
+    private static void feather(int color, double x, double y, double angle, double length, double width, double z) {
+        double dx = Math.cos(angle);
+        double dy = Math.sin(angle);
+        for (int side = -1; side <= 1; side += 2) {
+            int tone = Solid.shade(color, side < 0 ? 1.0F : 0.84F);
+            double sx = -dy * width / 2 * side;
+            double sy = dx * width / 2 * side;
+            double mx = x + dx * length * 0.76;
+            double my = y + dy * length * 0.76;
+            Solid.quad(tone, x, y, z, x + dx * length * 0.28 + sx, y + dy * length * 0.28 + sy, z, mx + sx * 0.9,
+                    my + sy * 0.9, z, mx, my, z);
+            Solid.quad(tone, mx, my, z, mx + sx * 0.9, my + sy * 0.9, z, x + dx * length * 0.95 + sx * 0.5,
+                    y + dy * length * 0.95 + sy * 0.5, z, x + dx * length, y + dy * length, z);
         }
     }
 
-    /** Disco pequeno desenhado à frente das asas. */
-    private static void dot(int color, double x, double y, double radius) {
+    /** Contorno {x, y, x, y...} de uma pétala: fina na raiz e cheia na ponta. */
+    private static double[] petal(double x, double y, double angle, double length, double width) {
+        double[] p = new double[32];
+        for (int i = 0; i < 16; i++) {
+            double a = Math.PI * 2 * i / 16;
+            double along = (1 - Math.cos(a)) / 2;
+            double across = Math.sin(a) * width / 2 * (0.4 + 0.6 * Math.sqrt(along));
+            p[i * 2] = x + Math.cos(angle) * along * length - Math.sin(angle) * across;
+            p[i * 2 + 1] = y + Math.sin(angle) * along * length + Math.cos(angle) * across;
+        }
+        return p;
+    }
+
+    /** Polígono cheio, em leque a partir do centro. */
+    private static void shape(int color, double[] p, double z) {
+        int n = p.length / 2;
+        double cx = 0;
+        double cy = 0;
+        for (int i = 0; i < n; i++) {
+            cx += p[i * 2] / n;
+            cy += p[i * 2 + 1] / n;
+        }
+        for (int i = 0; i < n; i++) {
+            int j = (i + 1) % n;
+            Solid.triangle(color, cx, cy, z, p[i * 2], p[i * 2 + 1], z, p[j * 2], p[j * 2 + 1], z);
+        }
+    }
+
+    /** Contorno de um polígono, visível dos dois lados. */
+    private static void rim(int color, double[] p, double width, double z) {
+        int n = p.length / 2;
+        for (int i = 0; i < n; i++) {
+            int j = (i + 1) % n;
+            stroke(color, p[i * 2], p[i * 2 + 1], p[j * 2], p[j * 2 + 1], width, width, z + 0.06);
+            stroke(color, p[i * 2], p[i * 2 + 1], p[j * 2], p[j * 2 + 1], width, width, z - 0.06);
+        }
+    }
+
+    /** Membrana entre as pontas dos dedos, com a borda curvada para dentro. */
+    private static void membrane(int color, double ex, double ey, double[] tips, double bend, double z) {
+        for (int i = 0; i + 1 < tips.length / 2; i++) {
+            double ax = tips[i * 2];
+            double ay = tips[i * 2 + 1];
+            double bx = tips[i * 2 + 2];
+            double by = tips[i * 2 + 3];
+            double mx = (ax + bx) / 2 * (1 - bend) + ex * bend;
+            double my = (ay + by) / 2 * (1 - bend) + ey * bend;
+            double px = ax;
+            double py = ay;
+            for (int s = 1; s <= 5; s++) {
+                double t = s / 5.0;
+                double qx = bez(ax, mx, bx, t);
+                double qy = bez(ay, my, by, t);
+                Solid.triangle(Solid.alpha(Solid.shade(color, (float) (0.52 + 0.1 * (i % 2) + t * 0.12)), 0.94F), ex, ey, z,
+                        px, py, z, qx, qy, z);
+                stroke(Solid.shade(color, 0.9F), px, py, qx, qy, 0.5, 0.5, z + 0.07);
+                px = qx;
+                py = qy;
+            }
+        }
+    }
+
+    /** Disco nas asas, desenhado dos dois lados. */
+    private static void dot(int color, double x, double y, double radius, double z) {
         for (int i = 0; i < 10; i++) {
             double a = Math.PI * 2 * i / 10;
             double b = Math.PI * 2 * (i + 1) / 10;
-            Solid.triangle(color, x, y, 0.3 + radius * 0.02, x + Math.cos(a) * radius, y + Math.sin(a) * radius,
-                    0.3 + radius * 0.02, x + Math.cos(b) * radius, y + Math.sin(b) * radius, 0.3 + radius * 0.02);
+            for (int side = -1; side <= 1; side += 2) {
+                Solid.triangle(color, x, y, side * z, x + Math.cos(a) * radius, y + Math.sin(a) * radius, side * z,
+                        x + Math.cos(b) * radius, y + Math.sin(b) * radius, side * z);
+            }
         }
     }
 
-    private static void bone(int color, double fromX, double fromY, double toX, double toY) {
-        double length = Math.max(0.001, Math.hypot(toX - fromX, toY - fromY));
-        double offsetX = -(toY - fromY) / length * 0.5;
-        double offsetY = (toX - fromX) / length * 0.5;
-        Solid.quad(Solid.shade(color, 0.95F), fromX + offsetX, fromY + offsetY, 0.15, toX, toY, 0.15, toX, toY, 0.15,
-                fromX - offsetX, fromY - offsetY, 0.15);
+    /** Parede redonda entre duas alturas (cilindro, cone ou um pedaço torto de um deles). */
+    private static void tube(int color, int sides, double x0, double y0, double z0, double r0, double x1, double y1,
+                             double z1, double r1) {
+        for (int i = 0; i < sides; i++) {
+            double a = Math.PI * 2 * i / sides;
+            double b = Math.PI * 2 * (i + 1) / sides;
+            int tone = Solid.shade(color, (float) (0.82 + 0.22 * Math.cos((a + b) / 2 - 4.2)));
+            Solid.quad(tone, x0 + Math.cos(a) * r0, y0, z0 + Math.sin(a) * r0, x0 + Math.cos(b) * r0, y0,
+                    z0 + Math.sin(b) * r0, x1 + Math.cos(b) * r1, y1, z1 + Math.sin(b) * r1,
+                    x1 + Math.cos(a) * r1, y1, z1 + Math.sin(a) * r1);
+        }
+    }
+
+    /** Arruela deitada; com raio de dentro zero, um disco. */
+    private static void washer(int color, double y, double inner, double outer) {
+        for (int i = 0; i < 20; i++) {
+            double a = Math.PI * 2 * i / 20;
+            double b = Math.PI * 2 * (i + 1) / 20;
+            Solid.quad(color, Math.cos(a) * inner, y, Math.sin(a) * inner, Math.cos(a) * outer, y, Math.sin(a) * outer,
+                    Math.cos(b) * outer, y, Math.sin(b) * outer, Math.cos(b) * inner, y, Math.sin(b) * inner);
+        }
+    }
+
+    private static void ball(int color, double x, double y, double z, double radius) {
+        for (int i = 0; i < 6; i++) {
+            double a = -Math.PI / 2 + Math.PI * i / 6;
+            double b = -Math.PI / 2 + Math.PI * (i + 1) / 6;
+            tube(Solid.shade(color, 1.14F - i * 0.07F), 10, x, y + Math.sin(a) * radius, z, Math.cos(a) * radius, x,
+                    y + Math.sin(b) * radius, z, Math.cos(b) * radius);
+        }
+    }
+
+    /** Placa de contorno {x, y...} com espessura, entre as profundidades z0 (frente) e z1. */
+    private static void prism(int color, double[] p, double z0, double z1) {
+        shape(color, p, z0);
+        shape(Solid.shade(color, 0.82F), p, z1);
+        int n = p.length / 2;
+        for (int i = 0; i < n; i++) {
+            int j = (i + 1) % n;
+            Solid.quad(Solid.shade(color, 0.68F), p[i * 2], p[i * 2 + 1], z0, p[j * 2], p[j * 2 + 1], z0, p[j * 2],
+                    p[j * 2 + 1], z1, p[i * 2], p[i * 2 + 1], z1);
+        }
+    }
+
+    private static void pyramid(int color, double x, double y, double z, double half, double height) {
+        Solid.triangle(color, x - half, y, z - half, x + half, y, z - half, x, y - height, z);
+        Solid.triangle(Solid.shade(color, 0.78F), x + half, y, z - half, x + half, y, z + half, x, y - height, z);
+        Solid.triangle(Solid.shade(color, 0.9F), x + half, y, z + half, x - half, y, z + half, x, y - height, z);
+        Solid.triangle(Solid.shade(color, 0.7F), x - half, y, z + half, x - half, y, z - half, x, y - height, z);
     }
 
     private static void head(Loadout loadout, float age) {
         int color = loadout.color(Slot.HEAD);
         switch (loadout.item(Slot.HEAD)) {
-            case 1:
-                Solid.ring(color, -12 + Math.sin(age * 0.1F) * 0.4, 4, 1, 28, 0);
+            case 1: {
+                double y = -11.6 + Math.sin(age * 0.1F) * 0.4;
+                tube(color, 20, 0, y, 0, 4.8, 0, y - 0.8, 0, 4.8);
+                tube(Solid.shade(color, 0.8F), 20, 0, y, 0, 3.7, 0, y - 0.8, 0, 3.7);
+                washer(Solid.blend(color, 0xFFFFFFFF, 0.45F), y - 0.8, 3.7, 4.8);
+                washer(Solid.shade(color, 0.7F), y, 3.7, 4.8);
+                washer(Solid.alpha(color, 0.28F), y - 0.4, 2.8, 5.9);
                 break;
-            case 2:
-                Solid.box(color, -4.4, -9.4, -4.4, 8.8, 1.6, 0.6);
-                Solid.box(color, -4.4, -9.4, 3.8, 8.8, 1.6, 0.6);
-                Solid.box(color, -4.4, -9.4, -3.8, 0.6, 1.6, 7.6);
-                Solid.box(color, 3.8, -9.4, -3.8, 0.6, 1.6, 7.6);
+            }
+            case 2: {
+                Solid.box(color, -4.5, -10, -4.5, 9, 1.6, 0.7);
+                Solid.box(color, -4.5, -10, 3.8, 9, 1.6, 0.7);
+                Solid.box(color, -4.5, -10, -3.8, 0.7, 1.6, 7.6);
+                Solid.box(color, 3.8, -10, -3.8, 0.7, 1.6, 7.6);
+                int shine = Solid.blend(color, 0xFFFFFFFF, 0.4F);
+                Solid.box(shine, -4.65, -8.8, -4.65, 9.3, 0.4, 0.2);
                 for (int x = -1; x <= 1; x++) {
                     for (int z = -1; z <= 1; z++) {
                         if (x != 0 || z != 0) {
-                            double px = x * 3.9;
-                            double pz = z * 3.9;
-                            Solid.box(color, px - 0.5, -11.8, pz - 0.5, 1, 2.4, 1);
+                            boolean corner = x != 0 && z != 0;
+                            double height = corner ? 2.7 : 1.9;
+                            pyramid(color, x * 3.85, -10, z * 3.85, corner ? 0.85 : 1.15, height);
+                            Solid.box(shine, x * 3.85 - 0.35, -10.6 - height, z * 3.85 - 0.35, 0.7, 0.7, 0.7);
                         }
                     }
                 }
+                Solid.box(0xFFE0455A, -0.7, -9.9, -4.75, 1.4, 1.3, 0.3);
+                Solid.box(0xFF4C8DF0, -3.1, -9.6, -4.7, 0.9, 0.8, 0.25);
+                Solid.box(0xFF4C8DF0, 2.2, -9.6, -4.7, 0.9, 0.8, 0.25);
+                Solid.box(0xFF4C8DF0, -0.6, -9.6, 4.45, 1.2, 0.9, 0.25);
                 break;
-            case 3:
-                Solid.box(Solid.shade(color, 0.8F), -6, -9.2, -6, 12, 0.7, 12);
-                Solid.box(color, -3.6, -16, -3.6, 7.2, 6.8, 7.2);
-                Solid.box(Solid.shade(color, 0.35F), -3.75, -11, -3.75, 7.5, 1.5, 7.5);
+            }
+            case 3: {
+                int brim = Solid.shade(color, 0.82F);
+                tube(brim, 20, 0, -8.5, 0, 6.4, 0, -9.2, 0, 6.4);
+                washer(brim, -9.2, 0, 6.4);
+                washer(Solid.shade(color, 0.6F), -8.5, 0, 6.4);
+                tube(color, 20, 0, -9.2, 0, 4, 0, -15.6, 0, 4.4);
+                washer(Solid.shade(color, 1.12F), -15.6, 0, 4.4);
+                tube(Solid.shade(color, 0.36F), 20, 0, -9.2, 0, 4.12, 0, -10.9, 0, 4.18);
+                Solid.box(0xFFF5E6B0, -1, -10.8, -4.4, 2, 1.5, 0.3);
+                Solid.box(Solid.shade(color, 0.36F), -0.5, -10.4, -4.45, 1, 0.7, 0.2);
                 break;
+            }
             case 4:
                 for (int side = -1; side <= 1; side += 2) {
-                    for (int i = 0; i < 4; i++) {
-                        double width = 2 - i * 0.4;
-                        Solid.box(Solid.shade(color, 1 - i * 0.1F), side * (2.6 + i * 0.7) - width / 2,
-                                -9.2 - i * 1.3, -2, width, 1.4, width);
+                    for (int i = 0; i < 8; i++) {
+                        double t = i / 8.0;
+                        double u = (i + 1) / 8.0;
+                        tube(Solid.shade(color, (float) (0.72 + t * 0.55)), 8, side * bez(2.6, 6.6, 5.4, t),
+                                bez(-8.3, -9, -13.8, t), -1, 1.4 - t * 1.25, side * bez(2.6, 6.6, 5.4, u),
+                                bez(-8.3, -9, -13.8, u), -1, 1.4 - u * 1.25);
                     }
                 }
                 break;
             case 5:
                 for (int side = -1; side <= 1; side += 2) {
-                    Solid.triangle(color, side * 1.2, -8.1, -1, side * 4.4, -8.1, -1, side * 3.9, -12, -1);
-                    Solid.triangle(0xFFF2A7B8, side * 2, -8.4, -1.05, side * 3.8, -8.4, -1.05, side * 3.6, -10.8,
-                            -1.05);
+                    prism(color, new double[]{side * 0.9, -8.4, side * 2.5, -11.3, side * 3.9, -12.6,
+                            side * 4.4, -11.2, side * 4.6, -8.4}, -1.8, -0.4);
+                    shape(0xFFF2A7B8, new double[]{side * 1.9, -8.8, side * 3, -10.8, side * 3.8, -11.5,
+                            side * 4, -8.8}, -1.86);
                 }
                 break;
-            case 6:
-                Solid.box(color, -4.5, -9.8, -4.5, 9, 2.3, 9);
-                Solid.box(Solid.shade(color, 0.75F), -3.5, -8.1, -7.6, 7, 0.6, 3.2);
-                Solid.box(Solid.shade(color, 1.3F), -0.8, -10.4, -0.8, 1.6, 0.6, 1.6);
+            case 6: {
+                Solid.box(color, -4.7, -9.4, -4.7, 9.4, 2, 9.4);
+                Solid.box(Solid.shade(color, 1.06F), -4.1, -10.4, -4.1, 8.2, 1, 8.2);
+                Solid.box(Solid.shade(color, 1.12F), -3, -11, -3, 6, 0.6, 6);
+                ball(Solid.shade(color, 0.75F), 0, -11.1, 0, 0.8);
+                int visor = Solid.shade(color, 0.72F);
+                Solid.quad(visor, -4.3, -7.9, -4.7, 4.3, -7.9, -4.7, 3.4, -7.6, -7.4, -3.4, -7.6, -7.4);
+                Solid.quad(Solid.shade(visor, 0.85F), -3.4, -7.6, -7.4, 3.4, -7.6, -7.4, 1.7, -7.5, -8.5, -1.7, -7.5, -8.5);
+                Solid.box(Solid.blend(color, 0xFFFFFFFF, 0.75F), -1.2, -9.3, -4.85, 2.4, 1.4, 0.2);
                 break;
-            case 7:
-                Solid.box(0xFFF4F5F9, -4.6, -9.3, -4.6, 9.2, 1.7, 9.2);
+            }
+            case 7: {
                 for (int i = 0; i < 4; i++) {
-                    double half = 3.7 - i * 0.8;
-                    Solid.box(Solid.shade(color, 1 - i * 0.05F), -half + i * 0.9, -10.8 - i * 1.5, -half, half * 2, 1.6,
-                            half * 2);
+                    double t = i / 4.0;
+                    double u = (i + 1) / 4.0;
+                    tube(Solid.shade(color, 1 - i * 0.04F), 16, bez(0, 0, 6.2, t), bez(-9.4, -17.5, -13.6, t), 0,
+                            4.5 - t * 3.8, bez(0, 0, 6.2, u), bez(-9.4, -17.5, -13.6, u), 0, 4.5 - u * 3.8);
                 }
-                Solid.box(0xFFF4F5F9, 2.6, -15.6, -1.3, 2.6, 2.6, 2.6);
+                for (int i = 0; i < 20; i++) {
+                    double a = Math.PI * 2 * i / 20;
+                    Solid.box(Solid.shade(0xFFF7F8FC, 1 - (i % 2) * 0.07F), Math.cos(a) * 4.5 - 1, -9.9 + (i % 2) * 0.3,
+                            Math.sin(a) * 4.5 - 1, 2, 1.8, 2);
+                }
+                ball(0xFFF7F8FC, 6.4, -13.2, 0, 1.6);
                 break;
-            case 8:
-                Solid.box(Solid.shade(color, 0.75F), -6.5, -9, -6.5, 13, 0.6, 13);
+            }
+            case 8: {
+                int brim = Solid.shade(color, 0.7F);
+                tube(brim, 20, 0, -8.5, 0, 7.4, 0, -9, 0, 7.4);
+                washer(brim, -9, 0, 7.4);
+                washer(Solid.shade(color, 0.5F), -8.5, 0, 7.4);
                 for (int i = 0; i < 6; i++) {
-                    double half = 3.8 - i * 0.62;
-                    Solid.box(Solid.shade(color, 1 - i * 0.04F), -half + i * i * 0.1, -10.6 - i * 1.6, -half, half * 2,
-                            1.7, half * 2);
+                    double t = i / 6.0;
+                    double u = (i + 1) / 6.0;
+                    tube(Solid.shade(color, 1 - i * 0.03F), 16, bez(0, -0.6, 4.8, t), bez(-9, -17.5, -17, t),
+                            bez(0, 0, 2, t), 4.5 - t * 4.35, bez(0, -0.6, 4.8, u), bez(-9, -17.5, -17, u),
+                            bez(0, 0, 2, u), 4.5 - u * 4.35);
                 }
-                Solid.box(0xFFF5C84C, -3.9, -10.4, -3.9, 7.8, 1, 7.8);
+                tube(0xFF6B4A86, 20, 0, -9, 0, 4.75, 0, -10.4, 0, 4.4);
+                Solid.box(0xFFF5C84C, -1.1, -10.5, -4.75, 2.2, 1.5, 0.3);
+                Solid.box(0xFF6B4A86, -0.5, -10.1, -4.8, 1, 0.7, 0.2);
                 break;
+            }
             case 9:
-                Solid.box(0xFF23252E, -4.6, -9.4, -0.8, 9.2, 0.9, 1.6);
-                for (int side = -1; side <= 1; side += 2) {
-                    Solid.box(0xFF23252E, side * 4.6 - 0.35, -9.2, -0.8, 0.7, 4, 1.6);
-                    Solid.box(color, side * 4.9 - 0.7, -6, -1.9, 1.4, 3.8, 3.8);
+                for (int i = 0; i < 12; i++) {
+                    double a = Math.PI * i / 12;
+                    double b = Math.PI * (i + 1) / 12;
+                    double ax = Math.cos(a) * 4.9;
+                    double ay = -5 - Math.sin(a) * 4.5;
+                    double bx = Math.cos(b) * 4.9;
+                    double by = -5 - Math.sin(b) * 4.5;
+                    prism(0xFF2B2E3A, new double[]{ax, ay, bx, by, bx * 1.12, by - Math.sin(b) * 0.5,
+                            ax * 1.12, ay - Math.sin(a) * 0.5}, -0.8, 0.8);
                 }
-                Solid.box(0xFF23252E, -5.2, -2.6, -4.6, 0.5, 0.5, 3);
-                Solid.box(color, -5.4, -2.9, -5.4, 0.9, 1.1, 1);
+                for (int side = -1; side <= 1; side += 2) {
+                    Solid.box(0xFF2B2E3A, side * 4.7 - 0.5, -6.6, -2.2, 1, 4.6, 4.4);
+                    Solid.box(color, side * 5.5 - 0.5, -6.2, -1.8, 1, 3.8, 3.6);
+                    Solid.box(Solid.blend(color, 0xFFFFFFFF, 0.45F), side * 6.05 - 0.1, -5.2, -0.8, 0.2, 1.8, 1.6);
+                }
+                stroke(0xFF2B2E3A, -5.2, -2.6, -4.4, -2, 0.7, 0.5, -3.2);
+                Solid.box(0xFF2B2E3A, -5.2, -2.7, -5, 0.5, 0.5, 3);
+                ball(color, -4.7, -2.4, -5.2, 0.75);
                 break;
             case 10:
                 for (int side = -1; side <= 1; side += 2) {
                     double sway = Math.sin(age * 0.07 + side) * 0.35;
-                    Solid.box(color, side * 2.2 - 0.9, -12.5, -0.6, 1.8, 4.2, 1.2);
-                    Solid.box(color, side * 2.2 - 0.9 + sway, -16, -0.6, 1.8, 3.6, 1.2);
-                    Solid.box(0xFFF2A7B8, side * 2.2 - 0.4, -12, -0.75, 0.8, 3.4, 0.2);
-                    Solid.box(0xFFF2A7B8, side * 2.2 - 0.4 + sway, -15.2, -0.75, 0.8, 2.8, 0.2);
+                    prism(color, new double[]{side * 1.2, -8.4, side * 0.8, -11.6, side * 1.1 + sway, -14.8,
+                            side * 2.1 + sway, -16.4, side * 3.2 + sway, -15, side * 3.5, -11.6, side * 3,
+                            -8.4}, -0.9, 0.3);
+                    shape(0xFFF2A7B8, new double[]{side * 1.8, -9, side * 1.6, -11.8, side * 1.8 + sway, -14.4,
+                            side * 2.2 + sway, -15.1, side * 2.7 + sway, -14.4, side * 2.8, -11.8, side * 2.5,
+                            -9}, -0.96);
                 }
                 break;
             case 11:
                 for (int side = -1; side <= 1; side += 2) {
-                    Solid.triangle(color, 2.4, -8.6, -2.6, 2.4 + side * 3.2, -11, -2.6, 2.4 + side * 3.2, -7.8, -2.6);
+                    prism(Solid.shade(color, 0.82F), new double[]{2.4, -8.4, 2.4 + side * 1.2, -6.2,
+                            2.4 + side * 2.6, -6.4, 2.4 + side * 1, -8.8}, -2.9, -2.5);
+                    prism(color, new double[]{2.4, -9.4, 2.4 + side * 1.8, -11.4, 2.4 + side * 3.5, -11.2,
+                            2.4 + side * 3.9, -9.6, 2.4 + side * 3.3, -7.9, 2.4 + side * 1.8, -8}, -3.4, -2.4);
+                    shape(Solid.shade(color, 0.72F), new double[]{2.4 + side * 0.6, -9.2, 2.4 + side * 2.6, -10.1,
+                            2.4 + side * 2.4, -9}, -3.46);
                 }
-                Solid.box(Solid.shade(color, 0.7F), 1.7, -9.4, -3.1, 1.4, 1.4, 1);
+                ball(Solid.shade(color, 0.85F), 2.4, -9, -3, 1.1);
                 break;
             case 12:
-                for (int i = 0; i < 12; i++) {
-                    double angle = Math.PI * 2 * i / 12;
-                    int petal = i % 3 == 0 ? 0xFFF4F5F9 : i % 3 == 1 ? color : Solid.shade(color, 0.65F);
-                    Solid.box(petal, Math.cos(angle) * 4.5 - 0.8, -8.9, Math.sin(angle) * 4.5 - 0.8, 1.6, 1.4, 1.6);
+                for (int i = 0; i < 4; i++) {
+                    double along = i < 2 ? 0 : 1;
+                    double at = i % 2 == 0 ? -4.4 : 4.4;
+                    Solid.box(0xFF3E7C4A, along == 0 ? -4.6 : at - 0.25, -8.9, along == 0 ? at - 0.25 : -4.6,
+                            along == 0 ? 9.2 : 0.5, 0.5, along == 0 ? 0.5 : 9.2);
                 }
-                Solid.ring(0xFF3E7C4A, -7.8, 4.4, 0.6, 28, 0);
+                for (int i = 0; i < 12; i++) {
+                    double a = Math.PI * 2 * i / 12;
+                    double reach = 4.55 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
+                    double x = Math.cos(a) * reach;
+                    double z = Math.sin(a) * reach;
+                    if (i % 2 == 1) {
+                        Solid.box(0xFF5DA864, x - 0.8, -8.9, z - 0.8, 1.6, 0.4, 1.6);
+                    } else {
+                        int petals = i % 4 == 0 ? color : Solid.blend(color, 0xFFFFFFFF, 0.65F);
+                        double size = i == 8 || i == 10 ? 1.25 : 1;
+                        Solid.box(petals, x - size * 1.1, -9.3 - size * 0.4, z - 0.45, size * 2.2, size * 0.8, 0.9);
+                        Solid.box(petals, x - 0.45, -9.3 - size * 0.4, z - size * 1.1, 0.9, size * 0.8, size * 2.2);
+                        Solid.box(petals, x - 0.45, -9.3 - size * 1.1, z - 0.45, 0.9, size * 2.2, 0.9);
+                        ball(0xFFFFD84A, x * 1.1, -9.3, z * 1.1, 0.55);
+                    }
+                }
                 break;
             case 13:
                 for (int side = -1; side <= 1; side += 2) {
                     double bob = Math.sin(age * 0.18 + side * 1.5) * 0.7;
-                    for (int i = 0; i < 4; i++) {
-                        Solid.box(0xFF3A3D49, side * (1.6 + i * 0.35 + bob * i * 0.18) - 0.2, -9 - i, -0.2, 0.4, 1.1,
-                                0.4);
+                    for (int i = 0; i < 5; i++) {
+                        double t = i / 5.0;
+                        double u = (i + 1) / 5.0;
+                        tube(0xFF4A4E5E, 6, side * bez(1.6, 1.4, 3.4, t) + bob * t, bez(-8.4, -12, -13.4, t), 0,
+                                0.28, side * bez(1.6, 1.4, 3.4, u) + bob * u, bez(-8.4, -12, -13.4, u), 0, 0.28);
                     }
-                    Solid.box(color, side * 3.1 + bob * 0.7 - 0.9, -13.9, -0.9, 1.8, 1.8, 1.8);
+                    ball(color, side * 3.4 + bob, -13.9, 0, 1.15);
+                    ball(Solid.alpha(color, 0.25F), side * 3.4 + bob, -13.9, 0, 1.8);
                 }
                 break;
             default:

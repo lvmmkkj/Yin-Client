@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { api, type NewsItem, type NewsResult, type ReleaseItem } from "../bridge";
 import { errorText } from "../util";
 import { Banner } from "../components/Art";
+import { IconBolt, IconDownload, IconLayers, IconPalette, IconShirt, IconSliders, IconUser } from "../components/Icons";
 import { YIN_VERSIONS } from "../components/YinToggle";
 import { ago, change, highlights, longDate, monthName } from "../release";
 import shotInicio from "../assets/inicio.jpg";
@@ -37,6 +38,22 @@ function Notes({ body }: { body: string }) {
   return <div className="notes">{blocks}</div>;
 }
 
+/** A descrição vem logo depois do nome em negrito; vira uma frase com maiúscula. */
+const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** Um ícone pelo assunto da mudança. */
+function iconFor(text: string): ReactNode {
+  const subjects: Array<[RegExp, ReactNode]> = [
+    [/^cosm|capa|asa/i, <IconShirt key="i" />],
+    [/skin|personagem|conta/i, <IconUser key="i" />],
+    [/vers(ão|ões)/i, <IconDownload key="i" />],
+    [/menu|tela|hud|painel/i, <IconLayers key="i" />],
+    [/borda|cor|visual|tema/i, <IconPalette key="i" />],
+    [/fps|desempenho|trav|potion|efeito/i, <IconBolt key="i" />],
+  ];
+  return subjects.find(([pattern]) => pattern.test(text))?.[1] ?? <IconSliders />;
+}
+
 /** Mudanças do launcher agrupadas por mês, na ordem em que vieram. */
 function byMonth(items: NewsItem[]): Array<[string, NewsItem[]]> {
   const groups = new Map<string, NewsItem[]>();
@@ -66,38 +83,54 @@ export function NewsPage() {
     <section className="page">
       <Banner title="Novidades" text="O que mudou no Yin Client e no launcher." hue={285} seed={33} image={shotInicio} />
 
-      <div className="stats news-stats">
-        <div className="stat"><div><strong>{latest?.version ?? "—"}</strong><small>versão atual do client</small></div></div>
-        <div className="stat"><div><strong>{latest ? ago(latest.date) : "—"}</strong><small>última versão publicada</small></div></div>
-        <div className="stat"><div><strong>{lastChange ? ago(lastChange.date) : "—"}</strong><small>última mudança no launcher</small></div></div>
-        <div className="stat"><div><strong>{Object.keys(YIN_VERSIONS).length}</strong><small>versões do Minecraft</small></div></div>
-      </div>
-
       {releases === null && <p className="muted">Carregando…</p>}
       {releases?.error && <p className="alert error">{releases.error}</p>}
 
       {latest && (
-        <article className="card news-hero">
-          <img src={shotMenu} alt="" />
-          <div className="news-hero-head">
-            <span className="release-tag">{latest.version}</span>
-            <div>
-              <h2>{latest.title}</h2>
-              <small className="muted">{longDate(latest.date)} · {ago(latest.date)}</small>
+        <div className="news-layout">
+          <article className="card news-main">
+            <header className="news-head">
+              <span className="release-tag">{latest.version}</span>
+              <div>
+                <h2>O que há de novo</h2>
+                <small className="muted">{latest.title} · {longDate(latest.date)}</small>
+              </div>
+              <span className="badge ok">{ago(latest.date)}</span>
+            </header>
+            {points.length > 0 ? (
+              <ul className="news-list">
+                {points.map((p, i) => (
+                  <li key={i}>
+                    <span className="news-icon" aria-hidden>{iconFor(`${p.title} ${p.text}`)}</span>
+                    <div>
+                      <strong>{p.title || p.text}</strong>
+                      {p.title && <p>{sentence(p.text)}</p>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : <Notes body={latest.body} />}
+          </article>
+
+          <aside className="news-side">
+            <figure className="card news-shot">
+              <img src={shotMenu} alt="Menu de módulos do Yin Client" />
+              <figcaption>Menu de módulos dentro do jogo</figcaption>
+            </figure>
+            <div className="card">
+              <h3>Agora</h3>
+              <dl className="news-facts">
+                <div><dt>Client</dt><dd>{latest.version}</dd></div>
+                <div><dt>Publicado</dt><dd>{ago(latest.date)}</dd></div>
+                {lastChange && <div><dt>Launcher atualizado</dt><dd>{ago(lastChange.date)}</dd></div>}
+              </dl>
+              <h3>Minecraft com Yin Client</h3>
+              <div className="news-versions">
+                {Object.entries(YIN_VERSIONS).map(([v, loader]) => <span key={v} className="chip" title={loader === "forge" ? "Forge" : "Fabric"}>{v}</span>)}
+              </div>
             </div>
-          </div>
-          {points.length > 0 && (
-            <ul className="news-points">
-              {points.map((p, i) => (
-                <li key={i}>
-                  {p.title && <strong>{p.title}</strong>}
-                  <span>{p.text}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          {points.length === 0 && <Notes body={latest.body} />}
-        </article>
+          </aside>
+        </div>
       )}
 
       <div className="segmented" role="tablist">
@@ -142,12 +175,6 @@ export function NewsPage() {
         </div>
       )}
 
-      <div className="card">
-        <h3>Minecraft com Yin Client</h3>
-        <div className="inline">
-          {Object.entries(YIN_VERSIONS).map(([v, loader]) => <span key={v} className="chip">{v} · {loader === "forge" ? "Forge" : "Fabric"}</span>)}
-        </div>
-      </div>
     </section>
   );
 }
