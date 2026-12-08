@@ -7,5 +7,5 @@ New-Item -ItemType Directory -Force (Join-Path $here "saida") | Out-Null
     "/win32icon:$(Join-Path $here 'icone.ico')" `
     /reference:System.dll /reference:System.Core.dll /reference:System.Drawing.dll `
     /reference:System.Windows.Forms.dll /reference:System.Web.Extensions.dll `
-    (Join-Path $here "Instalacao.cs") (Join-Path $here "Prism.cs") (Join-Path $here "Janela.cs")
+    (Join-Path $here "Instalacao.cs") (Join-Path $here "Prism.cs") (Join-Path $here "Janela.cs") (Join-Path $here "Icones.cs")
 exit $LASTEXITCODE

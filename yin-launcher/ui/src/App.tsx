@@ -1,32 +1,42 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { api, inTauri } from "./bridge";
 import { HomePage } from "./pages/Home";
-import { InstancesPage } from "./pages/Instances";
-import { NewInstancePage } from "./pages/NewInstance";
-import { AccountsPage } from "./pages/Accounts";
-import { ConsolePage } from "./pages/Console";
-import { ModsPage } from "./pages/Mods";
-import { SettingsPage, applyAppearance } from "./pages/Settings";
-import { IconGear, IconHome, IconLayers, IconPlus, IconTerminal, IconUser } from "./components/Icons";
+import { applyAppearance } from "./appearance";
+import { startLogs } from "./logs";
+import { IconGear, IconHome, IconLayers, IconNews, IconShirt, IconTerminal, IconUser } from "./components/Icons";
+import logo from "./assets/logo.svg";
 
-export type Page = "home" | "instances" | "new" | "accounts" | "console" | "settings" | "mods";
+// Só o Início entra na abertura; as outras telas são carregadas quando visitadas.
+const InstancesPage = lazy(() => import("./pages/Instances").then((m) => ({ default: m.InstancesPage })));
+const InstancePage = lazy(() => import("./pages/InstanceSettings").then((m) => ({ default: m.InstancePage })));
+const NewInstancePage = lazy(() => import("./pages/NewInstance").then((m) => ({ default: m.NewInstancePage })));
+const NewsPage = lazy(() => import("./pages/News").then((m) => ({ default: m.NewsPage })));
+const CosmeticsPage = lazy(() => import("./pages/Cosmetics").then((m) => ({ default: m.CosmeticsPage })));
+const AccountsPage = lazy(() => import("./pages/Accounts").then((m) => ({ default: m.AccountsPage })));
+const ConsolePage = lazy(() => import("./pages/Console").then((m) => ({ default: m.ConsolePage })));
+const SettingsPage = lazy(() => import("./pages/Settings").then((m) => ({ default: m.SettingsPage })));
+
+export type Page = "home" | "instances" | "instance" | "new" | "news" | "cosmetics" | "accounts" | "console" | "settings";
 
 const TABS: { id: Page; label: string; icon: ReactNode }[] = [
   { id: "home", label: "Início", icon: <IconHome /> },
   { id: "instances", label: "Instâncias", icon: <IconLayers /> },
-  { id: "new", label: "Nova instância", icon: <IconPlus /> },
+  { id: "news", label: "Novidades", icon: <IconNews /> },
+  { id: "cosmetics", label: "Cosméticos", icon: <IconShirt /> },
   { id: "accounts", label: "Contas", icon: <IconUser /> },
 ];
 
 export function App() {
   const [page, setPage] = useState<Page>("home");
   const [hasMicrosoft, setHasMicrosoft] = useState(false);
-  const [modsInstanceId, setModsInstanceId] = useState("");
-  // A tela de mods fica dentro de Instâncias, então a aba continua marcada.
-  const activePage = page === "mods" ? "instances" : page;
+  const [instanceId, setInstanceId] = useState("");
+  const [cosmeticsFor, setCosmeticsFor] = useState("");
+  // Nova instância e Configurar ficam dentro de Instâncias, então a aba continua marcada.
+  const activePage = page === "instance" || page === "new" ? "instances" : page;
 
   useEffect(() => {
-    void api.getSettings().then((s) => applyAppearance(s)).catch(() => undefined);
+    startLogs();
+    void api.getSettings().then(applyAppearance).catch(() => undefined);
   }, []);
 
   // A aba Contas só aparece sem conta Microsoft conectada. Confere ao trocar de tela.
@@ -37,12 +47,20 @@ export function App() {
   }, [page]);
 
   const visibleTabs = TABS.filter((tab) => tab.id !== "accounts" || !hasMicrosoft || page === "accounts");
+  const configure = (id: string) => {
+    setInstanceId(id);
+    setPage("instance");
+  };
+  const cosmetics = (id: string) => {
+    setCosmeticsFor(id);
+    setPage("cosmetics");
+  };
 
   return (
     <div className="shell">
       <header className="topbar">
         <div className="brand">
-          <span className="brand-mark" aria-hidden>☯</span>
+          <img className="brand-mark" src={logo} alt="" />
           <div>
             <div className="brand-name">Yin Launcher</div>
             <div className="brand-sub">
@@ -57,8 +75,9 @@ export function App() {
             <button
               key={tab.id}
               className={activePage === tab.id ? "tab active" : "tab"}
-              onClick={() => setPage(tab.id)}
+              onClick={() => { setCosmeticsFor(""); setPage(tab.id); }}
               aria-current={activePage === tab.id ? "page" : undefined}
+              title={tab.label}
             >
               {tab.icon}
               <span>{tab.label}</span>
@@ -76,22 +95,18 @@ export function App() {
         </div>
       </header>
 
-      <main className="content">
-        {page === "home" && <HomePage onNavigate={setPage} />}
-        {page === "instances" && (
-          <InstancesPage
-            onNavigate={setPage}
-            onOpenMods={(id) => {
-              setModsInstanceId(id);
-              setPage("mods");
-            }}
-          />
-        )}
-        {page === "mods" && <ModsPage instanceId={modsInstanceId} onBack={() => setPage("instances")} />}
-        {page === "new" && <NewInstancePage onCreated={() => setPage("instances")} />}
-        {page === "accounts" && <AccountsPage />}
-        {page === "console" && <ConsolePage />}
-        {page === "settings" && <SettingsPage />}
+      <main className="content" key={page}>
+        <Suspense fallback={<p className="muted">Carregando…</p>}>
+          {page === "home" && <HomePage onNavigate={setPage} onConfigure={configure} />}
+          {page === "instances" && <InstancesPage onNavigate={setPage} onConfigure={configure} />}
+          {page === "instance" && <InstancePage instanceId={instanceId} onNavigate={setPage} onCosmetics={cosmetics} onOpen={configure} />}
+          {page === "new" && <NewInstancePage onCreated={() => setPage("instances")} onBack={() => setPage("instances")} />}
+          {page === "news" && <NewsPage />}
+          {page === "cosmetics" && <CosmeticsPage initialInstance={cosmeticsFor} onNavigate={setPage} />}
+          {page === "accounts" && <AccountsPage onNavigate={setPage} />}
+          {page === "console" && <ConsolePage />}
+          {page === "settings" && <SettingsPage />}
+        </Suspense>
       </main>
     </div>
   );

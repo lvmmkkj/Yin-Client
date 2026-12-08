@@ -9,6 +9,7 @@
  * Nada aqui deve escrever em stdout fora desse protocolo: use `send`.
  */
 import { createInterface } from "node:readline";
+import { spawn } from "node:child_process";
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -38,6 +39,9 @@ import {
 } from "../core/modrinth.js";
 import { protectSecret, unprotectSecret } from "../core/secrets.js";
 import { playInstance } from "../core/session.js";
+import { readCosmetics, writeCosmetics } from "../core/cosmetics.js";
+import { fetchMojangSkin } from "../core/mojangSkin.js";
+import { withSmoothFlags } from "../core/jvm.js";
 import { POPULAR_VERSIONS } from "../core/versions.js";
 import {
   AUTH_MESSAGES,
@@ -72,11 +76,14 @@ interface Settings {
   uiScale: number;
   /** Reduz animações e transições da interface. */
   reduceMotion: boolean;
+  /** Ajustes do Java para o jogo travar menos. */
+  smoothJava: boolean;
 }
 
 const DEFAULT_SETTINGS: Settings = {
   uiScale: 100,
   reduceMotion: false,
+  smoothJava: true,
   downloadConcurrency: 8,
   networkTimeoutSec: 30,
   retries: 3,
@@ -91,15 +98,16 @@ function clampInt(value: unknown, min: number, max: number, fallback: number): n
 
 /** Soma o tamanho dos arquivos de uma pasta, recursivamente. Erros de leitura são ignorados. */
 async function directorySize(dir: string): Promise<number> {
-  let total = 0;
   const entries = await fs.readdir(dir, { withFileTypes: true }).catch(() => []);
-  for (const entry of entries) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      total += await directorySize(full);
-    } else {
-      total += (await fs.stat(full).catch(() => null))?.size ?? 0;
-    }
+  let total = 0;
+  // Em blocos: bem mais rápido que um por vez, sem abrir milhares de arquivos de uma só vez.
+  for (let i = 0; i < entries.length; i += 32) {
+    const sizes = await Promise.all(entries.slice(i, i + 32).map(async (entry) => {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) return directorySize(full);
+      return (await fs.stat(full).catch(() => null))?.size ?? 0;
+    }));
+    total += sizes.reduce((sum, size) => sum + size, 0);
   }
   return total;
 }
@@ -113,6 +121,7 @@ function sanitizeSettings(raw: Partial<Settings>): Settings {
     accent: raw.accent === "mono" || raw.accent === "ember" || raw.accent === "jade" ? raw.accent : "violet",
     uiScale: clampInt(raw.uiScale, 90, 150, DEFAULT_SETTINGS.uiScale),
     reduceMotion: raw.reduceMotion === true,
+    smoothJava: raw.smoothJava !== false,
   };
 }
 
@@ -215,6 +224,48 @@ async function loadNews(): Promise<NewsItem[]> {
   newsCache = { at: Date.now(), items };
   return items;
 }
+/** Versões publicadas do Yin Client, com as notas de cada uma. */
+const RELEASES_URL = "https://api.github.com/repos/lvmmkkj/Yin-Client/releases?per_page=10";
+let releasesCache: { at: number; items: ReleaseItem[] } | null = null;
+
+interface ReleaseItem {
+  version: string;
+  title: string;
+  body: string;
+  date: string;
+}
+
+async function loadReleases(): Promise<ReleaseItem[]> {
+  if (releasesCache && Date.now() - releasesCache.at < NEWS_TTL_MS) {
+    return releasesCache.items;
+  }
+  const response = await fetch(RELEASES_URL, {
+    headers: { Accept: "application/vnd.github+json", "User-Agent": "YinLauncher" },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok) {
+    throw new Error(`GitHub respondeu ${response.status}.`);
+  }
+  const releases = (await response.json()) as Array<{ tag_name: string; name: string | null; body: string | null; published_at: string }>;
+  const items = releases.map((r) => ({
+    version: r.tag_name.replace(/^v/, ""),
+    title: r.name || r.tag_name,
+    body: r.body ?? "",
+    date: r.published_at,
+  }));
+  releasesCache = { at: Date.now(), items };
+  return items;
+}
+
+/** Instâncias com o jogo aberto agora: não podem ser apagadas nem ter o perfil trocado por fora. */
+const running = new Set<string>();
+
+function requireClosed(instanceId: string): void {
+  if (running.has(instanceId)) {
+    throw new Error("Feche o Minecraft desta instância antes de fazer isso.");
+  }
+}
+
 /** Contas Microsoft guardam tokens: o arquivo fica só na pasta de dados do usuário e nunca vai para a interface. */
 const MS_ACCOUNTS_FILE = path.join(DATA_DIR, "accounts-microsoft.json");
 
@@ -843,6 +894,85 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
     });
   },
 
+  async releases() {
+    try {
+      return { items: await loadReleases() };
+    } catch (error) {
+      return { items: [], error: error instanceof Error ? error.message : "Não foi possível carregar as versões." };
+    }
+  },
+
+  /** Nome, memória e argumentos de uma instância. */
+  async update_instance(params) {
+    const instanceId = requireString(params, "instanceId");
+    return updateInstances((list) => {
+      const stored = findStored(list, instanceId);
+      const name = optionalString(params, "name");
+      if (name) stored.name = name.slice(0, 40);
+      if (params.maxMemoryMb !== undefined) {
+        stored.maxMemoryMb = clampInt(params.maxMemoryMb, 512, 32768, stored.maxMemoryMb);
+        stored.minMemoryMb = Math.min(stored.minMemoryMb, stored.maxMemoryMb);
+      }
+      if (typeof params.jvmArgs === "string") {
+        stored.jvmArgs = params.jvmArgs.slice(0, 500).split(/\s+/).filter(Boolean);
+      }
+      return stored;
+    });
+  },
+
+  /** Apaga a instância e a pasta dela, com mundos e mods. A interface confirma antes. */
+  async delete_instance(params) {
+    const instance = await findInstance(requireString(params, "instanceId"));
+    requireClosed(instance.id);
+    // Só apaga o que está dentro da pasta de instâncias do launcher.
+    const root = path.resolve(DATA_DIR, "instances");
+    const folder = path.resolve(instance.gameDir);
+    if (path.dirname(folder) === root) {
+      await fs.rm(folder, { recursive: true, force: true });
+    }
+    await updateInstances((list) => {
+      const index = list.findIndex((i) => i.id === instance.id);
+      if (index >= 0) list.splice(index, 1);
+    });
+    return null;
+  },
+
+  async open_instance_folder(params) {
+    const instance = await findInstance(requireString(params, "instanceId"));
+    const sub = optionalString(params, "sub") ?? "";
+    if (!["", "mods", "saves", "screenshots", "resourcepacks"].includes(sub)) {
+      throw new Error("Pasta desconhecida.");
+    }
+    const folder = path.join(instance.gameDir, sub);
+    await fs.mkdir(folder, { recursive: true });
+    const opener = process.platform === "win32" ? "explorer.exe" : process.platform === "darwin" ? "open" : "xdg-open";
+    spawn(opener, [folder], { detached: true, stdio: "ignore" }).unref();
+    return null;
+  },
+
+  /** A skin da conta: o arquivo guardado (pirata) ou a da Mojang (original). */
+  async account_skin(params) {
+    const uuid = requireString(params, "uuid");
+    if ((await readMsMeta()).some((a) => a.uuid === uuid)) {
+      return fetchMojangSkin(uuid).catch(() => null);
+    }
+    const data = await readSkin(DATA_DIR, uuid).catch(() => null);
+    return data ? { dataUrl: `data:image/png;base64,${data.toString("base64")}` } : null;
+  },
+
+  async get_cosmetics(params) {
+    const instance = await findInstance(requireString(params, "instanceId"));
+    return readCosmetics(instance.gameDir, instance.minecraftVersion);
+  },
+
+  async save_cosmetics(params) {
+    const instance = await findInstance(requireString(params, "instanceId"));
+    requireClosed(instance.id);
+    const settings = (params.settings ?? {}) as Record<string, unknown>;
+    await writeCosmetics(instance.gameDir, instance.minecraftVersion, params.enabled === true, settings);
+    return null;
+  },
+
   /** Duplica uma instância: copia configs, opções e mods (sem mundos). O loader e a versão vêm junto. */
   async clone_instance(params) {
     const sourceId = requireString(params, "sourceId");
@@ -851,7 +981,7 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
     if (!source) {
       throw new Error("Instância de origem não encontrada.");
     }
-    const id = `${source.minecraftVersion.replace(/./g, "-")}-${Date.now().toString(36)}`;
+    const id = `${source.minecraftVersion.replace(/\./g, "-")}-${Date.now().toString(36)}`;
     const copy: StoredInstance = {
       ...source,
       id,
@@ -923,7 +1053,10 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
         retries: settings.retries,
         timeoutMs: settings.networkTimeoutSec * 1000,
       },
-      defaultJvmArgs: settings.defaultJvmArgs.split(/\s+/).filter(Boolean),
+      defaultJvmArgs: withSmoothFlags(
+        [...settings.defaultJvmArgs.split(/\s+/).filter(Boolean), ...instance.jvmArgs],
+        settings.smoothJava,
+      ).filter((arg) => !instance.jvmArgs.includes(arg)),
       server,
       onLog: (line: LogLine) => send({ event: "log", data: line }),
       onProgress: (p: ProgressEvent) => send({ event: "progress", data: p }),
@@ -947,7 +1080,9 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
       }
     });
 
+    running.add(instanceId);
     session.handle.exited.then(async (code) => {
+      running.delete(instanceId);
       const minutes = Math.max(0, Math.round((Date.now() - startedAt) / 60_000));
       await updateInstances((list) => {
         const done = list.find((i) => i.id === instanceId);

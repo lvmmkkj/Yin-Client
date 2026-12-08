@@ -1,4 +1,8 @@
 import { test } from "node:test";
+import os from "node:os";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { readCosmetics, writeCosmetics } from "../core/cosmetics.js";
+import { withSmoothFlags } from "../core/jvm.js";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { offlineUuid, validateOfflineUsername, createOfflineAccount } from "../core/offline.js";
@@ -237,4 +241,33 @@ test("mods: desativar renomeia o jar com .disabled e ativar volta ao nome origin
   } finally {
     await rm(gameDir, { recursive: true, force: true });
   }
+});
+
+test("cosméticos: muda só a entrada Cosmetics do perfil ativo", async () => {
+  const game = await mkdtemp(path.join(os.tmpdir(), "yin-cosm-"));
+  const root = path.join(game, "yinclient");
+  await mkdir(path.join(root, "profiles"), { recursive: true });
+  await writeFile(path.join(root, "client.json"), JSON.stringify({ activeProfile: "PvP" }));
+  await writeFile(path.join(root, "profiles", "PvP.json"), JSON.stringify({ version: 1, modules: { Zoom: { enabled: true } } }));
+
+  await writeCosmetics(game, "1.8.9", true, { Capa: "Galáxia" });
+  const saved = JSON.parse(await readFile(path.join(root, "profiles", "PvP.json"), "utf8"));
+  assert.equal(saved.modules.Zoom.enabled, true);
+  assert.equal(saved.modules.Cosmetics.settings.Capa, "Galáxia");
+  assert.deepEqual((await readCosmetics(game, "1.8.9")).settings, { Capa: "Galáxia" });
+
+  await writeCosmetics(game, "1.21.1", true, { Asas: "Anjo" });
+  const modern = await readCosmetics(game, "1.21.1");
+  assert.equal(modern.enabled, true);
+  assert.deepEqual(modern.settings, { Asas: "Anjo" });
+
+  await writeFile(path.join(root, "cosmeticos-suspensos.txt"), "x");
+  await assert.rejects(writeCosmetics(game, "1.8.9", true, {}));
+  await rm(game, { recursive: true, force: true });
+});
+
+test("ajustes do Java respeitam o coletor escolhido pelo usuário", () => {
+  assert.ok(withSmoothFlags([], true).includes("-XX:+UseG1GC"));
+  assert.deepEqual(withSmoothFlags(["-XX:+UseZGC"], true), ["-XX:+UseZGC"]);
+  assert.deepEqual(withSmoothFlags(["-Da=1"], false), ["-Da=1"]);
 });

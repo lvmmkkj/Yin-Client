@@ -1,20 +1,11 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { api, type AccountView, type SettingsView, type StorageView } from "../bridge";
 import { errorText } from "../util";
+import { applyAppearance } from "../appearance";
+import { Banner } from "../components/Art";
+import { IconBolt, IconDisk, IconDownload, IconKey, IconPalette, IconSave } from "../components/Icons";
 
 type Settings = SettingsView;
-
-/** Aplica o acento na página. Chamado ao carregar e ao salvar. */
-export function applyAccent(accent: Settings["accent"]): void {
-  document.documentElement.dataset.accent = accent;
-}
-
-/** Aplica aparência: acento, tamanho da interface e redução de movimento. */
-export function applyAppearance(s: Pick<Settings, "accent" | "uiScale" | "reduceMotion">): void {
-  applyAccent(s.accent);
-  document.documentElement.style.zoom = String(s.uiScale / 100);
-  document.documentElement.dataset.motion = s.reduceMotion ? "reduced" : "normal";
-}
 
 /**
  * Conta original conectada. A aba Contas some enquanto houver uma conta Microsoft,
@@ -46,7 +37,7 @@ function MicrosoftAccountSection() {
 
   return (
     <div className="settings-section">
-      <h2>Conta Microsoft</h2>
+      <h2><IconKey /> Conta Microsoft</h2>
       <p className="muted">Sua conta original. Enquanto ela estiver conectada, a aba Contas fica escondida.</p>
       <div className="settings-group">
         <div className="settings-row">
@@ -117,17 +108,12 @@ export function SettingsPage() {
 
   return (
     <section className="page narrow">
-      <header className="page-head">
-        <div>
-          <h1>Configurações</h1>
-          <p>Ajustes que valem para todas as instâncias. Mudanças entram no próximo Jogar.</p>
-        </div>
-      </header>
+      <Banner title="Configurações" text="Valem para todas as instâncias, no próximo Jogar." hue={265} seed={9} />
 
       <MicrosoftAccountSection />
 
       <div className="settings-section">
-        <h2>Downloads</h2>
+        <h2><IconDownload /> Downloads</h2>
         <p className="muted">Como o launcher baixa arquivos do Minecraft e do Java.</p>
         <div className="settings-group">
           <Row label="Downloads simultâneos" hint="Arquivos baixados ao mesmo tempo (1 a 32).">
@@ -146,9 +132,12 @@ export function SettingsPage() {
       </div>
 
       <div className="settings-section">
-        <h2>Jogo</h2>
+        <h2><IconBolt /> Jogo e desempenho</h2>
         <p className="muted">Padrões aplicados a todas as instâncias.</p>
         <div className="settings-group">
+          <Row label="Java otimizado" hint="Ajustes de memória do launcher oficial: menos travadas durante o jogo.">
+            <input type="checkbox" checked={s.smoothJava} onChange={(e) => update("smoothJava", e.target.checked)} />
+          </Row>
           <Row label="Argumentos JVM padrão" hint="Opções extras para o Java, separadas por espaço.">
             <input value={s.defaultJvmArgs} placeholder="-XX:+UseG1GC" onChange={(e) => update("defaultJvmArgs", e.target.value)} />
           </Row>
@@ -156,7 +145,7 @@ export function SettingsPage() {
       </div>
 
       <div className="settings-section">
-        <h2>Aparência</h2>
+        <h2><IconPalette /> Aparência</h2>
         <p className="muted">Cor e tamanho da interface.</p>
         <div className="settings-group">
           <Row label="Acento" hint="Usado em botões e no item selecionado.">
@@ -182,7 +171,7 @@ export function SettingsPage() {
 
       {error && <p className="alert error">{error}</p>}
       <div className="savebar">
-        <button className="btn btn-primary" onClick={() => void save()}>Salvar alterações</button>
+        <button className="btn btn-primary" onClick={() => void save()}><IconSave /> Salvar alterações</button>
         {saved && <span className="status">Salvo</span>}
       </div>
     </section>
@@ -223,7 +212,7 @@ function StorageSection() {
 
   return (
     <div className="settings-section">
-      <h2>Armazenamento</h2>
+      <h2><IconDisk /> Armazenamento</h2>
       <p className="muted">{usage ? `${formatBytes(usage.totalBytes)} usados pelo launcher em ${usage.dataDir}` : "Calculando o espaço usado…"}</p>
       <div className="settings-group">
         {usage?.items.map((item) => (

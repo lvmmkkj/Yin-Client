@@ -1,3 +1,5 @@
+import { api, type InstanceView } from "./bridge";
+
 /** Texto legível para qualquer erro lançado pelo núcleo ou pela ponte. */
 export function errorText(error: unknown): string {
   if (error instanceof Error) {
@@ -31,4 +33,27 @@ export function formatLastPlayed(at: number | null): string {
     return `Há ${hours} h`;
   }
   return `Há ${Math.floor(hours / 24)} dia(s)`;
+}
+
+export const LOADER_LABEL: Record<InstanceView["loader"], string> = {
+  vanilla: "Vanilla",
+  forge: "Forge",
+  fabric: "Fabric",
+  neoforge: "NeoForge",
+  quilt: "Quilt",
+};
+
+/** Cor estável por versão, para cada uma ter identidade própria. */
+export function versionHue(version: string): number {
+  let hash = 0;
+  for (const ch of version) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  return 180 + (hash % 160);
+}
+
+/** Joga com a primeira conta válida. Devolve o aviso a mostrar, ou null se não há conta. */
+export async function playWithDefaultAccount(instance: InstanceView): Promise<string | null> {
+  const account = (await api.listAccounts()).find((a) => a.ownsGame !== false);
+  if (!account) return null;
+  const result = await api.play(instance.id, account.uuid);
+  return result.notes.join(" ") || `${instance.name} iniciada com ${account.username}.`;
 }
