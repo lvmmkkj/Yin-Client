@@ -78,7 +78,7 @@ mapeamento de erros do XSTS. Eles não baixam nada da rede.
 
 - A janela Tauri foi compilada (`cargo check`), mas ainda não foi aberta e testada de ponta a ponta.
 - Armazenamento seguro de tokens (keychain do SO) ainda não está ligado.
-- Download do runtime Java (Adoptium) ainda não existe: hoje o launcher usa o Java instalado.
+- Java automático só no Windows (zip do Temurin). Em macOS e Linux, instale o Java e aponte na instância.
 - `client_id` da Microsoft é o público do PrismLauncher; registrar um app próprio no Azure antes de publicar.
 - Não foi testado um login real nem um lançamento real do jogo nesta etapa.
 
@@ -98,5 +98,9 @@ npm --prefix ui install
 npm run tauri -- dev      # abre a janela com o hot reload da interface
 npm run tauri -- build    # gera o instalador NSIS em src-tauri/target/release/bundle
 ```
+
+Java: se a versão exigida não estiver instalada, o launcher baixa o Temurin (Adoptium) para `runtimes<versão>` e confere o sha256 antes de extrair. Versões modernas (Java 17+) também aceitam uma versão mais nova instalada.
+
+Ajustes (downloads simultâneos, tentativas, tempo limite, argumentos JVM padrão e acento) ficam em `settings.json` na pasta de dados e são aplicados no próximo Jogar.
 
 Dados ficam em `%APPDATA%\YinLauncher` (ou em `YIN_DATA_DIR`, se definida).

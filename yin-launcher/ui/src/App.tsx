@@ -1,11 +1,11 @@
-import { useState } from "react";
-import { inTauri } from "./bridge";
+import { useEffect, useState } from "react";
+import { api, inTauri } from "./bridge";
 import { HomePage } from "./pages/Home";
 import { InstancesPage } from "./pages/Instances";
 import { NewInstancePage } from "./pages/NewInstance";
 import { AccountsPage } from "./pages/Accounts";
 import { ConsolePage } from "./pages/Console";
-import { SettingsPage } from "./pages/Settings";
+import { SettingsPage, applyAccent } from "./pages/Settings";
 
 type Page = "home" | "instances" | "new" | "accounts" | "console" | "settings";
 
@@ -20,6 +20,9 @@ const NAV: { id: Page; label: string }[] = [
 
 export function App() {
   const [page, setPage] = useState<Page>("home");
+  useEffect(() => {
+    void api.getSettings().then((s) => applyAccent(s.accent)).catch(() => undefined);
+  }, []);
   return (
     <div className="shell">
       <aside className="sidebar">

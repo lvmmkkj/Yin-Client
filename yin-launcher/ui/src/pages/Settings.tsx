@@ -1,49 +1,48 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { api, type SettingsView } from "../bridge";
+import { errorText } from "../util";
 
-interface Settings {
-  downloadConcurrency: number;
-  networkTimeoutSec: number;
-  retries: number;
-  defaultJvmArgs: string;
-  accent: "mono" | "ember" | "jade";
-}
+type Settings = SettingsView;
 
-const DEFAULTS: Settings = {
-  downloadConcurrency: 8,
-  networkTimeoutSec: 30,
-  retries: 3,
-  defaultJvmArgs: "",
-  accent: "mono",
-};
-const KEY = "yin-launcher:settings";
-
-/** Lê as configurações da prévia. Na versão Tauri elas vão para o arquivo do launcher. */
-function load(): Settings {
-  try {
-    const raw = window.localStorage.getItem(KEY);
-    return raw ? { ...DEFAULTS, ...(JSON.parse(raw) as Partial<Settings>) } : DEFAULTS;
-  } catch {
-    return DEFAULTS;
-  }
+/** Aplica o acento na página. Chamado ao carregar e ao salvar. */
+export function applyAccent(accent: Settings["accent"]): void {
+  document.documentElement.dataset.accent = accent;
 }
 
 export function SettingsPage() {
-  const [s, setS] = useState<Settings>(load);
+  const [s, setS] = useState<Settings | null>(null);
   const [saved, setSaved] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    api.getSettings().then((loaded) => {
+      setS(loaded);
+      applyAccent(loaded.accent);
+    }).catch((e: unknown) => setError(errorText(e)));
+  }, []);
 
   function update<K extends keyof Settings>(key: K, value: Settings[K]): void {
-    setS((prev) => ({ ...prev, [key]: value }));
+    setS((prev) => (prev ? { ...prev, [key]: value } : prev));
     setSaved(false);
   }
 
-  function save(): void {
-    try {
-      window.localStorage.setItem(KEY, JSON.stringify(s));
-    } catch {
-      // Armazenamento indisponível: a configuração vale só nesta sessão.
+  async function save(): Promise<void> {
+    if (!s) {
+      return;
     }
-    document.documentElement.dataset.accent = s.accent;
-    setSaved(true);
+    try {
+      const stored = await api.saveSettings(s);
+      setS(stored);
+      applyAccent(stored.accent);
+      setSaved(true);
+      setError(null);
+    } catch (e) {
+      setError(errorText(e));
+    }
+  }
+
+  if (!s) {
+    return <section className="page narrow">{error ? <p className="alert error">{error}</p> : <p className="muted">Carregando…</p>}</section>;
   }
 
   return (
@@ -79,8 +78,9 @@ export function SettingsPage() {
       </label>
 
       <div className="inline">
-        <button className="play" onClick={save}>Salvar</button>
+        <button className="play" onClick={() => void save()}>Salvar</button>
         {saved && <span className="muted">Salvo.</span>}
+        {error && <span className="alert error">{error}</span>}
       </div>
     </section>
   );

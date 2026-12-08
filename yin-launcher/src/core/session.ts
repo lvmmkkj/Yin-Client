@@ -2,7 +2,7 @@ import path from "node:path";
 import { installYinBuild } from "./yinBuild.js";
 import { YinClientConnector } from "./yinClient.js";
 import { refreshMicrosoftAccount } from "./microsoftAuth.js";
-import { pickJava, detectJava, requiredJavaMajor } from "./java.js";
+import { pickJava, detectJava, requiredJavaMajor, installJava } from "./java.js";
 import { buildArgs, prepareNatives, runGame, type RunHandle } from "./launch.js";
 import { downloadGameFiles, fetchVersionJson, fetchVersionManifest, findVersion, resolveVersion } from "./versions.js";
 import type { Account, InstanceConfig, LogLine, ProgressEvent, VersionJson, VersionManifest } from "./types.js";
@@ -16,6 +16,10 @@ export interface SessionOptions {
   yin: YinClientConnector;
   /** Se true, o Yin-Client é instalado nas mods/ da instância quando houver build compatível. */
   installYin: boolean;
+  /** Ajustes de rede (settings do launcher). */
+  downloads?: { concurrency: number; retries: number; timeoutMs: number };
+  /** Argumentos JVM padrão do launcher, colocados antes dos da instância. */
+  defaultJvmArgs?: string[];
   onProgress?: (event: ProgressEvent) => void;
   onLog?: (line: LogLine) => void;
 }
@@ -52,7 +56,13 @@ export async function playInstance(options: SessionOptions): Promise<SessionResu
   const versionJson = await fetchVersionJson(entry, dataDir);
   const json = await resolveVersion(versionJson, (id) => loadParentVersion(dataDir, id, manifest));
 
-  const files = await downloadGameFiles(json, { cacheDir: dataDir, onProgress: options.onProgress });
+  const files = await downloadGameFiles(json, {
+    cacheDir: dataDir,
+    onProgress: options.onProgress,
+    concurrency: options.downloads?.concurrency,
+    retries: options.downloads?.retries,
+    timeoutMs: options.downloads?.timeoutMs,
+  });
 
   const nativesDir = path.join(dataDir, "versions", json.id, "natives");
   await prepareNatives(path.join(dataDir, "libraries"), files.libraries, nativesDir);
@@ -66,7 +76,7 @@ export async function playInstance(options: SessionOptions): Promise<SessionResu
       if (!build) {
         notes.push(`O Yin-Client ainda não tem build para ${instance.minecraftVersion}.`);
       } else {
-        await installYinBuild(instance.gameDir, build, options.yin, status.manifest, { onProgress: options.onProgress });
+        await installYinBuild(instance.gameDir, build, options.yin, status.manifest, { onProgress: options.onProgress, retries: options.downloads?.retries, timeoutMs: options.downloads?.timeoutMs });
         notes.push(status.kind === "fallback" ? `Yin-Client: ${status.reason}` : `Yin-Client ${status.manifest.version} instalado.`);
       }
     }
@@ -75,7 +85,7 @@ export async function playInstance(options: SessionOptions): Promise<SessionResu
   const javaPath = await resolveJava(instance, json, dataDir, log);
   await fs.mkdir(instance.gameDir, { recursive: true });
   const args = buildArgs({
-    config: instance,
+    config: { ...instance, jvmArgs: [...(options.defaultJvmArgs ?? []), ...instance.jvmArgs] },
     json,
     clientJar: files.clientJar,
     libraries: files.libraries,
@@ -100,8 +110,14 @@ async function resolveJava(instance: InstanceConfig, json: VersionJson, dataDir:
   if (match) {
     return match.path;
   }
-  log(`Java ${major} não encontrado. Instale o Java ${major} ou escolha outro caminho nas configurações da instância.`);
-  throw new Error(`Java ${major} é necessário para ${instance.minecraftVersion} e não foi encontrado (pasta de runtimes: ${path.join(dataDir, "runtimes")}).`);
+  log(`Java ${major} não encontrado. Baixando o Temurin ${major}…`);
+  try {
+    const installed = await installJava(major, dataDir);
+    log(`Java ${major} instalado em ${installed}`);
+    return installed;
+  } catch (error) {
+    throw new Error(`Java ${major} é necessário para ${instance.minecraftVersion}. ${error instanceof Error ? error.message : ""}`);
+  }
 }
 
 async function loadParentVersion(dataDir: string, id: string, manifest: VersionManifest): Promise<VersionJson> {

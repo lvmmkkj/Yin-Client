@@ -106,10 +106,16 @@ export function selectLibraries(libs: Library[], ctx: RuleContext = currentConte
 /** Baixa o cliente, as bibliotecas e os assets, e retorna o caminho do client.jar. */
 export async function downloadGameFiles(
   json: VersionJson,
-  opts: { cacheDir: string; fetcher?: typeof fetch; concurrency?: number; onProgress?: DownloaderOptions["onProgress"] },
+  opts: { cacheDir: string; fetcher?: typeof fetch; concurrency?: number; retries?: number; timeoutMs?: number; onProgress?: DownloaderOptions["onProgress"] },
 ): Promise<{ clientJar: string; libraries: ResolvedLibrary[]; assetsDir: string }> {
   const fetcher = opts.fetcher ?? fetch;
-  const downloader = new Downloader({ fetcher, concurrency: opts.concurrency ?? 8, onProgress: opts.onProgress });
+  const downloader = new Downloader({
+    fetcher,
+    concurrency: opts.concurrency ?? 8,
+    retries: opts.retries,
+    timeoutMs: opts.timeoutMs,
+    onProgress: opts.onProgress,
+  });
   const clientJar = path.join(opts.cacheDir, "versions", json.id, `${json.id}.jar`);
   const libraries = selectLibraries(json.libraries);
   const libRoot = path.join(opts.cacheDir, "libraries");

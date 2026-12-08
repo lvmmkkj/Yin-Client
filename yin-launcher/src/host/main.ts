@@ -28,7 +28,44 @@ interface StoredInstance extends InstanceConfig {
 const DATA_DIR = process.env.YIN_DATA_DIR ?? path.join(process.env.APPDATA ?? os.homedir(), "YinLauncher");
 const INSTANCES_FILE = path.join(DATA_DIR, "instances.json");
 const ACCOUNTS_FILE = path.join(DATA_DIR, "accounts.json");
+const SETTINGS_FILE = path.join(DATA_DIR, "settings.json");
 const VERSION_RE = /^\d+\.\d+(\.\d+)?$/;
+
+/** Ajustes globais do launcher. Valores fora da faixa são limitados ao salvar. */
+interface Settings {
+  downloadConcurrency: number;
+  networkTimeoutSec: number;
+  retries: number;
+  defaultJvmArgs: string;
+  accent: "mono" | "ember" | "jade";
+}
+
+const DEFAULT_SETTINGS: Settings = {
+  downloadConcurrency: 8,
+  networkTimeoutSec: 30,
+  retries: 3,
+  defaultJvmArgs: "",
+  accent: "mono",
+};
+
+function clampInt(value: unknown, min: number, max: number, fallback: number): number {
+  const n = typeof value === "number" && Number.isFinite(value) ? Math.round(value) : fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
+function sanitizeSettings(raw: Partial<Settings>): Settings {
+  return {
+    downloadConcurrency: clampInt(raw.downloadConcurrency, 1, 32, DEFAULT_SETTINGS.downloadConcurrency),
+    networkTimeoutSec: clampInt(raw.networkTimeoutSec, 5, 120, DEFAULT_SETTINGS.networkTimeoutSec),
+    retries: clampInt(raw.retries, 0, 10, DEFAULT_SETTINGS.retries),
+    defaultJvmArgs: typeof raw.defaultJvmArgs === "string" ? raw.defaultJvmArgs.slice(0, 500) : "",
+    accent: raw.accent === "ember" || raw.accent === "jade" ? raw.accent : "mono",
+  };
+}
+
+async function readSettings(): Promise<Settings> {
+  return sanitizeSettings(await readJson<Partial<Settings>>(SETTINGS_FILE, {}));
+}
 
 function send(message: Record<string, unknown>): void {
   process.stdout.write(`${JSON.stringify(message)}\n`);
@@ -109,6 +146,16 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
     return [...POPULAR_VERSIONS];
   },
 
+  async get_settings() {
+    return readSettings();
+  },
+
+  async save_settings(params) {
+    const next = sanitizeSettings((params.settings ?? {}) as Partial<Settings>);
+    await writeJson(SETTINGS_FILE, next);
+    return next;
+  },
+
   async list_instances() {
     return readInstances();
   },
@@ -178,6 +225,7 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
       throw new Error("Conta não encontrada.");
     }
 
+    const settings = await readSettings();
     const startedAt = Date.now();
     const session = await playInstance({
       dataDir: DATA_DIR,
@@ -185,6 +233,12 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
       instance,
       yin: new YinClientConnector(),
       installYin: true,
+      downloads: {
+        concurrency: settings.downloadConcurrency,
+        retries: settings.retries,
+        timeoutMs: settings.networkTimeoutSec * 1000,
+      },
+      defaultJvmArgs: settings.defaultJvmArgs.split(/\s+/).filter(Boolean),
       onLog: (line: LogLine) => send({ event: "log", data: line }),
       onProgress: (p: ProgressEvent) => send({ event: "progress", data: p }),
     });
