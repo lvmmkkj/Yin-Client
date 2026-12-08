@@ -62,6 +62,9 @@ test("Java exigido por versão", () => {
   const runtimes = [{ path: "a", majorVersion: 17, vendor: "x" }, { path: "b", majorVersion: 8, vendor: "x" }];
   assert.equal(pickJava(runtimes, 8)?.path, "b");
   assert.equal(pickJava(runtimes, 21), null);
+  const withNewer = [...runtimes, { path: "c", majorVersion: 24, vendor: "x" }];
+  assert.equal(pickJava(withNewer, 21)?.path, "c");
+  assert.equal(pickJava(withNewer, 8)?.path, "b");
 });
 
 test("coordenadas Maven viram caminho", () => {
