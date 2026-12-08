@@ -175,7 +175,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .hero h1 { font-size: 2rem; }
 .hero-copy p { color: var(--text-2); margin-top: 8px; max-width: 46ch; }
 .hero-mark {
-  position: absolute; right: -40px; top: -60px; font-size: 220px; line-height: 1;
+  position: absolute; right: -50px; bottom: -110px; font-size: 220px; line-height: 1;
   color: var(--accent); opacity: 0.04; pointer-events: none; user-select: none;
 }
 .play-box { display: flex; flex-direction: column; gap: 12px; background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--r-md); padding: 16px; }
@@ -189,7 +189,8 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .badge.ok { color: var(--ok); border-color: rgba(111, 210, 138, 0.3); }
 .badge.fallback { color: var(--warn); border-color: rgba(233, 196, 106, 0.3); }
-.badge.unavailable { color: var(--err); border-color: rgba(255, 123, 123, 0.3); }
+.badge.unavailable { color: var(--text-2); border-color: var(--border-strong); }
+.badge.unavailable::before { background: var(--muted); }
 .chip { display: inline-flex; align-items: center; border-radius: 6px; padding: 2px 8px; font-size: 0.72rem; font-weight: 600; background: var(--surface-3); color: var(--text-2); }
 
 .alert { border-radius: var(--r-sm); padding: 11px 14px; margin: 12px 0; border: 1px solid var(--border); background: var(--surface-2); font-size: 0.88rem; }
@@ -229,10 +230,11 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .tile { overflow: hidden; display: flex; flex-direction: column; transition: transform 0.18s var(--ease), border-color 0.18s; }
 .tile:hover { transform: translateY(-2px); border-color: var(--border-strong); }
 .tile-art {
+  --hue: 210;
   height: 124px; position: relative; display: grid; place-items: end start; padding: 14px;
   background:
-    radial-gradient(90% 120% at 100% 0%, var(--accent-soft), transparent 60%),
-    repeating-linear-gradient(45deg, var(--surface-2) 0 12px, var(--surface-3) 12px 24px);
+    radial-gradient(90% 120% at 100% 0%, hsl(var(--hue) 80% 60% / 0.35), transparent 60%),
+    linear-gradient(150deg, hsl(var(--hue) 35% 22%), var(--surface-2));
   border-bottom: 1px solid var(--border);
 }
 .tile-art .ver { font-size: 1.6rem; font-weight: 800; letter-spacing: -0.02em; color: var(--text); text-shadow: 0 2px 12px rgba(0, 0, 0, 0.25); }

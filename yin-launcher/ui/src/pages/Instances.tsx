@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { api, type InstanceView } from "../bridge";
 import { errorText, formatLastPlayed, formatPlaytime } from "../util";
 import type { Page } from "../App";
@@ -9,6 +9,13 @@ const LOADER_LABEL: Record<InstanceView["loader"], string> = {
   forge: "Forge",
   fabric: "Fabric",
 };
+
+/** Cor estável por versão, para cada cartão ter identidade própria. */
+function versionHue(version: string): number {
+  let hash = 0;
+  for (const ch of version) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  return hash % 360;
+}
 
 export function InstancesPage({ onNavigate }: { onNavigate: (p: Page) => void }) {
   const [instances, setInstances] = useState<InstanceView[] | null>(null);
@@ -68,7 +75,7 @@ export function InstancesPage({ onNavigate }: { onNavigate: (p: Page) => void })
       <div className="grid">
         {instances?.map((inst) => (
           <article key={inst.id} className="tile">
-            <div className="tile-art">
+            <div className="tile-art" style={{ "--hue": versionHue(inst.minecraftVersion) } as CSSProperties}>
               <span className="ver">{inst.minecraftVersion}</span>
             </div>
             <div className="tile-body">
