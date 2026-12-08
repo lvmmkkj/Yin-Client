@@ -102,8 +102,7 @@ function LoaderInstaller({ instance, onInstalled, onError }: {
   return (
     <div className="card stack">
       <h2>Escolha um loader de mods</h2>
-      <p className="muted">Os mods precisam de um loader. Ele fica só nesta instância.</p>
-      <LoaderPicker minecraftVersion={instance.minecraftVersion} disabled={busy} value={choice} onChange={setChoice} />
+            <LoaderPicker minecraftVersion={instance.minecraftVersion} disabled={busy} value={choice} onChange={setChoice} />
       <div>
         <button className="btn btn-primary" onClick={() => void install()} disabled={busy || !choice.loader}>
           <IconDownload /> {busy ? "Instalando… pode levar alguns minutos" : choice.loader ? `Instalar ${LOADER_NAME[choice.loader]} ${choice.version}` : "Escolha um loader"}

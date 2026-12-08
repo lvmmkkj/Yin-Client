@@ -47,7 +47,7 @@ export function NewInstancePage({ onCreated, onBack }: { onCreated: () => void; 
   return (
     <section className="page">
       <button className="link back" onClick={onBack} disabled={busy}><IconBack /> Instâncias</button>
-      <Banner title="Nova instância" text="Cada instância tem os próprios mods, configurações e mundos." hue={150} seed={21} />
+      <Banner title="Nova instância" hue={150} seed={21} />
 
       <div className="card new-form">
         <div className="form-row">

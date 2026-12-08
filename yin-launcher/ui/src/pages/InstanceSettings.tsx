@@ -142,11 +142,11 @@ export function InstancePage({ instanceId, onNavigate, onCosmetics, onOpen }: {
           <div className="stack">
             <div className="card stack">
               <h2>Ações</h2>
-              <button className="action" onClick={() => onCosmetics(instance.id)}><IconShirt /><span><strong>Cosméticos</strong><small>Ver e editar antes de entrar no jogo</small></span></button>
+              <button className="action" onClick={() => onCosmetics(instance.id)}><IconShirt /><span><strong>Cosméticos</strong><small>Capas, asas e acessórios</small></span></button>
               {instance.loader === "fabric" && (
                 <button className="action" onClick={() => void boost()} disabled={busy !== null}><IconBolt /><span><strong>{busy === "boost" ? "Instalando…" : "Mais FPS"}</strong><small>Instala Sodium, Lithium, FerriteCore e ImmediatelyFast</small></span></button>
               )}
-              <button className="action" onClick={() => { setText(`${instance.name} (cópia)`); setDialog("clone"); }}><IconCopy /><span><strong>Duplicar</strong><small>Copia configurações e mods, sem os mundos</small></span></button>
+              <button className="action" onClick={() => { setText(`${instance.name} (cópia)`); setDialog("clone"); }}><IconCopy /><span><strong>Duplicar</strong><small>Sem os mundos</small></span></button>
               <button className="action danger" onClick={() => { setText(""); setDialog("delete"); }}><IconTrash /><span><strong>Excluir</strong><small>Apaga a instância e os mundos dela</small></span></button>
             </div>
             <div className="card">

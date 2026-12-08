@@ -6,7 +6,7 @@ import { loadFabricProfile } from "./fabric.js";
 import { loadForgeProfile } from "./forge.js";
 import { loadNeoForgeProfile, loadQuiltProfile } from "./loaders.js";
 import { pickJava, detectJava, requiredJavaMajor, installJava } from "./java.js";
-import { buildArgs, prepareNatives, runGame, type RunHandle } from "./launch.js";
+import { buildArgs, prepareNatives, runGame, type GameWindow, type RunHandle } from "./launch.js";
 import { downloadGameFiles, fetchVersionJson, fetchVersionManifest, findVersion, resolveVersion } from "./versions.js";
 import type { Account, InstanceConfig, LogLine, ProgressEvent, VersionJson, VersionManifest } from "./types.js";
 import { promises as fs } from "node:fs";
@@ -25,6 +25,7 @@ export interface SessionOptions {
   defaultJvmArgs?: string[];
   /** Servidor favorito para entrar direto ao abrir o jogo. */
   server?: { host: string; port: number };
+  window?: GameWindow;
   onProgress?: (event: ProgressEvent) => void;
   onLog?: (line: LogLine) => void;
 }
@@ -108,6 +109,7 @@ export async function playInstance(options: SessionOptions): Promise<SessionResu
     javaPath,
     nativesDir,
     server: options.server,
+    window: options.window,
   });
   const secrets = account.kind === "microsoft" ? [account.accessToken] : [];
   const handle = runGame({ javaPath, args, workingDir: instance.gameDir, nativesDir }, secrets, (line) => options.onLog?.(line));

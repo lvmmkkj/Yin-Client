@@ -121,7 +121,22 @@ export interface SettingsView {
   networkTimeoutSec: number;
   retries: number;
   defaultJvmArgs: string;
-  accent: "violet" | "mono" | "ember" | "jade";
+  accent: "violet" | "mono" | "ember" | "jade" | "sky" | "rose" | "ruby" | "custom";
+  /** Cor escolhida quando o acento é "custom". */
+  accentColor: string;
+  theme: "system" | "dark" | "light";
+  background: "glow" | "plain" | "image";
+  backgroundImage: string;
+  corners: "square" | "soft" | "round";
+  font: "launcher" | "system";
+  showBanners: boolean;
+  gameWidth: number;
+  gameHeight: number;
+  fullscreen: boolean;
+  defaultMemoryMb: number;
+  minimizeOnPlay: boolean;
+  consoleOnPlay: boolean;
+  installYin: boolean;
   uiScale: number;
   reduceMotion: boolean;
   /** Ajustes do Java para o jogo travar menos. */
@@ -174,6 +189,7 @@ export interface LauncherApi {
   getSettings(): Promise<SettingsView>;
   saveSettings(settings: SettingsView): Promise<SettingsView>;
   storageUsage(): Promise<StorageView>;
+  openDataFolder(): Promise<void>;
   yinStatus(): Promise<YinStatusView>;
   listInstances(): Promise<InstanceView[]>;
   createInstance(name: string, minecraftVersion: string): Promise<InstanceView>;
@@ -228,6 +244,7 @@ function rpc<T>(method: string, params: Record<string, unknown> = {}): Promise<T
 class TauriApi implements LauncherApi {
   getSettings() { return rpc<SettingsView>("get_settings"); }
   storageUsage() { return rpc<StorageView>("storage_usage"); }
+  openDataFolder() { return rpc<void>("open_data_folder"); }
   saveSettings(settings: SettingsView) { return rpc<SettingsView>("save_settings", { settings }); }
   yinStatus() { return rpc<YinStatusView>("yin_status"); }
   listInstances() { return rpc<InstanceView[]>("list_instances"); }
@@ -285,6 +302,14 @@ class TauriApi implements LauncherApi {
   }
 }
 
+/** Janelas controladas pela casca do launcher. No navegador não há o que fazer. */
+async function shell(command: "open_ms_login" | "close_ms_login" | "set_minimized", args?: Record<string, unknown>): Promise<void> {
+  if (inTauri) await invoke(command, args);
+}
+export const openLoginWindow = () => shell("open_ms_login");
+export const closeLoginWindow = () => shell("close_ms_login");
+export const setMinimized = (minimized: boolean) => shell("set_minimized", { minimized });
+
 /**
  * Assina os eventos do núcleo (log do jogo e do launcher, progresso, jogo encerrado).
  * Fora do Tauri não há eventos e a função devolve um cancelador vazio.
@@ -302,6 +327,9 @@ export async function subscribeLauncherEvents(onEvent: (event: string, data: unk
 const PREVIEW_SETTINGS_KEY = "yin-launcher:settings";
 const PREVIEW_DEFAULTS: SettingsView = {
   downloadConcurrency: 8, networkTimeoutSec: 30, retries: 3, defaultJvmArgs: "", accent: "violet", uiScale: 100, reduceMotion: false, smoothJava: true,
+  accentColor: "#8B5CF6", theme: "system", background: "glow", backgroundImage: "", corners: "soft", font: "launcher",
+  showBanners: true, gameWidth: 854, gameHeight: 480, fullscreen: false, defaultMemoryMb: 2048,
+  minimizeOnPlay: false, consoleOnPlay: false, installYin: true,
 };
 
 class PreviewApi implements LauncherApi {
@@ -312,6 +340,9 @@ class PreviewApi implements LauncherApi {
     } catch {
       return PREVIEW_DEFAULTS;
     }
+  }
+  async openDataFolder(): Promise<void> {
+    // No navegador não há pasta para abrir.
   }
   async storageUsage(): Promise<StorageView> {
     return {
