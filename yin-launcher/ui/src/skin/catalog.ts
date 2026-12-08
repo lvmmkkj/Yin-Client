@@ -65,7 +65,13 @@ const SECOND = "#4CD3F0";
 const effectSetting = (slot: SlotInfo) => `Efeito da cor: ${slot.title.toLowerCase()}`;
 const secondSetting = (slot: SlotInfo) => `Segunda cor: ${slot.title.toLowerCase()}`;
 
+/** Os dois jeitos de desenhar um item, como no client; as capas têm um só. */
+export const STYLES = ["Realista", "Pixel"] as const;
+export type Style = (typeof STYLES)[number];
+const styleSetting = (slot: SlotInfo) => `Estilo: ${slot.title.toLowerCase()}`;
+
 export interface Look {
+  styles: Style[];
   items: number[];
   /** "#RRGGBB" por lugar. */
   colors: string[];
@@ -96,6 +102,10 @@ export class Loadout {
       look.adjust as [number, number, number, number, number, number];
   }
 
+  pixel(slot: number): boolean {
+    return this.look.styles[slot] === "Pixel";
+  }
+
   item(slot: number): number {
     return this.look.items[slot] ?? 0;
   }
@@ -113,6 +123,7 @@ export function defaultLook(): Look {
     adjust: SLOTS.map((s) => s.adjust.initial),
     effects: SLOTS.map(() => "Fixa" as Effect),
     seconds: SLOTS.map(() => SECOND),
+    styles: SLOTS.map(() => "Realista" as Style),
   };
 }
 
@@ -164,6 +175,7 @@ export function lookFromSettings(settings: Record<string, string | number | bool
     if (String(settings[slot.colorSetting] ?? "").endsWith(":RGB")) look.effects[i] = RAINBOW;
     else if (EFFECTS.includes(effect)) look.effects[i] = effect;
     look.seconds[i] = color(secondSetting(slot), SECOND);
+    if (settings[styleSetting(slot)] === "Pixel") look.styles[i] = "Pixel";
   });
   return look;
 }
@@ -180,6 +192,7 @@ export function settingsFromLook(look: Look, before: Look): Record<string, strin
     }
     if (before.effects[i] !== look.effects[i]) out[effectSetting(slot)] = rainbow ? "Fixa" : look.effects[i]!;
     if (before.seconds[i] !== look.seconds[i]) out[secondSetting(slot)] = full(look.seconds[i]!);
+    if (i !== Slot.CAPE && before.styles[i] !== look.styles[i]) out[styleSetting(slot)] = look.styles[i]!;
     if (before.adjust[i] !== look.adjust[i]) out[slot.adjust.setting] = look.adjust[i]!;
   });
   if (before.detail !== look.detail) out[DETAIL] = full(look.detail);

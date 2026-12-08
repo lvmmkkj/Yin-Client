@@ -57,6 +57,13 @@ export function SettingsPage() {
     }
   }, [s]);
 
+  // O aviso de "Salvo" aparece por um instante e a barra sai da frente.
+  useEffect(() => {
+    if (!saved) return;
+    const timer = setTimeout(() => setSaved(false), 1600);
+    return () => clearTimeout(timer);
+  }, [saved]);
+
   const update: Update = (key, value) => {
     setS((prev) => (prev ? { ...prev, [key]: value } : prev));
     setSaved(false);

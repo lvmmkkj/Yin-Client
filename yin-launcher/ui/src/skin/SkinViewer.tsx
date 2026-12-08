@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { drawCosmetics } from "./art";
-import { defaultLook, Loadout, SLOTS, toneAt, type Look } from "./catalog";
+import { defaultLook, Loadout, SLOTS, toneAt, type Look, type Style } from "./catalog";
 import { Recorder } from "./recorder";
 import { drawScene, loadSkin, type Camera, type Skin } from "./render";
 import { api } from "../bridge";
@@ -141,8 +141,8 @@ function thumbnailCamera(slot: number, item: number): Camera {
   return { yaw, pitch: deg(10), centerY, spanY, spanX };
 }
 
-export function CosmeticThumb({ slot, item, color, detail, skin }: {
-  slot: number; item: number; color: string; detail: string; skin: Skin | null;
+export function CosmeticThumb({ slot, item, style, color, detail, skin }: {
+  slot: number; item: number; style: Style; color: string; detail: string; skin: Skin | null;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -152,10 +152,11 @@ export function CosmeticThumb({ slot, item, color, detail, skin }: {
       ...defaultLook(),
       items: SLOTS.map((_, i) => (i === slot ? item : 0)),
       colors: SLOTS.map(() => color),
+      styles: SLOTS.map(() => style),
       detail,
     };
     const onHead = slot === 2 || slot === 3;
     drawScene(target, onHead ? skin : null, dress(look, 20), thumbnailCamera(slot, item), onHead);
-  }, [slot, item, color, detail, skin]);
+  }, [slot, item, style, color, detail, skin]);
   return <canvas ref={canvas} className="thumb" aria-hidden />;
 }
