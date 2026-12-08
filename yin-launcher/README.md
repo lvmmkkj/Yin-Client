@@ -76,7 +76,7 @@ mapeamento de erros do XSTS. Eles não baixam nada da rede.
 
 ## Pendências conhecidas
 
-- Interface Tauri/React e `src-tauri/` ainda não existem.
+- A janela Tauri foi compilada (`cargo check`), mas ainda não foi aberta e testada de ponta a ponta.
 - Armazenamento seguro de tokens (keychain do SO) ainda não está ligado.
 - Download do runtime Java (Adoptium) ainda não existe: hoje o launcher usa o Java instalado.
 - `client_id` da Microsoft é o público do PrismLauncher; registrar um app próprio no Azure antes de publicar.
