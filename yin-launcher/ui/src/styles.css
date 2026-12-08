@@ -576,3 +576,34 @@ input:focus, select:focus { outline: none; border-color: var(--accent); box-shad
 .choice.selected { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .modal-footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 6px; }
 .loader-picker-4 .choice { min-height: 120px; }
+
+/* Ajustes finais de polimento */
+
+/* Reduzir movimento e outros checkboxes viram chave, não campo de texto */
+.settings-row input[type="checkbox"] {
+  appearance: none; -webkit-appearance: none; position: relative; flex: none;
+  width: 44px; height: 24px; min-height: 0; padding: 0; cursor: pointer;
+  border-radius: 999px; background: var(--surface-3); border: 1px solid var(--border-strong);
+  transition: background 0.18s var(--ease), border-color 0.18s var(--ease);
+}
+.settings-row input[type="checkbox"]::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%;
+  background: var(--text-2); transition: transform 0.18s var(--ease), background 0.18s var(--ease);
+}
+.settings-row input[type="checkbox"]:checked { background: var(--accent); border-color: transparent; }
+.settings-row input[type="checkbox"]:checked::after { transform: translateX(20px); background: var(--accent-text); }
+.settings-row input[type="checkbox"]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* Botão de fechar na janela: redondo e alinhado */
+.modal-head .btn { width: 32px; height: 32px; min-height: 0; padding: 0; font-size: 1.2rem; line-height: 1; border-radius: 50%; }
+
+/* Ícones dentro de botões têm tamanho fixo (sem isso o SVG ocupa o botão todo) */
+.btn svg, .btn-primary svg, .btn-play svg { width: 16px; height: 16px; flex: none; }
+
+/* Cartão de instância: Jogar ocupa a linha de cima, Mods e Duplicar embaixo */
+.tile-actions { grid-template-columns: 1fr 1fr; }
+.tile-actions .btn-primary { grid-column: 1 / -1; min-height: 42px; }
+
+/* Console: barra de ferramentas e contador de linhas */
+.console-count { color: var(--muted); font-size: 0.8rem; white-space: nowrap; }
+.console-empty { color: var(--muted); font-style: italic; }

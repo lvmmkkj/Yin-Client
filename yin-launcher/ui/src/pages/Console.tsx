@@ -36,6 +36,10 @@ export function ConsolePage() {
     [lines, filter, query],
   );
 
+  function clear(): void {
+    setLines([]);
+  }
+
   async function copy(): Promise<void> {
     try {
       await navigator.clipboard.writeText(visible.map((l) => l.text).join("\n"));
@@ -64,11 +68,15 @@ export function ConsolePage() {
           <button className="btn" onClick={() => void copy()} disabled={visible.length === 0}>
             {copied ? "Copiado" : "Copiar"}
           </button>
+          <button className="btn btn-ghost" onClick={clear} disabled={lines.length === 0}>Limpar</button>
         </div>
       </header>
+      <div className="inline" style={{ justifyContent: "space-between", marginTop: 14 }}>
+        <span className="console-count">{visible.length} de {lines.length} linhas</span>
+      </div>
       <pre className="console" aria-live="polite">
         {visible.length === 0
-          ? "Nenhuma linha. Ao jogar, a saída do launcher e do Minecraft aparece aqui."
+          ? <span className="console-empty">Nenhuma linha. Ao jogar, a saída do launcher e do Minecraft aparece aqui.</span>
           : visible.map((l, i) => (
               <div key={`${l.at}-${i}`} className={`log ${l.source}`}>{l.text}</div>
             ))}
