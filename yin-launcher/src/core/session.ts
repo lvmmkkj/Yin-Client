@@ -20,6 +20,8 @@ export interface SessionOptions {
   downloads?: { concurrency: number; retries: number; timeoutMs: number };
   /** Argumentos JVM padrão do launcher, colocados antes dos da instância. */
   defaultJvmArgs?: string[];
+  /** Servidor favorito para entrar direto ao abrir o jogo. */
+  server?: { host: string; port: number };
   onProgress?: (event: ProgressEvent) => void;
   onLog?: (line: LogLine) => void;
 }
@@ -94,6 +96,7 @@ export async function playInstance(options: SessionOptions): Promise<SessionResu
     account,
     javaPath,
     nativesDir,
+    server: options.server,
   });
   const secrets = account.kind === "microsoft" ? [account.accessToken] : [];
   const handle = runGame({ javaPath, args, workingDir: instance.gameDir, nativesDir }, secrets, (line) => options.onLog?.(line));

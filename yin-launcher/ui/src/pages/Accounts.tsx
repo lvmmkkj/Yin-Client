@@ -6,12 +6,14 @@ const USERNAME_RE = /^[A-Za-z0-9_]{3,16}$/;
 
 export function AccountsPage() {
   const [accounts, setAccounts] = useState<AccountView[]>([]);
-  const [nick, setNick] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [login, setLogin] = useState<MsLoginStart | null>(null);
   const [loginStatus, setLoginStatus] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [copied, setCopied] = useState(false);
+
+  const microsoft = accounts.filter((a) => a.kind === "microsoft");
+  const offline = accounts.filter((a) => a.kind === "offline");
 
   useEffect(() => {
     api.listAccounts().then(setAccounts).catch((e: unknown) => setError(errorText(e)));
@@ -72,21 +74,6 @@ export function AccountsPage() {
     }
   }
 
-  async function addOffline(): Promise<void> {
-    if (!USERNAME_RE.test(nick)) {
-      setError("O nome deve ter de 3 a 16 caracteres: letras, números ou _.");
-      return;
-    }
-    try {
-      const account = await api.addOfflineAccount(nick);
-      setAccounts((list) => [...list, account]);
-      setNick("");
-      setError(null);
-    } catch (e) {
-      setError(errorText(e));
-    }
-  }
-
   async function remove(uuid: string): Promise<void> {
     try {
       await api.removeAccount(uuid);
@@ -101,17 +88,21 @@ export function AccountsPage() {
       <header className="page-head">
         <div>
           <h1>Contas</h1>
-          <p>Use a sua conta original ou uma conta offline para jogar em singleplayer e LAN.</p>
+          <p>Conta original para jogar em qualquer servidor, ou conta pirata para singleplayer, LAN e servidores offline.</p>
         </div>
       </header>
 
-      <div className="cards">
-        <article className="card">
+      {error && <p className="alert error">{error}</p>}
+
+      <div className="accounts-grid">
+        <section className="card account-panel">
+          <p className="eyebrow">Original</p>
           <h2>Conta Microsoft</h2>
-          <p className="muted">
-            Entre com a sua conta original para usar o seu nick e a sua skin em qualquer servidor.
-          </p>
-          {login ? (
+          {microsoft.length > 0 ? (
+            <p className="muted">
+              Conectada como <strong>{microsoft[0]?.username}</strong>. Para trocar de conta, desconecte em Configurações.
+            </p>
+          ) : login ? (
             <div className="login-code">
               <p>1. Abra <a href={login.verificationUri} target="_blank" rel="noreferrer">{login.verificationUri}</a></p>
               <p>2. Digite o código:</p>
@@ -124,47 +115,30 @@ export function AccountsPage() {
               </div>
             </div>
           ) : (
-            <button className="btn btn-primary" onClick={() => void startMicrosoft()} disabled={starting}>
-              {starting ? "Gerando código…" : "Entrar com a Microsoft"}
-            </button>
+            <>
+              <p className="muted">Use o seu nick e a sua skin em qualquer servidor.</p>
+              <button className="btn btn-primary" onClick={() => void startMicrosoft()} disabled={starting}>
+                {starting ? "Gerando código…" : "Entrar com a Microsoft"}
+              </button>
+            </>
           )}
           {loginStatus && <p className="alert info">{loginStatus}</p>}
-        </article>
+        </section>
 
-        <article className="card">
-          <h2>Conta offline</h2>
-          <p className="muted">Funciona em singleplayer, LAN e servidores com online-mode=false. Não entra em servidores oficiais.</p>
-          <div className="inline">
-            <input
-              value={nick}
-              onChange={(e) => setNick(e.target.value)}
-              placeholder="Nick (3–16 caracteres)"
-              maxLength={16}
-              aria-label="Nick offline"
-            />
-            <button className="btn btn-primary" onClick={() => void addOffline()}>Adicionar</button>
-          </div>
-        </article>
+        <OfflinePanel accounts={offline} onChanged={setAccounts} onError={setError} />
       </div>
 
-      {error && <p className="alert error">{error}</p>}
-
-      <h2>Suas contas</h2>
-      {accounts.length === 0 && <p className="muted">Nenhuma conta adicionada.</p>}
+      <h2 className="section-title">Contas piratas</h2>
+      {offline.length === 0 && <p className="muted">Nenhuma conta offline adicionada.</p>}
       <ul className="list">
-        {accounts.map((a) => (
+        {offline.map((a) => (
           <li key={a.uuid} className="row">
             <div className="row-main">
-              <span className={`avatar ${a.kind === "offline" ? "offline" : ""}`} aria-hidden>
-                {a.username.slice(0, 1).toUpperCase()}
-              </span>
+              <span className="avatar offline" aria-hidden>{a.username.slice(0, 1).toUpperCase()}</span>
               <div>
                 <strong>{a.username}</strong>
                 <div className="inline" style={{ marginTop: 4 }}>
-                  <span className={`badge ${a.kind === "offline" ? "fallback" : "ok"}`}>
-                    {a.kind === "offline" ? "Offline" : "Microsoft"}
-                  </span>
-                  {a.ownsGame === false && <span className="badge unavailable">Sem Minecraft</span>}
+                  <span className="badge fallback">Offline</span>
                 </div>
               </div>
             </div>
@@ -172,6 +146,98 @@ export function AccountsPage() {
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+function OfflinePanel({
+  accounts,
+  onChanged,
+  onError,
+}: {
+  accounts: AccountView[];
+  onChanged: (update: (list: AccountView[]) => AccountView[]) => void;
+  onError: (message: string | null) => void;
+}) {
+  const [nick, setNick] = useState("");
+  const [target, setTarget] = useState("");
+  const [newNick, setNewNick] = useState("");
+
+  const selectedUuid = accounts.some((a) => a.uuid === target) ? target : accounts[0]?.uuid ?? "";
+
+  async function add(): Promise<void> {
+    if (!USERNAME_RE.test(nick)) {
+      onError("O nome deve ter de 3 a 16 caracteres: letras, números ou _.");
+      return;
+    }
+    try {
+      const account = await api.addOfflineAccount(nick);
+      onChanged((list) => [...list, account]);
+      setNick("");
+      onError(null);
+    } catch (e) {
+      onError(errorText(e));
+    }
+  }
+
+  async function rename(): Promise<void> {
+    if (!selectedUuid) {
+      return;
+    }
+    if (!USERNAME_RE.test(newNick)) {
+      onError("O novo nick deve ter de 3 a 16 caracteres: letras, números ou _.");
+      return;
+    }
+    try {
+      const renamed = await api.renameOfflineAccount(selectedUuid, newNick);
+      onChanged((list) => list.map((a) => (a.uuid === selectedUuid ? renamed : a)));
+      setTarget(renamed.uuid);
+      setNewNick("");
+      onError(null);
+    } catch (e) {
+      onError(errorText(e));
+    }
+  }
+
+  return (
+    <section className="card account-panel">
+      <p className="eyebrow">Pirata</p>
+      <h2>Trocar nick rápido</h2>
+      {accounts.length > 0 ? (
+        <div className="stack">
+          <label>
+            Conta
+            <select value={selectedUuid} onChange={(e) => setTarget(e.target.value)}>
+              {accounts.map((a) => <option key={a.uuid} value={a.uuid}>{a.username}</option>)}
+            </select>
+          </label>
+          <div className="inline">
+            <input
+              value={newNick}
+              onChange={(e) => setNewNick(e.target.value)}
+              placeholder="Novo nick (3–16 caracteres)"
+              maxLength={16}
+              aria-label="Novo nick"
+            />
+            <button className="btn btn-primary" onClick={() => void rename()} disabled={!newNick}>Trocar</button>
+          </div>
+        </div>
+      ) : (
+        <p className="muted">Adicione uma conta pirata para trocar o nick aqui.</p>
+      )}
+
+      <h2 className="section-title small-title">Adicionar conta pirata</h2>
+      <p className="muted small">Funciona em singleplayer, LAN e servidores com online-mode=false. Não entra em servidores oficiais.</p>
+      <div className="inline" style={{ marginTop: 8 }}>
+        <input
+          value={nick}
+          onChange={(e) => setNick(e.target.value)}
+          placeholder="Nick (3–16 caracteres)"
+          maxLength={16}
+          aria-label="Nick offline"
+        />
+        <button className="btn" onClick={() => void add()}>Adicionar</button>
+      </div>
     </section>
   );
 }

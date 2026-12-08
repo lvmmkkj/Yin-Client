@@ -48,7 +48,25 @@ export interface SettingsView {
   networkTimeoutSec: number;
   retries: number;
   defaultJvmArgs: string;
-  accent: "mono" | "ember" | "jade";
+  accent: "violet" | "mono" | "ember" | "jade";
+}
+
+export interface ServerView {
+  id: string;
+  name: string;
+  host: string;
+  port: number;
+}
+
+export interface NewsItem {
+  sha: string;
+  message: string;
+  date: string;
+}
+
+export interface NewsResult {
+  items: NewsItem[];
+  error?: string;
 }
 
 export interface LauncherApi {
@@ -59,10 +77,15 @@ export interface LauncherApi {
   createInstance(name: string, minecraftVersion: string): Promise<InstanceView>;
   listAccounts(): Promise<AccountView[]>;
   addOfflineAccount(username: string): Promise<AccountView>;
+  renameOfflineAccount(uuid: string, username: string): Promise<AccountView>;
   startMicrosoftLogin(): Promise<MsLoginStart>;
   removeAccount(uuid: string): Promise<void>;
-  play(instanceId: string, accountUuid: string): Promise<{ notes: string[] }>;
+  play(instanceId: string, accountUuid: string, serverId?: string): Promise<{ notes: string[] }>;
   availableVersions(): Promise<string[]>;
+  listServers(): Promise<ServerView[]>;
+  addServer(name: string, address: string): Promise<ServerView>;
+  removeServer(id: string): Promise<void>;
+  news(): Promise<NewsResult>;
 }
 
 declare global {
@@ -88,12 +111,19 @@ class TauriApi implements LauncherApi {
   }
   listAccounts() { return rpc<AccountView[]>("list_accounts"); }
   addOfflineAccount(username: string) { return rpc<AccountView>("add_offline_account", { username }); }
+  renameOfflineAccount(uuid: string, username: string) {
+    return rpc<AccountView>("rename_offline_account", { uuid, username });
+  }
   startMicrosoftLogin() { return rpc<MsLoginStart>("ms_login_start"); }
   removeAccount(uuid: string) { return rpc<null>("remove_account", { uuid }).then(() => undefined); }
-  play(instanceId: string, accountUuid: string) {
-    return rpc<{ notes: string[] }>("play", { instanceId, accountUuid });
+  play(instanceId: string, accountUuid: string, serverId?: string) {
+    return rpc<{ notes: string[] }>("play", { instanceId, accountUuid, serverId });
   }
   availableVersions() { return rpc<string[]>("available_versions"); }
+  listServers() { return rpc<ServerView[]>("list_servers"); }
+  addServer(name: string, address: string) { return rpc<ServerView>("add_server", { name, address }); }
+  removeServer(id: string) { return rpc<null>("remove_server", { id }).then(() => undefined); }
+  news() { return rpc<NewsResult>("news"); }
 }
 
 /**
@@ -112,7 +142,7 @@ export async function subscribeLauncherEvents(onEvent: (event: string, data: unk
 /** Prévia no navegador: estado só em memória, sem rede e sem autenticação real. */
 const PREVIEW_SETTINGS_KEY = "yin-launcher:settings";
 const PREVIEW_DEFAULTS: SettingsView = {
-  downloadConcurrency: 8, networkTimeoutSec: 30, retries: 3, defaultJvmArgs: "", accent: "mono",
+  downloadConcurrency: 8, networkTimeoutSec: 30, retries: 3, defaultJvmArgs: "", accent: "violet",
 };
 
 class PreviewApi implements LauncherApi {
@@ -159,11 +189,27 @@ class PreviewApi implements LauncherApi {
     this.accounts = [...this.accounts, acc];
     return acc;
   }
+  async renameOfflineAccount(uuid: string, username: string): Promise<AccountView> {
+    const acc: AccountView = { kind: "offline", username, uuid: `previa-${username}` };
+    this.accounts = this.accounts.map((a) => (a.uuid === uuid ? acc : a));
+    return acc;
+  }
   async removeAccount(uuid: string) { this.accounts = this.accounts.filter((a) => a.uuid !== uuid); }
   async play(): Promise<{ notes: string[] }> {
     return { notes: ["Prévia no navegador: nada foi iniciado."] };
   }
   async availableVersions() { return POPULAR; }
+  private servers: ServerView[] = [{ id: "previa-1", name: "Servidor PvP", host: "pvp.exemplo.com", port: 25565 }];
+  async listServers() { return [...this.servers]; }
+  async addServer(name: string, address: string): Promise<ServerView> {
+    const server: ServerView = { id: `previa-${Date.now()}`, name, host: address.split(":")[0] ?? address, port: 25565 };
+    this.servers = [...this.servers, server];
+    return server;
+  }
+  async removeServer(id: string) { this.servers = this.servers.filter((s) => s.id !== id); }
+  async news(): Promise<NewsResult> {
+    return { items: [], error: "Prévia no navegador: as novidades vêm do GitHub dentro do launcher." };
+  }
 }
 
 export const inTauri = Boolean(window.__TAURI_INTERNALS__);

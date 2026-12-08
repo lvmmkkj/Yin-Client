@@ -19,10 +19,20 @@ const TABS: { id: Page; label: string; icon: ReactNode }[] = [
 
 export function App() {
   const [page, setPage] = useState<Page>("home");
+  const [hasMicrosoft, setHasMicrosoft] = useState(false);
 
   useEffect(() => {
     void api.getSettings().then((s) => applyAccent(s.accent)).catch(() => undefined);
   }, []);
+
+  // A aba Contas só aparece sem conta Microsoft conectada. Confere ao trocar de tela.
+  useEffect(() => {
+    void api.listAccounts()
+      .then((list) => setHasMicrosoft(list.some((a) => a.kind === "microsoft")))
+      .catch(() => setHasMicrosoft(false));
+  }, [page]);
+
+  const visibleTabs = TABS.filter((tab) => tab.id !== "accounts" || !hasMicrosoft || page === "accounts");
 
   return (
     <div className="shell">
@@ -39,7 +49,7 @@ export function App() {
         </div>
 
         <nav className="tabs" aria-label="Principal">
-          {TABS.map((tab) => (
+          {visibleTabs.map((tab) => (
             <button
               key={tab.id}
               className={page === tab.id ? "tab active" : "tab"}

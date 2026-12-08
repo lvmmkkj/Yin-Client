@@ -23,6 +23,21 @@ export interface LaunchInput {
   javaPath: string;
   /** Diretório de natives dentro do cache da versão. */
   nativesDir: string;
+  /** Servidor para entrar direto ao abrir o jogo (opcional). */
+  server?: { host: string; port: number };
+}
+
+/**
+ * Argumentos para entrar direto num servidor. 1.20 em diante usa `--quickPlayMultiplayer`;
+ * versões anteriores (inclusive 1.8.9) usam `--server` e `--port`.
+ */
+export function serverArgs(versionId: string, server: { host: string; port: number }): string[] {
+  const match = /^(\d+)\.(\d+)/.exec(versionId);
+  const modern = match !== null && (Number(match[1]) > 1 || Number(match[2]) >= 20);
+  if (modern) {
+    return ["--quickPlayMultiplayer", `${server.host}:${server.port}`];
+  }
+  return ["--server", server.host, "--port", String(server.port)];
 }
 
 /** Monta o classpath com o client.jar no fim, como o launcher oficial. */
@@ -64,7 +79,8 @@ export function buildArgs(input: LaunchInput): string[] {
     ? expandArguments(json.arguments.game).map(fill)
     : (json.minecraftArguments ?? "").split(" ").filter(Boolean).map(fill);
 
-  return [...memory, ...config.jvmArgs, ...jvmFromJson, json.mainClass, ...gameFromJson];
+  const join = input.server ? serverArgs(json.id, input.server) : [];
+  return [...memory, ...config.jvmArgs, ...jvmFromJson, json.mainClass, ...gameFromJson, ...join];
 }
 
 /** Extrai os natives de cada biblioteca marcada como native. */

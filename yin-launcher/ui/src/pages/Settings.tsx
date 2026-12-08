@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { api, type SettingsView } from "../bridge";
+import { api, type AccountView, type SettingsView } from "../bridge";
 import { errorText } from "../util";
 
 type Settings = SettingsView;
@@ -7,6 +7,69 @@ type Settings = SettingsView;
 /** Aplica o acento na página. Chamado ao carregar e ao salvar. */
 export function applyAccent(accent: Settings["accent"]): void {
   document.documentElement.dataset.accent = accent;
+}
+
+/**
+ * Conta original conectada. A aba Contas some enquanto houver uma conta Microsoft,
+ * então a desconexão precisa existir aqui.
+ */
+function MicrosoftAccountSection() {
+  const [microsoft, setMicrosoft] = useState<AccountView | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+
+  useEffect(() => {
+    api.listAccounts().then((list) => setMicrosoft(list.find((a) => a.kind === "microsoft") ?? null))
+      .catch((e: unknown) => setError(errorText(e)));
+  }, []);
+
+  async function disconnect(): Promise<void> {
+    if (!microsoft) {
+      return;
+    }
+    try {
+      await api.removeAccount(microsoft.uuid);
+      setMicrosoft(null);
+      setConfirming(false);
+      setError(null);
+    } catch (e) {
+      setError(errorText(e));
+    }
+  }
+
+  return (
+    <div className="settings-section">
+      <h2>Conta Microsoft</h2>
+      <p className="muted">Sua conta original. Enquanto ela estiver conectada, a aba Contas fica escondida.</p>
+      <div className="settings-group">
+        <div className="settings-row">
+          <div className="label">
+            {microsoft ? (
+              <>
+                <strong>{microsoft.username}</strong>
+                <span>Conectada{microsoft.ownsGame === false ? " — sem Minecraft Java" : ""}</span>
+              </>
+            ) : (
+              <>
+                <strong>Nenhuma conta conectada</strong>
+                <span>Conecte pela aba Contas.</span>
+              </>
+            )}
+          </div>
+          {microsoft && !confirming && (
+            <button className="btn btn-danger" onClick={() => setConfirming(true)}>Desconectar</button>
+          )}
+          {microsoft && confirming && (
+            <div className="inline">
+              <button className="btn btn-danger" onClick={() => void disconnect()}>Confirmar</button>
+              <button className="btn btn-ghost" onClick={() => setConfirming(false)}>Cancelar</button>
+            </div>
+          )}
+        </div>
+      </div>
+      {error && <p className="alert error">{error}</p>}
+    </div>
+  );
 }
 
 export function SettingsPage() {
@@ -54,6 +117,8 @@ export function SettingsPage() {
         </div>
       </header>
 
+      <MicrosoftAccountSection />
+
       <div className="settings-section">
         <h2>Downloads</h2>
         <p className="muted">Como o launcher baixa arquivos do Minecraft e do Java.</p>
@@ -89,6 +154,7 @@ export function SettingsPage() {
         <div className="settings-group">
           <Row label="Acento" hint="Usado em botões e no item selecionado.">
             <select value={s.accent} onChange={(e) => update("accent", e.target.value as Settings["accent"])}>
+              <option value="violet">Violeta (padrão)</option>
               <option value="mono">Monocromático (Yin)</option>
               <option value="ember">Âmbar</option>
               <option value="jade">Jade</option>
