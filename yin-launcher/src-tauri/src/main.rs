@@ -26,15 +26,26 @@ struct Host {
 }
 
 fn core_script(app: &AppHandle) -> Result<PathBuf, String> {
-    if cfg!(debug_assertions) {
-        Ok(PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+    let script = if cfg!(debug_assertions) {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("..")
             .join("dist")
             .join("host")
-            .join("main.js"))
+            .join("main.js")
     } else {
         let dir = app.path().resource_dir().map_err(|e| e.to_string())?;
-        Ok(dir.join("core").join("dist").join("host").join("main.js"))
+        dir.join("core").join("dist").join("host").join("main.js")
+    };
+    Ok(strip_verbatim(script))
+}
+
+/// O Node não aceita caminhos no formato `\\?\C:\...` (o Windows usa esse formato
+/// nos recursos do app instalado). Remove o prefixo antes de passar o caminho.
+fn strip_verbatim(path: PathBuf) -> PathBuf {
+    let text = path.to_string_lossy().into_owned();
+    match text.strip_prefix(r"\\?\") {
+        Some(rest) => PathBuf::from(rest),
+        None => path,
     }
 }
 
