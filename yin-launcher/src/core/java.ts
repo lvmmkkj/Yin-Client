@@ -114,5 +114,12 @@ export async function detectJava(): Promise<JavaRuntime[]> {
 
 /** Escolhe o primeiro runtime cuja versão maior é exatamente a exigida (Minecraft não roda bem em outra). */
 export function pickJava(runtimes: JavaRuntime[], requiredMajor: number): JavaRuntime | null {
-  return runtimes.find((r) => r.majorVersion === requiredMajor) ?? null;
+  const exact = runtimes.find((r) => r.majorVersion === requiredMajor);
+  if (exact) {
+    return exact;
+  }
+  // Versões mais novas do Java costumam rodar jogos que pedem uma anterior (ex.: 24 para 21).
+  // A menor versão que atende ao mínimo é a escolha.
+  const newer = runtimes.filter((r) => r.majorVersion > requiredMajor);
+  return newer.sort((a, b) => a.majorVersion - b.majorVersion)[0] ?? null;
 }
