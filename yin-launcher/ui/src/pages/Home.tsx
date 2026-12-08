@@ -43,50 +43,51 @@ export function HomePage({ onNavigate }: { onNavigate: (p: Page) => void }) {
   const noAccounts = accounts !== null && accounts.length === 0;
   const canPlay = Boolean(instanceId && accountUuid) && !busy;
   const selected = instances?.find((i) => i.id === instanceId);
+  const needsSetup = noInstances || noAccounts;
 
   return (
     <section className="page">
       <header className="hero">
-        <div className="hero-copy">
+        <div className="hero-glow" aria-hidden />
+        <span className="hero-mark" aria-hidden>☯</span>
+
+        <div className="hero-top">
           <p className="eyebrow">Yin-Client</p>
           <h1>Jogue com o Yin-Client</h1>
-          <p>Escolha uma instância e uma conta, e jogue. O launcher cuida de baixar o que falta e de preparar o Java.</p>
+          <p className="hero-text">Escolha uma instância e uma conta, e jogue. O launcher baixa o que falta e prepara o Java.</p>
           <div className="inline" style={{ marginTop: 14 }}>
             <YinBadge status={yin} />
             {selected && <span className="chip">{selected.minecraftVersion}</span>}
           </div>
-          <span className="hero-mark" aria-hidden>☯</span>
         </div>
 
-        <div className="play-box">
-          {noInstances || noAccounts ? (
-            <EmptyStart noInstances={noInstances} noAccounts={noAccounts} onNavigate={onNavigate} />
-          ) : (
-            <>
-              <label>
-                Instância
-                <select value={instanceId} onChange={(e) => setInstanceId(e.target.value)} disabled={!instances?.length}>
-                  {instances?.map((i) => (
-                    <option key={i.id} value={i.id}>{i.name} · {i.minecraftVersion}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Conta
-                <select value={accountUuid} onChange={(e) => setAccountUuid(e.target.value)} disabled={!accounts?.length}>
-                  {accounts?.map((a) => (
-                    <option key={a.uuid} value={a.uuid}>
-                      {a.username} · {a.kind === "offline" ? "offline" : "Microsoft"}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button className="btn btn-primary btn-lg" onClick={() => void play()} disabled={!canPlay}>
-                {busy ? "Preparando…" : "Jogar"}
-              </button>
-            </>
-          )}
-        </div>
+        {needsSetup ? (
+          <EmptyStart noInstances={noInstances} noAccounts={noAccounts} onNavigate={onNavigate} />
+        ) : (
+          <div className="play-dock">
+            <label className="dock-field">
+              <span>Instância</span>
+              <select value={instanceId} onChange={(e) => setInstanceId(e.target.value)} disabled={!instances?.length}>
+                {instances?.map((i) => (
+                  <option key={i.id} value={i.id}>{i.name} · {i.minecraftVersion}</option>
+                ))}
+              </select>
+            </label>
+            <label className="dock-field">
+              <span>Conta</span>
+              <select value={accountUuid} onChange={(e) => setAccountUuid(e.target.value)} disabled={!accounts?.length}>
+                {accounts?.map((a) => (
+                  <option key={a.uuid} value={a.uuid}>
+                    {a.username} · {a.kind === "offline" ? "offline" : "Microsoft"}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button className="btn-play" onClick={() => void play()} disabled={!canPlay}>
+              {busy ? "Preparando…" : "JOGAR"}
+            </button>
+          </div>
+        )}
       </header>
 
       {error && <p className="alert error">{error}</p>}
@@ -125,8 +126,7 @@ export function HomePage({ onNavigate }: { onNavigate: (p: Page) => void }) {
 
 function EmptyStart({ noInstances, noAccounts, onNavigate }: { noInstances: boolean; noAccounts: boolean; onNavigate: (p: Page) => void }) {
   return (
-    <div className="empty-start">
-      <h2>Falta pouco</h2>
+    <div className="play-dock empty-start">
       <ul className="checklist">
         <li className={noAccounts ? "todo" : "done"}>
           <span>{noAccounts ? "○" : "✓"}</span>
