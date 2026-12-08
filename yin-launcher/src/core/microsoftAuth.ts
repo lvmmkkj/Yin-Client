@@ -2,10 +2,10 @@ import type { AuthErrorCode, MicrosoftAccount } from "./types.js";
 
 /**
  * Login Microsoft → Xbox Live → XSTS → Minecraft Services, por Device Code.
- * O client_id padrão é o público usado pelo PrismLauncher; pode ser trocado
- * pela configuração caso o Yin tenha um registro próprio no Azure.
+ * client_id do app "Yin Client" registrado no Azure (contas Microsoft pessoais).
+ * O app precisa ter "Permitir fluxos de cliente público" ativado.
  */
-export const DEFAULT_CLIENT_ID = "c36a9fb6-4f2a-41ff-90bd-ae7cc92031eb";
+export const DEFAULT_CLIENT_ID = "eeb3097a-6c5e-4437-9e3f-bb8499c51ac8";
 const LOGIN = "https://login.microsoftonline.com/consumers/oauth2/v2.0";
 const SCOPE = "XboxLive.signin offline_access";
 const XBL_AUTH = "https://user.auth.xboxlive.com/user/authenticate";
