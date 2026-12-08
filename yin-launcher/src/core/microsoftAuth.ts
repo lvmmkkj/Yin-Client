@@ -224,7 +224,15 @@ async function fetchProfile(accessToken: string, fetcher: Fetcher): Promise<{ uu
   if (!res.ok) {
     throw new AuthError("UNKNOWN", AUTH_MESSAGES.UNKNOWN);
   }
-  return (await res.json()) as { uuid: string; name: string };
+  // A API devolve o UUID sem hífens em "id".
+  const data = (await res.json()) as { id: string; name: string };
+  return { uuid: formatUuid(data.id), name: data.name };
+}
+
+/** "0123abcd..." (32 hex) → "0123abcd-...-..." no formato com hífens. */
+export function formatUuid(raw: string): string {
+  const hex = raw.replace(/-/g, "").toLowerCase();
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 /** Renova a sessão usando o refresh token da Microsoft. Lança TOKEN_EXPIRED se for preciso entrar de novo. */

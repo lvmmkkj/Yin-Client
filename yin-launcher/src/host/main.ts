@@ -262,6 +262,7 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
       uuid: a.uuid,
       ownsGame: a.ownsGame,
     }));
+    // (uuid vem de a.uuid: a conta Microsoft já guarda o UUID do perfil Minecraft)
     return [...microsoft, ...offline];
   },
 
