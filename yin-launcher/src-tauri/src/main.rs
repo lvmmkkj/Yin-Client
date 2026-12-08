@@ -151,17 +151,24 @@ async fn rpc(method: String, params: Value, host: State<'_, Arc<Host>>) -> Resul
 }
 
 /// Página oficial onde a conta Microsoft é autorizada com o código do launcher.
-const MS_LOGIN_URL: &str = "https://www.microsoft.com/link";
+const MS_CODE_URL: &str = "https://www.microsoft.com/link";
+const MS_AUTHORIZE_PREFIX: &str = "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize?";
 
 /// Abre o login da Microsoft em uma janela própria. A janela não tem acesso a nenhum comando do
 /// launcher e não guarda a sessão: cada login começa limpo. É `async` porque criar janelas em um
 /// comando síncrono trava no Windows.
 #[tauri::command]
-async fn open_ms_login(app: AppHandle) -> Result<(), String> {
+async fn open_ms_login(app: AppHandle, url: Option<String>) -> Result<(), String> {
+    // Sem endereço é o login por código. Fora isso, só a página de login da Microsoft.
+    let address = url.unwrap_or_else(|| MS_CODE_URL.to_string());
+    if address != MS_CODE_URL && !address.starts_with(MS_AUTHORIZE_PREFIX) {
+        return Err("Endereço de login inválido.".to_string());
+    }
+    let url: tauri::Url = address.parse().map_err(|_| "Endereço de login inválido.".to_string())?;
     if let Some(window) = app.get_webview_window("ms-login") {
+        window.navigate(url).map_err(|e| e.to_string())?;
         return window.set_focus().map_err(|e| e.to_string());
     }
-    let url = MS_LOGIN_URL.parse().map_err(|_| "Endereço de login inválido.".to_string())?;
     WebviewWindowBuilder::new(&app, "ms-login", WebviewUrl::External(url))
         .title("Entrar com a Microsoft")
         .inner_size(480.0, 660.0)

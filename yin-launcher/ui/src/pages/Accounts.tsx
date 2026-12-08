@@ -39,7 +39,8 @@ export function AccountsPage({ onNavigate }: { onNavigate: (p: Page) => void }) 
   const [selectedUuid, setSelectedUuid] = useState("");
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [login, setLogin] = useState<MsLoginStart | null>(null);
+  // "page" é o login direto na janela; com código, o login alternativo.
+  const [login, setLogin] = useState<MsLoginStart | { url: string } | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -104,15 +105,21 @@ export function AccountsPage({ onNavigate }: { onNavigate: (p: Page) => void }) 
     await openLoginWindow().catch((e: unknown) => setError(errorText(e)));
   }
 
-  async function signIn(): Promise<void> {
+  async function signIn(withCode = false): Promise<void> {
     setStarting(true);
     setStatus(null);
     setError(null);
     setCopied(false);
     try {
-      const started = await api.startMicrosoftLogin();
-      setLogin(started);
-      await openMicrosoft(started.userCode);
+      if (withCode) {
+        const started = await api.startMicrosoftLogin();
+        setLogin(started);
+        await openMicrosoft(started.userCode);
+      } else {
+        const started = await api.startMicrosoftPageLogin();
+        setLogin(started);
+        await openLoginWindow(started.url);
+      }
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -170,7 +177,15 @@ export function AccountsPage({ onNavigate }: { onNavigate: (p: Page) => void }) 
 
           <div className="card stack">
             <h2>Adicionar</h2>
-            {!hasMicrosoft && (login ? (
+            {!hasMicrosoft && (login && "url" in login ? (
+              <div className="login-code">
+                <p className="small">Entre na janela da Microsoft.</p>
+                <button className="btn small-btn" onClick={() => void openLoginWindow(login.url).catch((e: unknown) => setError(errorText(e)))}>
+                  <IconKey /> Abrir a janela de novo
+                </button>
+                <button className="btn btn-ghost small-btn" disabled={starting} onClick={() => void signIn(true)}>Entrar com código</button>
+              </div>
+            ) : login ? (
               <div className="login-code">
                 <p className="small">{copied ? "Cole o código na janela da Microsoft (Ctrl+V):" : "Digite o código na janela da Microsoft:"}</p>
                 <p className="code mono">{login.userCode}</p>
