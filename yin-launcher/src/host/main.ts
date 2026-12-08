@@ -48,7 +48,7 @@ import {
   AuthError,
   completeMinecraftLogin,
   pollDeviceToken,
-  startDeviceCode,
+  startDeviceCode, startBrowserLogin, type BrowserLogin,
   type DeviceCodePrompt,
 } from "../core/microsoftAuth.js";
 import type { Account, InstanceConfig, LogLine, MicrosoftAccount, OfflineAccount, ProgressEvent } from "../core/types.js";
@@ -396,6 +396,27 @@ function updateMsAccounts<T>(change: (list: MicrosoftAccount[]) => T | Promise<T
 }
 
 let msLogin: Promise<DeviceCodePrompt> | null = null;
+let msBrowserLogin: BrowserLogin | null = null;
+
+/** Com os tokens da Microsoft em mãos, entra no Minecraft, guarda a conta e avisa a interface. */
+async function finishMsLogin(pending: Promise<{ access_token: string; refresh_token: string }>): Promise<void> {
+  try {
+    const tokens = await pending;
+    const account = await completeMinecraftLogin(tokens.access_token, tokens.refresh_token);
+    await updateMsAccounts((list) => {
+      const index = list.findIndex((a) => a.uuid === account.uuid);
+      if (index >= 0) {
+        list[index] = account;
+      } else {
+        list.push(account);
+      }
+    });
+    send({ event: "ms-login", data: { status: "ok", username: account.username, ownsGame: account.ownsGame } });
+  } catch (error) {
+    const message = error instanceof AuthError || error instanceof Error ? error.message : AUTH_MESSAGES.UNKNOWN;
+    send({ event: "ms-login", data: { status: "error", message } });
+  }
+}
 
 function updateInstances<T>(change: (list: StoredInstance[]) => T | Promise<T>): Promise<T> {
   return locked(async () => {
@@ -578,6 +599,14 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
     return instance;
   },
 
+  /** Login pela página da Microsoft: devolve o endereço para abrir na janela. */
+  async ms_browser_start() {
+    msBrowserLogin?.cancel();
+    msBrowserLogin = await startBrowserLogin();
+    void finishMsLogin(msBrowserLogin.tokens);
+    return { url: msBrowserLogin.url };
+  },
+
   /**
    * Inicia o login Microsoft pelo código de dispositivo. Devolve o código para o
    * usuário digitar em microsoft.com/link. Quando o usuário confirma, a conta é salva
@@ -597,29 +626,9 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
       msLogin = null;
       throw error;
     });
-    void (async () => {
-      try {
-        const tokens = await pollDeviceToken(prompt);
-        const account = await completeMinecraftLogin(tokens.access_token, tokens.refresh_token);
-        await updateMsAccounts((list) => {
-          const index = list.findIndex((a) => a.uuid === account.uuid);
-          if (index >= 0) {
-            list[index] = account;
-          } else {
-            list.push(account);
-          }
-        });
-        send({
-          event: "ms-login",
-          data: { status: "ok", username: account.username, ownsGame: account.ownsGame },
-        });
-      } catch (error) {
-        const message = error instanceof AuthError || error instanceof Error ? error.message : AUTH_MESSAGES.UNKNOWN;
-        send({ event: "ms-login", data: { status: "error", message } });
-      } finally {
-        msLogin = null;
-      }
-    })();
+    void finishMsLogin(pollDeviceToken(prompt)).finally(() => {
+      msLogin = null;
+    });
     return view(prompt);
   },
 

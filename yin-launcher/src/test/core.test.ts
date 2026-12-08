@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { test } from "node:test";
 import os from "node:os";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -15,7 +16,7 @@ import { isYinManifest, YinClientConnector } from "../core/yinClient.js";
 import { redact, serverArgs } from "../core/launch.js";
 import { parseServerAddress } from "../core/servers.js";
 import { buildSearchUrl, pickModFile } from "../core/modrinth.js";
-import { AuthError, completeMinecraftLogin } from "../core/microsoftAuth.js";
+import { AuthError, completeMinecraftLogin, startBrowserLogin } from "../core/microsoftAuth.js";
 import { skinPath, validateSkinPng } from "../core/skins.js";
 
 const WIN = { osName: "windows" as const, arch: "x64" as const };
@@ -270,4 +271,23 @@ test("ajustes do Java respeitam o coletor escolhido pelo usuário", () => {
   assert.ok(withSmoothFlags([], true).includes("-XX:+UseG1GC"));
   assert.deepEqual(withSmoothFlags(["-XX:+UseZGC"], true), ["-XX:+UseZGC"]);
   assert.deepEqual(withSmoothFlags(["-Da=1"], false), ["-Da=1"]);
+});
+
+test("login pela página: troca o código que volta em localhost usando PKCE", async () => {
+  let sent: URLSearchParams | undefined;
+  const login = await startBrowserLogin("app", async (_url, init) => {
+    sent = init?.body as URLSearchParams;
+    return new Response(JSON.stringify({ access_token: "a", refresh_token: "r" }));
+  });
+  const page = new URL(login.url);
+  const redirect = page.searchParams.get("redirect_uri")!;
+  // Um pedido com outro "state" não conclui o login.
+  const stray = await fetch(`${redirect.replace("localhost", "127.0.0.1")}/?code=x&state=outro`);
+  assert.equal(stray.status, 404);
+  await fetch(`${redirect.replace("localhost", "127.0.0.1")}/?code=abc&state=${page.searchParams.get("state")}`);
+  assert.equal((await login.tokens).refresh_token, "r");
+  assert.equal(sent!.get("code"), "abc");
+  assert.equal(sent!.get("redirect_uri"), redirect);
+  const challenge = createHash("sha256").update(sent!.get("code_verifier")!).digest("base64url");
+  assert.equal(page.searchParams.get("code_challenge"), challenge);
 });

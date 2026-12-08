@@ -198,6 +198,8 @@ export interface LauncherApi {
   addOfflineAccount(username: string): Promise<AccountView>;
   renameOfflineAccount(uuid: string, username: string): Promise<AccountView>;
   startMicrosoftLogin(): Promise<MsLoginStart>;
+  /** Endereço da página de login, para abrir na janela. */
+  startMicrosoftPageLogin(): Promise<{ url: string }>;
   removeAccount(uuid: string): Promise<void>;
   play(instanceId: string, accountUuid: string, serverId?: string): Promise<{ notes: string[] }>;
   availableVersions(): Promise<string[]>;
@@ -258,6 +260,7 @@ class TauriApi implements LauncherApi {
     return rpc<AccountView>("rename_offline_account", { uuid, username });
   }
   startMicrosoftLogin() { return rpc<MsLoginStart>("ms_login_start"); }
+  startMicrosoftPageLogin() { return rpc<{ url: string }>("ms_browser_start"); }
   removeAccount(uuid: string) { return rpc<null>("remove_account", { uuid }).then(() => undefined); }
   play(instanceId: string, accountUuid: string, serverId?: string) {
     return rpc<{ notes: string[] }>("play", { instanceId, accountUuid, serverId });
@@ -306,7 +309,8 @@ class TauriApi implements LauncherApi {
 async function shell(command: "open_ms_login" | "close_ms_login" | "set_minimized", args?: Record<string, unknown>): Promise<void> {
   if (inTauri) await invoke(command, args);
 }
-export const openLoginWindow = () => shell("open_ms_login");
+/** Sem endereço, abre a página do login por código. */
+export const openLoginWindow = (url?: string) => shell("open_ms_login", { url });
 export const closeLoginWindow = () => shell("close_ms_login");
 export const setMinimized = (minimized: boolean) => shell("set_minimized", { minimized });
 
@@ -389,6 +393,9 @@ class PreviewApi implements LauncherApi {
     return inst;
   }
   async listAccounts() { return [...this.accounts]; }
+  async startMicrosoftPageLogin(): Promise<{ url: string }> {
+    return this.startMicrosoftLogin().then(() => ({ url: "" }));
+  }
   async startMicrosoftLogin(): Promise<MsLoginStart> {
     throw new Error("O login Microsoft só funciona dentro do launcher instalado.");
   }
