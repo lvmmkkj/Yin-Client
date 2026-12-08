@@ -2,6 +2,7 @@ import path from "node:path";
 import { installYinBuild } from "./yinBuild.js";
 import { YinClientConnector } from "./yinClient.js";
 import { refreshMicrosoftAccount } from "./microsoftAuth.js";
+import { loadFabricProfile } from "./fabric.js";
 import { pickJava, detectJava, requiredJavaMajor, installJava } from "./java.js";
 import { buildArgs, prepareNatives, runGame, type RunHandle } from "./launch.js";
 import { downloadGameFiles, fetchVersionJson, fetchVersionManifest, findVersion, resolveVersion } from "./versions.js";
@@ -55,7 +56,9 @@ export async function playInstance(options: SessionOptions): Promise<SessionResu
   if (!entry) {
     throw new Error(`A versão ${instance.minecraftVersion} não existe no manifesto oficial.`);
   }
-  const versionJson = await fetchVersionJson(entry, dataDir);
+  const versionJson = instance.fabricLoaderVersion
+    ? await loadFabricProfile(dataDir, instance.minecraftVersion, instance.fabricLoaderVersion)
+    : await fetchVersionJson(entry, dataDir);
   const json = await resolveVersion(versionJson, (id) => loadParentVersion(dataDir, id, manifest));
 
   const files = await downloadGameFiles(json, {

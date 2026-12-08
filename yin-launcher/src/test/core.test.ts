@@ -10,6 +10,7 @@ import { expandArguments } from "../core/versions.js";
 import { isYinManifest, YinClientConnector } from "../core/yinClient.js";
 import { redact, serverArgs } from "../core/launch.js";
 import { parseServerAddress } from "../core/servers.js";
+import { buildSearchUrl, pickModFile } from "../core/modrinth.js";
 import { AuthError, completeMinecraftLogin } from "../core/microsoftAuth.js";
 
 const WIN = { osName: "windows" as const, arch: "x64" as const };
@@ -113,6 +114,25 @@ test("servidor direto: formato antigo (1.8.9) e quick play (1.20+)", () => {
   assert.deepEqual(serverArgs("1.8.9", server), ["--server", "pvp.exemplo.com", "--port", "25565"]);
   assert.deepEqual(serverArgs("1.20.1", server), ["--quickPlayMultiplayer", "pvp.exemplo.com:25565"]);
   assert.deepEqual(serverArgs("1.21.1", server), ["--quickPlayMultiplayer", "pvp.exemplo.com:25565"]);
+});
+
+test("Modrinth: busca filtra por versão, loader e tipo de projeto", () => {
+  const url = new URL(buildSearchUrl("sodium", "1.21.1", "fabric"));
+  assert.equal(url.origin + url.pathname, "https://api.modrinth.com/v2/search");
+  assert.equal(url.searchParams.get("query"), "sodium");
+  assert.deepEqual(JSON.parse(url.searchParams.get("facets") ?? "[]"), [
+    ["versions:1.21.1"],
+    ["categories:fabric"],
+    ["project_type:mod"],
+  ]);
+});
+
+test("Modrinth: escolhe o arquivo primário da versão", () => {
+  const file = (name: string, primary: boolean) => ({ fileName: name, url: "https://x", sha1: "a", size: 1, primary });
+  const version = { id: "v", projectId: "p", versionNumber: "1", dependencies: [], files: [file("extra.jar", false), file("main.jar", true)] };
+  assert.equal(pickModFile(version)?.fileName, "main.jar");
+  assert.equal(pickModFile({ ...version, files: [file("only.jar", false)] })?.fileName, "only.jar");
+  assert.equal(pickModFile({ ...version, files: [] }), null);
 });
 
 test("endereço de servidor: host, host:porta e erros", () => {

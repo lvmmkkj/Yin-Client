@@ -15,6 +15,18 @@ import path from "node:path";
 import { YinClientConnector } from "../core/yinClient.js";
 import { createOfflineAccount, validateOfflineUsername } from "../core/offline.js";
 import { parseServerAddress } from "../core/servers.js";
+import { fetchLatestFabricLoader, loadFabricProfile } from "../core/fabric.js";
+import {
+  downloadModFile,
+  fetchProjectTitle,
+  findModVersion,
+  pickModFile,
+  readInstalledMods,
+  removeModFile,
+  searchMods,
+  writeInstalledMods,
+  type InstalledMod,
+} from "../core/modrinth.js";
 import { protectSecret, unprotectSecret } from "../core/secrets.js";
 import { playInstance } from "../core/session.js";
 import { POPULAR_VERSIONS } from "../core/versions.js";
@@ -263,6 +275,26 @@ function requireString(params: Record<string, unknown>, key: string): string {
   return value.trim();
 }
 
+/** Instância que já tem Fabric instalado. Mods só funcionam com o loader. */
+async function requireFabricInstance(instanceId: string): Promise<StoredInstance> {
+  const instance = (await readInstances()).find((i) => i.id === instanceId);
+  if (!instance) {
+    throw new Error("Instância não encontrada.");
+  }
+  if (!instance.fabricLoaderVersion) {
+    throw new Error("Instale o Fabric nesta instância antes de adicionar mods.");
+  }
+  return instance;
+}
+
+/** Fila própria para mods: um download longo não trava a gravação de instâncias e contas. */
+let modsQueue: Promise<unknown> = Promise.resolve();
+function lockedMods<T>(task: () => Promise<T>): Promise<T> {
+  const run = modsQueue.then(task, task);
+  modsQueue = run.catch(() => undefined);
+  return run;
+}
+
 const methods: Record<string, (params: Record<string, unknown>) => Promise<unknown>> = {
   async yin_status() {
     const status = await new YinClientConnector().loadManifest();
@@ -452,6 +484,99 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
       }
       list[index] = renamed;
       return { kind: "offline" as const, username: renamed.username, uuid: renamed.uuid, ownsGame: true };
+    });
+  },
+
+  /** Instala o Fabric Loader (versão estável mais recente) nesta instância. */
+  async install_fabric(params) {
+    const instanceId = requireString(params, "instanceId");
+    return updateInstances(async (list) => {
+      const instance = list.find((i) => i.id === instanceId);
+      if (!instance) {
+        throw new Error("Instância não encontrada.");
+      }
+      const loaderVersion = await fetchLatestFabricLoader(instance.minecraftVersion);
+      if (!loaderVersion) {
+        throw new Error(`O Fabric não tem suporte para o Minecraft ${instance.minecraftVersion}.`);
+      }
+      await loadFabricProfile(DATA_DIR, instance.minecraftVersion, loaderVersion);
+      instance.fabricLoaderVersion = loaderVersion;
+      instance.loader = "fabric";
+      return instance;
+    });
+  },
+
+  async mods_search(params) {
+    const instance = await requireFabricInstance(requireString(params, "instanceId"));
+    const query = typeof params.query === "string" ? params.query.trim().slice(0, 100) : "";
+    return searchMods(query, instance.minecraftVersion, "fabric");
+  },
+
+  async mods_installed(params) {
+    const instance = (await readInstances()).find((i) => i.id === requireString(params, "instanceId"));
+    if (!instance) {
+      throw new Error("Instância não encontrada.");
+    }
+    return readInstalledMods(instance.gameDir);
+  },
+
+  /** Instala o mod e as dependências obrigatórias dele (ex.: Fabric API). */
+  async mods_install(params) {
+    const instance = await requireFabricInstance(requireString(params, "instanceId"));
+    const projectId = requireString(params, "projectId");
+    const settings = await readSettings();
+    return lockedMods(async () => {
+      const installed = await readInstalledMods(instance.gameDir);
+      if (installed.some((m) => m.projectId === projectId)) {
+        throw new Error("Este mod já está instalado.");
+      }
+      const add = async (id: string, dependency: boolean, depth: number): Promise<void> => {
+        if (depth > 3 || installed.some((m) => m.projectId === id)) {
+          return;
+        }
+        const version = await findModVersion(id, instance.minecraftVersion, "fabric");
+        const file = version ? pickModFile(version) : null;
+        if (!version || !file) {
+          throw new Error(`Não há versão de ${id} para o Minecraft ${instance.minecraftVersion} com Fabric.`);
+        }
+        await downloadModFile(instance.gameDir, file, settings.retries, settings.networkTimeoutSec * 1000);
+        const record: InstalledMod = {
+          projectId: id,
+          title: await fetchProjectTitle(id),
+          versionNumber: version.versionNumber,
+          fileName: file.fileName,
+          dependency,
+        };
+        installed.push(record);
+        for (const dep of version.dependencies) {
+          if (dep.dependencyType === "required" && dep.projectId) {
+            await add(dep.projectId, true, depth + 1);
+          }
+        }
+      };
+      await add(projectId, false, 0);
+      await writeInstalledMods(instance.gameDir, installed);
+      return installed;
+    });
+  },
+
+  /** Remove só o mod pedido. Dependências ficam, porque outros mods podem usá-las. */
+  async mods_remove(params) {
+    const instance = (await readInstances()).find((i) => i.id === requireString(params, "instanceId"));
+    if (!instance) {
+      throw new Error("Instância não encontrada.");
+    }
+    const projectId = requireString(params, "projectId");
+    return lockedMods(async () => {
+      const installed = await readInstalledMods(instance.gameDir);
+      const target = installed.find((m) => m.projectId === projectId);
+      if (!target) {
+        return installed;
+      }
+      await removeModFile(instance.gameDir, target.fileName);
+      const rest = installed.filter((m) => m.projectId !== projectId);
+      await writeInstalledMods(instance.gameDir, rest);
+      return rest;
     });
   },
 

@@ -28,8 +28,28 @@ export interface InstanceView {
   name: string;
   minecraftVersion: string;
   loader: "vanilla" | "forge" | "fabric";
+  fabricLoaderVersion?: string;
   playtimeMinutes: number;
   lastPlayed: number | null;
+}
+
+export interface ModHit {
+  projectId: string;
+  slug: string;
+  title: string;
+  description: string;
+  author: string;
+  iconUrl: string | null;
+  downloads: number;
+}
+
+export interface InstalledModView {
+  projectId: string;
+  title: string;
+  versionNumber: string;
+  fileName: string;
+  /** Verdadeiro quando entrou só porque outro mod precisava dele. */
+  dependency: boolean;
 }
 
 export type YinStatusView =
@@ -86,6 +106,11 @@ export interface LauncherApi {
   addServer(name: string, address: string): Promise<ServerView>;
   removeServer(id: string): Promise<void>;
   news(): Promise<NewsResult>;
+  installFabric(instanceId: string): Promise<InstanceView>;
+  searchMods(instanceId: string, query: string): Promise<ModHit[]>;
+  installedMods(instanceId: string): Promise<InstalledModView[]>;
+  installMod(instanceId: string, projectId: string): Promise<InstalledModView[]>;
+  removeMod(instanceId: string, projectId: string): Promise<InstalledModView[]>;
 }
 
 declare global {
@@ -124,6 +149,11 @@ class TauriApi implements LauncherApi {
   addServer(name: string, address: string) { return rpc<ServerView>("add_server", { name, address }); }
   removeServer(id: string) { return rpc<null>("remove_server", { id }).then(() => undefined); }
   news() { return rpc<NewsResult>("news"); }
+  installFabric(instanceId: string) { return rpc<InstanceView>("install_fabric", { instanceId }); }
+  searchMods(instanceId: string, query: string) { return rpc<ModHit[]>("mods_search", { instanceId, query }); }
+  installedMods(instanceId: string) { return rpc<InstalledModView[]>("mods_installed", { instanceId }); }
+  installMod(instanceId: string, projectId: string) { return rpc<InstalledModView[]>("mods_install", { instanceId, projectId }); }
+  removeMod(instanceId: string, projectId: string) { return rpc<InstalledModView[]>("mods_remove", { instanceId, projectId }); }
 }
 
 /**
@@ -164,7 +194,7 @@ class PreviewApi implements LauncherApi {
   }
   private instances: InstanceView[] = [
     { id: "pvp-1-8-9", name: "PvP 1.8.9", minecraftVersion: "1.8.9", loader: "forge", playtimeMinutes: 412, lastPlayed: Date.now() - 3_600_000 },
-    { id: "modern-1-21", name: "Mods 1.21", minecraftVersion: "1.21.1", loader: "fabric", playtimeMinutes: 35, lastPlayed: null },
+    { id: "modern-1-21", name: "Mods 1.21", minecraftVersion: "1.21.1", loader: "fabric", fabricLoaderVersion: "0.20.1", playtimeMinutes: 35, lastPlayed: null },
   ];
   private accounts: AccountView[] = [{ kind: "offline", username: "Jogador", uuid: "00000000-0000-3000-8000-000000000000" }];
 
@@ -209,6 +239,24 @@ class PreviewApi implements LauncherApi {
   async removeServer(id: string) { this.servers = this.servers.filter((s) => s.id !== id); }
   async news(): Promise<NewsResult> {
     return { items: [], error: "Prévia no navegador: as novidades vêm do GitHub dentro do launcher." };
+  }
+  async installFabric(instanceId: string): Promise<InstanceView> {
+    this.instances = this.instances.map((i) => (i.id === instanceId ? { ...i, loader: "fabric", fabricLoaderVersion: "0.20.1" } : i));
+    return this.instances.find((i) => i.id === instanceId)!;
+  }
+  private mods: Record<string, InstalledModView[]> = {};
+  async searchMods(): Promise<ModHit[]> {
+    return [{ projectId: "AANobbMI", slug: "sodium", title: "Sodium", description: "Otimização de renderização (prévia).", author: "prévia", iconUrl: null, downloads: 0 }];
+  }
+  async installedMods(instanceId: string) { return this.mods[instanceId] ?? []; }
+  async installMod(instanceId: string, projectId: string): Promise<InstalledModView[]> {
+    const list = [...(this.mods[instanceId] ?? []), { projectId, title: "Sodium", versionNumber: "prévia", fileName: "prévia.jar", dependency: false }];
+    this.mods[instanceId] = list;
+    return list;
+  }
+  async removeMod(instanceId: string, projectId: string): Promise<InstalledModView[]> {
+    this.mods[instanceId] = (this.mods[instanceId] ?? []).filter((m) => m.projectId !== projectId);
+    return this.mods[instanceId];
   }
 }
 

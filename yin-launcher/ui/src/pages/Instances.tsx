@@ -17,7 +17,7 @@ function versionHue(version: string): number {
   return hash % 360;
 }
 
-export function InstancesPage({ onNavigate }: { onNavigate: (p: Page) => void }) {
+export function InstancesPage({ onNavigate, onOpenMods }: { onNavigate: (p: Page) => void; onOpenMods: (instanceId: string) => void }) {
   const [instances, setInstances] = useState<InstanceView[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -86,9 +86,12 @@ export function InstancesPage({ onNavigate }: { onNavigate: (p: Page) => void })
               </div>
               <div className="tile-foot">
                 <span className="small">{formatLastPlayed(inst.lastPlayed)}</span>
-                <button className="btn btn-primary" onClick={() => void launch(inst)} disabled={launching !== null}>
-                  <IconPlay /> {launching === inst.id ? "Abrindo…" : "Jogar"}
-                </button>
+                <div className="tile-actions">
+                  <button className="btn" onClick={() => onOpenMods(inst.id)}>Mods</button>
+                  <button className="btn btn-primary" onClick={() => void launch(inst)} disabled={launching !== null}>
+                    <IconPlay /> {launching === inst.id ? "Abrindo…" : "Jogar"}
+                  </button>
+                </div>
               </div>
             </div>
           </article>

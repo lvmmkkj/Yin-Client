@@ -310,6 +310,22 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .checklist .link { padding: 0; text-decoration: none; color: var(--text); font-weight: 600; }
 .checklist .link:hover { text-decoration: underline; }
 
+/* Mods (Modrinth) */
+.tile-actions { display: flex; gap: 6px; }
+.mod-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-top: 14px; }
+.mod-card {
+  display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: var(--r-lg);
+  background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow);
+}
+.mod-card .btn { margin-top: auto; }
+.mod-icon {
+  width: 48px; height: 48px; border-radius: var(--r-md); display: grid; place-items: center; overflow: hidden;
+  background: var(--grad); color: #fff; font-weight: 900; font-size: 1.2rem;
+}
+.mod-icon img { width: 100%; height: 100%; object-fit: cover; }
+.mod-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.mod-body p { color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
 /* Contas: duas colunas (original e pirata) */
 .accounts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-bottom: 8px; }
 .account-panel { display: flex; flex-direction: column; gap: 12px; }
