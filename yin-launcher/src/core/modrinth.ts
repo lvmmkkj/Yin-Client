@@ -43,6 +43,15 @@ export interface InstalledMod {
   fileName: string;
   /** Verdadeiro quando entrou só porque outro mod precisava dele. */
   dependency: boolean;
+  /** Ícone do projeto no Modrinth. Null para registros antigos ou projetos sem ícone. */
+  iconUrl?: string | null;
+  /** Falso quando o jar está desativado (renomeado para .disabled). Ausente conta como ativo. */
+  enabled?: boolean;
+}
+
+/** Caminho do arquivo do mod conforme o estado: ativo usa o nome original, desativado ganha .disabled. */
+export function installedFileName(mod: Pick<InstalledMod, "fileName" | "enabled">): string {
+  return mod.enabled === false ? `${mod.fileName}.disabled` : mod.fileName;
 }
 
 /** Monta a URL de busca com os filtros de versão do Minecraft, loader e tipo de projeto. */
@@ -123,10 +132,13 @@ export async function findModVersion(
   };
 }
 
-/** Busca o título de um projeto (para mostrar na lista de instalados). */
-export async function fetchProjectTitle(projectId: string, fetcher: typeof fetch = fetch): Promise<string> {
-  const data = await getJson<{ title: string }>(`${MODRINTH_API}/project/${projectId}`, fetcher);
-  return data.title;
+/** Título e ícone de um projeto (para a lista de instalados). */
+export async function fetchProjectInfo(
+  projectId: string,
+  fetcher: typeof fetch = fetch,
+): Promise<{ title: string; iconUrl: string | null }> {
+  const data = await getJson<{ title: string; icon_url?: string | null }>(`${MODRINTH_API}/project/${projectId}`, fetcher);
+  return { title: data.title, iconUrl: typeof data.icon_url === "string" && data.icon_url !== "" ? data.icon_url : null };
 }
 
 const MODS_RECORD = "yin-mods.json";
@@ -159,7 +171,18 @@ export async function downloadModFile(gameDir: string, file: ModFile, retries: n
   return file.fileName;
 }
 
-/** Remove um arquivo de mod da pasta mods/ (ignora se já não existir). */
+/** Remove o jar de um mod da pasta mods/, ativo ou desativado (ignora se já não existir). */
 export async function removeModFile(gameDir: string, fileName: string): Promise<void> {
   await fs.rm(path.join(gameDir, "mods", fileName), { force: true });
+  await fs.rm(path.join(gameDir, "mods", `${fileName}.disabled`), { force: true });
+}
+
+/** Ativa ou desativa o jar renomeando entre o nome original e o nome com .disabled. */
+export async function setModFileEnabled(gameDir: string, mod: InstalledMod, enabled: boolean): Promise<void> {
+  const from = path.join(gameDir, "mods", installedFileName(mod));
+  const to = path.join(gameDir, "mods", enabled ? mod.fileName : `${mod.fileName}.disabled`);
+  if (from === to) {
+    return;
+  }
+  await fs.rename(from, to);
 }

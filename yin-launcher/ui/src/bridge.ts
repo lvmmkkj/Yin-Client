@@ -57,6 +57,9 @@ export interface InstalledModView {
   fileName: string;
   /** Verdadeiro quando entrou só porque outro mod precisava dele. */
   dependency: boolean;
+  iconUrl?: string | null;
+  /** Falso quando o mod está desativado (não entra no jogo). */
+  enabled?: boolean;
 }
 
 export type YinStatusView =
@@ -133,6 +136,7 @@ export interface LauncherApi {
   installedMods(instanceId: string): Promise<InstalledModView[]>;
   installMod(instanceId: string, projectId: string): Promise<InstalledModView[]>;
   removeMod(instanceId: string, projectId: string): Promise<InstalledModView[]>;
+  setModEnabled(instanceId: string, projectId: string, enabled: boolean): Promise<InstalledModView[]>;
   getOfflineSkin(uuid: string): Promise<SkinView | null>;
   setOfflineSkin(uuid: string, dataBase64: string): Promise<SkinView>;
   removeOfflineSkin(uuid: string): Promise<void>;
@@ -182,6 +186,9 @@ class TauriApi implements LauncherApi {
   installedMods(instanceId: string) { return rpc<InstalledModView[]>("mods_installed", { instanceId }); }
   installMod(instanceId: string, projectId: string) { return rpc<InstalledModView[]>("mods_install", { instanceId, projectId }); }
   removeMod(instanceId: string, projectId: string) { return rpc<InstalledModView[]>("mods_remove", { instanceId, projectId }); }
+  setModEnabled(instanceId: string, projectId: string, enabled: boolean) {
+    return rpc<InstalledModView[]>("mods_set_enabled", { instanceId, projectId, enabled });
+  }
   getOfflineSkin(uuid: string) { return rpc<SkinView | null>("get_offline_skin", { uuid }); }
   setOfflineSkin(uuid: string, dataBase64: string) { return rpc<SkinView>("set_offline_skin", { uuid, dataBase64 }); }
   removeOfflineSkin(uuid: string) { return rpc<null>("remove_offline_skin", { uuid }).then(() => undefined); }
@@ -306,6 +313,10 @@ class PreviewApi implements LauncherApi {
     const list = [...(this.mods[instanceId] ?? []), { projectId, title: "Sodium", versionNumber: "prévia", fileName: "prévia.jar", dependency: false }];
     this.mods[instanceId] = list;
     return list;
+  }
+  async setModEnabled(instanceId: string, projectId: string, enabled: boolean): Promise<InstalledModView[]> {
+    this.mods[instanceId] = (this.mods[instanceId] ?? []).map((m) => (m.projectId === projectId ? { ...m, enabled } : m));
+    return this.mods[instanceId];
   }
   async removeMod(instanceId: string, projectId: string): Promise<InstalledModView[]> {
     this.mods[instanceId] = (this.mods[instanceId] ?? []).filter((m) => m.projectId !== projectId);

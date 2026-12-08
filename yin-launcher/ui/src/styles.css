@@ -462,3 +462,34 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   transition: none !important;
   scroll-behavior: auto !important;
 }
+
+/* Mods: abas, lista de instalados, busca e cartões com ícone */
+.mods-tabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); margin-top: 14px; }
+.mods-tabs button { padding: 8px 14px; border-radius: 9px; background: transparent; color: var(--text-2); font-weight: 600; border: 0; cursor: pointer; display: inline-flex; gap: 8px; align-items: center; }
+.mods-tabs button.active { background: var(--surface-3); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
+.mods-tabs .count { font-size: 0.72rem; padding: 1px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--text); }
+
+.mod-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.mod-row { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); }
+.mod-row.is-off { opacity: 0.6; }
+.mod-row-main { flex: 1; min-width: 0; }
+.mod-row-actions { display: flex; gap: 8px; flex: 0 0 auto; }
+.chip.chip-off { color: #f5b15c; background: rgba(245, 177, 92, 0.14); }
+
+.mod-search { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.mod-search input { flex: 1; min-width: 260px; }
+
+.mod-icon { width: 48px; height: 48px; flex: 0 0 auto; border-radius: 12px; overflow: hidden; display: flex; align-items: center; justify-content: center; background: var(--grad); color: #fff; font-weight: 800; }
+.mod-icon img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mod-card { display: flex; flex-direction: column; gap: 10px; padding: 14px; }
+.mod-card-top { display: flex; gap: 12px; align-items: center; }
+.mod-card-title { display: flex; flex-direction: column; min-width: 0; }
+.mod-card-title strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mod-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.6em; margin: 0; color: var(--text-2); }
+.mod-card-foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+/* Cartões de instância: ações em grade para não cortar o botão Jogar */
+.tile-foot { flex-direction: column; align-items: stretch; gap: 10px; }
+.tile-foot .small { order: -1; }
+.tile-actions { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 6px; width: 100%; }
+.tile-actions .btn { justify-content: center; padding-left: 8px; padding-right: 8px; white-space: nowrap; }

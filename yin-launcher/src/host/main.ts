@@ -22,7 +22,8 @@ import { requiredJavaMajor } from "../core/java.js";
 import { findJavaForMajor } from "../core/session.js";
 import {
   downloadModFile,
-  fetchProjectTitle,
+  fetchProjectInfo,
+  setModFileEnabled,
   findModVersion,
   pickModFile,
   readInstalledMods,
@@ -666,12 +667,15 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
           throw new Error(`Não há versão de ${id} para o Minecraft ${instance.minecraftVersion} com ${loader === "fabric" ? "Fabric" : "Forge"}.`);
         }
         await downloadModFile(instance.gameDir, file, settings.retries, settings.networkTimeoutSec * 1000);
+        const info = await fetchProjectInfo(id);
         const record: InstalledMod = {
           projectId: id,
-          title: await fetchProjectTitle(id),
+          title: info.title,
           versionNumber: version.versionNumber,
           fileName: file.fileName,
           dependency,
+          iconUrl: info.iconUrl,
+          enabled: true,
         };
         installed.push(record);
         for (const dep of version.dependencies) {
@@ -681,6 +685,27 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
         }
       };
       await add(projectId, false, 0);
+      await writeInstalledMods(instance.gameDir, installed);
+      return installed;
+    });
+  },
+
+  /** Ativa ou desativa um mod sem apagar o jar. Desativado não entra no jogo. */
+  async mods_set_enabled(params) {
+    const instance = (await readInstances()).find((i) => i.id === requireString(params, "instanceId"));
+    if (!instance) {
+      throw new Error("Instância não encontrada.");
+    }
+    const projectId = requireString(params, "projectId");
+    const enabled = params.enabled === true;
+    return lockedMods(async () => {
+      const installed = await readInstalledMods(instance.gameDir);
+      const target = installed.find((m) => m.projectId === projectId);
+      if (!target) {
+        throw new Error("Mod não encontrado nesta instância.");
+      }
+      await setModFileEnabled(instance.gameDir, target, enabled);
+      target.enabled = enabled;
       await writeInstalledMods(instance.gameDir, installed);
       return installed;
     });
