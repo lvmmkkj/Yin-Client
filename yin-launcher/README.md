@@ -81,3 +81,22 @@ mapeamento de erros do XSTS. Eles não baixam nada da rede.
 - Download do runtime Java (Adoptium) ainda não existe: hoje o launcher usa o Java instalado.
 - `client_id` da Microsoft é o público do PrismLauncher; registrar um app próprio no Azure antes de publicar.
 - Não foi testado um login real nem um lançamento real do jogo nesta etapa.
+
+## Casca Tauri (`src-tauri/`)
+
+O Rust inicia `dist/host/main.js` com `node` e repassa as chamadas da interface por JSON
+(uma linha por mensagem, `src/host/main.ts`). Os eventos do núcleo (log, progresso,
+jogo encerrado) chegam à interface pelo evento `launcher-event`.
+
+Pré-requisitos: Node.js 20+ no PATH (o processo auxiliar roda com `node`), Rust e as
+dependências do Tauri para Windows (WebView2).
+
+```powershell
+cd yin-launcher
+npm install
+npm --prefix ui install
+npm run tauri -- dev      # abre a janela com o hot reload da interface
+npm run tauri -- build    # gera o instalador NSIS em src-tauri/target/release/bundle
+```
+
+Dados ficam em `%APPDATA%\YinLauncher` (ou em `YIN_DATA_DIR`, se definida).

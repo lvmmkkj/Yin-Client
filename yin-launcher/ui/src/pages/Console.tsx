@@ -1,14 +1,32 @@
-import { useMemo, useState } from "react";
-import type { LogEntry } from "../bridge";
+import { useEffect, useMemo, useState } from "react";
+import { subscribeLauncherEvents, type LogEntry } from "../bridge";
 
 type Filter = "all" | LogEntry["source"];
+const MAX_LINES = 2000;
 
-/**
- * Console com filtro por origem e busca. As linhas ainda não chegam do núcleo: a
- * ligação com o evento de log do Tauri é a próxima parte. Enquanto isso, a lista fica vazia.
- */
+/** Console com filtro por origem e busca. Recebe as linhas do núcleo pelos eventos `log`. */
 export function ConsolePage() {
-  const [lines] = useState<LogEntry[]>([]);
+  const [lines, setLines] = useState<LogEntry[]>([]);
+
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    let cancelled = false;
+    void subscribeLauncherEvents((event, data) => {
+      if (event === "log") {
+        setLines((prev) => [...prev, data as LogEntry].slice(-MAX_LINES));
+      }
+    }).then((stop) => {
+      if (cancelled) {
+        stop();
+      } else {
+        unlisten = stop;
+      }
+    });
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, []);
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
   const [copied, setCopied] = useState(false);
