@@ -35,7 +35,17 @@ export interface LogEntry {
   at: number;
 }
 
+export interface SettingsView {
+  downloadConcurrency: number;
+  networkTimeoutSec: number;
+  retries: number;
+  defaultJvmArgs: string;
+  accent: "mono" | "ember" | "jade";
+}
+
 export interface LauncherApi {
+  getSettings(): Promise<SettingsView>;
+  saveSettings(settings: SettingsView): Promise<SettingsView>;
   yinStatus(): Promise<YinStatusView>;
   listInstances(): Promise<InstanceView[]>;
   createInstance(name: string, minecraftVersion: string): Promise<InstanceView>;
@@ -60,6 +70,8 @@ function rpc<T>(method: string, params: Record<string, unknown> = {}): Promise<T
 }
 
 class TauriApi implements LauncherApi {
+  getSettings() { return rpc<SettingsView>("get_settings"); }
+  saveSettings(settings: SettingsView) { return rpc<SettingsView>("save_settings", { settings }); }
   yinStatus() { return rpc<YinStatusView>("yin_status"); }
   listInstances() { return rpc<InstanceView[]>("list_instances"); }
   createInstance(name: string, minecraftVersion: string) {
@@ -88,7 +100,28 @@ export async function subscribeLauncherEvents(onEvent: (event: string, data: unk
 }
 
 /** Prévia no navegador: estado só em memória, sem rede e sem autenticação real. */
+const PREVIEW_SETTINGS_KEY = "yin-launcher:settings";
+const PREVIEW_DEFAULTS: SettingsView = {
+  downloadConcurrency: 8, networkTimeoutSec: 30, retries: 3, defaultJvmArgs: "", accent: "mono",
+};
+
 class PreviewApi implements LauncherApi {
+  async getSettings(): Promise<SettingsView> {
+    try {
+      const raw = window.localStorage.getItem(PREVIEW_SETTINGS_KEY);
+      return raw ? { ...PREVIEW_DEFAULTS, ...(JSON.parse(raw) as Partial<SettingsView>) } : PREVIEW_DEFAULTS;
+    } catch {
+      return PREVIEW_DEFAULTS;
+    }
+  }
+  async saveSettings(settings: SettingsView): Promise<SettingsView> {
+    try {
+      window.localStorage.setItem(PREVIEW_SETTINGS_KEY, JSON.stringify(settings));
+    } catch {
+      // Armazenamento indisponível: vale só nesta sessão.
+    }
+    return settings;
+  }
   private instances: InstanceView[] = [
     { id: "pvp-1-8-9", name: "PvP 1.8.9", minecraftVersion: "1.8.9", loader: "forge", playtimeMinutes: 412, lastPlayed: Date.now() - 3_600_000 },
     { id: "modern-1-21", name: "Mods 1.21", minecraftVersion: "1.21.1", loader: "fabric", playtimeMinutes: 35, lastPlayed: null },
