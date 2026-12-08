@@ -132,24 +132,26 @@ final class CosmeticRenderer {
         float lift = 6 + (Math.min(1.0F, swing) * 55 + (float) Math.sin(age * 0.08F) * 2) * loadout.capeFlow / 100;
         GlStateManager.rotate(sneaking ? lift * 0.5F : lift, 1, 0, 0);
         if (loadout.capeTexture >= 0) {
-            picture(loadout.capeTexture);
+            picture(loadout.capeTexture, swing, age, loadout.capeFlow);
             return;
         }
         double width = 10.0 / CapeArt.COLUMNS;
         double height = 16.0 / CapeArt.ROWS;
         for (int row = 0; row < CapeArt.ROWS; row++) {
+            double top = ripple(row, swing, age, loadout.capeFlow);
+            double bottom = ripple(row + 1, swing, age, loadout.capeFlow);
             for (int column = 0; column < CapeArt.COLUMNS; column++) {
                 double x = -5 + column * width;
                 double y = row * height;
                 int color = CapeArt.color(loadout.item(Slot.CAPE), loadout.color(Slot.CAPE), loadout.capeDetail,
                         column, row, age);
-                Mesh.quad(color, x, y, 0, x + width, y, 0, x + width, y + height, 0, x, y + height, 0);
+                Mesh.quad(color, x, y, top, x + width, y, top, x + width, y + height, bottom, x, y + height, bottom);
             }
         }
     }
 
     /** A imagem do usuário no lugar dos desenhos, com o mesmo tamanho da capa. */
-    private static void picture(int texture) {
+    private static void picture(int texture, float swing, float age, int flow) {
         GlStateManager.enableTexture2D();
         GlStateManager.bindTexture(texture);
         GlStateManager.color(1, 1, 1, 1);
@@ -159,12 +161,24 @@ final class CosmeticRenderer {
         WorldRenderer buffer = tessellator.getWorldRenderer();
         buffer.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX);
         // Visto das costas, o lado de x positivo fica à esquerda: ali começa a imagem.
-        buffer.pos(-half, 0, 0).tex(1, 0).endVertex();
-        buffer.pos(half, 0, 0).tex(0, 0).endVertex();
-        buffer.pos(half, length, 0).tex(0, 1).endVertex();
-        buffer.pos(-half, length, 0).tex(1, 1).endVertex();
+        for (int row = 0; row < CapeArt.ROWS; row++) {
+            double from = (double) row / CapeArt.ROWS;
+            double to = (double) (row + 1) / CapeArt.ROWS;
+            double top = ripple(row, swing, age, flow) * 0.0625;
+            double bottom = ripple(row + 1, swing, age, flow) * 0.0625;
+            buffer.pos(-half, length * from, top).tex(1, from).endVertex();
+            buffer.pos(half, length * from, top).tex(0, from).endVertex();
+            buffer.pos(half, length * to, bottom).tex(0, to).endVertex();
+            buffer.pos(-half, length * to, bottom).tex(1, to).endVertex();
+        }
         tessellator.draw();
         GlStateManager.disableTexture2D();
+    }
+
+    /** Onda que desce pela capa: leve parado, mais forte correndo. Zero no ombro. */
+    private static double ripple(int row, float swing, float age, int flow) {
+        return Math.sin(age * 0.25 - row * 0.45) * (0.15 + Math.min(1.0F, swing) * 0.9) * (flow / 100.0)
+                * row / CapeArt.ROWS;
     }
 
     private static void wings(Loadout loadout, float age) {

@@ -77,14 +77,22 @@ public final class Art {
         double width = 10.0 / columns;
         double height = 16.0 / rows;
         for (int row = 0; row < rows; row++) {
+            double top = ripple(row, swing, age, loadout.capeFlow);
+            double bottom = ripple(row + 1, swing, age, loadout.capeFlow);
             for (int column = 0; column < columns; column++) {
                 double x = -5 + column * width;
                 double y = row * height;
                 int color = Pano.color(loadout.item(Slot.CAPE), loadout.color(Slot.CAPE), loadout.capeDetail,
                         column, row, age);
-                Solid.quad(color, x, y, 0, x + width, y, 0, x + width, y + height, 0, x, y + height, 0);
+                Solid.quad(color, x, y, top, x + width, y, top, x + width, y + height, bottom, x, y + height, bottom);
             }
         }
+    }
+
+    /** Onda que desce pela capa: leve parado, mais forte correndo. Zero no ombro. */
+    private static double ripple(int row, float swing, float age, int flow) {
+        return Math.sin(age * 0.25 - row * 0.45) * (0.15 + Math.min(1.0F, swing) * 0.9) * (flow / 100.0)
+                * row / Pano.ROWS;
     }
 
     private static void wings(Loadout loadout, float age) {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { drawCosmetics } from "./art";
-import { Loadout, SLOTS, type Look } from "./catalog";
+import { defaultLook, Loadout, SLOTS, toneAt, type Look } from "./catalog";
 import { Recorder } from "./recorder";
 import { drawScene, loadSkin, type Camera, type Skin } from "./render";
 import { api } from "../bridge";
@@ -19,25 +19,30 @@ export function useSkin(uuid: string, revision = 0): Skin | null {
   return skin;
 }
 
-function dress(look: Look | null, age: number) {
+/** @param swing quanto o personagem balança ao andar: 0 parado, 1 correndo */
+function dress(look: Look | null, age: number, swing = 0) {
   const recorder = new Recorder();
-  if (look) drawCosmetics(recorder, new Loadout(look), false, 0, 0, 0, age);
+  if (look) {
+    const colors = look.colors.map((color, i) => toneAt(look.effects[i]!, color, look.seconds[i]!, age * 50));
+    drawCosmetics(recorder, new Loadout({ ...look, colors }), false, swing, 0, 0, age);
+  }
   return recorder.quads;
 }
 
 /** Personagem que gira arrastando o mouse (ou com as setas do teclado). */
-export function SkinViewer({ skin, look = null, back = false, label = "Prévia da skin" }: {
+export function SkinViewer({ skin, look = null, back = false, label = "Prévia da skin", swing = 0 }: {
   skin: Skin | null;
   look?: Look | null;
   /** Começa de costas, onde ficam capas e asas. */
   back?: boolean;
   label?: string;
+  swing?: number;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useRef({ yaw: back ? Math.PI - 0.5 : 0.45, pitch: 0.08, held: false, touched: false });
-  const props = useRef({ skin, look });
+  const props = useRef({ skin, look, swing });
   const dirty = useRef(true);
-  props.current = { skin, look };
+  props.current = { skin, look, swing };
   dirty.current = true;
 
   useEffect(() => {
@@ -59,7 +64,7 @@ export function SkinViewer({ skin, look = null, back = false, label = "Prévia d
       frame = requestAnimationFrame(loop);
       // 30 quadros bastam; parado, escondido ou fora da tela, não desenha.
       if (now - last < 32 || !visible || document.hidden) return;
-      const { skin: current, look: worn } = props.current;
+      const { skin: current, look: worn, swing: walking } = props.current;
       if (!current) return;
       const still = document.documentElement.dataset.motion === "reduced";
       const turning = !still && !view.current.held && !view.current.touched;
@@ -82,7 +87,7 @@ export function SkinViewer({ skin, look = null, back = false, label = "Prévia d
         spanY: worn?.items[2] ? 44 : 37,
         spanX: worn?.items[1] ? 46 : worn?.items[5] ? 32 : 20,
       };
-      drawScene(target, current, dress(worn, still ? 0 : now / 50), camera);
+      drawScene(target, current, dress(worn, still ? 0 : now / 50, walking), camera);
     };
     frame = requestAnimationFrame(loop);
     return () => {
@@ -121,25 +126,36 @@ export function SkinViewer({ skin, look = null, back = false, label = "Prévia d
 /** Enquadramento da miniatura de cada lugar. */
 function thumbnailCamera(slot: number, item: number): Camera {
   const deg = (v: number) => (v * Math.PI) / 180;
-  const views = [[8, 19, 13], [1, 30, 40], [-10, 15, 15], [-4, 9, 11], [6, 17, 17], [7, 36, 30]] as const;
+  // Cabeça e rosto aparecem vestidos em uma cabeça; chapéus altos pedem mais espaço.
+  if (slot === 2) {
+    const tall = [3, 7, 8, 10].includes(item);
+    return { yaw: deg(28), pitch: deg(16), centerY: tall ? -9 : item === 1 ? -7 : -6.5, spanY: tall ? 21 : 16, spanX: 15 };
+  }
+  if (slot === 3) {
+    return { yaw: deg(22), pitch: deg(6), centerY: -4, spanY: 11.5, spanX: 11.5 };
+  }
+  const views = [[8, 19, 13], [1, 30, 40], [0, 0, 0], [0, 0, 0], [6, 17, 17], [7, 36, 30]] as const;
   const [centerY, spanY, spanX] = views[slot]!;
-  const front = slot === 2 || slot === 3 || (slot === 4 && (item === 4 || item === 5));
+  const front = slot === 4 && (item === 4 || item === 5);
   const yaw = front ? deg(25) : slot === 4 && item === 6 ? deg(115) : slot === 5 ? deg(20) : deg(165);
   return { yaw, pitch: deg(10), centerY, spanY, spanX };
 }
 
-export function CosmeticThumb({ slot, item, color, detail }: { slot: number; item: number; color: string; detail: string }) {
+export function CosmeticThumb({ slot, item, color, detail, skin }: {
+  slot: number; item: number; color: string; detail: string; skin: Skin | null;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const target = canvas.current!;
     target.width = target.height = 112;
     const look: Look = {
+      ...defaultLook(),
       items: SLOTS.map((_, i) => (i === slot ? item : 0)),
       colors: SLOTS.map(() => color),
       detail,
-      adjust: SLOTS.map((s) => s.adjust.initial),
     };
-    drawScene(target, null, dress(look, 20), thumbnailCamera(slot, item));
-  }, [slot, item, color, detail]);
+    const onHead = slot === 2 || slot === 3;
+    drawScene(target, onHead ? skin : null, dress(look, 20), thumbnailCamera(slot, item), onHead);
+  }, [slot, item, color, detail, skin]);
   return <canvas ref={canvas} className="thumb" aria-hidden />;
 }
