@@ -66,6 +66,11 @@ export function buildArgs(input: LaunchInput): string[] {
     launcher_name: "YinLauncher",
     launcher_version: "0.1.0",
     classpath: buildClasspath(input.libRoot, input.libraries, input.clientJar),
+    // Usadas pelos argumentos do Forge 1.13+.
+    library_directory: input.libRoot,
+    classpath_separator: process.platform === "win32" ? ";" : ":",
+    game_assets: input.assetsDir,
+    user_properties: "{}",
     resolution_width: "854",
     resolution_height: "480",
   };

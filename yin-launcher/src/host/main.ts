@@ -16,6 +16,9 @@ import { YinClientConnector } from "../core/yinClient.js";
 import { createOfflineAccount, validateOfflineUsername } from "../core/offline.js";
 import { parseServerAddress } from "../core/servers.js";
 import { fetchLatestFabricLoader, loadFabricProfile } from "../core/fabric.js";
+import { fetchRecommendedForge, installForge } from "../core/forge.js";
+import { requiredJavaMajor } from "../core/java.js";
+import { findJavaForMajor } from "../core/session.js";
 import {
   downloadModFile,
   fetchProjectTitle,
@@ -275,16 +278,19 @@ function requireString(params: Record<string, unknown>, key: string): string {
   return value.trim();
 }
 
-/** Instância que já tem Fabric instalado. Mods só funcionam com o loader. */
-async function requireFabricInstance(instanceId: string): Promise<StoredInstance> {
+/** Instância com um loader de mods instalado (Fabric ou Forge). Mods só funcionam com um deles. */
+async function requireModdedInstance(instanceId: string): Promise<{ instance: StoredInstance; loader: "fabric" | "forge" }> {
   const instance = (await readInstances()).find((i) => i.id === instanceId);
   if (!instance) {
     throw new Error("Instância não encontrada.");
   }
-  if (!instance.fabricLoaderVersion) {
-    throw new Error("Instale o Fabric nesta instância antes de adicionar mods.");
+  if (instance.fabricLoaderVersion) {
+    return { instance, loader: "fabric" };
   }
-  return instance;
+  if (instance.forgeVersionId) {
+    return { instance, loader: "forge" };
+  }
+  throw new Error("Instale o Fabric ou o Forge nesta instância antes de adicionar mods.");
 }
 
 /** Fila própria para mods: um download longo não trava a gravação de instâncias e contas. */
@@ -501,15 +507,51 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
       }
       await loadFabricProfile(DATA_DIR, instance.minecraftVersion, loaderVersion);
       instance.fabricLoaderVersion = loaderVersion;
+      delete instance.forgeVersionId;
       instance.loader = "fabric";
       return instance;
     });
   },
 
+  /** Instala o Forge recomendado para a versão, usando o instalador oficial. */
+  async install_forge(params) {
+    const instanceId = requireString(params, "instanceId");
+    const instance = (await readInstances()).find((i) => i.id === instanceId);
+    if (!instance) {
+      throw new Error("Instância não encontrada.");
+    }
+    const forgeVersion = await fetchRecommendedForge(instance.minecraftVersion);
+    if (!forgeVersion) {
+      throw new Error(`O Forge não tem versão para o Minecraft ${instance.minecraftVersion}.`);
+    }
+    const settings = await readSettings();
+    const log = (text: string): void => send({ event: "log", data: { source: "launcher", text, at: Date.now() } });
+    const javaPath = await findJavaForMajor(instance, requiredJavaMajor(instance.minecraftVersion), DATA_DIR, log);
+    const forgeVersionId = await installForge({
+      dataDir: DATA_DIR,
+      javaPath,
+      minecraftVersion: instance.minecraftVersion,
+      forgeVersion,
+      retries: settings.retries,
+      timeoutMs: settings.networkTimeoutSec * 1000,
+      log,
+    });
+    return updateInstances((list) => {
+      const stored = list.find((i) => i.id === instanceId);
+      if (!stored) {
+        throw new Error("Instância não encontrada.");
+      }
+      stored.forgeVersionId = forgeVersionId;
+      delete stored.fabricLoaderVersion;
+      stored.loader = "forge";
+      return stored;
+    });
+  },
+
   async mods_search(params) {
-    const instance = await requireFabricInstance(requireString(params, "instanceId"));
+    const { instance, loader } = await requireModdedInstance(requireString(params, "instanceId"));
     const query = typeof params.query === "string" ? params.query.trim().slice(0, 100) : "";
-    return searchMods(query, instance.minecraftVersion, "fabric");
+    return searchMods(query, instance.minecraftVersion, loader);
   },
 
   async mods_installed(params) {
@@ -522,7 +564,7 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
 
   /** Instala o mod e as dependências obrigatórias dele (ex.: Fabric API). */
   async mods_install(params) {
-    const instance = await requireFabricInstance(requireString(params, "instanceId"));
+    const { instance, loader } = await requireModdedInstance(requireString(params, "instanceId"));
     const projectId = requireString(params, "projectId");
     const settings = await readSettings();
     return lockedMods(async () => {
@@ -534,10 +576,10 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
         if (depth > 3 || installed.some((m) => m.projectId === id)) {
           return;
         }
-        const version = await findModVersion(id, instance.minecraftVersion, "fabric");
+        const version = await findModVersion(id, instance.minecraftVersion, loader);
         const file = version ? pickModFile(version) : null;
         if (!version || !file) {
-          throw new Error(`Não há versão de ${id} para o Minecraft ${instance.minecraftVersion} com Fabric.`);
+          throw new Error(`Não há versão de ${id} para o Minecraft ${instance.minecraftVersion} com ${loader === "fabric" ? "Fabric" : "Forge"}.`);
         }
         await downloadModFile(instance.gameDir, file, settings.retries, settings.networkTimeoutSec * 1000);
         const record: InstalledMod = {

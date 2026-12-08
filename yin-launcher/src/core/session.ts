@@ -3,6 +3,7 @@ import { installYinBuild } from "./yinBuild.js";
 import { YinClientConnector } from "./yinClient.js";
 import { refreshMicrosoftAccount } from "./microsoftAuth.js";
 import { loadFabricProfile } from "./fabric.js";
+import { loadForgeProfile } from "./forge.js";
 import { pickJava, detectJava, requiredJavaMajor, installJava } from "./java.js";
 import { buildArgs, prepareNatives, runGame, type RunHandle } from "./launch.js";
 import { downloadGameFiles, fetchVersionJson, fetchVersionManifest, findVersion, resolveVersion } from "./versions.js";
@@ -58,7 +59,9 @@ export async function playInstance(options: SessionOptions): Promise<SessionResu
   }
   const versionJson = instance.fabricLoaderVersion
     ? await loadFabricProfile(dataDir, instance.minecraftVersion, instance.fabricLoaderVersion)
-    : await fetchVersionJson(entry, dataDir);
+    : instance.forgeVersionId
+      ? await loadForgeProfile(dataDir, instance.forgeVersionId)
+      : await fetchVersionJson(entry, dataDir);
   const json = await resolveVersion(versionJson, (id) => loadParentVersion(dataDir, id, manifest));
 
   const files = await downloadGameFiles(json, {
@@ -111,6 +114,16 @@ async function resolveJava(instance: InstanceConfig, json: VersionJson, dataDir:
     return instance.javaPath;
   }
   const major = json.javaVersion?.majorVersion ?? requiredJavaMajor(instance.minecraftVersion);
+  return findJavaForMajor(instance, major, dataDir, log);
+}
+
+/** Java instalado que serve para a versão pedida, ou baixa o Temurin se não houver. */
+export async function findJavaForMajor(
+  instance: Pick<InstanceConfig, "minecraftVersion">,
+  major: number,
+  dataDir: string,
+  log: (t: string) => void,
+): Promise<string> {
   const runtimes = await detectJava();
   const match = pickJava(runtimes, major);
   if (match) {

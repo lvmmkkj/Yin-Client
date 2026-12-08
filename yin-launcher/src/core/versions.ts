@@ -6,6 +6,7 @@ import { promises as fs } from "node:fs";
 
 export const MOJANG_MANIFEST_URL = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
 export const ASSET_BASE_URL = "https://resources.download.minecraft.net";
+export const LIBRARIES_DEFAULT_URL = "https://libraries.minecraft.net/";
 
 /** Atalhos das versões mais jogadas. Os ids reais vêm do manifesto oficial. */
 export const POPULAR_VERSIONS = ["1.8.9", "1.16.5", "1.18.2", "1.19.4", "1.20.1", "1.20.4", "1.21", "1.21.1", "1.21.4"] as const;
@@ -95,9 +96,11 @@ export function selectLibraries(libs: Library[], ctx: RuleContext = currentConte
     const artifact = lib.downloads?.artifact;
     if (artifact) {
       out.push({ path: artifact.path, url: artifact.url, sha1: artifact.sha1, size: artifact.size, native: false, exclude: [] });
-    } else if (lib.url) {
+    } else {
+      // Sem download nem URL: o launcher oficial usa o repositório da Mojang como padrão.
       const p = mavenPath(lib.name);
-      out.push({ path: p, url: `${lib.url.replace(/\/?$/, "/")}${p}`, native: false, exclude: [] });
+      const base = (lib.url ?? LIBRARIES_DEFAULT_URL).replace(/\/?$/, "/");
+      out.push({ path: p, url: `${base}${p}`, native: false, exclude: [] });
     }
   }
   return out;

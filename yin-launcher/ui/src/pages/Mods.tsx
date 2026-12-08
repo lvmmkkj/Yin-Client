@@ -3,7 +3,7 @@ import { api, type InstalledModView, type InstanceView, type ModHit } from "../b
 import { errorText } from "../util";
 import { IconBox } from "../components/Icons";
 
-/** Mods de uma instância, pelo Modrinth. Exige o Fabric instalado na instância. */
+/** Mods de uma instância, pelo Modrinth. Exige Fabric ou Forge instalado na instância. */
 export function ModsPage({ instanceId, onBack }: { instanceId: string; onBack: () => void }) {
   const [instance, setInstance] = useState<InstanceView | null>(null);
   const [installed, setInstalled] = useState<InstalledModView[]>([]);
@@ -17,11 +17,11 @@ export function ModsPage({ instanceId, onBack }: { instanceId: string; onBack: (
     api.installedMods(instanceId).then(setInstalled).catch((e: unknown) => setError(errorText(e)));
   }, [instanceId]);
 
-  async function installFabric(): Promise<void> {
-    setBusy("fabric");
+  async function installLoader(kind: "fabric" | "forge"): Promise<void> {
+    setBusy(kind);
     setError(null);
     try {
-      setInstance(await api.installFabric(instanceId));
+      setInstance(kind === "fabric" ? await api.installFabric(instanceId) : await api.installForge(instanceId));
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -39,6 +39,9 @@ export function ModsPage({ instanceId, onBack }: { instanceId: string; onBack: (
   }
 
   const hasFabric = Boolean(instance.fabricLoaderVersion);
+  const hasForge = Boolean(instance.forgeVersionId);
+  const hasLoader = hasFabric || hasForge;
+  const loaderLabel = hasFabric ? `Fabric ${instance.fabricLoaderVersion}` : hasForge ? "Forge" : "sem loader de mods";
 
   return (
     <section className="page">
@@ -46,20 +49,25 @@ export function ModsPage({ instanceId, onBack }: { instanceId: string; onBack: (
       <header className="page-head" style={{ marginTop: 10 }}>
         <div>
           <h1>Mods · {instance.name}</h1>
-          <p>Minecraft {instance.minecraftVersion}{hasFabric ? ` · Fabric ${instance.fabricLoaderVersion}` : " · sem loader de mods"}</p>
+          <p>Minecraft {instance.minecraftVersion} · {loaderLabel}</p>
         </div>
       </header>
 
       {error && <p className="alert error">{error}</p>}
 
-      {!hasFabric ? (
+      {!hasLoader ? (
         <div className="empty">
           <div className="empty-icon"><IconBox /></div>
-          <h2>Instale o Fabric para usar mods</h2>
-          <p>O Fabric carrega os mods do Modrinth. Ele é instalado só nesta instância e não muda o Minecraft oficial.</p>
-          <button className="btn btn-primary" onClick={() => void installFabric()} disabled={busy !== null}>
-            {busy === "fabric" ? "Instalando Fabric…" : "Instalar Fabric"}
-          </button>
+          <h2>Instale um loader para usar mods</h2>
+          <p>Fabric ou Forge carregam os mods do Modrinth. Ficam só nesta instância e não mudam o Minecraft oficial.</p>
+          <div className="inline" style={{ justifyContent: "center", gap: 10 }}>
+            <button className="btn btn-primary" onClick={() => void installLoader("fabric")} disabled={busy !== null}>
+              {busy === "fabric" ? "Instalando Fabric…" : "Instalar Fabric"}
+            </button>
+            <button className="btn" onClick={() => void installLoader("forge")} disabled={busy !== null}>
+              {busy === "forge" ? "Instalando Forge…" : "Instalar Forge"}
+            </button>
+          </div>
         </div>
       ) : (
         <>

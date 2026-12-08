@@ -121,6 +121,8 @@ export interface InstanceConfig {
   yinBuild?: string;
   /** Versão do Fabric Loader instalada nesta instância. Ausente quando é vanilla. */
   fabricLoaderVersion?: string;
+  /** Id da versão Forge instalada (ex.: 1.20.1-forge-47.4.28). Ausente quando não é Forge. */
+  forgeVersionId?: string;
 }
 
 export type LogSource = "launcher" | "game-out" | "game-err";
