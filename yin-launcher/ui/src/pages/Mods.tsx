@@ -9,93 +9,58 @@ import {
   type ModVersionView,
 } from "../bridge";
 import { errorText } from "../util";
-import { IconBox } from "../components/Icons";
+import { IconBox, IconDownload, IconSearch } from "../components/Icons";
+import { installLoader, LoaderPicker, LOADER_NAME, type LoaderChoice } from "../components/LoaderPicker";
 import { Modal } from "../components/Modal";
 
 type Tab = "installed" | "search";
 
-const LOADERS: Array<{ id: LoaderId; name: string; badge: string; hint: string }> = [
-  { id: "fabric", name: "Fabric", badge: "F", hint: "Leve e rápido. Versões a partir do 1.14." },
-  { id: "forge", name: "Forge", badge: "Fo", hint: "Clássico, com a maior biblioteca de mods, inclusive das versões antigas." },
-  { id: "neoforge", name: "NeoForge", badge: "Ne", hint: "Sucessor do Forge para versões novas, a partir do 1.20.2." },
-  { id: "quilt", name: "Quilt", badge: "Q", hint: "Parecido com o Fabric, com mods próprios." },
-];
+const LOADERS = Object.entries(LOADER_NAME).map(([id, name]) => ({ id: id as LoaderId, name }));
 
-const LOADER_NAME: Record<LoaderId, string> = { fabric: "Fabric", forge: "Forge", neoforge: "NeoForge", quilt: "Quilt" };
-
-/** Mods de uma instância, pelo Modrinth. Exige um loader instalado na instância. */
-export function ModsPage({ instanceId, onBack }: { instanceId: string; onBack: () => void }) {
-  const [instance, setInstance] = useState<InstanceView | null>(null);
+/** Mods de uma instância, pelo Modrinth. Exige um loader instalado nela. */
+export function ModsPanel({ instance, onInstance, onError }: {
+  instance: InstanceView;
+  onInstance: (instance: InstanceView) => void;
+  onError: (message: string | null) => void;
+}) {
   const [installed, setInstalled] = useState<InstalledModView[]>([]);
   const [tab, setTab] = useState<Tab>("installed");
-  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    api.listInstances()
-      .then((list) => setInstance(list.find((i) => i.id === instanceId) ?? null))
-      .catch((e: unknown) => setError(errorText(e)));
-    api.installedMods(instanceId).then(setInstalled).catch((e: unknown) => setError(errorText(e)));
-  }, [instanceId]);
-
-  if (!instance) {
-    return (
-      <section className="page narrow">
-        <button className="link small" onClick={onBack}>← Voltar para instâncias</button>
-        {error ? <p className="alert error">{error}</p> : <p className="muted">Carregando…</p>}
-      </section>
-    );
-  }
+    api.installedMods(instance.id).then(setInstalled).catch((e: unknown) => onError(errorText(e)));
+  }, [instance.id, onError]);
 
   const loader = instanceLoader(instance);
-  const loaderLabel = loader ? `${LOADER_NAME[loader]}${loaderVersionOf(instance)}` : "sem loader de mods";
+  if (!loader) {
+    return <LoaderInstaller instance={instance} onInstalled={onInstance} onError={onError} />;
+  }
   const enabledCount = installed.filter((m) => m.enabled !== false).length;
 
   return (
-    <section className="page">
-      <button className="link small" onClick={onBack}>← Voltar para instâncias</button>
-      <header className="page-head" style={{ marginTop: 10 }}>
-        <div>
-          <h1>Mods · {instance.name}</h1>
-          <p>Minecraft {instance.minecraftVersion} · {loaderLabel}</p>
-        </div>
-      </header>
+    <>
+      <div className="mods-tabs" role="tablist">
+        <button role="tab" aria-selected={tab === "installed"} className={tab === "installed" ? "active" : ""} onClick={() => setTab("installed")}>
+          Instalados <span className="count">{installed.length}</span>
+        </button>
+        <button role="tab" aria-selected={tab === "search"} className={tab === "search" ? "active" : ""} onClick={() => setTab("search")}>
+          <IconSearch /> Buscar no Modrinth
+        </button>
+        <span className="mods-loader">{LOADER_NAME[loader]}{loaderVersionOf(instance)}</span>
+      </div>
 
-      {error && <p className="alert error">{error}</p>}
-
-      {!loader ? (
-        <LoaderInstaller instance={instance} onInstalled={setInstance} onError={setError} />
+      {tab === "installed" ? (
+        <InstalledList
+          instanceId={instance.id}
+          mods={installed}
+          enabledCount={enabledCount}
+          onChanged={setInstalled}
+          onError={onError}
+          onSearch={() => setTab("search")}
+        />
       ) : (
-        <>
-          <div className="mods-tabs" role="tablist">
-            <button role="tab" aria-selected={tab === "installed"} className={tab === "installed" ? "active" : ""} onClick={() => setTab("installed")}>
-              Instalados <span className="count">{installed.length}</span>
-            </button>
-            <button role="tab" aria-selected={tab === "search"} className={tab === "search" ? "active" : ""} onClick={() => setTab("search")}>
-              Buscar no Modrinth
-            </button>
-          </div>
-
-          {tab === "installed" ? (
-            <InstalledList
-              instanceId={instanceId}
-              mods={installed}
-              enabledCount={enabledCount}
-              onChanged={setInstalled}
-              onError={setError}
-              onSearch={() => setTab("search")}
-            />
-          ) : (
-            <ModSearch
-              instance={instance}
-              loader={loader}
-              installedIds={installed.map((m) => m.projectId)}
-              onInstalled={setInstalled}
-              onError={setError}
-            />
-          )}
-        </>
+        <ModSearch instance={instance} loader={loader} installedIds={installed.map((m) => m.projectId)} onInstalled={setInstalled} onError={onError} />
       )}
-    </section>
+    </>
   );
 }
 
@@ -112,102 +77,38 @@ function loaderVersionOf(instance: InstanceView): string {
   return v ? ` ${v}` : "";
 }
 
-/** Escolha do loader e da versão dele, para instalar numa instância sem loader. */
-function LoaderInstaller({
-  instance,
-  onInstalled,
-  onError,
-}: {
+/** Instalação do loader numa instância que ainda não tem um. */
+function LoaderInstaller({ instance, onInstalled, onError }: {
   instance: InstanceView;
   onInstalled: (instance: InstanceView) => void;
   onError: (message: string | null) => void;
 }) {
-  const [picked, setPicked] = useState<LoaderId | null>(null);
-  const [versions, setVersions] = useState<string[] | null>(null);
-  const [chosen, setChosen] = useState("");
+  const [choice, setChoice] = useState<LoaderChoice>({ loader: null, version: "" });
   const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!picked) return;
-    let cancelled = false;
-    setVersions(null);
-    setChosen("");
-    api.listLoaderVersions(picked, instance.minecraftVersion)
-      .then((list) => {
-        if (cancelled) return;
-        setVersions(list.versions);
-        setChosen(list.recommended ?? list.versions[0] ?? "");
-      })
-      .catch((e: unknown) => { if (!cancelled) onError(errorText(e)); });
-    return () => { cancelled = true; };
-  }, [picked, instance.minecraftVersion, onError]);
 
   async function install(): Promise<void> {
-    if (!picked || !chosen) return;
+    if (!choice.loader) return;
     setBusy(true);
     onError(null);
-    setProgress(`Instalando ${LOADER_NAME[picked]} ${chosen}… isso pode levar alguns minutos.`);
     try {
-      const updated = picked === "fabric"
-        ? await api.installFabric(instance.id, chosen)
-        : picked === "forge"
-          ? await api.installForge(instance.id, chosen)
-          : picked === "neoforge"
-            ? await api.installNeoForge(instance.id, chosen)
-            : await api.installQuilt(instance.id, chosen);
-      onInstalled(updated);
+      onInstalled(await installLoader(instance.id, choice.loader, choice.version));
     } catch (e) {
       onError(errorText(e));
     } finally {
       setBusy(false);
-      setProgress(null);
     }
   }
 
   return (
-    <div className="empty loader-empty">
-      <div className="empty-icon"><IconBox /></div>
+    <div className="card stack">
       <h2>Escolha um loader de mods</h2>
-      <p>Os mods do Modrinth precisam de um loader. Ele fica só nesta instância e não muda o Minecraft oficial.</p>
-
-      <div className="loader-picker">
-        {LOADERS.map((l) => (
-          <button
-            key={l.id}
-            className={`choice${picked === l.id ? " selected" : ""}`}
-            disabled={busy}
-            onClick={() => setPicked(l.id)}
-          >
-            <span className="choice-badge">{l.badge}</span>
-            <strong>{l.name}</strong>
-            <span className="small muted">{l.hint}</span>
-          </button>
-        ))}
+      <p className="muted">Os mods precisam de um loader. Ele fica só nesta instância.</p>
+      <LoaderPicker minecraftVersion={instance.minecraftVersion} disabled={busy} value={choice} onChange={setChoice} />
+      <div>
+        <button className="btn btn-primary" onClick={() => void install()} disabled={busy || !choice.loader}>
+          <IconDownload /> {busy ? "Instalando… pode levar alguns minutos" : choice.loader ? `Instalar ${LOADER_NAME[choice.loader]} ${choice.version}` : "Escolha um loader"}
+        </button>
       </div>
-
-      {picked && (
-        <div className="loader-version">
-          {versions === null && <p className="muted small">Buscando versões do {LOADER_NAME[picked]}…</p>}
-          {versions !== null && versions.length === 0 && (
-            <p className="alert error">O {LOADER_NAME[picked]} não tem versão para o Minecraft {instance.minecraftVersion}.</p>
-          )}
-          {versions !== null && versions.length > 0 && (
-            <>
-              <label className="field">
-                Versão do {LOADER_NAME[picked]}
-                <select value={chosen} onChange={(e) => setChosen(e.target.value)} disabled={busy}>
-                  {versions.map((v) => <option key={v} value={v}>{v}{v === versions[0] ? " (mais nova)" : ""}</option>)}
-                </select>
-              </label>
-              <button className="btn btn-primary btn-lg" onClick={() => void install()} disabled={busy || !chosen}>
-                {busy ? "Instalando…" : `Instalar ${LOADER_NAME[picked]} ${chosen}`}
-              </button>
-            </>
-          )}
-        </div>
-      )}
-      {progress && <p className="alert info">{progress}</p>}
     </div>
   );
 }

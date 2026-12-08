@@ -60,6 +60,10 @@ namespace YinInstalador
 
             Rotulo("YIN CLIENT", 24, 18, new Font("Segoe UI", 18F, FontStyle.Bold), Destaque);
             Rotulo("Minecraft 1.8.9 com Forge", 26, 54, Font, Apagado);
+            PictureBox simbolo = new PictureBox();
+            simbolo.SetBounds(448, 22, 48, 48);
+            simbolo.Image = Icones.Simbolo(48, Destaque);
+            Controls.Add(simbolo);
 
             Rotulo("Pasta do Minecraft", 24, 90, Font, Texto);
             pasta.SetBounds(26, 114, 370, 24);
@@ -70,15 +74,17 @@ namespace YinInstalador
             pasta.TextChanged += delegate { Conferir(); };
             Controls.Add(pasta);
             procurar = Botao("Procurar...", 406, 111, 90, Superficie, delegate { Procurar(); });
+            ComIcone(procurar, Icones.Pasta(Texto));
 
             forge.SetBounds(24, 148, 340, 40);
             Controls.Add(forge);
             baixarForge = Botao("Baixar o Forge", 376, 148, 120, Superficie,
                 delegate { Abrir(Instalacao.SiteDoForge); });
+            ComIcone(baixarForge, Icones.Baixar(Texto));
 
-            Opcao(proprio, "Perfil próprio no Minecraft Launcher (recomendado: não mistura mods)", 196);
-            Opcao(comum, "Pasta de mods comum (outros launchers)", 222);
-            Opcao(prism, "Instância do PrismLauncher com Forge 1.8.9", 248);
+            Opcao(proprio, "Perfil próprio no Minecraft Launcher (recomendado: não mistura mods)", 196, Icones.Perfil(Destaque));
+            Opcao(comum, "Pasta de mods comum (outros launchers)", 222, Icones.Pasta(Destaque));
+            Opcao(prism, "Instância do PrismLauncher com Forge 1.8.9", 248, Icones.Cubo(Destaque));
             instancias.SetBounds(46, 274, 450, 26);
             instancias.DropDownStyle = ComboBoxStyle.DropDownList;
             instancias.FlatStyle = FlatStyle.Flat;
@@ -102,6 +108,7 @@ namespace YinInstalador
             Controls.Add(versoes);
             instalar = Botao("Instalar", 24, 336, 472, Destaque, delegate { Comecar(); });
             instalar.Height = 40;
+            ComIcone(instalar, Icones.Baixar(Color.FromArgb(12, 14, 22)));
             instalar.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
             instalar.ForeColor = Color.FromArgb(12, 14, 22);
             aviso.SetBounds(24, 386, 472, 48);
@@ -172,9 +179,18 @@ namespace YinInstalador
             return botao;
         }
 
-        private void Opcao(RadioButton opcao, string texto, int y)
+        private static void ComIcone(Button botao, Image icone)
+        {
+            botao.Image = icone;
+            botao.TextImageRelation = TextImageRelation.ImageBeforeText;
+        }
+
+        private void Opcao(RadioButton opcao, string texto, int y, Image icone)
         {
             opcao.Text = texto;
+            opcao.Image = icone;
+            opcao.ImageAlign = ContentAlignment.MiddleLeft;
+            opcao.TextImageRelation = TextImageRelation.ImageBeforeText;
             opcao.SetBounds(26, y, 470, 24);
             opcao.CheckedChanged += delegate { Conferir(); };
             Controls.Add(opcao);

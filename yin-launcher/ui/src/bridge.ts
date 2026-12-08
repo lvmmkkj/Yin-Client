@@ -73,6 +73,8 @@ export interface InstanceView {
   quiltLoaderVersion?: string;
   playtimeMinutes: number;
   lastPlayed: number | null;
+  maxMemoryMb?: number;
+  jvmArgs?: string[];
 }
 
 /** Skin de uma conta offline: PNG como data URL e limite de tamanho do arquivo. */
@@ -122,6 +124,22 @@ export interface SettingsView {
   accent: "violet" | "mono" | "ember" | "jade";
   uiScale: number;
   reduceMotion: boolean;
+  /** Ajustes do Java para o jogo travar menos. */
+  smoothJava: boolean;
+}
+
+export interface ReleaseItem {
+  version: string;
+  title: string;
+  body: string;
+  date: string;
+}
+
+export interface CosmeticsView {
+  enabled: boolean;
+  settings: Record<string, string | number | boolean>;
+  suspended: boolean;
+  profile: string;
 }
 
 /** Uso de disco da pasta de dados do launcher. */
@@ -185,6 +203,13 @@ export interface LauncherApi {
   getOfflineSkin(uuid: string): Promise<SkinView | null>;
   setOfflineSkin(uuid: string, dataBase64: string): Promise<SkinView>;
   removeOfflineSkin(uuid: string): Promise<void>;
+  releases(): Promise<{ items: ReleaseItem[]; error?: string }>;
+  updateInstance(instanceId: string, changes: { name?: string; maxMemoryMb?: number; jvmArgs?: string }): Promise<InstanceView>;
+  deleteInstance(instanceId: string): Promise<void>;
+  openInstanceFolder(instanceId: string, sub: string): Promise<void>;
+  accountSkin(uuid: string): Promise<{ dataUrl: string; slim?: boolean } | null>;
+  getCosmetics(instanceId: string): Promise<CosmeticsView>;
+  saveCosmetics(instanceId: string, enabled: boolean, settings: Record<string, string | number>): Promise<void>;
 }
 
 declare global {
@@ -245,6 +270,19 @@ class TauriApi implements LauncherApi {
   getOfflineSkin(uuid: string) { return rpc<SkinView | null>("get_offline_skin", { uuid }); }
   setOfflineSkin(uuid: string, dataBase64: string) { return rpc<SkinView>("set_offline_skin", { uuid, dataBase64 }); }
   removeOfflineSkin(uuid: string) { return rpc<null>("remove_offline_skin", { uuid }).then(() => undefined); }
+  releases() { return rpc<{ items: ReleaseItem[]; error?: string }>("releases"); }
+  updateInstance(instanceId: string, changes: { name?: string; maxMemoryMb?: number; jvmArgs?: string }) {
+    return rpc<InstanceView>("update_instance", { instanceId, ...changes });
+  }
+  deleteInstance(instanceId: string) { return rpc<null>("delete_instance", { instanceId }).then(() => undefined); }
+  openInstanceFolder(instanceId: string, sub: string) {
+    return rpc<null>("open_instance_folder", { instanceId, sub }).then(() => undefined);
+  }
+  accountSkin(uuid: string) { return rpc<{ dataUrl: string; slim?: boolean } | null>("account_skin", { uuid }); }
+  getCosmetics(instanceId: string) { return rpc<CosmeticsView>("get_cosmetics", { instanceId }); }
+  saveCosmetics(instanceId: string, enabled: boolean, settings: Record<string, string | number>) {
+    return rpc<null>("save_cosmetics", { instanceId, enabled, settings }).then(() => undefined);
+  }
 }
 
 /**
@@ -263,7 +301,7 @@ export async function subscribeLauncherEvents(onEvent: (event: string, data: unk
 /** Prévia no navegador: estado só em memória, sem rede e sem autenticação real. */
 const PREVIEW_SETTINGS_KEY = "yin-launcher:settings";
 const PREVIEW_DEFAULTS: SettingsView = {
-  downloadConcurrency: 8, networkTimeoutSec: 30, retries: 3, defaultJvmArgs: "", accent: "violet", uiScale: 100, reduceMotion: false,
+  downloadConcurrency: 8, networkTimeoutSec: 30, retries: 3, defaultJvmArgs: "", accent: "violet", uiScale: 100, reduceMotion: false, smoothJava: true,
 };
 
 class PreviewApi implements LauncherApi {
@@ -401,6 +439,30 @@ class PreviewApi implements LauncherApi {
   }
   async removeOfflineSkin(uuid: string): Promise<void> {
     delete this.skins[uuid];
+  }
+  async releases() {
+    return {
+      items: [{ version: "0.18.0", title: "Yin Client 0.18.0 (exemplo)", date: new Date().toISOString(), body: "## Novidades\n\n- Texto de exemplo: dentro do launcher as notas vêm do GitHub.\n- **Cosméticos** com miniatura de cada item." }],
+    };
+  }
+  async updateInstance(instanceId: string, changes: { name?: string; maxMemoryMb?: number; jvmArgs?: string }) {
+    this.instances = this.instances.map((i) => (i.id === instanceId
+      ? { ...i, name: changes.name ?? i.name, maxMemoryMb: changes.maxMemoryMb ?? i.maxMemoryMb, jvmArgs: changes.jvmArgs?.split(" ") ?? i.jvmArgs }
+      : i));
+    return this.instances.find((i) => i.id === instanceId)!;
+  }
+  async deleteInstance(instanceId: string) { this.instances = this.instances.filter((i) => i.id !== instanceId); }
+  async openInstanceFolder(): Promise<void> {
+    throw new Error("Abrir pastas só funciona dentro do launcher instalado.");
+  }
+  async accountSkin(uuid: string) { return this.skins[uuid] ?? null; }
+  private cosmetics: Record<string, CosmeticsView> = {};
+  async getCosmetics(instanceId: string): Promise<CosmeticsView> {
+    return this.cosmetics[instanceId] ?? { enabled: false, settings: {}, suspended: false, profile: "default" };
+  }
+  async saveCosmetics(instanceId: string, enabled: boolean, settings: Record<string, string | number>) {
+    const before = await this.getCosmetics(instanceId);
+    this.cosmetics[instanceId] = { ...before, enabled, settings: { ...before.settings, ...settings } };
   }
 }
 

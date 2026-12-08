@@ -1,0 +1,180 @@
+import { useEffect, useState } from "react";
+import { api, type AccountView, type CosmeticsView, type InstanceView } from "../bridge";
+import { errorText } from "../util";
+import type { Page } from "../App";
+import { Banner } from "../components/Art";
+import { IconBox, IconPlus, IconSave, IconShuffle, IconTrash } from "../components/Icons";
+import { defaultLook, lookFromSettings, OUTFITS, settingsFromLook, SLOTS, type Look } from "../skin/catalog";
+import { CosmeticThumb, SkinViewer, useSkin } from "../skin/SkinViewer";
+import shot from "../assets/cosmeticos.jpg";
+
+const PALETTE = ["#ECEEF4", "#23252E", "#8B7BFF", "#4CD3F0", "#6FD28A", "#F5C84C", "#F29A4B", "#E5484D", "#F272B6", "#8B2C4A", "#2D4A7A"];
+
+export function CosmeticsPage({ initialInstance, onNavigate }: { initialInstance: string; onNavigate: (p: Page) => void }) {
+  const [instances, setInstances] = useState<InstanceView[] | null>(null);
+  const [accounts, setAccounts] = useState<AccountView[]>([]);
+  const [instanceId, setInstanceId] = useState("");
+  const [accountUuid, setAccountUuid] = useState("");
+  const [data, setData] = useState<CosmeticsView | null>(null);
+  const [saved, setSaved] = useState<Look>(defaultLook);
+  const [look, setLook] = useState<Look>(defaultLook);
+  const [slot, setSlot] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const skin = useSkin(accountUuid);
+
+  useEffect(() => {
+    api.listInstances().then((list) => {
+      setInstances(list);
+      setInstanceId(list.some((i) => i.id === initialInstance) ? initialInstance : list[0]?.id ?? "");
+    }).catch((e: unknown) => setError(errorText(e)));
+    api.listAccounts().then((list) => {
+      setAccounts(list);
+      setAccountUuid(list[0]?.uuid ?? "");
+    }).catch((e: unknown) => setError(errorText(e)));
+  }, [initialInstance]);
+
+  useEffect(() => {
+    if (!instanceId) return;
+    let cancelled = false;
+    setData(null);
+    setError(null);
+    setNotice(null);
+    api.getCosmetics(instanceId).then((found) => {
+      if (cancelled) return;
+      const worn = lookFromSettings(found.settings);
+      setData(found);
+      setSaved(worn);
+      setLook(worn);
+    }).catch((e: unknown) => { if (!cancelled) setError(errorText(e)); });
+    return () => { cancelled = true; };
+  }, [instanceId]);
+
+  const info = SLOTS[slot]!;
+  const set = (change: Partial<Look>) => {
+    setLook((current) => ({ ...current, ...change }));
+    setNotice(null);
+  };
+  const at = <T,>(list: T[], value: T) => list.map((old, i) => (i === slot ? value : old));
+  const changes = settingsFromLook(look, saved);
+  // Um perfil que ainda não tem os cosméticos precisa ser salvo mesmo sem mudanças na tela.
+  const dirty = Object.keys(changes).length > 0 || (data !== null && !data.enabled && look.items.some(Boolean));
+
+  async function save(): Promise<void> {
+    setBusy(true);
+    setError(null);
+    try {
+      const wearing = look.items.some(Boolean);
+      // O que o perfil ainda não tem vai junto, para o jogo mostrar o mesmo que a prévia.
+      const all = settingsFromLook(look, { items: [], colors: [], adjust: [], detail: "" });
+      const send = Object.fromEntries(Object.entries(all).filter(([key]) => key in changes || !(key in (data?.settings ?? {}))));
+      await api.saveCosmetics(instanceId, wearing, send);
+      setSaved(look);
+      setData((d) => (d ? { ...d, enabled: wearing, settings: { ...d.settings, ...send } } : d));
+      setNotice("Salvo. Vale na próxima vez que o jogo abrir.");
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const wear = (items: number[], colors: (string | null)[]) =>
+    set({ items: [...items], colors: look.colors.map((c, i) => colors[i] ?? c) });
+
+  const shuffle = () => set({
+    items: SLOTS.map((s, i) => (i !== 0 && Math.random() < 0.35 ? 0 : 1 + Math.floor(Math.random() * (s.options.length - 1)))),
+    colors: SLOTS.map(() => PALETTE[Math.floor(Math.random() * PALETTE.length)]!),
+  });
+
+  return (
+    <section className="page">
+      <Banner title="Cosméticos" text="Escolha o visual aqui e entre no jogo já vestido." hue={320} seed={5} image={shot} />
+      {error && <p className="alert error">{error}</p>}
+
+      {instances?.length === 0 ? (
+        <div className="empty">
+          <div className="empty-icon"><IconBox /></div>
+          <h2>Crie uma instância primeiro</h2>
+          <p>Os cosméticos ficam gravados no perfil do client de cada instância.</p>
+          <button className="btn btn-primary" onClick={() => onNavigate("new")}><IconPlus /> Nova instância</button>
+        </div>
+      ) : (
+        <div className="wardrobe">
+          <div className="card stage">
+            <SkinViewer skin={skin} look={look} back label="Prévia dos cosméticos" />
+            <p className="small muted">Arraste para girar</p>
+            <div className="form-row">
+              <label>
+                Instância
+                <select value={instanceId} onChange={(e) => setInstanceId(e.target.value)}>
+                  {instances?.map((i) => <option key={i.id} value={i.id}>{i.name} · {i.minecraftVersion}</option>)}
+                </select>
+              </label>
+              {accounts.length > 0 && (
+                <label>
+                  Skin da conta
+                  <select value={accountUuid} onChange={(e) => setAccountUuid(e.target.value)}>
+                    {accounts.map((a) => <option key={a.uuid} value={a.uuid}>{a.username}</option>)}
+                  </select>
+                </label>
+              )}
+            </div>
+            <button className="btn btn-primary btn-lg" onClick={() => void save()} disabled={busy || !data || data.suspended || !dirty}>
+              <IconSave /> {busy ? "Salvando…" : "Salvar no perfil"}
+            </button>
+            {data && <p className="small muted">Perfil do client: {data.profile}</p>}
+            {data?.suspended && <p className="alert error">Os cosméticos estão suspensos nesta instalação.</p>}
+            {notice && <p className="alert info">{notice}</p>}
+          </div>
+
+          <div className="card stack">
+            <div className="chips-row">
+              <span className="small muted">Conjuntos</span>
+              {OUTFITS.map((o) => <button key={o.title} className="pill" onClick={() => wear(o.items, o.colors)}>{o.title}</button>)}
+              <button className="pill" onClick={shuffle}><IconShuffle /> Sortear</button>
+              <button className="pill" onClick={() => set({ items: SLOTS.map(() => 0) })}><IconTrash /> Tirar tudo</button>
+            </div>
+
+            <div className="segmented" role="tablist">
+              {SLOTS.map((s, i) => (
+                <button key={s.title} role="tab" aria-selected={slot === i} className={slot === i ? "active" : ""} onClick={() => setSlot(i)}>
+                  {s.title}{look.items[i] ? <span className="dot ok" /> : null}
+                </button>
+              ))}
+            </div>
+
+            <div className="chips-row">
+              <span className="small muted">Cor</span>
+              {PALETTE.map((color) => (
+                <button key={color} className={`swatch${look.colors[slot] === color ? " selected" : ""}`} style={{ background: color }} onClick={() => set({ colors: at(look.colors, color) })} aria-label={`Cor ${color}`} />
+              ))}
+              <input type="color" className="swatch-custom" value={look.colors[slot]} onChange={(e) => set({ colors: at(look.colors, e.target.value.toUpperCase()) })} aria-label="Outra cor" title="Outra cor" />
+              {slot === 0 && (
+                <>
+                  <span className="small muted">Desenho</span>
+                  <input type="color" className="swatch-custom" value={look.detail} onChange={(e) => set({ detail: e.target.value.toUpperCase() })} aria-label="Cor do desenho da capa" />
+                </>
+              )}
+            </div>
+
+            <label className="range">
+              {info.adjust.label}: {look.adjust[slot]}{info.adjust.max > 10 ? "%" : ""}
+              <input type="range" min={info.adjust.min} max={info.adjust.max} step={info.adjust.step} value={look.adjust[slot]} onChange={(e) => set({ adjust: at(look.adjust, Number(e.target.value)) })} />
+            </label>
+
+            <div className="item-grid">
+              {info.options.map((option, i) => (
+                <button key={option} className={`item${look.items[slot] === i ? " selected" : ""}`} onClick={() => set({ items: at(look.items, i) })} aria-pressed={look.items[slot] === i}>
+                  {i === 0 ? <span className="item-none" aria-hidden>∅</span> : <CosmeticThumb slot={slot} item={i} color={look.colors[slot]!} detail={look.detail} />}
+                  <span>{option}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
