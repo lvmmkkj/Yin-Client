@@ -493,3 +493,14 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .tile-foot .small { order: -1; }
 .tile-actions { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 6px; width: 100%; }
 .tile-actions .btn { justify-content: center; padding-left: 8px; padding-right: 8px; white-space: nowrap; }
+
+/* Nova instância: formulário, escolha do tipo e do loader */
+.new-instance-form { display: flex; flex-direction: column; gap: 14px; }
+.new-instance-actions { margin-top: 18px; display: flex; justify-content: flex-end; }
+.choice { position: relative; }
+.choice-badge {
+  width: 36px; height: 36px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--grad); color: #fff; font-weight: 800; font-size: 0.8rem; margin-bottom: 4px;
+}
+.loader-picker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+.loader-picker .choice { height: 100%; }
