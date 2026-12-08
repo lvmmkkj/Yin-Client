@@ -1,40 +1,89 @@
 import { useEffect, useState } from "react";
 import { api, type InstanceView } from "../bridge";
 import { errorText, formatLastPlayed, formatPlaytime } from "../util";
+import type { Page } from "../App";
+import { IconBox, IconPlay } from "../components/Icons";
 
-type Page = "home" | "instances" | "new" | "accounts" | "console" | "settings";
+const LOADER_LABEL: Record<InstanceView["loader"], string> = {
+  vanilla: "Vanilla",
+  forge: "Forge",
+  fabric: "Fabric",
+};
 
 export function InstancesPage({ onNavigate }: { onNavigate: (p: Page) => void }) {
   const [instances, setInstances] = useState<InstanceView[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [launching, setLaunching] = useState<string | null>(null);
 
   useEffect(() => {
     api.listInstances().then(setInstances).catch((e: unknown) => setError(errorText(e)));
   }, []);
 
+  async function launch(inst: InstanceView): Promise<void> {
+    setError(null);
+    setNotice(null);
+    setLaunching(inst.id);
+    try {
+      const accounts = await api.listAccounts();
+      const account = accounts.find((a) => a.ownsGame !== false);
+      if (!account) {
+        setError("Adicione uma conta antes de jogar.");
+        onNavigate("accounts");
+        return;
+      }
+      const result = await api.play(inst.id, account.uuid);
+      setNotice(result.notes.join(" ") || `${inst.name} iniciada com ${account.username}.`);
+      setInstances(await api.listInstances());
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setLaunching(null);
+    }
+  }
+
   return (
     <section className="page">
       <header className="page-head">
-        <h1>Minhas instâncias</h1>
-        <button className="link" onClick={() => onNavigate("new")}>+ Nova instância</button>
+        <div>
+          <h1>Instâncias</h1>
+          <p>Cada instância tem os próprios mods, configs e mundos.</p>
+        </div>
+        <button className="btn btn-primary" onClick={() => onNavigate("new")}>+ Nova instância</button>
       </header>
+
       {error && <p className="alert error">{error}</p>}
+      {notice && <p className="alert info">{notice}</p>}
       {instances === null && !error && <p className="muted">Carregando…</p>}
+
       {instances?.length === 0 && (
         <div className="empty">
-          <p>Nenhuma instância ainda.</p>
-          <button className="play" onClick={() => onNavigate("new")}>Criar a primeira</button>
+          <div className="empty-icon"><IconBox /></div>
+          <h2>Nenhuma instância ainda</h2>
+          <p>Crie uma instância para começar. Uma 1.8.9 é ótima para PvP.</p>
+          <button className="btn btn-primary" onClick={() => onNavigate("new")}>Criar a primeira</button>
         </div>
       )}
+
       <div className="grid">
         {instances?.map((inst) => (
           <article key={inst.id} className="tile">
-            <div className="tile-art" aria-hidden>{inst.minecraftVersion}</div>
-            <h2>{inst.name}</h2>
-            <p className="muted">
-              {inst.loader === "vanilla" ? "Vanilla" : inst.loader === "forge" ? "Forge" : "Fabric"} · {formatPlaytime(inst.playtimeMinutes)}
-            </p>
-            <p className="muted small">{formatLastPlayed(inst.lastPlayed)}</p>
+            <div className="tile-art">
+              <span className="ver">{inst.minecraftVersion}</span>
+            </div>
+            <div className="tile-body">
+              <h2>{inst.name}</h2>
+              <div className="tile-meta">
+                <span className="chip">{LOADER_LABEL[inst.loader]}</span>
+                <span className="chip">{formatPlaytime(inst.playtimeMinutes)}</span>
+              </div>
+              <div className="tile-foot">
+                <span className="small">{formatLastPlayed(inst.lastPlayed)}</span>
+                <button className="btn btn-primary" onClick={() => void launch(inst)} disabled={launching !== null}>
+                  <IconPlay /> {launching === inst.id ? "Abrindo…" : "Jogar"}
+                </button>
+              </div>
+            </div>
           </article>
         ))}
       </div>

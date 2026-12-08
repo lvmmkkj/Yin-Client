@@ -1,13 +1,12 @@
 import { useEffect, useState } from "react";
 import { api, type AccountView, type InstanceView, type YinStatusView } from "../bridge";
 import { errorText } from "../util";
-
-type Page = "home" | "instances" | "new" | "accounts" | "console" | "settings";
+import type { Page } from "../App";
 
 export function HomePage({ onNavigate }: { onNavigate: (p: Page) => void }) {
   const [yin, setYin] = useState<YinStatusView | null>(null);
-  const [instances, setInstances] = useState<InstanceView[]>([]);
-  const [accounts, setAccounts] = useState<AccountView[]>([]);
+  const [instances, setInstances] = useState<InstanceView[] | null>(null);
+  const [accounts, setAccounts] = useState<AccountView[] | null>(null);
   const [instanceId, setInstanceId] = useState("");
   const [accountUuid, setAccountUuid] = useState("");
   const [busy, setBusy] = useState(false);
@@ -19,11 +18,11 @@ export function HomePage({ onNavigate }: { onNavigate: (p: Page) => void }) {
     void api.listInstances().then((list) => {
       setInstances(list);
       setInstanceId((current) => current || list[0]?.id || "");
-    });
+    }).catch((e: unknown) => setError(errorText(e)));
     void api.listAccounts().then((list) => {
       setAccounts(list);
       setAccountUuid((current) => current || list[0]?.uuid || "");
-    });
+    }).catch((e: unknown) => setError(errorText(e)));
   }, []);
 
   async function play(): Promise<void> {
@@ -40,42 +39,52 @@ export function HomePage({ onNavigate }: { onNavigate: (p: Page) => void }) {
     }
   }
 
+  const noInstances = instances !== null && instances.length === 0;
+  const noAccounts = accounts !== null && accounts.length === 0;
   const canPlay = Boolean(instanceId && accountUuid) && !busy;
+  const selected = instances?.find((i) => i.id === instanceId);
 
   return (
     <section className="page">
       <header className="hero">
-        <div>
+        <div className="hero-copy">
           <p className="eyebrow">Yin-Client</p>
           <h1>Jogue com o Yin-Client</h1>
-          <YinBadge status={yin} />
+          <p>Escolha uma instância e uma conta, e jogue. O launcher cuida de baixar o que falta e de preparar o Java.</p>
+          <div className="inline" style={{ marginTop: 14 }}>
+            <YinBadge status={yin} />
+            {selected && <span className="chip">{selected.minecraftVersion}</span>}
+          </div>
+          <span className="hero-mark" aria-hidden>☯</span>
         </div>
+
         <div className="play-box">
-          <label>
-            Instância
-            <select value={instanceId} onChange={(e) => setInstanceId(e.target.value)} disabled={!instances.length}>
-              {instances.length === 0 && <option value="">Nenhuma instância</option>}
-              {instances.map((i) => (
-                <option key={i.id} value={i.id}>{i.name} · {i.minecraftVersion}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Conta
-            <select value={accountUuid} onChange={(e) => setAccountUuid(e.target.value)} disabled={!accounts.length}>
-              {accounts.length === 0 && <option value="">Nenhuma conta</option>}
-              {accounts.map((a) => (
-                <option key={a.uuid} value={a.uuid}>
-                  {a.username} ({a.kind === "offline" ? "offline" : "Microsoft"})
-                </option>
-              ))}
-            </select>
-          </label>
-          <button className="play" onClick={() => void play()} disabled={!canPlay}>
-            {busy ? "Preparando…" : "Jogar"}
-          </button>
-          {!accounts.length && (
-            <button className="link" onClick={() => onNavigate("accounts")}>Adicionar uma conta</button>
+          {noInstances || noAccounts ? (
+            <EmptyStart noInstances={noInstances} noAccounts={noAccounts} onNavigate={onNavigate} />
+          ) : (
+            <>
+              <label>
+                Instância
+                <select value={instanceId} onChange={(e) => setInstanceId(e.target.value)} disabled={!instances?.length}>
+                  {instances?.map((i) => (
+                    <option key={i.id} value={i.id}>{i.name} · {i.minecraftVersion}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Conta
+                <select value={accountUuid} onChange={(e) => setAccountUuid(e.target.value)} disabled={!accounts?.length}>
+                  {accounts?.map((a) => (
+                    <option key={a.uuid} value={a.uuid}>
+                      {a.username} · {a.kind === "offline" ? "offline" : "Microsoft"}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button className="btn btn-primary btn-lg" onClick={() => void play()} disabled={!canPlay}>
+                {busy ? "Preparando…" : "Jogar"}
+              </button>
+            </>
           )}
         </div>
       </header>
@@ -89,18 +98,46 @@ export function HomePage({ onNavigate }: { onNavigate: (p: Page) => void }) {
 
       <div className="cards">
         <article className="card">
-          <h2>Status do Yin-Client</h2>
-          {yin?.kind === "ok" && <p>Versão {yin.version} disponível. {yin.notes ?? ""}</p>}
-          {yin?.kind === "fallback" && <p>Versão {yin.version} em cache. {yin.reason}</p>}
-          {(yin?.kind === "unavailable" || yin === null) && <p>{yin?.reason ?? "Verificando…"}</p>}
+          <p className="eyebrow">Yin-Client</p>
+          <h2>Status</h2>
+          {yin?.kind === "ok" && <p className="muted">Versão {yin.version} disponível. {yin.notes ?? ""}</p>}
+          {yin?.kind === "fallback" && <p className="muted">Versão {yin.version} em cache. {yin.reason}</p>}
+          {(yin?.kind === "unavailable" || yin === null) && <p className="muted">{yin?.reason ?? "Verificando…"}</p>}
         </article>
         <article className="card">
-          <h2>Início rápido</h2>
-          <p>Crie uma instância 1.8.9 para PvP ou escolha uma versão mais nova.</p>
-          <button className="link" onClick={() => onNavigate("new")}>Nova instância →</button>
+          <p className="eyebrow">Próximo passo</p>
+          <h2>{noInstances ? "Crie a primeira instância" : "Crie outra versão"}</h2>
+          <p className="muted">Uma instância 1.8.9 é ideal para PvP. Versões mais novas trazem outros recursos.</p>
+          <div style={{ marginTop: 12 }}>
+            <button className="btn" onClick={() => onNavigate("new")}>Nova instância</button>
+          </div>
         </article>
       </div>
     </section>
+  );
+}
+
+function EmptyStart({ noInstances, noAccounts, onNavigate }: { noInstances: boolean; noAccounts: boolean; onNavigate: (p: Page) => void }) {
+  return (
+    <div className="empty-start">
+      <h2>Falta pouco</h2>
+      <ul className="checklist">
+        <li className={noAccounts ? "todo" : "done"}>
+          <span>{noAccounts ? "○" : "✓"}</span>
+          <div>
+            <strong>Adicionar uma conta</strong>
+            <button className="link small" onClick={() => onNavigate("accounts")}>Ir para contas →</button>
+          </div>
+        </li>
+        <li className={noInstances ? "todo" : "done"}>
+          <span>{noInstances ? "○" : "✓"}</span>
+          <div>
+            <strong>Criar uma instância</strong>
+            <button className="link small" onClick={() => onNavigate("new")}>Criar agora →</button>
+          </div>
+        </li>
+      </ul>
+    </div>
   );
 }
 
@@ -108,6 +145,6 @@ function YinBadge({ status }: { status: YinStatusView | null }) {
   if (!status) {
     return <span className="badge">Verificando…</span>;
   }
-  const label = status.kind === "ok" ? "Atualizado" : status.kind === "fallback" ? "Offline (cache)" : "Indisponível";
+  const label = status.kind === "ok" ? "Atualizado" : status.kind === "fallback" ? "Em cache" : "Indisponível";
   return <span className={`badge ${status.kind}`}>{label}</span>;
 }

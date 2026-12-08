@@ -98,7 +98,12 @@ export function AccountsPage() {
 
   return (
     <section className="page">
-      <h1>Contas</h1>
+      <header className="page-head">
+        <div>
+          <h1>Contas</h1>
+          <p>Use a sua conta original ou uma conta offline para jogar em singleplayer e LAN.</p>
+        </div>
+      </header>
 
       <div className="cards">
         <article className="card">
@@ -112,14 +117,14 @@ export function AccountsPage() {
               <p>2. Digite o código:</p>
               <p className="code mono">{login.userCode}</p>
               <div className="inline">
-                <button className="link" onClick={() => void copyCode(login.userCode)}>
+                <button className="btn" onClick={() => void copyCode(login.userCode)}>
                   {copied ? "Copiado" : "Copiar código"}
                 </button>
                 <span className="muted small">Aguardando a confirmação… expira em {Math.ceil(login.expiresInSec / 60)} min.</span>
               </div>
             </div>
           ) : (
-            <button className="play" onClick={() => void startMicrosoft()} disabled={starting}>
+            <button className="btn btn-primary" onClick={() => void startMicrosoft()} disabled={starting}>
               {starting ? "Gerando código…" : "Entrar com a Microsoft"}
             </button>
           )}
@@ -137,7 +142,7 @@ export function AccountsPage() {
               maxLength={16}
               aria-label="Nick offline"
             />
-            <button className="play" onClick={() => void addOffline()}>Adicionar</button>
+            <button className="btn btn-primary" onClick={() => void addOffline()}>Adicionar</button>
           </div>
         </article>
       </div>
@@ -149,15 +154,21 @@ export function AccountsPage() {
       <ul className="list">
         {accounts.map((a) => (
           <li key={a.uuid} className="row">
-            <div>
-              <strong>{a.username}</strong>
-              <span className={`badge ${a.kind === "offline" ? "fallback" : "ok"}`}>
-                {a.kind === "offline" ? "Offline" : "Microsoft"}
+            <div className="row-main">
+              <span className={`avatar ${a.kind === "offline" ? "offline" : ""}`} aria-hidden>
+                {a.username.slice(0, 1).toUpperCase()}
               </span>
-              {a.ownsGame === false && <span className="badge unavailable">Sem Minecraft</span>}
-              <p className="muted small mono">{a.uuid}</p>
+              <div>
+                <strong>{a.username}</strong>
+                <div className="inline" style={{ marginTop: 4 }}>
+                  <span className={`badge ${a.kind === "offline" ? "fallback" : "ok"}`}>
+                    {a.kind === "offline" ? "Offline" : "Microsoft"}
+                  </span>
+                  {a.ownsGame === false && <span className="badge unavailable">Sem Minecraft</span>}
+                </div>
+              </div>
             </div>
-            <button className="link danger" onClick={() => void remove(a.uuid)}>Remover</button>
+            <button className="btn btn-danger" onClick={() => void remove(a.uuid)}>Remover</button>
           </li>
         ))}
       </ul>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { api, inTauri } from "./bridge";
 import { HomePage } from "./pages/Home";
 import { InstancesPage } from "./pages/Instances";
@@ -6,43 +6,60 @@ import { NewInstancePage } from "./pages/NewInstance";
 import { AccountsPage } from "./pages/Accounts";
 import { ConsolePage } from "./pages/Console";
 import { SettingsPage, applyAccent } from "./pages/Settings";
+import { IconGear, IconHome, IconLayers, IconPlus, IconTerminal, IconUser } from "./components/Icons";
 
-type Page = "home" | "instances" | "new" | "accounts" | "console" | "settings";
+export type Page = "home" | "instances" | "new" | "accounts" | "console" | "settings";
 
-const NAV: { id: Page; label: string }[] = [
-  { id: "home", label: "Início" },
-  { id: "instances", label: "Minhas instâncias" },
-  { id: "new", label: "Nova instância" },
-  { id: "accounts", label: "Contas" },
-  { id: "console", label: "Console" },
-  { id: "settings", label: "Configurações" },
+const MAIN: { id: Page; label: string; icon: ReactNode }[] = [
+  { id: "home", label: "Início", icon: <IconHome /> },
+  { id: "instances", label: "Instâncias", icon: <IconLayers /> },
+  { id: "new", label: "Nova instância", icon: <IconPlus /> },
+  { id: "accounts", label: "Contas", icon: <IconUser /> },
+];
+
+const TOOLS: { id: Page; label: string; icon: ReactNode }[] = [
+  { id: "console", label: "Console", icon: <IconTerminal /> },
+  { id: "settings", label: "Configurações", icon: <IconGear /> },
 ];
 
 export function App() {
   const [page, setPage] = useState<Page>("home");
+
   useEffect(() => {
     void api.getSettings().then((s) => applyAccent(s.accent)).catch(() => undefined);
   }, []);
+
   return (
     <div className="shell">
       <aside className="sidebar">
         <div className="brand">
-          <span className="mark" aria-hidden>☯</span>
-          <span>Yin Launcher</span>
+          <span className="brand-mark" aria-hidden>☯</span>
+          <div>
+            <div className="brand-name">Yin Launcher</div>
+            <div className="brand-sub">Yin-Client</div>
+          </div>
         </div>
-        <nav>
-          {NAV.map((item) => (
-            <button
-              key={item.id}
-              className={page === item.id ? "nav active" : "nav"}
-              onClick={() => setPage(item.id)}
-            >
-              {item.label}
-            </button>
+
+        <nav className="nav-group" aria-label="Principal">
+          <div className="nav-label">Jogar</div>
+          {MAIN.map((item) => (
+            <NavButton key={item.id} item={item} active={page === item.id} onClick={() => setPage(item.id)} />
           ))}
         </nav>
-        {!inTauri && <p className="preview-tag">Prévia no navegador</p>}
+
+        <nav className="nav-group" aria-label="Ferramentas">
+          <div className="nav-label">Ferramentas</div>
+          {TOOLS.map((item) => (
+            <NavButton key={item.id} item={item} active={page === item.id} onClick={() => setPage(item.id)} />
+          ))}
+        </nav>
+
+        <div className="sidebar-foot">
+          <span className={`dot ${inTauri ? "ok" : ""}`} aria-hidden />
+          {inTauri ? "Conectado ao núcleo" : "Prévia no navegador"}
+        </div>
       </aside>
+
       <main className="content">
         {page === "home" && <HomePage onNavigate={setPage} />}
         {page === "instances" && <InstancesPage onNavigate={setPage} />}
@@ -52,5 +69,14 @@ export function App() {
         {page === "settings" && <SettingsPage />}
       </main>
     </div>
+  );
+}
+
+function NavButton({ item, active, onClick }: { item: { label: string; icon: ReactNode }; active: boolean; onClick: () => void }) {
+  return (
+    <button className={active ? "nav active" : "nav"} onClick={onClick} aria-current={active ? "page" : undefined}>
+      {item.icon}
+      <span>{item.label}</span>
+    </button>
   );
 }
