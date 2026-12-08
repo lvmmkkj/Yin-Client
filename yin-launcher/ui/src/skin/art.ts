@@ -358,6 +358,10 @@ const FENIX = [
 ];
 
 function wing(loadout: Loadout, age: number) {
+    if (!loadout.pixel(Slot.WINGS)) {
+        wingReal(loadout, age);
+        return;
+    }
     let color = loadout.color(Slot.WINGS);
     switch (loadout.item(Slot.WINGS)) {
         case 1:
@@ -536,6 +540,10 @@ function prism(color: number, p: number[], z0: number, z1: number) {
 }
 
 function head(loadout: Loadout, age: number) {
+    if (loadout.pixel(Slot.HEAD)) {
+        headBlocks(loadout, age);
+        return;
+    }
     let color = loadout.color(Slot.HEAD);
     switch (loadout.item(Slot.HEAD)) {
         case 1: {
@@ -547,31 +555,9 @@ function head(loadout: Loadout, age: number) {
             washer(Solid.alpha(color, 0.28), y - 0.4, 2.8, 5.9);
             break;
         }
-        case 2: {
-            // Aro rente à cabeça e pontas em degraus de blocos.
-            Solid.box(color, -4.6, -9.2, -4.6, 9.2, 1.6, 0.7);
-            Solid.box(color, -4.6, -9.2, 3.9, 9.2, 1.6, 0.7);
-            Solid.box(color, -4.6, -9.2, -3.9, 0.7, 1.6, 7.8);
-            Solid.box(color, 3.9, -9.2, -3.9, 0.7, 1.6, 7.8);
-            let shine = Solid.blend(color, 0xFFFFFFFF, 0.35);
-            for (let x = -1; x <= 1; x++) {
-                for (let z = -1; z <= 1; z++) {
-                    if (x != 0 || z != 0) {
-                        let corner = x != 0 && z != 0;
-                        let px = x * 3.95;
-                        let pz = z * 3.95;
-                        Solid.box(color, px - 0.65, -10.4, pz - 0.65, 1.3, 1.2, 1.3);
-                        if (corner) {
-                            Solid.box(shine, px - 0.4, -11.6, pz - 0.4, 0.8, 1.2, 0.8);
-                        }
-                    }
-                }
-            }
-            Solid.box(0xFFE0455A, -0.6, -9, -4.8, 1.2, 1.2, 0.3);
-            Solid.box(0xFF4C8DF0, -3, -8.8, -4.75, 0.9, 0.8, 0.25);
-            Solid.box(0xFF4C8DF0, 2.1, -8.8, -4.75, 0.9, 0.8, 0.25);
+        case 2:
+            crown(color);
             break;
-        }
         case 3: {
             let brim = Solid.shade(color, 0.82);
             tube(brim, 20, 0, -8.5, 0, 6.4, 0, -9.2, 0, 6.4);
@@ -730,8 +716,908 @@ function head(loadout: Loadout, age: number) {
     }
 }
 
+// ==== Estilo Realista (volumes arredondados) e acessórios do estilo Pixel ====
+
+/** Curva da asa: as pontas se afastam das costas. */
+function bow(x: number) {
+    return x * x * 0.0048;
+}
+
+/** Haste redonda entre dois pontos quaisquer, afinando de ra para rb. */
+function rod(color: number, sides: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number, ra: number, rb: number) {
+    let dx = bx - ax;
+    let dy = by - ay;
+    let dz = bz - az;
+    let length = Math.max(0.001, Math.sqrt(dx * dx + dy * dy + dz * dz));
+    dx /= length;
+    dy /= length;
+    dz /= length;
+    let flat = Math.abs(dz) > 0.9;
+    let ux = flat ? 0 : dy;
+    let uy = flat ? dz : -dx;
+    let uz = flat ? -dy : 0;
+    let norm = Math.max(0.001, Math.sqrt(ux * ux + uy * uy + uz * uz));
+    ux /= norm;
+    uy /= norm;
+    uz /= norm;
+    let vx = dy * uz - dz * uy;
+    let vy = dz * ux - dx * uz;
+    let vz = dx * uy - dy * ux;
+    for (let i = 0; i < sides; i++) {
+        let a = Math.PI * 2 * i / sides;
+        let b = Math.PI * 2 * (i + 1) / sides;
+        let ca = Math.cos(a);
+        let sa = Math.sin(a);
+        let cb = Math.cos(b);
+        let sb = Math.sin(b);
+        let tone = Solid.shade(color, (0.86 + 0.2 * Math.cos((a + b) / 2 - 0.8)));
+        Solid.quad(tone, ax + (ux * ca + vx * sa) * ra, ay + (uy * ca + vy * sa) * ra, az + (uz * ca + vz * sa) * ra,
+                ax + (ux * cb + vx * sb) * ra, ay + (uy * cb + vy * sb) * ra, az + (uz * cb + vz * sb) * ra,
+                bx + (ux * cb + vx * sb) * rb, by + (uy * cb + vy * sb) * rb, bz + (uz * cb + vz * sb) * rb,
+                bx + (ux * ca + vx * sa) * rb, by + (uy * ca + vy * sa) * rb, bz + (uz * ca + vz * sa) * rb);
+    }
+}
+
+/** Pedra facetada: um octaedro, com a ponta de cima na altura dada. */
+function gem(color: number, x: number, y: number, z: number, r: number, up: number) {
+    for (let i = 0; i < 4; i++) {
+        let a = Math.PI / 2 * i;
+        let b = Math.PI / 2 * (i + 1);
+        let light = (0.92 + 0.2 * Math.cos(a - 3.6));
+        Solid.triangle(Solid.shade(color, light * 1.08), x, y - up, z, x + Math.cos(a) * r, y, z + Math.sin(a) * r,
+                x + Math.cos(b) * r, y, z + Math.sin(b) * r);
+        Solid.triangle(Solid.shade(color, light * 0.8), x, y + r, z, x + Math.cos(a) * r, y, z + Math.sin(a) * r,
+                x + Math.cos(b) * r, y, z + Math.sin(b) * r);
+    }
+}
+
+/** Pena com nervura saliente: as duas metades pegam luzes diferentes e dão volume. */
+function feather(base: number, tip: number, bx: number, by: number, tx: number, ty: number, width: number, z: number) {
+    let dx = tx - bx;
+    let dy = ty - by;
+    let length = Math.max(0.001, Math.hypot(dx, dy));
+    let nx = -dy / length;
+    let ny = dx / length;
+    let at = [0, 0.3, 0.65, 0.88, 1];
+    let wide = [0.45, 0.95, 1, 0.68, 0.06];
+    for (let i = 0; i < 4; i++) {
+        let ax = bx + dx * at[i];
+        let ay = by + dy * at[i];
+        let cx = bx + dx * at[i + 1];
+        let cy = by + dy * at[i + 1];
+        let wa = width * wide[i] / 2;
+        let wc = width * wide[i + 1] / 2;
+        let az = z + bow(ax);
+        let cz = z + bow(cx);
+        let tone = Solid.blend(base, tip, (i / 3.0));
+        Solid.quad(Solid.shade(tone, 1.06), ax, ay, az + 0.35, cx, cy, cz + 0.35, cx + nx * wc, cy + ny * wc, cz,
+                ax + nx * wa, ay + ny * wa, az);
+        Solid.quad(Solid.shade(tone, 0.86), ax, ay, az + 0.35, cx, cy, cz + 0.35, cx - nx * wc, cy - ny * wc, cz,
+                ax - nx * wa, ay - ny * wa, az);
+    }
+}
+
+/** Asa de ave em três camadas de penas sobre o osso do ombro. */
+function bird(color: number, tip: number, flicker: number) {
+    let soft = Solid.blend(color, tip, 0.35);
+    for (let i = 0; i < 9; i++) {
+        let t = i / 8.0;
+        let x = bez(9, 17, 21, t);
+        let y = bez(-6.8, -9.4, -6.6, t);
+        let wave = Math.sin(flicker * 0.25 - i * 0.7) * 0.7;
+        feather(soft, tip, x, y, 10.5 + t * 12 + wave, 7.5 + Math.sin(t * 3) * 3.5 - t * 6.5 + wave, 3.2,
+                -0.3 + t * 0.2);
+    }
+    for (let i = 0; i < 7; i++) {
+        let t = i / 6.0;
+        let wave = Math.sin(flicker * 0.25 - i * 0.9) * 0.5;
+        feather(color, soft, 1 + t * 10, -0.6 - t * 6.6, 1.4 + t * 9 + wave, 8 + t * 3.2 + wave, 3.4,
+                0.1 + (i % 2) * 0.06);
+    }
+    for (let i = 0; i < 12; i++) {
+        let t = i / 11.0;
+        let x = bez(0.6, 9, 20, t);
+        let y = bez(-0.8, -10.4, -7, t);
+        feather(Solid.blend(color, 0xFFFFFFFF, 0.25), color, x, y, x + 0.6 + t * 1.8, y + 6.2 - t * 1.2, 2.8, 0.55);
+    }
+    for (let i = 0; i < 10; i++) {
+        let t = i / 9.0;
+        let x = bez(0.4, 9, 19, t);
+        let y = bez(-1, -10.8, -7.8, t);
+        feather(Solid.blend(color, 0xFFFFFFFF, 0.5), Solid.blend(color, 0xFFFFFFFF, 0.2), x, y, x + 1, y + 3.2, 2.2,
+                0.95);
+    }
+    for (let i = 0; i < 10; i++) {
+        let t = i / 10.0;
+        let u = (i + 1) / 10.0;
+        let ax = bez(0, 9, 21, t);
+        let bx = bez(0, 9, 21, u);
+        rod(Solid.blend(color, 0xFFFFFFFF, 0.3), 6, ax, bez(0, -12, -6.8, t), bow(ax) + 0.8, bx,
+                bez(0, -12, -6.8, u), bow(bx) + 0.8, 1.05 - t * 0.7, 1.05 - u * 0.7);
+    }
+}
+
+/** Membrana entre o ponto c e a borda curva de a até b, um pouco enfunada. */
+function web(color: number, cx: number, cy: number, ax: number, ay: number, bx: number, by: number, sag: number) {
+    let mx = (ax + bx) / 2 + (cx - (ax + bx) / 2) * sag;
+    let my = (ay + by) / 2 + (cy - (ay + by) / 2) * sag;
+    for (let i = 0; i < 6; i++) {
+        let t = i / 6.0;
+        let u = (i + 1) / 6.0;
+        let px = bez(ax, mx, bx, t);
+        let py = bez(ay, my, by, t);
+        let qx = bez(ax, mx, bx, u);
+        let qy = bez(ay, my, by, u);
+        let ix = (cx + px) / 2;
+        let iy = (cy + py) / 2;
+        let jx = (cx + qx) / 2;
+        let jy = (cy + qy) / 2;
+        let belly = Math.sin(Math.PI * (t + u) / 2) * 0.9;
+        let light = (0.82 + 0.26 * (t + u) / 2);
+        Solid.triangle(Solid.shade(color, light), cx, cy, bow(cx), ix, iy, bow(ix) - belly, jx, jy, bow(jx) - belly);
+        Solid.quad(Solid.shade(color, light * 0.92), ix, iy, bow(ix) - belly, px, py, bow(px), qx, qy, bow(qx), jx, jy,
+                bow(jx) - belly);
+    }
+}
+
+function bone(color: number, ax: number, ay: number, bx: number, by: number, ra: number, rb: number) {
+    let mx = (ax + bx) / 2;
+    let my = (ay + by) / 2 - 0.7;
+    rod(color, 6, ax, ay, bow(ax), mx, my, bow(mx), ra, (ra + rb) / 2);
+    rod(color, 6, mx, my, bow(mx), bx, by, bow(bx), (ra + rb) / 2, rb);
+}
+
+/** Asa de dragão ou de morcego: ossos, dedos e membrana recortada. */
+function leather(skin: number, bones: number, claw: number, wx: number, wy: number, sag: number) {
+    web(skin, wx, wy, 22.5, -6.5, 20.5, 3.5, sag);
+    web(Solid.shade(skin, 0.94), wx, wy, 20.5, 3.5, 15, 10, sag);
+    web(skin, wx, wy, 15, 10, 8, 11.5, sag);
+    web(Solid.shade(skin, 0.94), wx, wy, 8, 11.5, 0.5, 4, sag);
+    web(Solid.shade(skin, 0.9), wx, wy, 0.5, 4, 0.3, -0.5, 0.05);
+    bone(bones, 0.2, 0, 5.5, -6.5, 1.25, 0.95);
+    bone(bones, 5.5, -6.5, wx, wy, 0.95, 0.8);
+    bone(bones, wx, wy, 22.5, -6.5, 0.7, 0.18);
+    bone(bones, wx, wy, 20.5, 3.5, 0.55, 0.15);
+    bone(bones, wx, wy, 15, 10, 0.55, 0.15);
+    bone(bones, wx, wy, 8, 11.5, 0.5, 0.14);
+    gem(claw, wx, wy - 0.4, bow(wx), 0.9, 2.8);
+    gem(claw, 22.7, -6.5, bow(22.7), 0.45, 1.2);
+    gem(claw, 5.5, -6.8, bow(5.5), 0.7, 2);
+}
+
+/** Lóbulo translúcido ou pintado, entre duas curvas que saem da raiz. */
+function lobe(color: number, rim: number, rx: number, ry: number, tx: number, ty: number, ax: number, ay: number, bx: number, by: number, z: number, edge: number) {
+    let cx = (rx + tx) / 2;
+    let cy = (ry + ty) / 2;
+    for (let side = 0; side < 2; side++) {
+        let kx = side == 0 ? ax : bx;
+        let ky = side == 0 ? ay : by;
+        for (let i = 0; i < 10; i++) {
+            let t = i / 10.0;
+            let u = (i + 1) / 10.0;
+            let px = bez(rx, kx, tx, t);
+            let py = bez(ry, ky, ty, t);
+            let qx = bez(rx, kx, tx, u);
+            let qy = bez(ry, ky, ty, u);
+            Solid.triangle(Solid.shade(color, (0.88 + 0.24 * (t + u) / 2)), cx, cy, bow(cx) + z, px, py,
+                    bow(px) + z, qx, qy, bow(qx) + z);
+            if (edge > 0) {
+                rod(rim, 4, px, py, bow(px) + z, qx, qy, bow(qx) + z, edge, edge);
+            }
+        }
+    }
+}
+
+function vein(color: number, ax: number, ay: number, bx: number, by: number, width: number) {
+    let mx = (ax + bx) / 2;
+    let my = (ay + by) / 2 - 0.8;
+    rod(color, 4, ax, ay, bow(ax) + 0.2, mx, my, bow(mx) + 0.2, width, width * 0.75);
+    rod(color, 4, mx, my, bow(mx) + 0.2, bx, by, bow(bx) + 0.2, width * 0.75, width * 0.3);
+}
+
+function fairy(color: number) {
+    let glass = Solid.alpha(color, 0.42);
+    let light = Solid.alpha(Solid.blend(color, 0xFFFFFFFF, 0.55), 0.9);
+    lobe(glass, light, 0.4, 0, 20, -10, 3, -12, 21, 0, 0, 0.22);
+    lobe(Solid.alpha(color, 0.34), light, 0.4, 1, 13.5, 11.5, 15, 0, 3, 13, -0.15, 0.2);
+    vein(light, 0.4, 0, 19, -9.4, 0.22);
+    vein(light, 3, -2.4, 16, -3.4, 0.16);
+    vein(light, 6, -4.6, 13, -9, 0.14);
+    vein(light, 0.4, 1, 12.6, 10.6, 0.2);
+    vein(light, 3, 3.4, 11.5, 4.6, 0.14);
+    gem(0xFFF7F8FC, 14, -5.4, bow(14) + 0.5, 0.5, 0.5);
+    gem(0xFFF7F8FC, 9, 6.4, bow(9) + 0.5, 0.4, 0.4);
+}
+
+function butterfly(color: number) {
+    let dark = 0xFF1B1C27;
+    lobe(dark, dark, 0.4, -0.5, 21, -10, 4, -13.5, 23, 1.5, 0, 0.3);
+    lobe(dark, dark, 0.4, 1, 14, 11.5, 18, 0.5, 5, 14, -0.1, 0.3);
+    for (let face = -1; face <= 1; face += 2) {
+        let z = face * 0.22;
+        lobe(color, color, 1.8, -1.2, 18.4, -8.7, 5.4, -11.4, 19.6, 0, z, 0);
+        lobe(Solid.blend(color, 0xFFFFE27A, 0.45), color, 1.8, 1.8, 12.4, 9.4, 14.6, 2, 5.4, 11.4, z - 0.1, 0);
+    }
+    vein(dark, 1, -0.8, 19.4, -8.6, 0.28);
+    vein(dark, 1, -0.6, 17.6, -2.6, 0.24);
+    vein(dark, 1, -1, 11, -9.8, 0.22);
+    vein(dark, 1, 1.4, 13, 9.8, 0.26);
+    vein(dark, 1, 1.4, 6, 9.4, 0.2);
+    gem(0xFFF7F8FC, 19.6, -8, bow(19.6), 0.6, 0.6);
+    gem(0xFFF7F8FC, 20, -4.6, bow(20), 0.45, 0.45);
+    gem(0xFFF7F8FC, 18.2, -1.4, bow(18.2), 0.45, 0.45);
+    gem(0xFFF7F8FC, 13, 9, bow(13), 0.5, 0.5);
+    gem(0xFFF7F8FC, 15.2, 5.4, bow(15.2), 0.45, 0.45);
+}
+
+function energy(color: number, age: number) {
+    let core = Solid.blend(color, 0xFFFFFFFF, 0.65);
+    for (let i = 0; i < 6; i++) {
+        let t = i / 5.0;
+        let pulse = 0.75 + 0.25 * Math.sin(age * 0.2 - i * 0.8);
+        let bx = 0.6 + t * 3.4;
+        let by = -1 - t * 1.6 + t * t * 2.4;
+        let tx = 21.5 - t * t * 13;
+        let ty = -10.5 + t * 22;
+        feather(Solid.alpha(color, (0.28 * pulse)), Solid.alpha(color, 0.08), bx, by, tx + 1.2, ty + (t - 0.4) * 1.4,
+                4.6 - t, -0.4);
+        feather(Solid.alpha(core, (0.95 * pulse)), Solid.alpha(color, (0.7 * pulse)), bx, by, tx, ty,
+                2.1 - t * 0.5, 0.15);
+    }
+    gem(core, 1, -0.6, 0.8, 1.3, 1.3);
+}
+
+function mechanical(color: number) {
+    let steel = 0xFFD3D8E4;
+    let iron = 0xFF7C8398;
+    for (let i = 0; i < 6; i++) {
+        let t = i / 5.0;
+        let bx = 4 + t * 15;
+        let by = bez(-5.4, -9.6, -7, t);
+        let tx = 4.6 + t * 17.5;
+        let ty = 8.5 + Math.sin(t * 3.1) * 3 - t * 7;
+        let z = bow(bx) - 0.5 + i * 0.07;
+        prism(i % 2 == 0 ? steel : Solid.shade(steel, 0.88), [bx - 1.2, by, bx + 1.3, by, tx + 1,
+                ty - 2.4, tx, ty, tx - 1.1, ty - 1.4], z + 0.55, z);
+        stroke(color, bx, by + 1.6, tx - 0.15, ty - 2.6, 0.75, 0.35, z + 0.6);
+        stroke(color, bx, by + 1.6, tx - 0.15, ty - 2.6, 0.75, 0.35, z - 0.06);
+    }
+    rod(iron, 8, 0, 0, 0.3, 7, -8, bow(7) + 0.3, 1.2, 1);
+    rod(iron, 8, 7, -8, bow(7) + 0.3, 19.5, -7.4, bow(19.5) + 0.3, 1, 0.6);
+    rod(steel, 6, 1.5, 1.5, 0.3, 9, -5.4, bow(9) + 0.3, 0.45, 0.45);
+    gem(Solid.blend(color, 0xFFFFFFFF, 0.3), 0.6, -0.2, 1.3, 1.3, 1.3);
+    gem(color, 7, -8, bow(7) + 1.3, 1.1, 1.1);
+    gem(color, 19.5, -7.4, bow(19.5) + 0.9, 0.8, 0.8);
+}
+
+/** Lasca de cristal: duas pirâmides unidas por um losango. */
+function shard(color: number, bx: number, by: number, tx: number, ty: number, width: number, z: number) {
+    let dx = tx - bx;
+    let dy = ty - by;
+    let length = Math.max(0.001, Math.hypot(dx, dy));
+    let nx = -dy / length * width / 2;
+    let ny = dx / length * width / 2;
+    let mx = bx + dx * 0.32;
+    let my = by + dy * 0.32;
+    let mz = z + bow(mx);
+    let front = mz + width * 0.35;
+    let back = mz - width * 0.35;
+    Solid.triangle(Solid.shade(color, 1.25), tx, ty, z + bow(tx), mx + nx, my + ny, mz, mx, my, front);
+    Solid.triangle(Solid.shade(color, 0.9), tx, ty, z + bow(tx), mx - nx, my - ny, mz, mx, my, front);
+    Solid.triangle(Solid.shade(color, 1.05), bx, by, z + bow(bx), mx + nx, my + ny, mz, mx, my, front);
+    Solid.triangle(Solid.shade(color, 0.68), bx, by, z + bow(bx), mx - nx, my - ny, mz, mx, my, front);
+    Solid.triangle(Solid.shade(color, 0.8), tx, ty, z + bow(tx), mx + nx, my + ny, mz, mx, my, back);
+    Solid.triangle(Solid.shade(color, 0.6), tx, ty, z + bow(tx), mx - nx, my - ny, mz, mx, my, back);
+}
+
+function crystal(color: number) {
+    let glass = Solid.alpha(color, 0.86);
+    let pale = Solid.alpha(Solid.blend(color, 0xFFFFFFFF, 0.4), 0.86);
+    shard(glass, 2, -2, 13, -11.5, 3.4, 0);
+    shard(pale, 4, -2.5, 22.5, -8, 4, 0.25);
+    shard(glass, 4, -1, 21, 0, 3.6, -0.1);
+    shard(pale, 3, 0, 17, 7.5, 3.4, 0.15);
+    shard(glass, 2, 1, 11, 12, 3, -0.05);
+    shard(pale, 1, 2, 4.5, 10.5, 2.2, 0.2);
+    shard(pale, 0.3, 0, 8, -4, 2.6, 0.7);
+    shard(glass, 13, -8, 18, -12, 1.8, 0.5);
+    shard(pale, 15, 2, 20.5, 6.5, 1.6, 0.4);
+}
+
+function wingReal(loadout: Loadout, age: number) {
+    let color = loadout.color(Slot.WINGS);
+    switch (loadout.item(Slot.WINGS)) {
+        case 1:
+            bird(color, Solid.shade(color, 0.82), 0);
+            break;
+        case 2:
+            leather(color, Solid.shade(color, 0.62), 0xFFF1E9D6, 11, -8.5, 0.28);
+            break;
+        case 3:
+            energy(color, age);
+            break;
+        case 4:
+            fairy(color);
+            break;
+        case 5:
+            leather(Solid.shade(color, 0.55), Solid.shade(color, 0.36), Solid.shade(color, 0.85), 9, -7.5, 0.42);
+            break;
+        case 6:
+            butterfly(color);
+            break;
+        case 7:
+            mechanical(color);
+            break;
+        case 8:
+            crystal(color);
+            break;
+        default:
+            bird(Solid.blend(color, 0xFFE8362C, 0.45), Solid.blend(color, 0xFFFFD23C, 0.8), age + 1);
+            break;
+    }
+}
+
+/** Coroa lisa: quatro paredes com o topo em arcos, rentes à cabeça. */
+function crown(color: number) {
+    for (let wall = 0; wall < 4; wall++) {
+        let light = wall == 0 ? 1.0 : wall == 2 ? 0.86 : 0.76;
+        let sign = wall < 2 ? -1 : 1;
+        let along = wall % 2 == 0;
+        for (let i = 0; i < 12; i++) {
+            let u = -4.6 + i * 9.2 / 12;
+            let v = u + 9.2 / 12;
+            let top = -9.1 - 2.5 * Math.pow(Math.abs(Math.cos(u * Math.PI / 4.6)), 4);
+            let next = -9.1 - 2.5 * Math.pow(Math.abs(Math.cos(v * Math.PI / 4.6)), 4);
+            let tone = Solid.shade(color, light * (0.94 + 0.1 * Math.sin(i * 0.8)));
+            let d = sign * 4.55;
+            if (along) {
+                Solid.quad(tone, u, top, d, v, next, d, v, -7.7, d, u, -7.7, d);
+                rod(Solid.blend(color, 0xFFFFFFFF, 0.5), 4, u, top, d, v, next, d, 0.2, 0.2);
+            } else {
+                Solid.quad(tone, d, top, u, d, next, v, d, -7.7, v, d, -7.7, u);
+                rod(Solid.blend(color, 0xFFFFFFFF, 0.5), 4, d, top, u, d, next, v, 0.2, 0.2);
+            }
+        }
+    }
+    for (let x = -1; x <= 1; x++) {
+        for (let z = -1; z <= 1; z++) {
+            if (x != 0 || z != 0) {
+                gem(Solid.blend(color, 0xFFFFFFFF, 0.35), x * 4.55, -11.9, z * 4.55, 0.6, 0.7);
+            }
+        }
+    }
+    for (let side = -1; side <= 1; side += 2) {
+        rod(Solid.shade(color, 0.7), 5, -4.6, -7.8, side * 4.6, 4.6, -7.8, side * 4.6, 0.3, 0.3);
+        rod(Solid.shade(color, 0.7), 5, side * 4.6, -7.8, -4.6, side * 4.6, -7.8, 4.6, 0.3, 0.3);
+        gem(0xFF4C8DF0, side * 2.4, -8.7, -4.7, 0.55, 0.7);
+    }
+    gem(0xFFE0455A, 0, -9.1, -4.75, 0.8, 1);
+}
+
+/** Contorno fechado {x, y...} feito de haste, para armações. */
+function loop(color: number, p: number[], z: number, radius: number) {
+    let n = p.length / 2;
+    for (let i = 0; i < n; i++) {
+        let j = (i + 1) % n;
+        rod(color, 5, p[i * 2], p[i * 2 + 1], z, p[j * 2], p[j * 2 + 1], z, radius, radius);
+    }
+}
+
+/** Elipse (power 1) ou retângulo arredondado (power menor) em 16 pontos. */
+function oval(cx: number, cy: number, rx: number, ry: number, power: number) {
+    let p = new Array<number>(32);
+    for (let i = 0; i < 16; i++) {
+        let a = Math.PI * 2 * (i + 0.5) / 16;
+        p[i * 2] = cx + Math.sign(Math.cos(a)) * Math.pow(Math.abs(Math.cos(a)), power) * rx;
+        p[i * 2 + 1] = cy + Math.sign(Math.sin(a)) * Math.pow(Math.abs(Math.sin(a)), power) * ry;
+    }
+    return p;
+}
+
+function faceReal(loadout: Loadout, age: number) {
+    let color = loadout.color(Slot.FACE);
+    switch (loadout.item(Slot.FACE)) {
+        case 1:
+        case 2: {
+            let dark = loadout.item(Slot.FACE) == 2;
+            for (let side = -1; side <= 1; side += 2) {
+                let lens = oval(side * 2.1, -4.1, 1.65, 1.25, dark ? 0.65 : 1);
+                shape(dark ? 0xF0121319 : 0x48A9D8FF, lens, -4.42);
+                loop(color, lens, -4.5, 0.22);
+                stroke(0x70FFFFFF, side * 2.1 - 1, -4.2, side * 2.1 - 0.2, -4.9, 0.3, 0.2, -4.52);
+                rod(color, 5, side * 3.7, -4.5, -4.5, side * 4.35, -4.7, -4.1, 0.2, 0.2);
+                rod(color, 5, side * 4.35, -4.7, -4.1, side * 4.35, -4.5, 0, 0.2, 0.2);
+                rod(color, 5, side * 4.35, -4.5, 0, side * 4.25, -3.4, 0.9, 0.2, 0.14);
+            }
+            rod(color, 5, -0.55, -4.4, -4.55, 0, -4.9, -4.65, 0.18, 0.18);
+            rod(color, 5, 0, -4.9, -4.65, 0.55, -4.4, -4.55, 0.18, 0.18);
+            break;
+        }
+        case 3: {
+            let scan = Math.sin(age * 0.15) * 3.6;
+            for (let i = 0; i < 12; i++) {
+                let x = -4.5 + i * 0.75;
+                let next = x + 0.75;
+                let z = -5.1 + x * x * 0.03;
+                let nz = -5.1 + next * next * 0.03;
+                let shine = Math.max(0, 1 - Math.abs(x + 0.4 - scan) / 1.4);
+                let tone = Solid.blend(Solid.alpha(color, 0.7), 0xFFFFFFFF, shine);
+                Solid.quad(Solid.shade(tone, 1.15), x, -5.4, z + 0.25, next, -5.4, nz + 0.25, next, -4.3, nz, x, -4.3, z);
+                Solid.quad(Solid.shade(tone, 0.85), x, -4.3, z, next, -4.3, nz, next, -3.1, nz + 0.25, x, -3.1, z + 0.25);
+                rod(Solid.shade(color, 0.55), 4, x, -5.4, z + 0.25, next, -5.4, nz + 0.25, 0.22, 0.22);
+                rod(Solid.shade(color, 0.55), 4, x, -3.1, z + 0.25, next, -3.1, nz + 0.25, 0.18, 0.18);
+            }
+            for (let side = -1; side <= 1; side += 2) {
+                rod(Solid.shade(color, 0.45), 6, side * 4.5, -4.3, -4.3, side * 4.4, -4.3, -0.4, 0.4, 0.3);
+                gem(Solid.blend(color, 0xFFFFFFFF, 0.4), side * 4.75, -4.3, -4.1, 0.5, 0.5);
+            }
+            break;
+        }
+        case 4: {
+            for (let i = 0; i < 10; i++) {
+                let x = -4.25 + i * 0.85;
+                let next = x + 0.85;
+                let z = -5.15 + x * x * 0.045;
+                let nz = -5.15 + next * next * 0.045;
+                for (let fold = 0; fold < 3; fold++) {
+                    let y = -3.1 + fold * 1.05;
+                    let low = y + 1.05;
+                    Solid.quad(Solid.shade(color, (1.14 - fold * 0.13)), x, y, z + 0.3, next, y, nz + 0.3, next,
+                            low, nz, x, low, z);
+                }
+            }
+            for (let side = -1; side <= 1; side += 2) {
+                rod(Solid.shade(color, 1.4), 4, side * 4.2, -2.8, -4.2, side * 4.3, -4, 0.2, 0.14, 0.14);
+                rod(Solid.shade(color, 1.4), 4, side * 4.2, -0.2, -4.2, side * 4.3, -3, 0.2, 0.14, 0.14);
+            }
+            break;
+        }
+        case 5: {
+            let glass = oval(2.1, -4.1, 1.5, 1.5, 1);
+            shape(0x48A9D8FF, glass, -4.42);
+            loop(color, glass, -4.5, 0.28);
+            stroke(0x80FFFFFF, 1.1, -4.1, 2, -5.1, 0.35, 0.2, -4.52);
+            for (let i = 0; i < 9; i++) {
+                let t = i / 8.0;
+                gem(color, bez(3.5, 3.4, 4.4, t), bez(-3.6, 0.4, -0.4, t), -4.45, 0.22, 0.22);
+            }
+            break;
+        }
+        case 6:
+            for (let side = -1; side <= 1; side += 2) {
+                for (let i = 0; i < 8; i++) {
+                    let t = i / 8.0;
+                    let u = (i + 1) / 8.0;
+                    rod(Solid.shade(color, (1.1 - t * 0.2)), 7, side * bez(0, 2.6, 3.3, t),
+                            bez(-2.35, -1, -3.3, t), -4.4, side * bez(0, 2.6, 3.3, u), bez(-2.35, -1, -3.3, u),
+                            -4.4, 0.68 - t * 0.55, 0.68 - u * 0.55);
+                }
+            }
+            break;
+        default:
+            break;
+    }
+}
+
+/** Placa de cantos arredondados com espessura. */
+function pad(color: number, cx: number, cy: number, halfW: number, halfH: number, z0: number, z1: number) {
+    prism(color, oval(cx, cy, halfW, halfH, 0.45), z0, z1);
+}
+
+function katana(color: number) {
+    let c = Math.cos(0.663);
+    let s = Math.sin(0.663);
+    for (let i = 0; i < 14; i++) {
+        let b = -3.6 + i;
+        let n = b + 1;
+        let bend = i * i * 0.006;
+        let next = (i + 1) * (i + 1) * 0.006;
+        let half = i == 13 ? 0 : 0.6;
+        let ax = -b * s + bend * c;
+        let ay = 6 + b * c + bend * s;
+        let bx = -n * s + next * c;
+        let by = 6 + n * c + next * s;
+        Solid.quad(0xFFF4F6FB, ax - 0.6 * c, ay - 0.6 * s, 2.9, bx - half * c, by - half * s, 2.9, bx, by, 3.2, ax, ay,
+                3.2);
+        Solid.quad(0xFFAEB6C6, ax, ay, 3.2, bx, by, 3.2, bx + half * c, by + half * s, 2.9, ax + 0.6 * c, ay + 0.6 * s,
+                2.9);
+    }
+    let gx = 3.9 * s;
+    let gy = 6 - 3.9 * c;
+    prism(0xFFF5C84C, oval(gx, gy, 1.5, 1.5, 1), 3.4, 2.4);
+    for (let i = 0; i < 7; i++) {
+        let b = -4.2 - i * 0.82;
+        let n = b - 0.82;
+        rod(i % 2 == 0 ? color : Solid.shade(color, 0.45), 8, -b * s, 6 + b * c, 2.9, -n * s, 6 + n * c, 2.9, 0.62,
+                0.62);
+    }
+    gem(0xFFF5C84C, 10.2 * s, 6 - 10.2 * c, 2.9, 0.8, 0.8);
+}
+
+function shield(color: number) {
+    let outline = [-4.6, 1.2, -1.5, 0.8, 0, 1.3, 1.5, 0.8, 4.6, 1.2, 4.5, 5.2, 3.2, 8.6, 0, 11.6,
+            -3.2, 8.6, -4.5, 5.2];
+    let n = outline.length / 2;
+    for (let i = 0; i < n; i++) {
+        let j = (i + 1) % n;
+        let ax = outline[i * 2];
+        let ay = outline[i * 2 + 1];
+        let bx = outline[j * 2];
+        let by = outline[j * 2 + 1];
+        Solid.triangle(Solid.shade(color, (0.9 + 0.2 * Math.cos(i * 0.7 + 1))), 0, 5, 3.7, ax, ay, 2.6, bx, by,
+                2.6);
+        rod(0xFFC9CFDC, 6, ax, ay, 2.6, bx, by, 2.6, 0.45, 0.45);
+        gem(0xFFF2F3F7, ax, ay, 3, 0.35, 0.35);
+    }
+    shape(0xFF8A92A6, outline, 2.25);
+    for (let side = -1; side <= 1; side += 2) {
+        rod(0xFFF2F3F7, 5, 0, 5, 3.9, side * 2.6, 2.8, 3.3, 0.4, 0.15);
+        rod(0xFFF2F3F7, 5, 0, 5, 3.9, side * 1.8, 8.4, 3.2, 0.4, 0.15);
+    }
+    ball(0xFFF5C84C, 0, 5, 3.7, 0.9);
+}
+
+function bodyReal(loadout: Loadout, swing: number, age: number) {
+    let color = loadout.color(Slot.BODY);
+    switch (loadout.item(Slot.BODY)) {
+        case 1:
+            pad(color, 0, 5.6, 3.5, 4.4, 4.5, 2.1);
+            pad(Solid.shade(color, 0.78), 0, 7.4, 2.7, 2.2, 5.5, 4.5);
+            pad(Solid.shade(color, 1.12), 0, 2.9, 3.6, 1.9, 5, 4.4);
+            rod(0xFF2B2E3A, 5, -2.2, 6.2, 5.6, 2.2, 6.2, 5.6, 0.14, 0.14);
+            gem(0xFFD9DCE4, 0, 4.5, 5.2, 0.6, 0.6);
+            rod(Solid.shade(color, 0.55), 6, -1.2, 1.2, 4.4, 1.2, 1.2, 4.4, 0.35, 0.35);
+            for (let side = -1; side <= 1; side += 2) {
+                pad(Solid.shade(color, 0.9), side * 3.5, 7.2, 0.8, 1.9, 4, 2.4);
+                rod(Solid.shade(color, 0.55), 6, side * 2.8, 1.6, 2.6, side * 2.8, -0.4, 1.6, 0.45, 0.45);
+                rod(Solid.shade(color, 0.55), 6, side * 2.8, -0.4, 1.6, side * 2.8, -0.4, -1.8, 0.45, 0.45);
+                rod(Solid.shade(color, 0.55), 6, side * 2.8, -0.4, -1.8, side * 2.9, 3, -2.4, 0.45, 0.4);
+                rod(Solid.shade(color, 0.55), 6, side * 2.9, 3, -2.4, side * 3.4, 8, -2.2, 0.4, 0.35);
+            }
+            break;
+        case 2:
+            katana(color);
+            break;
+        case 3:
+            shield(color);
+            break;
+        case 4: {
+            let sway = Math.sin(age * 0.09) * 0.5 + swing * 2;
+            for (let i = 0; i < 16; i++) {
+                let a = Math.PI * 2 * i / 16;
+                let b = Math.PI * 2 * (i + 1) / 16;
+                rod(Solid.shade(color, i % 2 == 0 ? 1.0 : 0.88), 8, Math.cos(a) * 4.1, 0.5 + Math.sin(a) * 0.35,
+                        Math.sin(a) * 2.4, Math.cos(b) * 4.1, 0.5 + Math.sin(b) * 0.35, Math.sin(b) * 2.4, 1.15,
+                        1.15);
+            }
+            for (let i = 0; i < 8; i++) {
+                let x = 0.8 + sway * i * 0.08;
+                let nx = 0.8 + sway * (i + 1) * 0.08;
+                let y = 1 + i * 1.05;
+                let z = -3.3 - Math.sin(i * 0.8 + age * 0.1) * 0.25;
+                let nz = -3.3 - Math.sin((i + 1) * 0.8 + age * 0.1) * 0.25;
+                let stripe = Solid.shade(color, i == 5 || i == 6 ? 0.6 : 0.96);
+                Solid.quad(Solid.shade(stripe, 1.08), x, y, z, x + 1.3, y, z - 0.35, nx + 1.3, y + 1.05, nz - 0.35, nx,
+                        y + 1.05, nz);
+                Solid.quad(Solid.shade(stripe, 0.86), x + 1.3, y, z - 0.35, x + 2.6, y, z, nx + 2.6, y + 1.05, nz,
+                        nx + 1.3, y + 1.05, nz - 0.35);
+            }
+            for (let i = 0; i < 5; i++) {
+                let x = 1 + sway * 0.64 + i * 0.55;
+                rod(Solid.shade(color, 0.75), 4, x, 9.4, -3.3, x + sway * 0.1, 10.8, -3.3, 0.18, 0.1);
+            }
+            break;
+        }
+        case 5:
+            for (let side = -1; side <= 1; side += 2) {
+                Solid.triangle(0xFFF2F3F7, side * 0.3, 0.2, -2.35, side * 2.9, 0, -2.2, side * 1.3, 2.4, -2.3);
+            }
+            prism(Solid.shade(color, 1.1), [-1.1, 0.4, 1.1, 0.4, 0.7, 2, -0.7, 2], -2.8, -2.3);
+            for (let i = 0; i < 6; i++) {
+                let y = 2 + i * 1.1;
+                let low = y + 1.1;
+                let half = 0.65 + i * 0.13;
+                let wide = half + 0.13;
+                let light = (1.02 - i * 0.025);
+                Solid.quad(Solid.shade(color, light * 1.08), -half, y, -2.35, 0, y, -2.75, 0, low, -2.75, -wide, low,
+                        -2.35);
+                Solid.quad(Solid.shade(color, light * 0.8), 0, y, -2.75, half, y, -2.35, wide, low, -2.35, 0, low, -2.75);
+            }
+            Solid.triangle(Solid.shade(color, 0.95), -1.43, 8.6, -2.35, 0, 8.6, -2.75, 0, 10.4, -2.4);
+            Solid.triangle(Solid.shade(color, 0.72), 0, 8.6, -2.75, 1.43, 8.6, -2.35, 0, 10.4, -2.4);
+            rod(0xFFF5C84C, 4, -0.9, 4.2, -2.75, 0.9, 4.2, -2.75, 0.16, 0.16);
+            break;
+        case 6:
+            for (let i = 0; i < 14; i++) {
+                let t = i / 14.0;
+                let u = (i + 1) / 14.0;
+                let ax = Math.sin(age * 0.1 - t * 5) * t * 3;
+                let bx = Math.sin(age * 0.1 - u * 5) * u * 3;
+                let tone = i >= 11 ? Solid.blend(color, 0xFFFFFFFF, 0.6) : Solid.shade(color, i % 2 == 0 ? 1.0 : 0.94);
+                rod(tone, 8, ax, bez(10.4, 16, 7, t), bez(2, 8, 11, t), bx, bez(10.4, 16, 7, u), bez(2, 8, 11, u),
+                        0.7 + 0.75 * Math.sin(Math.PI * (0.1 + t * 0.8)), 0.7 + 0.75 * Math.sin(Math.PI * (0.1 + u * 0.8)));
+            }
+            gem(Solid.blend(color, 0xFFFFFFFF, 0.6), Math.sin(age * 0.1 - 5) * 3, 7, 11, 0.8, 1.6);
+            break;
+        default:
+            break;
+    }
+}
+
+/** Coração arredondado com espessura. */
+function heart(color: number, x: number, y: number, z: number, size: number) {
+    let p = new Array<number>(28);
+    for (let i = 0; i < 14; i++) {
+        let a = Math.PI * 2 * i / 14;
+        let s = Math.sin(a);
+        p[i * 2] = x + s * s * s * size;
+        p[i * 2 + 1] = y - (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a))
+                * size / 16;
+    }
+    prism(color, p, z - 0.35, z + 0.35);
+}
+
+/** Estrela de cinco pontas com espessura. */
+function star(color: number, x: number, y: number, z: number, size: number) {
+    for (let i = 0; i < 5; i++) {
+        let a = Math.PI * 2 * i / 5 - Math.PI / 2;
+        let l = a - Math.PI / 5;
+        let r = a + Math.PI / 5;
+        let tx = x + Math.cos(a) * size;
+        let ty = y + Math.sin(a) * size;
+        let lx = x + Math.cos(l) * size * 0.42;
+        let ly = y + Math.sin(l) * size * 0.42;
+        let rx = x + Math.cos(r) * size * 0.42;
+        let ry = y + Math.sin(r) * size * 0.42;
+        for (let face = -1; face <= 1; face += 2) {
+            Solid.triangle(Solid.shade(color, 1.1), x, y, z + face * size * 0.28, lx, ly, z, tx, ty, z);
+            Solid.triangle(Solid.shade(color, 0.82), x, y, z + face * size * 0.28, tx, ty, z, rx, ry, z);
+        }
+    }
+}
+
+function auraReal(loadout: Loadout, age: number) {
+    let color = loadout.color(Slot.AURA);
+    switch (loadout.item(Slot.AURA)) {
+        case 1:
+            for (let i = 0; i < 4; i++) {
+                let angle = age * 0.07 + i * Math.PI / 2;
+                let y = 8 + Math.sin(age * 0.1 + i * 1.7) * 6;
+                ball(Solid.blend(color, 0xFFFFFFFF, 0.5), Math.cos(angle) * 11, y, Math.sin(angle) * 11, 0.8);
+                ball(Solid.alpha(color, 0.3), Math.cos(angle) * 11, y, Math.sin(angle) * 11, 1.5);
+                for (let tail = 1; tail <= 3; tail++) {
+                    let past = angle - tail * 0.16;
+                    let py = 8 + Math.sin(age * 0.1 + i * 1.7 - tail * 0.23) * 6;
+                    gem(Solid.alpha(color, (0.6 - tail * 0.14)), Math.cos(past) * 11, py,
+                            Math.sin(past) * 11, 0.75 - tail * 0.16, 0.75 - tail * 0.16);
+                }
+            }
+            break;
+        case 2:
+            washer(Solid.blend(color, 0xFFFFFFFF, 0.55), 22.5, 9.6, 10.4);
+            washer(Solid.alpha(color, 0.45), 22.55, 8.8, 11.2);
+            washer(Solid.alpha(color, 0.18), 22.6, 7.6, 12.4);
+            tube(Solid.alpha(color, 0.35), 20, 0, 22.5, 0, 10, 0, 20.9, 0, 10);
+            for (let i = 0; i < 6; i++) {
+                let angle = age * 0.05 + i * Math.PI / 3;
+                let rise = (age * 0.2 + i * 1.7) % 6;
+                gem(Solid.alpha(color, (1 - rise / 6.5)), Math.cos(angle) * 10, 21.5 - rise,
+                        Math.sin(angle) * 10, 0.4, 0.8);
+            }
+            break;
+        case 3:
+            for (let i = 0; i < 14; i++) {
+                let fall = (age * 0.35 + i * 5.3) % 34;
+                let angle = i * 2.4 + age * 0.01;
+                let radius = 7 + i % 4 * 2;
+                let x = Math.cos(angle) * radius;
+                let y = -10 + fall;
+                let z = Math.sin(angle) * radius;
+                let turn = age * 0.04 + i;
+                for (let arm = 0; arm < 3; arm++) {
+                    let a = turn + Math.PI * arm / 3;
+                    let dx = Math.cos(a) * 1.05;
+                    let dy = Math.sin(a) * 1.05;
+                    rod(Solid.alpha(color, 0.9), 3, x - dx, y - dy, z, x + dx, y + dy, z, 0.13, 0.13);
+                }
+                gem(0xFFF7F8FC, x, y, z, 0.3, 0.3);
+            }
+            break;
+        case 4:
+            for (let i = 0; i < 6; i++) {
+                let rise = (age * 0.22 + i * 5.7) % 34;
+                let angle = i * 1.05 + age * 0.015;
+                heart(Solid.alpha(color, (1 - rise / 38)), Math.cos(angle) * 10, 22 - rise,
+                        Math.sin(angle) * 10, 1.45);
+            }
+            break;
+        case 5:
+            for (let i = 0; i < 20; i++) {
+                let rise = (age * 0.45 + i * 3.1) % 12;
+                let angle = i * 0.3142 + Math.sin(age * 0.05 + i) * 0.2;
+                let radius = 7.5 - rise * 0.2;
+                let size = 1.15 * (1 - rise / 13);
+                let tone = Solid.blend(0xFFFFE27A, color, (rise / 9));
+                let x = Math.cos(angle) * radius;
+                let z = Math.sin(angle) * radius;
+                gem(Solid.alpha(tone, (0.75 * (1 - rise / 14))), x, 23 - rise, z, size, size * 3);
+                gem(Solid.alpha(0xFFFFF3C4, (1 - rise / 12)), x, 23.2 - rise, z, size * 0.45, size * 1.4);
+            }
+            break;
+        case 6:
+            for (let i = 0; i < 9; i++) {
+                let angle = i * 2.4 + age * 0.012;
+                let radius = 9 + i % 3 * 2.2;
+                let size = Math.max(0.3, 1.8 * Math.abs(Math.sin(age * 0.09 + i * 1.9)));
+                star(color, Math.cos(angle) * radius, -9 + i * 3.8 % 31, Math.sin(angle) * radius, size);
+            }
+            break;
+        case 7:
+            for (let strand = 0; strand < 2; strand++) {
+                let tone = strand == 0 ? color : Solid.blend(color, 0xFFFFFFFF, 0.5);
+                for (let i = 0; i < 36; i++) {
+                    let a = age * 0.09 + i * 0.25 + strand * Math.PI;
+                    let b = a + 0.25;
+                    let y = 22 - i * 0.875;
+                    let ny = y - 0.875;
+                    let wide = 1.5 * (1 - i / 40.0);
+                    Solid.quad(Solid.alpha(tone, (0.9 - i * 0.019)), Math.cos(a) * 9.5, y, Math.sin(a) * 9.5,
+                            Math.cos(b) * 9.5, ny, Math.sin(b) * 9.5, Math.cos(b) * 9.5, ny - wide,
+                            Math.sin(b) * 9.5, Math.cos(a) * 9.5, y - wide, Math.sin(a) * 9.5);
+                }
+            }
+            break;
+        case 8:
+            for (let i = 0; i < 10; i++) {
+                let rise = (age * 0.18 + i * 3.7) % 32;
+                let angle = i * 2.1 + Math.sin(age * 0.04 + i) * 0.5;
+                let size = 0.75 + i % 3 * 0.4;
+                let x = Math.cos(angle) * 10;
+                let y = 22 - rise;
+                let z = Math.sin(angle) * 10;
+                for (let ring = 0; ring < 4; ring++) {
+                    let a = -Math.PI / 2 + Math.PI * ring / 4;
+                    let b = a + Math.PI / 4;
+                    tube(Solid.alpha(color, 0.3), 8, x, y + Math.sin(a) * size, z, Math.cos(a) * size, x,
+                            y + Math.sin(b) * size, z, Math.cos(b) * size);
+                }
+                gem(0xC0FFFFFF, x - size * 0.45, y - size * 0.45, z - size * 0.6, size * 0.22, size * 0.22);
+            }
+            break;
+        default:
+            break;
+    }
+}
+
+/** Acessórios em blocos, do estilo Pixel. */
+function headBlocks(loadout: Loadout, age: number) {
+    let color = loadout.color(Slot.HEAD);
+    switch (loadout.item(Slot.HEAD)) {
+        case 1:
+            Solid.ring(color, -12 + Math.sin(age * 0.1) * 0.4, 4, 1, 28, 0);
+            break;
+        case 2: {
+            // Aro rente à cabeça e pontas em degraus de blocos.
+            Solid.box(color, -4.6, -9.2, -4.6, 9.2, 1.6, 0.7);
+            Solid.box(color, -4.6, -9.2, 3.9, 9.2, 1.6, 0.7);
+            Solid.box(color, -4.6, -9.2, -3.9, 0.7, 1.6, 7.8);
+            Solid.box(color, 3.9, -9.2, -3.9, 0.7, 1.6, 7.8);
+            let shine = Solid.blend(color, 0xFFFFFFFF, 0.35);
+            for (let x = -1; x <= 1; x++) {
+                for (let z = -1; z <= 1; z++) {
+                    if (x != 0 || z != 0) {
+                        let corner = x != 0 && z != 0;
+                        let px = x * 3.95;
+                        let pz = z * 3.95;
+                        Solid.box(color, px - 0.65, -10.4, pz - 0.65, 1.3, 1.2, 1.3);
+                        if (corner) {
+                            Solid.box(shine, px - 0.4, -11.6, pz - 0.4, 0.8, 1.2, 0.8);
+                        }
+                    }
+                }
+            }
+            Solid.box(0xFFE0455A, -0.6, -9, -4.8, 1.2, 1.2, 0.3);
+            Solid.box(0xFF4C8DF0, -3, -8.8, -4.75, 0.9, 0.8, 0.25);
+            Solid.box(0xFF4C8DF0, 2.1, -8.8, -4.75, 0.9, 0.8, 0.25);
+            break;
+        }
+        case 3:
+            Solid.box(Solid.shade(color, 0.8), -6, -9.2, -6, 12, 0.7, 12);
+            Solid.box(color, -3.6, -16, -3.6, 7.2, 6.8, 7.2);
+            Solid.box(Solid.shade(color, 0.35), -3.75, -11, -3.75, 7.5, 1.5, 7.5);
+            break;
+        case 4:
+            for (let side = -1; side <= 1; side += 2) {
+                for (let i = 0; i < 4; i++) {
+                    let width = 2 - i * 0.4;
+                    Solid.box(Solid.shade(color, 1 - i * 0.1), side * (2.6 + i * 0.7) - width / 2,
+                            -9.2 - i * 1.3, -2, width, 1.4, width);
+                }
+            }
+            break;
+        case 5:
+            for (let side = -1; side <= 1; side += 2) {
+                Solid.triangle(color, side * 1.2, -8.1, -1, side * 4.4, -8.1, -1, side * 3.9, -12, -1);
+                Solid.triangle(0xFFF2A7B8, side * 2, -8.4, -1.05, side * 3.8, -8.4, -1.05, side * 3.6, -10.8,
+                        -1.05);
+            }
+            break;
+        case 6:
+            Solid.box(color, -4.5, -9.8, -4.5, 9, 2.3, 9);
+            Solid.box(Solid.shade(color, 0.75), -3.5, -8.1, -7.6, 7, 0.6, 3.2);
+            Solid.box(Solid.shade(color, 1.3), -0.8, -10.4, -0.8, 1.6, 0.6, 1.6);
+            break;
+        case 7:
+            Solid.box(0xFFF4F5F9, -4.6, -9.3, -4.6, 9.2, 1.7, 9.2);
+            for (let i = 0; i < 4; i++) {
+                let half = 3.7 - i * 0.8;
+                Solid.box(Solid.shade(color, 1 - i * 0.05), -half + i * 0.9, -10.8 - i * 1.5, -half, half * 2, 1.6,
+                        half * 2);
+            }
+            Solid.box(0xFFF4F5F9, 2.6, -15.6, -1.3, 2.6, 2.6, 2.6);
+            break;
+        case 8:
+            Solid.box(Solid.shade(color, 0.75), -6.5, -9, -6.5, 13, 0.6, 13);
+            for (let i = 0; i < 6; i++) {
+                let half = 3.8 - i * 0.62;
+                Solid.box(Solid.shade(color, 1 - i * 0.04), -half + i * i * 0.1, -10.6 - i * 1.6, -half, half * 2,
+                        1.7, half * 2);
+            }
+            Solid.box(0xFFF5C84C, -3.9, -10.4, -3.9, 7.8, 1, 7.8);
+            break;
+        case 9:
+            Solid.box(0xFF23252E, -4.6, -9.4, -0.8, 9.2, 0.9, 1.6);
+            for (let side = -1; side <= 1; side += 2) {
+                Solid.box(0xFF23252E, side * 4.6 - 0.35, -9.2, -0.8, 0.7, 4, 1.6);
+                Solid.box(color, side * 4.9 - 0.7, -6, -1.9, 1.4, 3.8, 3.8);
+            }
+            Solid.box(0xFF23252E, -5.2, -2.6, -4.6, 0.5, 0.5, 3);
+            Solid.box(color, -5.4, -2.9, -5.4, 0.9, 1.1, 1);
+            break;
+        case 10:
+            for (let side = -1; side <= 1; side += 2) {
+                let sway = Math.sin(age * 0.07 + side) * 0.35;
+                Solid.box(color, side * 2.2 - 0.9, -12.5, -0.6, 1.8, 4.2, 1.2);
+                Solid.box(color, side * 2.2 - 0.9 + sway, -16, -0.6, 1.8, 3.6, 1.2);
+                Solid.box(0xFFF2A7B8, side * 2.2 - 0.4, -12, -0.75, 0.8, 3.4, 0.2);
+                Solid.box(0xFFF2A7B8, side * 2.2 - 0.4 + sway, -15.2, -0.75, 0.8, 2.8, 0.2);
+            }
+            break;
+        case 11:
+            for (let side = -1; side <= 1; side += 2) {
+                Solid.triangle(color, 2.4, -8.6, -2.6, 2.4 + side * 3.2, -11, -2.6, 2.4 + side * 3.2, -7.8, -2.6);
+            }
+            Solid.box(Solid.shade(color, 0.7), 1.7, -9.4, -3.1, 1.4, 1.4, 1);
+            break;
+        case 12:
+            for (let i = 0; i < 12; i++) {
+                let angle = Math.PI * 2 * i / 12;
+                let petal = i % 3 == 0 ? 0xFFF4F5F9 : i % 3 == 1 ? color : Solid.shade(color, 0.65);
+                Solid.box(petal, Math.cos(angle) * 4.5 - 0.8, -8.9, Math.sin(angle) * 4.5 - 0.8, 1.6, 1.4, 1.6);
+            }
+            Solid.ring(0xFF3E7C4A, -7.8, 4.4, 0.6, 28, 0);
+            break;
+        case 13:
+            for (let side = -1; side <= 1; side += 2) {
+                let bob = Math.sin(age * 0.18 + side * 1.5) * 0.7;
+                for (let i = 0; i < 4; i++) {
+                    Solid.box(0xFF3A3D49, side * (1.6 + i * 0.35 + bob * i * 0.18) - 0.2, -9 - i, -0.2, 0.4, 1.1,
+                            0.4);
+                }
+                Solid.box(color, side * 3.1 + bob * 0.7 - 0.9, -13.9, -0.9, 1.8, 1.8, 1.8);
+            }
+            break;
+        default:
+            break;
+    }
+}
+
 /** Itens presos à frente do rosto, que fica em z = -4. */
 function face(loadout: Loadout, age: number) {
+    if (!loadout.pixel(Slot.FACE)) {
+        faceReal(loadout, age);
+        return;
+    }
     let color = loadout.color(Slot.FACE);
     switch (loadout.item(Slot.FACE)) {
         case 1:
@@ -794,6 +1680,10 @@ function face(loadout: Loadout, age: number) {
 
 /** Itens do tronco: a frente fica em z = -2 e as costas em z = +2. */
 function body(loadout: Loadout, swing: number, age: number) {
+    if (!loadout.pixel(Slot.BODY)) {
+        bodyReal(loadout, swing, age);
+        return;
+    }
     let color = loadout.color(Slot.BODY);
     switch (loadout.item(Slot.BODY)) {
         case 1:
@@ -862,6 +1752,10 @@ function fanShield(color: number, half: number, z: number) {
 }
 
 function aura(loadout: Loadout, age: number) {
+    if (!loadout.pixel(Slot.AURA)) {
+        auraReal(loadout, age);
+        return;
+    }
     let color = loadout.color(Slot.AURA);
     switch (loadout.item(Slot.AURA)) {
         case 1:

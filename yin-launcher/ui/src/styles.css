@@ -646,6 +646,7 @@ input:focus, select:focus { outline: none; border-color: var(--accent); box-shad
 .stage > .btn { align-self: stretch; }
 .wardrobe .segmented { margin: 0; }
 .segmented .dot { width: 6px; height: 6px; }
+.style-row { display: flex; align-items: center; gap: 10px; }
 .chips-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text); font-weight: 600; font-size: 0.82rem; }
 .pill:hover { border-color: var(--accent); }

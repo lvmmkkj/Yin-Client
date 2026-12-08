@@ -3,11 +3,16 @@ package com.yinclient.module.impl.visual.cosmetics;
 /** Cosméticos escolhidos, com índices e tamanho sempre dentro dos limites. */
 public final class Loadout {
 
+    /** Os dois jeitos de desenhar um item; as capas são tecido e têm um só. */
+    public static final String REAL = "Realista";
+    public static final String PIXEL = "Pixel";
+
     static final int MIN_WINGS = 60;
     static final int MAX_WINGS = 160;
 
     private final int[] items = new int[Slot.values().length];
     private final int[] colors = new int[Slot.values().length];
+    private final boolean[] pixels = new boolean[Slot.values().length];
     /** Segunda cor, usada pelos desenhos das capas. */
     int capeDetail = 0xFFF2F3F7;
     int wingSize = 100;
@@ -35,6 +40,16 @@ public final class Loadout {
         items[slot.ordinal()] = index >= 0 && index < slot.count() ? index : 0;
         colors[slot.ordinal()] = color;
         return this;
+    }
+
+    /** Desenha o lugar em blocos, no estilo Pixel. */
+    public Loadout style(Slot slot, String style) {
+        pixels[slot.ordinal()] = PIXEL.equals(style);
+        return this;
+    }
+
+    boolean pixel(Slot slot) {
+        return pixels[slot.ordinal()];
     }
 
     Loadout wingSize(int percent) {

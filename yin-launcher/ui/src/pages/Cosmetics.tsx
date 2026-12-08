@@ -4,7 +4,7 @@ import { errorText } from "../util";
 import type { Page } from "../App";
 import { Banner } from "../components/Art";
 import { IconBox, IconPlus, IconSave, IconShuffle, IconTrash } from "../components/Icons";
-import { defaultLook, lookFromSettings, OUTFITS, settingsFromLook, SLOTS, type Look } from "../skin/catalog";
+import { defaultLook, lookFromSettings, OUTFITS, settingsFromLook, Slot, SLOTS, STYLES, type Look } from "../skin/catalog";
 import { ColorPanel, PALETTE } from "../components/ColorPanel";
 import { CosmeticThumb, SkinViewer, useSkin } from "../skin/SkinViewer";
 import shot from "../assets/cosmeticos.jpg";
@@ -69,7 +69,7 @@ export function CosmeticsPage({ initialInstance, onNavigate }: { initialInstance
     try {
       const wearing = look.items.some(Boolean);
       // O que o perfil ainda não tem vai junto, para o jogo mostrar o mesmo que a prévia.
-      const all = settingsFromLook(look, { items: [], colors: [], adjust: [], detail: "", effects: [], seconds: [] });
+      const all = settingsFromLook(look, { items: [], colors: [], adjust: [], detail: "", effects: [], seconds: [], styles: [] });
       const send = Object.fromEntries(Object.entries(all).filter(([key]) => key in changes || !(key in (data?.settings ?? {}))));
       await api.saveCosmetics(instanceId, wearing, send);
       setSaved(look);
@@ -151,6 +151,17 @@ export function CosmeticsPage({ initialInstance, onNavigate }: { initialInstance
               ))}
             </div>
 
+            {slot !== Slot.CAPE && (
+              <div className="style-row">
+                <span className="small muted">Estilo</span>
+                <div className="segmented" role="group" aria-label="Estilo do desenho">
+                  {STYLES.map((style) => (
+                    <button key={style} type="button" aria-pressed={look.styles[slot] === style} className={look.styles[slot] === style ? "active" : ""} onClick={() => set({ styles: at(look.styles, style) })}>{style}</button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <ColorPanel look={look} slot={slot} onChange={set} />
 
             <label className="range">
@@ -162,7 +173,7 @@ export function CosmeticsPage({ initialInstance, onNavigate }: { initialInstance
             <div className="item-grid">
               {info.options.map((option, i) => (
                 <button key={option} className={`item${look.items[slot] === i ? " selected" : ""}`} onClick={() => set({ items: at(look.items, i) })} aria-pressed={look.items[slot] === i}>
-                  {i === 0 ? <span className="item-none" aria-hidden>∅</span> : <CosmeticThumb slot={slot} item={i} color={look.colors[slot]!} detail={look.detail} skin={skin} />}
+                  {i === 0 ? <span className="item-none" aria-hidden>∅</span> : <CosmeticThumb slot={slot} item={i} style={look.styles[slot]!} color={look.colors[slot]!} detail={look.detail} skin={skin} />}
                   <span>{option}</span>
                 </button>
               ))}

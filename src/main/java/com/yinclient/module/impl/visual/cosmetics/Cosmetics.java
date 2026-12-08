@@ -42,6 +42,7 @@ public class Cosmetics extends Module {
     private final NumberSetting wingSize;
     private final NumberSetting animation;
     private final Map<Slot, ModeSetting> effects = new EnumMap<Slot, ModeSetting>(Slot.class);
+    private final Map<Slot, ModeSetting> styles = new EnumMap<Slot, ModeSetting>(Slot.class);
     private final Map<Slot, ColorSetting> seconds = new EnumMap<Slot, ColorSetting>(Slot.class);
     private final NumberSetting capeFlow;
     private final NumberSetting wingFlap;
@@ -87,6 +88,10 @@ public class Cosmetics extends Module {
             effects.put(slot, register(new ModeSetting("Efeito da cor: " + title, ColorEffect.FIXED,
                     ColorEffect.FIXED, ColorEffect.PULSE, ColorEffect.TWO)));
             seconds.put(slot, register(new ColorSetting("Segunda cor: " + title, 0xFF4CD3F0)));
+            if (slot != Slot.CAPE) {
+                styles.put(slot, register(new ModeSetting("Estilo: " + title, Loadout.REAL, Loadout.REAL,
+                        Loadout.PIXEL)));
+            }
         }
         capeImage = register(new StringSetting("Imagem da capa", "", 120));
     }
@@ -203,6 +208,9 @@ public class Cosmetics extends Module {
     /** Ajustes além da cor principal, próprios de cada lugar. */
     public List<Setting<?>> extras(Slot slot) {
         List<Setting<?>> result = new ArrayList<Setting<?>>();
+        if (styles.containsKey(slot)) {
+            result.add(styles.get(slot));
+        }
         result.add(effects.get(slot));
         if (ColorEffect.TWO.equals(effects.get(slot).get())) {
             result.add(seconds.get(slot));
@@ -242,10 +250,16 @@ public class Cosmetics extends Module {
                 System.currentTimeMillis());
     }
 
+    /** O estilo escolhido para o lugar; a capa não tem escolha. */
+    private String style(Slot slot) {
+        ModeSetting chosen = styles.get(slot);
+        return chosen == null ? Loadout.REAL : chosen.get();
+    }
+
     private Loadout own() {
         Loadout loadout = new Loadout();
         for (Slot slot : Slot.values()) {
-            loadout.wear(slot, selected(slot), tone(slot));
+            loadout.wear(slot, selected(slot), tone(slot)).style(slot, style(slot));
         }
         if (!capeImage.get().isEmpty() && access != null && access.acceptedRules()) {
             // Sem o arquivo, a capa volta ao desenho escolhido.
@@ -329,7 +343,7 @@ public class Cosmetics extends Module {
         if (index <= 0 || isSuspended()) {
             return;
         }
-        Loadout loadout = new Loadout().wear(slot, index, tone(slot))
+        Loadout loadout = new Loadout().wear(slot, index, tone(slot)).style(slot, style(slot))
                 .capeDetail(capeDetail.current());
         // Centro e tamanho do recorte do modelo, em pixels do modelo.
         float centerY;

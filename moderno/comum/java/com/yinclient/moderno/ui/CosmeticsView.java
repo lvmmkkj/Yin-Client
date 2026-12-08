@@ -3,6 +3,7 @@ package com.yinclient.moderno.ui;
 import com.yinclient.moderno.core.Canvas;
 import com.yinclient.moderno.core.Picture;
 import com.yinclient.moderno.core.Platform;
+import com.yinclient.module.impl.visual.cosmetics.Loadout;
 import com.yinclient.module.impl.visual.cosmetics.Outfit;
 import com.yinclient.module.impl.visual.cosmetics.Recorder;
 import com.yinclient.module.impl.visual.cosmetics.Slot;
@@ -213,6 +214,11 @@ public final class CosmeticsView implements View {
             drawSwatches(canvas, x, y, width, mouseX, mouseY);
             y += 12 + GAP * 2;
         }
+        ModeSetting style = cosmetics.style(slot);
+        if (style != null) {
+            button(canvas, x, y, width, ROW, "Estilo: " + style.get(), false, mouseX, mouseY, style::cycle);
+            y += ROW + GAP;
+        }
         ColorSetting paint = cosmetics.paint(slot);
         int half = (width - GAP) / 2;
         ModeSetting effect = cosmetics.effect(slot);
@@ -352,7 +358,9 @@ public final class CosmeticsView implements View {
     private Picture thumbnail(Slot slot, int index) {
         ColorSetting paint = cosmetics.paint(slot);
         int color = paint.isRainbow() ? 0xFFFFFFFF : paint.get();
-        int key = slot.ordinal() * 64 + index;
+        ModeSetting style = cosmetics.style(slot);
+        // Cada estilo guarda a própria miniatura.
+        int key = slot.ordinal() * 64 + index + (style != null && Loadout.PIXEL.equals(style.get()) ? 1024 : 0);
         Thumb thumb = thumbs.get(key);
         if (thumb != null && thumb.color == color) {
             return thumb.picture;
