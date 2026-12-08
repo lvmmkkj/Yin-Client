@@ -14,6 +14,7 @@ import os from "node:os";
 import path from "node:path";
 import { YinClientConnector } from "../core/yinClient.js";
 import { createOfflineAccount } from "../core/offline.js";
+import { protectSecret, unprotectSecret } from "../core/secrets.js";
 import { playInstance } from "../core/session.js";
 import { POPULAR_VERSIONS } from "../core/versions.js";
 import {
@@ -112,13 +113,72 @@ const readInstances = () => readJson<StoredInstance[]>(INSTANCES_FILE, []);
 const readAccounts = () => readJson<OfflineAccount[]>(ACCOUNTS_FILE, []);
 /** Contas Microsoft guardam tokens: o arquivo fica só na pasta de dados do usuário e nunca vai para a interface. */
 const MS_ACCOUNTS_FILE = path.join(DATA_DIR, "accounts-microsoft.json");
-const readMsAccounts = () => readJson<MicrosoftAccount[]>(MS_ACCOUNTS_FILE, []);
+
+/** Registro em disco: dados públicos da conta e os tokens cifrados em `secret` (DPAPI no Windows). */
+interface StoredMsAccount {
+  kind: "microsoft";
+  username: string;
+  uuid: string;
+  ownsGame: boolean;
+  expiresAt: number;
+  secret: string;
+}
+
+/** Lê só os dados públicos (sem decifrar nada). Usado pela lista de contas. */
+async function readMsMeta(): Promise<Array<Pick<MicrosoftAccount, "kind" | "username" | "uuid" | "ownsGame">>> {
+  const records = await readJson<Array<Partial<StoredMsAccount> & Partial<MicrosoftAccount>>>(MS_ACCOUNTS_FILE, []);
+  return records.map((r) => ({
+    kind: "microsoft" as const,
+    username: String(r.username),
+    uuid: String(r.uuid),
+    ownsGame: r.ownsGame !== false,
+  }));
+}
+
+/** Lê as contas com os tokens decifrados. Registros antigos (tokens em texto) são aceitos e regravados cifrados. */
+async function readMsAccounts(): Promise<MicrosoftAccount[]> {
+  const records = await readJson<Array<Partial<StoredMsAccount> & Partial<MicrosoftAccount>>>(MS_ACCOUNTS_FILE, []);
+  const accounts: MicrosoftAccount[] = [];
+  for (const r of records) {
+    if (typeof r.secret === "string") {
+      const tokens = JSON.parse(await unprotectSecret(r.secret)) as { accessToken: string; refreshToken: string };
+      accounts.push({
+        kind: "microsoft",
+        username: String(r.username),
+        uuid: String(r.uuid),
+        ownsGame: r.ownsGame !== false,
+        expiresAt: Number(r.expiresAt),
+        accessToken: tokens.accessToken,
+        refreshToken: tokens.refreshToken,
+      });
+    } else if (typeof r.accessToken === "string") {
+      accounts.push(r as MicrosoftAccount);
+    }
+  }
+  return accounts;
+}
+
+/** Cifra os tokens de cada conta antes de gravar no disco. */
+async function writeMsAccounts(accounts: MicrosoftAccount[]): Promise<void> {
+  const records: StoredMsAccount[] = [];
+  for (const a of accounts) {
+    records.push({
+      kind: "microsoft",
+      username: a.username,
+      uuid: a.uuid,
+      ownsGame: a.ownsGame,
+      expiresAt: a.expiresAt,
+      secret: await protectSecret(JSON.stringify({ accessToken: a.accessToken, refreshToken: a.refreshToken })),
+    });
+  }
+  await writeJson(MS_ACCOUNTS_FILE, records);
+}
 
 function updateMsAccounts<T>(change: (list: MicrosoftAccount[]) => T | Promise<T>): Promise<T> {
   return locked(async () => {
     const list = await readMsAccounts();
     const result = await change(list);
-    await writeJson(MS_ACCOUNTS_FILE, list);
+    await writeMsAccounts(list);
     return result;
   });
 }
@@ -256,13 +316,7 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
       uuid: a.uuid,
       ownsGame: true,
     }));
-    const microsoft = (await readMsAccounts()).map((a) => ({
-      kind: "microsoft" as const,
-      username: a.username,
-      uuid: a.uuid,
-      ownsGame: a.ownsGame,
-    }));
-    // (uuid vem de a.uuid: a conta Microsoft já guarda o UUID do perfil Minecraft)
+    const microsoft = await readMsMeta();
     return [...microsoft, ...offline];
   },
 
