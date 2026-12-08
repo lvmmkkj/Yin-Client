@@ -402,3 +402,50 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   background-position: -96px -96px, -480px -96px;
   image-rendering: pixelated;
 }
+
+/* Janelas (modal) e escolha de tipo de instância */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 4, 8, 0.6);
+  backdrop-filter: blur(3px);
+}
+.modal {
+  width: min(480px, 92vw);
+  padding: 20px;
+  border-radius: 16px;
+  background: var(--surface-2);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.modal-head { display: flex; align-items: center; justify-content: space-between; }
+.modal-head h2 { margin: 0; font-size: 18px; }
+.choice-list { display: flex; flex-direction: column; gap: 10px; }
+.choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  text-align: left;
+  background: var(--surface-3);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  color: inherit;
+  cursor: pointer;
+}
+.choice:hover:not(:disabled) { border-color: var(--accent); }
+.choice:disabled { opacity: 0.55; cursor: default; }
+.choice strong { font-size: 15px; }
+
+/* Cada loader tem a cor do próprio selo nos cartões de instância */
+.chip.loader-forge { color: #f5b15c; background: rgba(245, 177, 92, 0.14); }
+.chip.loader-fabric { color: #e7d7b0; background: rgba(231, 215, 176, 0.12); }
+.chip.loader-vanilla { color: var(--text-2); }

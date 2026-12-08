@@ -3,6 +3,7 @@ import { api, type InstanceView } from "../bridge";
 import { errorText, formatLastPlayed, formatPlaytime } from "../util";
 import type { Page } from "../App";
 import { IconBox, IconPlay } from "../components/Icons";
+import { Modal } from "../components/Modal";
 
 const LOADER_LABEL: Record<InstanceView["loader"], string> = {
   vanilla: "Vanilla",
@@ -22,6 +23,26 @@ export function InstancesPage({ onNavigate, onOpenMods }: { onNavigate: (p: Page
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [launching, setLaunching] = useState<string | null>(null);
+  const [cloneFrom, setCloneFrom] = useState<InstanceView | null>(null);
+  const [cloneName, setCloneName] = useState("");
+  const [cloning, setCloning] = useState(false);
+
+  /** Duplica a instância: configs, opções e mods vão junto; mundos e capturas ficam na original. */
+  async function clone(): Promise<void> {
+    if (!cloneFrom || !cloneName.trim()) return;
+    setCloning(true);
+    setError(null);
+    try {
+      const copy = await api.cloneInstance(cloneFrom.id, cloneName.trim());
+      setInstances(await api.listInstances());
+      setNotice(`${copy.name} criada a partir de ${cloneFrom.name} (configs e mods; sem mundos).`);
+      setCloneFrom(null);
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setCloning(false);
+    }
+  }
 
   useEffect(() => {
     api.listInstances().then(setInstances).catch((e: unknown) => setError(errorText(e)));
@@ -81,13 +102,14 @@ export function InstancesPage({ onNavigate, onOpenMods }: { onNavigate: (p: Page
             <div className="tile-body">
               <h2>{inst.name}</h2>
               <div className="tile-meta">
-                <span className="chip">{LOADER_LABEL[inst.loader]}</span>
+                <span className={`chip loader-${inst.loader}`}>{LOADER_LABEL[inst.loader]}</span>
                 <span className="chip">{formatPlaytime(inst.playtimeMinutes)}</span>
               </div>
               <div className="tile-foot">
                 <span className="small">{formatLastPlayed(inst.lastPlayed)}</span>
                 <div className="tile-actions">
                   <button className="btn" onClick={() => onOpenMods(inst.id)}>Mods</button>
+                  <button className="btn" onClick={() => { setCloneFrom(inst); setCloneName(`${inst.name} (cópia)`); }}>Duplicar</button>
                   <button className="btn btn-primary" onClick={() => void launch(inst)} disabled={launching !== null}>
                     <IconPlay /> {launching === inst.id ? "Abrindo…" : "Jogar"}
                   </button>
@@ -97,6 +119,19 @@ export function InstancesPage({ onNavigate, onOpenMods }: { onNavigate: (p: Page
           </article>
         ))}
       </div>
+
+      {cloneFrom && (
+        <Modal title={`Duplicar ${cloneFrom.name}`} onClose={() => { if (!cloning) setCloneFrom(null); }}>
+          <p className="small muted">Copia configurações, HUD, opções e mods. Mundos, logs e capturas não são copiados.</p>
+          <label className="field">
+            Nome da cópia
+            <input value={cloneName} maxLength={40} onChange={(e) => setCloneName(e.target.value)} autoFocus />
+          </label>
+          <button className="btn btn-primary" onClick={() => void clone()} disabled={cloning || !cloneName.trim()}>
+            {cloning ? "Duplicando…" : "Duplicar instância"}
+          </button>
+        </Modal>
+      )}
     </section>
   );
 }

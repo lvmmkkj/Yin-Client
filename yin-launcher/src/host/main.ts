@@ -136,8 +136,14 @@ interface StoredServer {
   name: string;
   host: string;
   port: number;
+  /** Quantas vezes o jogador entrou nele pelo launcher. Define a lista de favoritos automáticos. */
+  playCount?: number;
+  lastPlayedAt?: number | null;
 }
 const readServers = () => readJson<StoredServer[]>(SERVERS_FILE, []);
+
+/** Pastas que não são copiadas ao duplicar uma instância: mundos, logs e capturas são da instância original. */
+const CLONE_SKIP = new Set(["saves", "logs", "crash-reports", "screenshots"]);
 
 function updateServers<T>(change: (list: StoredServer[]) => T | Promise<T>): Promise<T> {
   return locked(async () => {
@@ -656,6 +662,40 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
     });
   },
 
+  /** Duplica uma instância: copia configs, opções e mods (sem mundos). O loader e a versão vêm junto. */
+  async clone_instance(params) {
+    const sourceId = requireString(params, "sourceId");
+    const name = requireString(params, "name");
+    const source = (await readInstances()).find((i) => i.id === sourceId);
+    if (!source) {
+      throw new Error("Instância de origem não encontrada.");
+    }
+    const id = `${source.minecraftVersion.replace(/./g, "-")}-${Date.now().toString(36)}`;
+    const copy: StoredInstance = {
+      ...source,
+      id,
+      name,
+      gameDir: path.join(DATA_DIR, "instances", id),
+      playtimeMinutes: 0,
+      lastPlayed: null,
+    };
+    await fs.mkdir(copy.gameDir, { recursive: true });
+    const sourceExists = await fs.access(source.gameDir).then(() => true, () => false);
+    if (sourceExists) {
+      await fs.cp(source.gameDir, copy.gameDir, {
+        recursive: true,
+        filter: (from) => {
+          const top = path.relative(source.gameDir, from).split(path.sep)[0] ?? "";
+          return !CLONE_SKIP.has(top);
+        },
+      });
+    }
+    await updateInstances((list) => {
+      list.push(copy);
+    });
+    return copy;
+  },
+
   async play(params) {
     const instanceId = requireString(params, "instanceId");
     const accountUuid = requireString(params, "accountUuid");
@@ -670,6 +710,14 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
         throw new Error("Servidor não encontrado.");
       }
       server = { host: saved.host, port: saved.port };
+      // Conta a entrada no servidor para montar a lista dos mais jogados.
+      await updateServers((list) => {
+        const target = list.find((s) => s.id === saved.id);
+        if (target) {
+          target.playCount = (target.playCount ?? 0) + 1;
+          target.lastPlayedAt = Date.now();
+        }
+      });
     }
     const account: Account | undefined =
       (await readMsAccounts()).find((a) => a.uuid === accountUuid) ??
