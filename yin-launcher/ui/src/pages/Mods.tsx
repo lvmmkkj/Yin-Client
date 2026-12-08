@@ -12,6 +12,7 @@ import { errorText } from "../util";
 import { IconBox, IconDownload, IconSearch } from "../components/Icons";
 import { installLoader, LoaderPicker, LOADER_NAME, type LoaderChoice } from "../components/LoaderPicker";
 import { Modal } from "../components/Modal";
+import { Compatibility, conflictFor } from "../components/Compatibility";
 
 type Tab = "installed" | "search";
 
@@ -47,6 +48,8 @@ export function ModsPanel({ instance, onInstance, onError }: {
         </button>
         <span className="mods-loader">{LOADER_NAME[loader]}{loaderVersionOf(instance)}</span>
       </div>
+
+      <Compatibility instance={instance} loader={loader} mods={installed} />
 
       {tab === "installed" ? (
         <InstalledList
@@ -348,6 +351,9 @@ function ModSearch({
                 <div className="mod-card-title">
                   <strong>{hit.title}</strong>
                   <span className="small muted">por {hit.author}</span>
+                  {conflictFor(instance, loader, hit.title, hit.slug) && (
+                    <span className="chip chip-warn" title={conflictFor(instance, loader, hit.title, hit.slug)!.why}>Pode conflitar</span>
+                  )}
                 </div>
               </div>
               <p className="small mod-desc">{hit.description}</p>

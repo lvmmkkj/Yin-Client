@@ -43,10 +43,14 @@ function box(out: number[], x: number, y: number, z: number, w: number, h: numbe
   face(out, [[l, y1, z0], [r, y1, z0], [r, y1, z1], [l, y1, z1]], u + d + w, v, w, d, 0.6);
 }
 
-function player(skin: Skin): number[] {
+function player(skin: Skin, headOnly: boolean): number[] {
   const out: number[] = [];
   const arm = skin.slim && !skin.legacy ? 3 : 4;
   box(out, -4, -8, -4, 8, 8, 8, 0, 0, 0);
+  if (headOnly) {
+    box(out, -4, -8, -4, 8, 8, 8, 32, 0, 0.5);
+    return out;
+  }
   box(out, -4, 0, -2, 8, 12, 4, 16, 16, 0);
   box(out, -4 - arm, 0, -2, arm, 12, 4, 40, 16, 0);
   box(out, -4, 12, -2, 4, 12, 4, 0, 16, 0);
@@ -173,7 +177,7 @@ class Renderer {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
 
-  draw(target: HTMLCanvasElement, skin: Skin | null, quads: Quad[], camera: Camera): void {
+  draw(target: HTMLCanvasElement, skin: Skin | null, quads: Quad[], camera: Camera, headOnly: boolean): void {
     const gl = this.gl;
     const { width, height } = target;
     if (!width || !height) return;
@@ -186,7 +190,7 @@ class Renderer {
     gl.depthMask(true);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
-    const solid: number[] = skin ? player(skin) : [];
+    const solid: number[] = skin ? player(skin, headOnly) : [];
     const glass: number[] = [];
     for (const quad of quads) {
       const a = (quad.color >>> 24) / 255;
@@ -228,7 +232,7 @@ class Renderer {
 
 let renderer: Renderer | null | undefined;
 
-export function drawScene(target: HTMLCanvasElement, skin: Skin | null, quads: Quad[], camera: Camera): void {
+export function drawScene(target: HTMLCanvasElement, skin: Skin | null, quads: Quad[], camera: Camera, headOnly = false): void {
   if (renderer === undefined) {
     try {
       renderer = new Renderer();
@@ -236,5 +240,5 @@ export function drawScene(target: HTMLCanvasElement, skin: Skin | null, quads: Q
       renderer = null;
     }
   }
-  renderer?.draw(target, skin, quads, camera);
+  renderer?.draw(target, skin, quads, camera, headOnly);
 }

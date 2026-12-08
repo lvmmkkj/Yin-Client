@@ -178,14 +178,21 @@ function cape(loadout: Loadout, swing: number, sneaking: boolean, age: number) {
     let width = 10.0 / columns;
     let height = 16.0 / rows;
     for (let row = 0; row < rows; row++) {
+        let top = ripple(row, swing, age, loadout.capeFlow);
+        let bottom = ripple(row + 1, swing, age, loadout.capeFlow);
         for (let column = 0; column < columns; column++) {
             let x = -5 + column * width;
             let y = row * height;
             let color = panoColor(loadout.item(Slot.CAPE), loadout.color(Slot.CAPE), loadout.capeDetail,
                     column, row, age);
-            Solid.quad(color, x, y, 0, x + width, y, 0, x + width, y + height, 0, x, y + height, 0);
+            Solid.quad(color, x, y, top, x + width, y, top, x + width, y + height, bottom, x, y + height, bottom);
         }
     }
+}
+
+/** Onda que desce pela capa: leve parado, mais forte correndo. Zero no ombro. */
+function ripple(row: number, swing: number, age: number, flow: number) {
+    return Math.sin(age * 0.25 - row * 0.45) * (0.15 + Math.min(1.0, swing) * 0.9) * (flow / 100) * (row / ROWS);
 }
 
 function wings(loadout: Loadout, age: number) {

@@ -18,7 +18,7 @@ export const SLOTS: SlotInfo[] = [
   {
     title: "Capas", setting: "Capa", colorSetting: "Cor da capa", initialItem: 4, initialColor: "#8B7BFF",
     options: ["Nenhuma", "Lisa", "Degradê", "Listras", "Yin-Yang", "Galáxia", "Xadrez", "Chamas", "Ondas", "Aurora", "Coração", "Raio", "Circuito", "Pôr do sol", "Arco-íris", "Faixa central", "Moldura", "Estrela"],
-    adjust: { setting: "Balanço da capa (%)", label: "Balanço", min: 0, max: 150, step: 10, initial: 100 },
+    adjust: { setting: "Balanço da capa (%)", label: "Movimento da capa", min: 0, max: 150, step: 10, initial: 100 },
   },
   {
     title: "Asas", setting: "Asas", colorSetting: "Cor das asas", initialItem: 0, initialColor: "#ECEEF4",
@@ -57,6 +57,13 @@ export const OUTFITS: { title: string; items: number[]; colors: (string | null)[
 ];
 
 const DETAIL = "Cor do desenho da capa";
+/** Efeitos de cor do client. O arco-íris é gravado junto da cor principal (":RGB"). */
+export const EFFECTS = ["Fixa", "Pulsar", "Duas cores", "Arco-íris"] as const;
+export type Effect = (typeof EFFECTS)[number];
+const RAINBOW: Effect = "Arco-íris";
+const SECOND = "#4CD3F0";
+const effectSetting = (slot: SlotInfo) => `Efeito da cor: ${slot.title.toLowerCase()}`;
+const secondSetting = (slot: SlotInfo) => `Segunda cor: ${slot.title.toLowerCase()}`;
 
 export interface Look {
   items: number[];
@@ -64,6 +71,8 @@ export interface Look {
   colors: string[];
   detail: string;
   adjust: number[];
+  effects: Effect[];
+  seconds: string[];
 }
 
 const argb = (hex: string): number => (0xff000000 | parseInt(hex.slice(1), 16)) >>> 0;
@@ -102,7 +111,35 @@ export function defaultLook(): Look {
     colors: SLOTS.map((s) => s.initialColor),
     detail: "#F2F3F7",
     adjust: SLOTS.map((s) => s.adjust.initial),
+    effects: SLOTS.map(() => "Fixa" as Effect),
+    seconds: SLOTS.map(() => SECOND),
   };
+}
+
+/** A cor a desenhar neste instante, com o mesmo cálculo do client. */
+export function toneAt(effect: Effect, base: string, second: string, millis: number): string {
+  const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const hex = (parts: number[]) => `#${parts.map((p) => Math.round(Math.min(255, Math.max(0, p))).toString(16).padStart(2, "0")).join("")}`;
+  const wave = (period: number) => 0.5 - 0.5 * Math.cos(((millis % period) / period) * 2 * Math.PI);
+  if (effect === "Pulsar") {
+    const factor = 0.62 + 0.38 * wave(2200);
+    return hex(rgb(base).map((p) => p * factor));
+  }
+  if (effect === "Duas cores") {
+    const t = wave(3200);
+    const other = rgb(second);
+    return hex(rgb(base).map((p, i) => p + (other[i]! - p) * t));
+  }
+  if (effect === RAINBOW) {
+    // HSB com saturação 0,75 e brilho 1, uma volta a cada 4 s.
+    const hue = (millis % 4000) / 4000;
+    return hex([0, 4, 2].map((offset) => {
+      const k = (offset + hue * 6) % 6;
+      const channel = Math.min(1, Math.max(0, Math.abs(k - 3) - 1));
+      return 255 * (1 - 0.75 + 0.75 * channel);
+    }));
+  }
+  return base;
 }
 
 /** Lê as opções do perfil. O client grava cores como "#AARRGGBB" (às vezes com ":RGB"). */
@@ -122,6 +159,12 @@ export function lookFromSettings(settings: Record<string, string | number | bool
     }
   });
   look.detail = color(DETAIL, look.detail);
+  SLOTS.forEach((slot, i) => {
+    const effect = String(settings[effectSetting(slot)] ?? "") as Effect;
+    if (String(settings[slot.colorSetting] ?? "").endsWith(":RGB")) look.effects[i] = RAINBOW;
+    else if (EFFECTS.includes(effect)) look.effects[i] = effect;
+    look.seconds[i] = color(secondSetting(slot), SECOND);
+  });
   return look;
 }
 
@@ -131,7 +174,12 @@ export function settingsFromLook(look: Look, before: Look): Record<string, strin
   const full = (hex: string) => `#FF${hex.slice(1).toUpperCase()}`;
   SLOTS.forEach((slot, i) => {
     if (before.items[i] !== look.items[i]) out[slot.setting] = slot.options[look.items[i]!]!;
-    if (before.colors[i] !== look.colors[i]) out[slot.colorSetting] = full(look.colors[i]!);
+    const rainbow = look.effects[i] === RAINBOW;
+    if (before.colors[i] !== look.colors[i] || rainbow !== (before.effects[i] === RAINBOW)) {
+      out[slot.colorSetting] = full(look.colors[i]!) + (rainbow ? ":RGB" : "");
+    }
+    if (before.effects[i] !== look.effects[i]) out[effectSetting(slot)] = rainbow ? "Fixa" : look.effects[i]!;
+    if (before.seconds[i] !== look.seconds[i]) out[secondSetting(slot)] = full(look.seconds[i]!);
     if (before.adjust[i] !== look.adjust[i]) out[slot.adjust.setting] = look.adjust[i]!;
   });
   if (before.detail !== look.detail) out[DETAIL] = full(look.detail);
