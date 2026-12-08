@@ -136,3 +136,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   .content { padding: 16px; }
   .play-box { min-width: 0; width: 100%; }
 }
+
+.login-code { margin-top: 8px; }
+.login-code .code { font-size: 1.8rem; font-weight: 800; letter-spacing: .15em; margin: 6px 0 10px; }
+.login-code a { color: var(--text); }

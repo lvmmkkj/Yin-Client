@@ -16,7 +16,14 @@ import { YinClientConnector } from "../core/yinClient.js";
 import { createOfflineAccount } from "../core/offline.js";
 import { playInstance } from "../core/session.js";
 import { POPULAR_VERSIONS } from "../core/versions.js";
-import type { InstanceConfig, LogLine, OfflineAccount, ProgressEvent } from "../core/types.js";
+import {
+  AUTH_MESSAGES,
+  AuthError,
+  completeMinecraftLogin,
+  pollDeviceToken,
+  startDeviceCode,
+} from "../core/microsoftAuth.js";
+import type { Account, InstanceConfig, LogLine, MicrosoftAccount, OfflineAccount, ProgressEvent } from "../core/types.js";
 
 /** Instância como o launcher guarda em disco (inclui os campos de exibição). */
 interface StoredInstance extends InstanceConfig {
@@ -103,6 +110,20 @@ function locked<T>(task: () => Promise<T>): Promise<T> {
 
 const readInstances = () => readJson<StoredInstance[]>(INSTANCES_FILE, []);
 const readAccounts = () => readJson<OfflineAccount[]>(ACCOUNTS_FILE, []);
+/** Contas Microsoft guardam tokens: o arquivo fica só na pasta de dados do usuário e nunca vai para a interface. */
+const MS_ACCOUNTS_FILE = path.join(DATA_DIR, "accounts-microsoft.json");
+const readMsAccounts = () => readJson<MicrosoftAccount[]>(MS_ACCOUNTS_FILE, []);
+
+function updateMsAccounts<T>(change: (list: MicrosoftAccount[]) => T | Promise<T>): Promise<T> {
+  return locked(async () => {
+    const list = await readMsAccounts();
+    const result = await change(list);
+    await writeJson(MS_ACCOUNTS_FILE, list);
+    return result;
+  });
+}
+
+let msLoginRunning = false;
 
 function updateInstances<T>(change: (list: StoredInstance[]) => T | Promise<T>): Promise<T> {
   return locked(async () => {
@@ -187,8 +208,61 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
     return instance;
   },
 
+  /**
+   * Inicia o login Microsoft pelo código de dispositivo. Devolve o código para o
+   * usuário digitar em microsoft.com/link. Quando o usuário confirma, a conta é salva
+   * e o evento `ms-login` avisa a interface (status "ok" ou "error").
+   */
+  async ms_login_start() {
+    if (msLoginRunning) {
+      throw new Error("Já há um login Microsoft em andamento. Conclua ou aguarde o código expirar.");
+    }
+    const prompt = await startDeviceCode();
+    msLoginRunning = true;
+    void (async () => {
+      try {
+        const tokens = await pollDeviceToken(prompt);
+        const account = await completeMinecraftLogin(tokens.access_token, tokens.refresh_token);
+        await updateMsAccounts((list) => {
+          const index = list.findIndex((a) => a.uuid === account.uuid);
+          if (index >= 0) {
+            list[index] = account;
+          } else {
+            list.push(account);
+          }
+        });
+        send({
+          event: "ms-login",
+          data: { status: "ok", username: account.username, ownsGame: account.ownsGame },
+        });
+      } catch (error) {
+        const message = error instanceof AuthError || error instanceof Error ? error.message : AUTH_MESSAGES.UNKNOWN;
+        send({ event: "ms-login", data: { status: "error", message } });
+      } finally {
+        msLoginRunning = false;
+      }
+    })();
+    return {
+      userCode: prompt.userCode,
+      verificationUri: prompt.verificationUri,
+      expiresInSec: Math.max(0, Math.round((prompt.expiresAt - Date.now()) / 1000)),
+    };
+  },
+
   async list_accounts() {
-    return readAccounts();
+    const offline = (await readAccounts()).map((a) => ({
+      kind: "offline" as const,
+      username: a.username,
+      uuid: a.uuid,
+      ownsGame: true,
+    }));
+    const microsoft = (await readMsAccounts()).map((a) => ({
+      kind: "microsoft" as const,
+      username: a.username,
+      uuid: a.uuid,
+      ownsGame: a.ownsGame,
+    }));
+    return [...microsoft, ...offline];
   },
 
   async add_offline_account(params) {
@@ -210,6 +284,12 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
         list.splice(index, 1);
       }
     });
+    await updateMsAccounts((list) => {
+      const index = list.findIndex((a) => a.uuid === uuid);
+      if (index >= 0) {
+        list.splice(index, 1);
+      }
+    });
     return null;
   },
 
@@ -220,9 +300,14 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
     if (!instance) {
       throw new Error("Instância não encontrada.");
     }
-    const account = (await readAccounts()).find((a) => a.uuid === accountUuid);
+    const account: Account | undefined =
+      (await readMsAccounts()).find((a) => a.uuid === accountUuid) ??
+      (await readAccounts()).find((a) => a.uuid === accountUuid);
     if (!account) {
       throw new Error("Conta não encontrada.");
+    }
+    if (account.kind === "microsoft" && !account.ownsGame) {
+      throw new Error("Esta conta Microsoft não possui o Minecraft Java Edition.");
     }
 
     const settings = await readSettings();
@@ -242,6 +327,17 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
       onLog: (line: LogLine) => send({ event: "log", data: line }),
       onProgress: (p: ProgressEvent) => send({ event: "progress", data: p }),
     });
+
+    // Se o token Microsoft foi renovado para jogar, guarda o novo (o refresh token gira a cada uso).
+    if (session.account.kind === "microsoft") {
+      const renewed = session.account;
+      await updateMsAccounts((list) => {
+        const index = list.findIndex((a) => a.uuid === renewed.uuid);
+        if (index >= 0) {
+          list[index] = renewed;
+        }
+      });
+    }
 
     await updateInstances((list) => {
       const stored = list.find((i) => i.id === instanceId);
