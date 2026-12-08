@@ -3,6 +3,13 @@ import { api, type AccountView, type InstanceView, type NewsResult, type ServerV
 import { errorText } from "../util";
 import type { Page } from "../App";
 
+/** Os servidores mais jogados pelo launcher, no máximo 5. Empate: o que foi jogado por último vem primeiro. */
+function topServers(list: ServerView[]): ServerView[] {
+  return [...list]
+    .sort((a, b) => (b.playCount ?? 0) - (a.playCount ?? 0) || (b.lastPlayedAt ?? 0) - (a.lastPlayedAt ?? 0))
+    .slice(0, 5);
+}
+
 export function HomePage({ onNavigate }: { onNavigate: (p: Page) => void }) {
   const [yin, setYin] = useState<YinStatusView | null>(null);
   const [instances, setInstances] = useState<InstanceView[] | null>(null);
@@ -103,10 +110,11 @@ export function HomePage({ onNavigate }: { onNavigate: (p: Page) => void }) {
 
       <section className="favorites">
         <div className="section-head">
-          <h2>Servidores favoritos</h2>
+          <h2>Servidores mais jogados</h2>
+          <span className="small muted">Os 5 que você mais entra pelo launcher</span>
         </div>
         <div className="server-grid">
-          {servers.map((s) => (
+          {topServers(servers).map((s) => (
             <article key={s.id} className="server-card">
               <div className="server-art" aria-hidden>{s.name.slice(0, 1).toUpperCase()}</div>
               <div className="server-body">

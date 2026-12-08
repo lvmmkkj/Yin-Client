@@ -83,6 +83,9 @@ export interface ServerView {
   name: string;
   host: string;
   port: number;
+  /** Entradas pelo launcher. Usado para listar os servidores mais jogados. */
+  playCount?: number;
+  lastPlayedAt?: number | null;
 }
 
 export interface NewsItem {
@@ -102,6 +105,7 @@ export interface LauncherApi {
   yinStatus(): Promise<YinStatusView>;
   listInstances(): Promise<InstanceView[]>;
   createInstance(name: string, minecraftVersion: string): Promise<InstanceView>;
+  cloneInstance(sourceId: string, name: string): Promise<InstanceView>;
   listAccounts(): Promise<AccountView[]>;
   addOfflineAccount(username: string): Promise<AccountView>;
   renameOfflineAccount(uuid: string, username: string): Promise<AccountView>;
@@ -142,6 +146,7 @@ class TauriApi implements LauncherApi {
   saveSettings(settings: SettingsView) { return rpc<SettingsView>("save_settings", { settings }); }
   yinStatus() { return rpc<YinStatusView>("yin_status"); }
   listInstances() { return rpc<InstanceView[]>("list_instances"); }
+  cloneInstance(sourceId: string, name: string) { return rpc<InstanceView>("clone_instance", { sourceId, name }); }
   createInstance(name: string, minecraftVersion: string) {
     return rpc<InstanceView>("create_instance", { name, minecraftVersion });
   }
@@ -217,6 +222,13 @@ class PreviewApi implements LauncherApi {
     return { kind: "unavailable", reason: "Prévia no navegador: o Yin-Client só é consultado dentro do launcher." };
   }
   async listInstances() { return [...this.instances]; }
+  async cloneInstance(sourceId: string, name: string): Promise<InstanceView> {
+    const source = this.instances.find((i) => i.id === sourceId);
+    if (!source) throw new Error("Instância de origem não encontrada.");
+    const copy: InstanceView = { ...source, id: `${Date.now()}`, name, playtimeMinutes: 0, lastPlayed: null };
+    this.instances = [...this.instances, copy];
+    return copy;
+  }
   async createInstance(name: string, minecraftVersion: string) {
     const inst: InstanceView = {
       id: `${Date.now()}`, name, minecraftVersion,
