@@ -102,7 +102,13 @@ export function HomePage({ onNavigate }: { onNavigate: (p: Page) => void }) {
           <h2>Status</h2>
           {yin?.kind === "ok" && <p className="muted">Versão {yin.version} disponível. {yin.notes ?? ""}</p>}
           {yin?.kind === "fallback" && <p className="muted">Versão {yin.version} em cache. {yin.reason}</p>}
-          {(yin?.kind === "unavailable" || yin === null) && <p className="muted">{yin?.reason ?? "Verificando…"}</p>}
+          {yin?.kind === "unavailable" && (
+            <>
+              <p className="muted">O Yin-Client ainda não está publicado. Você joga com o Minecraft oficial por enquanto.</p>
+              <p className="small muted" style={{ marginTop: 8 }}>{yin.reason}</p>
+            </>
+          )}
+          {yin === null && <p className="muted">Verificando…</p>}
         </article>
         <article className="card">
           <p className="eyebrow">Próximo passo</p>
@@ -145,6 +151,6 @@ function YinBadge({ status }: { status: YinStatusView | null }) {
   if (!status) {
     return <span className="badge">Verificando…</span>;
   }
-  const label = status.kind === "ok" ? "Atualizado" : status.kind === "fallback" ? "Em cache" : "Indisponível";
+  const label = status.kind === "ok" ? "Atualizado" : status.kind === "fallback" ? "Em cache" : "Sem Yin-Client";
   return <span className={`badge ${status.kind}`}>{label}</span>;
 }
