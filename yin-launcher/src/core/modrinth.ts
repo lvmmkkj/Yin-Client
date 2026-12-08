@@ -54,17 +54,39 @@ export function installedFileName(mod: Pick<InstalledMod, "fileName" | "enabled"
   return mod.enabled === false ? `${mod.fileName}.disabled` : mod.fileName;
 }
 
-/** Monta a URL de busca com os filtros de versão do Minecraft, loader e tipo de projeto. */
-export function buildSearchUrl(query: string, minecraftVersion: string, loader: string, offset = 0, limit = 20): string {
-  const facets = [[`versions:${minecraftVersion}`], [`categories:${loader}`], ["project_type:mod"]];
+export type ModSort = "relevance" | "downloads" | "follows" | "updated" | "newest";
+
+export interface SearchOptions {
+  /** Versão do Minecraft (filtro). Sem valor, não filtra por versão. */
+  gameVersion?: string;
+  /** Loader (filtro). Sem valor, não filtra por loader. */
+  loader?: string;
+  /** Categoria do Modrinth, como "optimization" ou "adventure". */
+  category?: string;
+  sort?: ModSort;
+  offset?: number;
+  limit?: number;
+}
+
+/** Monta a URL de busca com filtros de versão, loader, categoria e ordem. */
+export function buildSearchUrl(query: string, options: SearchOptions): string {
+  const facets: string[][] = [["project_type:mod"]];
+  if (options.gameVersion) facets.push([`versions:${options.gameVersion}`]);
+  if (options.loader) facets.push([`categories:${options.loader}`]);
+  if (options.category) facets.push([`categories:${options.category}`]);
   const params = new URLSearchParams({
     query,
     facets: JSON.stringify(facets),
-    index: "relevance",
-    limit: String(limit),
-    offset: String(offset),
+    index: options.sort ?? "relevance",
+    limit: String(options.limit ?? 20),
+    offset: String(options.offset ?? 0),
   });
   return `${MODRINTH_API}/search?${params.toString()}`;
+}
+
+export interface SearchResult {
+  hits: ModSearchHit[];
+  totalHits: number;
 }
 
 /** Escolhe o arquivo principal de uma versão (o marcado como primary, ou o primeiro). */
@@ -80,14 +102,9 @@ async function getJson<T>(url: string, fetcher: typeof fetch): Promise<T> {
   return (await response.json()) as T;
 }
 
-export async function searchMods(
-  query: string,
-  minecraftVersion: string,
-  loader: string,
-  fetcher: typeof fetch = fetch,
-): Promise<ModSearchHit[]> {
-  const data = await getJson<{ hits: Array<Record<string, unknown>> }>(buildSearchUrl(query, minecraftVersion, loader), fetcher);
-  return data.hits.map((h) => ({
+export async function searchMods(query: string, options: SearchOptions, fetcher: typeof fetch = fetch): Promise<SearchResult> {
+  const data = await getJson<{ hits: Array<Record<string, unknown>>; total_hits?: number }>(buildSearchUrl(query, options), fetcher);
+  const hits = data.hits.map((h) => ({
     projectId: String(h.project_id),
     slug: String(h.slug),
     title: String(h.title),
@@ -96,24 +113,47 @@ export async function searchMods(
     iconUrl: typeof h.icon_url === "string" && h.icon_url !== "" ? h.icon_url : null,
     downloads: Number(h.downloads ?? 0),
   }));
+  return { hits, totalHits: Number(data.total_hits ?? hits.length) };
 }
 
-/** Versão mais recente do projeto para o Minecraft e o loader pedidos. Null se não houver. */
-export async function findModVersion(
+/** Uma versão de um mod, para a lista de escolha (sem baixar nada). */
+export interface ModVersionSummary {
+  id: string;
+  versionNumber: string;
+  name: string;
+  gameVersions: string[];
+  loaders: string[];
+  datePublished: string;
+  /** Tipo de lançamento do Modrinth: release, beta ou alpha. */
+  versionType: string;
+}
+
+/** Todas as versões de um projeto compatíveis com a versão e o loader, da mais nova para a mais antiga. */
+export async function listModVersions(
   projectId: string,
   minecraftVersion: string,
   loader: string,
   fetcher: typeof fetch = fetch,
-): Promise<ModVersion | null> {
+): Promise<ModVersionSummary[]> {
   const params = new URLSearchParams({
     loaders: JSON.stringify([loader]),
     game_versions: JSON.stringify([minecraftVersion]),
   });
   const list = await getJson<Array<Record<string, unknown>>>(`${MODRINTH_API}/project/${projectId}/version?${params}`, fetcher);
-  const first = list[0];
-  if (!first) {
-    return null;
-  }
+  return list.map((v) => ({
+    id: String(v.id),
+    versionNumber: String(v.version_number),
+    name: String(v.name ?? v.version_number),
+    gameVersions: (v.game_versions as string[]) ?? [],
+    loaders: (v.loaders as string[]) ?? [],
+    datePublished: String(v.date_published ?? ""),
+    versionType: String(v.version_type ?? "release"),
+  }));
+}
+
+/** Versão mais recente do projeto para o Minecraft e o loader pedidos. Null se não houver. */
+/** Converte a resposta da API de versão no formato que o launcher usa para baixar. */
+function toModVersion(first: Record<string, unknown>): ModVersion {
   return {
     id: String(first.id),
     projectId: String(first.project_id),
@@ -130,6 +170,23 @@ export async function findModVersion(
       dependencyType: String(d.dependency_type),
     })),
   };
+}
+
+/** Versão mais recente do projeto para o Minecraft e o loader pedidos. Null se não houver. */
+export async function findModVersion(
+  projectId: string,
+  minecraftVersion: string,
+  loader: string,
+  fetcher: typeof fetch = fetch,
+): Promise<ModVersion | null> {
+  const list = await listModVersions(projectId, minecraftVersion, loader, fetcher);
+  const first = list[0];
+  return first ? fetchModVersion(first.id, fetcher) : null;
+}
+
+/** Uma versão específica pelo id (para instalar a versão escolhida pelo jogador). */
+export async function fetchModVersion(versionId: string, fetcher: typeof fetch = fetch): Promise<ModVersion> {
+  return toModVersion(await getJson<Record<string, unknown>>(`${MODRINTH_API}/version/${encodeURIComponent(versionId)}`, fetcher));
 }
 
 /** Título e ícone de um projeto (para a lista de instalados). */

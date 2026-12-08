@@ -45,7 +45,7 @@ export async function resolveForgeInstallerUrl(
 }
 
 /** Id da versão que o instalador cria. Ex.: 1.20.1-forge-47.4.28 ou 1.8.9-forge1.8.9-11.15.1.2318-1.8.9. */
-async function findInstalledForgeId(dataDir: string, minecraftVersion: string, forgeVersion: string): Promise<string> {
+export async function findInstalledForgeId(dataDir: string, minecraftVersion: string, forgeVersion: string): Promise<string> {
   const versionsDir = path.join(dataDir, "versions");
   const entries = await fs.readdir(versionsDir);
   const matches = entries.filter((name) => name.includes("forge") && name.includes(forgeVersion) && name.startsWith(minecraftVersion));
@@ -125,7 +125,7 @@ async function installLegacyForge(dataDir: string, extracted: string, profile: I
   return id;
 }
 
-function runInstaller(javaPath: string, installer: string, dataDir: string, log: (line: string) => void): Promise<void> {
+export function runInstaller(javaPath: string, installer: string, dataDir: string, log: (line: string) => void): Promise<void> {
   return new Promise((resolve, reject) => {
     const child = spawn(javaPath, ["-jar", installer, "--installClient", dataDir], {
       cwd: dataDir,

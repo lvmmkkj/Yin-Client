@@ -123,6 +123,10 @@ export interface InstanceConfig {
   fabricLoaderVersion?: string;
   /** Id da versão Forge instalada (ex.: 1.20.1-forge-47.4.28). Ausente quando não é Forge. */
   forgeVersionId?: string;
+  /** Versão instalada do NeoForge (id da versão, ex.: neoforge-21.1.268). */
+  neoforgeVersionId?: string;
+  /** Versão do Quilt Loader instalada na instância. */
+  quiltLoaderVersion?: string;
 }
 
 export type LogSource = "launcher" | "game-out" | "game-err";

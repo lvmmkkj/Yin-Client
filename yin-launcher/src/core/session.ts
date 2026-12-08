@@ -4,6 +4,7 @@ import { YinClientConnector } from "./yinClient.js";
 import { refreshMicrosoftAccount } from "./microsoftAuth.js";
 import { loadFabricProfile } from "./fabric.js";
 import { loadForgeProfile } from "./forge.js";
+import { loadNeoForgeProfile, loadQuiltProfile } from "./loaders.js";
 import { pickJava, detectJava, requiredJavaMajor, installJava } from "./java.js";
 import { buildArgs, prepareNatives, runGame, type RunHandle } from "./launch.js";
 import { downloadGameFiles, fetchVersionJson, fetchVersionManifest, findVersion, resolveVersion } from "./versions.js";
@@ -59,6 +60,10 @@ export async function playInstance(options: SessionOptions): Promise<SessionResu
   }
   const versionJson = instance.fabricLoaderVersion
     ? await loadFabricProfile(dataDir, instance.minecraftVersion, instance.fabricLoaderVersion)
+    : instance.quiltLoaderVersion
+      ? await loadQuiltProfile(dataDir, instance.minecraftVersion, instance.quiltLoaderVersion)
+    : instance.neoforgeVersionId
+      ? await loadNeoForgeProfile(dataDir, instance.neoforgeVersionId)
     : instance.forgeVersionId
       ? await loadForgeProfile(dataDir, instance.forgeVersionId)
       : await fetchVersionJson(entry, dataDir);

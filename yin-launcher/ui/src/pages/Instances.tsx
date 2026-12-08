@@ -9,6 +9,8 @@ const LOADER_LABEL: Record<InstanceView["loader"], string> = {
   vanilla: "Vanilla",
   forge: "Forge",
   fabric: "Fabric",
+  neoforge: "NeoForge",
+  quilt: "Quilt",
 };
 
 /** Cor estável por versão, para cada cartão ter identidade própria. */
