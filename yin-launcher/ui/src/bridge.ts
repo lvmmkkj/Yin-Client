@@ -1,11 +1,13 @@
 /**
  * Ponte entre a UI e o núcleo.
  *
- * Dentro do Tauri, cada método vira um `invoke(comando, args)` para o Rust, que
- * chama o núcleo (src/core). Fora do Tauri (npm run dev no navegador), usa uma
+ * Dentro do Tauri, cada método vira um `rpc` para o Rust, que repassa ao processo
+ * Node do núcleo (src/host). Fora do Tauri (npm run dev no navegador), usa uma
  * implementação em memória para navegar pelas telas. Ela não grava nada e não
  * autentica ninguém; serve só para ver o layout.
  */
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 
 export interface AccountView {
   kind: "microsoft" | "offline";
@@ -46,26 +48,43 @@ export interface LauncherApi {
 
 declare global {
   interface Window {
-    __TAURI_INTERNALS__?: { invoke: (cmd: string, args?: Record<string, unknown>) => Promise<unknown> };
+    __TAURI_INTERNALS__?: unknown;
   }
 }
 
 const POPULAR = ["1.8.9", "1.16.5", "1.18.2", "1.19.4", "1.20.1", "1.20.4", "1.21", "1.21.1", "1.21.4"];
 
+/** Chama o núcleo pelo comando Rust `rpc`, que repassa para o processo Node. */
+function rpc<T>(method: string, params: Record<string, unknown> = {}): Promise<T> {
+  return invoke<T>("rpc", { method, params });
+}
+
 class TauriApi implements LauncherApi {
-  constructor(private readonly invoke: NonNullable<Window["__TAURI_INTERNALS__"]>["invoke"]) {}
-  yinStatus() { return this.invoke("yin_status") as Promise<YinStatusView>; }
-  listInstances() { return this.invoke("list_instances") as Promise<InstanceView[]>; }
+  yinStatus() { return rpc<YinStatusView>("yin_status"); }
+  listInstances() { return rpc<InstanceView[]>("list_instances"); }
   createInstance(name: string, minecraftVersion: string) {
-    return this.invoke("create_instance", { name, minecraftVersion }) as Promise<InstanceView>;
+    return rpc<InstanceView>("create_instance", { name, minecraftVersion });
   }
-  listAccounts() { return this.invoke("list_accounts") as Promise<AccountView[]>; }
-  addOfflineAccount(username: string) { return this.invoke("add_offline_account", { username }) as Promise<AccountView>; }
-  removeAccount(uuid: string) { return this.invoke("remove_account", { uuid }).then(() => undefined); }
+  listAccounts() { return rpc<AccountView[]>("list_accounts"); }
+  addOfflineAccount(username: string) { return rpc<AccountView>("add_offline_account", { username }); }
+  removeAccount(uuid: string) { return rpc<null>("remove_account", { uuid }).then(() => undefined); }
   play(instanceId: string, accountUuid: string) {
-    return this.invoke("play", { instanceId, accountUuid }) as Promise<{ notes: string[] }>;
+    return rpc<{ notes: string[] }>("play", { instanceId, accountUuid });
   }
-  availableVersions() { return this.invoke("available_versions") as Promise<string[]>; }
+  availableVersions() { return rpc<string[]>("available_versions"); }
+}
+
+/**
+ * Assina os eventos do núcleo (log do jogo e do launcher, progresso, jogo encerrado).
+ * Fora do Tauri não há eventos e a função devolve um cancelador vazio.
+ */
+export async function subscribeLauncherEvents(onEvent: (event: string, data: unknown) => void): Promise<() => void> {
+  if (!inTauri) {
+    return () => undefined;
+  }
+  return listen<{ event: string; data: unknown }>("launcher-event", (e) => {
+    onEvent(e.payload.event, e.payload.data);
+  });
 }
 
 /** Prévia no navegador: estado só em memória, sem rede e sem autenticação real. */
@@ -101,8 +120,6 @@ class PreviewApi implements LauncherApi {
   async availableVersions() { return POPULAR; }
 }
 
-export const api: LauncherApi = window.__TAURI_INTERNALS__
-  ? new TauriApi(window.__TAURI_INTERNALS__.invoke)
-  : new PreviewApi();
-
 export const inTauri = Boolean(window.__TAURI_INTERNALS__);
+
+export const api: LauncherApi = inTauri ? new TauriApi() : new PreviewApi();

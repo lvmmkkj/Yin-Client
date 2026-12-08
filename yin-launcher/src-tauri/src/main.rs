@@ -1,0 +1,152 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+//! Casca Tauri do Yin Launcher.
+//!
+//! Inicia o núcleo TypeScript (`core/dist/host/main.js`) como processo `node` e
+//! repassa as chamadas da interface por JSON, uma linha por mensagem. Os eventos
+//! do núcleo (log, progresso, jogo encerrado) viram o evento Tauri `launcher-event`.
+
+use serde_json::{json, Value};
+use std::collections::HashMap;
+use std::io::{BufRead, BufReader, Write};
+use std::path::PathBuf;
+use std::process::{ChildStdin, Command, Stdio};
+use std::sync::mpsc::{self, Sender};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tauri::{AppHandle, Emitter, Manager, State};
+
+/// Tempo máximo de espera por uma resposta. "play" pode demorar com downloads grandes.
+const REPLY_TIMEOUT: Duration = Duration::from_secs(900);
+
+struct Host {
+    stdin: Mutex<ChildStdin>,
+    pending: Arc<Mutex<HashMap<u64, Sender<Value>>>>,
+    next_id: Mutex<u64>,
+}
+
+fn core_script(app: &AppHandle) -> Result<PathBuf, String> {
+    if cfg!(debug_assertions) {
+        Ok(PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("dist")
+            .join("host")
+            .join("main.js"))
+    } else {
+        let dir = app.path().resource_dir().map_err(|e| e.to_string())?;
+        Ok(dir.join("core").join("dist").join("host").join("main.js"))
+    }
+}
+
+fn start_host(app: &AppHandle) -> Result<Host, String> {
+    let script = core_script(app)?;
+    let mut command = Command::new("node");
+    command
+        .arg(&script)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        // CREATE_NO_WINDOW: não abre uma janela de console para o processo auxiliar.
+        command.creation_flags(0x0800_0000);
+    }
+    let mut child = command.spawn().map_err(|e| {
+        format!("Não foi possível iniciar o Node.js. Ele precisa estar instalado e no PATH. ({e})")
+    })?;
+
+    let stdin = child.stdin.take().ok_or("stdin do núcleo indisponível")?;
+    let stdout = child.stdout.take().ok_or("stdout do núcleo indisponível")?;
+    let stderr = child.stderr.take().ok_or("stderr do núcleo indisponível")?;
+
+    let pending: Arc<Mutex<HashMap<u64, Sender<Value>>>> = Arc::new(Mutex::new(HashMap::new()));
+    let reader_pending = Arc::clone(&pending);
+    let reader_app = app.clone();
+    std::thread::spawn(move || {
+        for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+            let Ok(message) = serde_json::from_str::<Value>(&line) else {
+                continue;
+            };
+            if let Some(event) = message.get("event").and_then(Value::as_str) {
+                let payload = json!({
+                    "event": event,
+                    "data": message.get("data").cloned().unwrap_or(Value::Null),
+                });
+                let _ = reader_app.emit("launcher-event", payload);
+            } else if let Some(id) = message.get("id").and_then(Value::as_u64) {
+                let waiter = reader_pending.lock().ok().and_then(|mut map| map.remove(&id));
+                if let Some(tx) = waiter {
+                    let _ = tx.send(message);
+                }
+            }
+        }
+    });
+
+    std::thread::spawn(move || {
+        for line in BufReader::new(stderr).lines().map_while(Result::ok) {
+            eprintln!("[núcleo] {line}");
+        }
+    });
+
+    // O processo filho segue vivo enquanto o app roda; ao fechar o app o stdin é
+    // fechado e o núcleo encerra sozinho (ver rl.on("close") no host).
+    drop(child);
+
+    Ok(Host {
+        stdin: Mutex::new(stdin),
+        pending,
+        next_id: Mutex::new(0),
+    })
+}
+
+fn call(host: &Host, method: &str, params: Value) -> Result<Value, String> {
+    let (tx, rx) = mpsc::channel();
+    let id = {
+        let mut next = host.next_id.lock().map_err(|e| e.to_string())?;
+        *next += 1;
+        *next
+    };
+    host.pending
+        .lock()
+        .map_err(|e| e.to_string())?
+        .insert(id, tx);
+
+    let line = format!("{}\n", json!({ "id": id, "method": method, "params": params }));
+    {
+        let mut stdin = host.stdin.lock().map_err(|e| e.to_string())?;
+        stdin
+            .write_all(line.as_bytes())
+            .and_then(|_| stdin.flush())
+            .map_err(|e| format!("O núcleo parou de responder: {e}"))?;
+    }
+
+    let reply = rx
+        .recv_timeout(REPLY_TIMEOUT)
+        .map_err(|_| "O núcleo não respondeu a tempo.".to_string())?;
+    if let Some(error) = reply.get("error").and_then(Value::as_str) {
+        return Err(error.to_string());
+    }
+    Ok(reply.get("result").cloned().unwrap_or(Value::Null))
+}
+
+/// Ponto único de chamada: a interface envia `method` e `params`, recebe `result` ou erro em português.
+#[tauri::command]
+async fn rpc(method: String, params: Value, host: State<'_, Arc<Host>>) -> Result<Value, String> {
+    let host = Arc::clone(host.inner());
+    tauri::async_runtime::spawn_blocking(move || call(&host, &method, params))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+fn main() {
+    tauri::Builder::default()
+        .setup(|app| {
+            let host = start_host(app.handle())?;
+            app.manage(Arc::new(host));
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![rpc])
+        .run(tauri::generate_context!())
+        .expect("erro ao iniciar o Yin Launcher");
+}
