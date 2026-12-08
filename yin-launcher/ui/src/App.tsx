@@ -5,10 +5,11 @@ import { InstancesPage } from "./pages/Instances";
 import { NewInstancePage } from "./pages/NewInstance";
 import { AccountsPage } from "./pages/Accounts";
 import { ConsolePage } from "./pages/Console";
+import { ModsPage } from "./pages/Mods";
 import { SettingsPage, applyAccent } from "./pages/Settings";
 import { IconGear, IconHome, IconLayers, IconPlus, IconTerminal, IconUser } from "./components/Icons";
 
-export type Page = "home" | "instances" | "new" | "accounts" | "console" | "settings";
+export type Page = "home" | "instances" | "new" | "accounts" | "console" | "settings" | "mods";
 
 const TABS: { id: Page; label: string; icon: ReactNode }[] = [
   { id: "home", label: "Início", icon: <IconHome /> },
@@ -20,6 +21,9 @@ const TABS: { id: Page; label: string; icon: ReactNode }[] = [
 export function App() {
   const [page, setPage] = useState<Page>("home");
   const [hasMicrosoft, setHasMicrosoft] = useState(false);
+  const [modsInstanceId, setModsInstanceId] = useState("");
+  // A tela de mods fica dentro de Instâncias, então a aba continua marcada.
+  const activePage = page === "mods" ? "instances" : page;
 
   useEffect(() => {
     void api.getSettings().then((s) => applyAccent(s.accent)).catch(() => undefined);
@@ -52,9 +56,9 @@ export function App() {
           {visibleTabs.map((tab) => (
             <button
               key={tab.id}
-              className={page === tab.id ? "tab active" : "tab"}
+              className={activePage === tab.id ? "tab active" : "tab"}
               onClick={() => setPage(tab.id)}
-              aria-current={page === tab.id ? "page" : undefined}
+              aria-current={activePage === tab.id ? "page" : undefined}
             >
               {tab.icon}
               <span>{tab.label}</span>
@@ -74,7 +78,16 @@ export function App() {
 
       <main className="content">
         {page === "home" && <HomePage onNavigate={setPage} />}
-        {page === "instances" && <InstancesPage onNavigate={setPage} />}
+        {page === "instances" && (
+          <InstancesPage
+            onNavigate={setPage}
+            onOpenMods={(id) => {
+              setModsInstanceId(id);
+              setPage("mods");
+            }}
+          />
+        )}
+        {page === "mods" && <ModsPage instanceId={modsInstanceId} onBack={() => setPage("instances")} />}
         {page === "new" && <NewInstancePage onCreated={() => setPage("instances")} />}
         {page === "accounts" && <AccountsPage />}
         {page === "console" && <ConsolePage />}

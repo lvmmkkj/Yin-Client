@@ -119,6 +119,8 @@ export interface InstanceConfig {
   maxMemoryMb: number;
   javaPath?: string;
   yinBuild?: string;
+  /** Versão do Fabric Loader instalada nesta instância. Ausente quando é vanilla. */
+  fabricLoaderVersion?: string;
 }
 
 export type LogSource = "launcher" | "game-out" | "game-err";
