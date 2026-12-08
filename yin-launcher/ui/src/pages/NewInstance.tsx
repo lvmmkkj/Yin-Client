@@ -36,8 +36,13 @@ export function NewInstancePage({ onCreated }: { onCreated: () => void }) {
 
   return (
     <section className="page narrow">
-      <h1>Nova instância</h1>
-      <p className="muted">Cada instância tem a própria pasta de mods, configs e mundos.</p>
+      <header className="page-head">
+        <div>
+          <h1>Nova instância</h1>
+          <p>Cada instância tem a própria pasta de mods, configs e mundos.</p>
+        </div>
+      </header>
+      <div className="card" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
       <label className="field">
         Nome
         <input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="Ex.: PvP 1.8.9" />
@@ -48,10 +53,14 @@ export function NewInstancePage({ onCreated }: { onCreated: () => void }) {
           {versions.map((v) => <option key={v} value={v}>{v}</option>)}
         </select>
       </label>
+      <p className="field-hint">Usa o Minecraft oficial. O Yin-Client é instalado sozinho quando houver build para a versão.</p>
+      </div>
       {error && <p className="alert error">{error}</p>}
-      <button className="play" onClick={() => void create()} disabled={busy}>
-        {busy ? "Criando…" : "Criar instância"}
-      </button>
+      <div style={{ marginTop: 16 }}>
+        <button className="btn btn-primary btn-lg" onClick={() => void create()} disabled={busy}>
+          {busy ? "Criando…" : "Criar instância"}
+        </button>
+      </div>
     </section>
   );
 }

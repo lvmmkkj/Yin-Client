@@ -257,7 +257,7 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
       minMemoryMb: 512,
       maxMemoryMb: 2048,
       yinBuild: "yin",
-      loader: minecraftVersion === "1.8.9" ? "forge" : "vanilla",
+      loader: "vanilla",
       playtimeMinutes: 0,
       lastPlayed: null,
     };

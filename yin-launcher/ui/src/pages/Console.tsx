@@ -49,8 +49,11 @@ export function ConsolePage() {
   return (
     <section className="page">
       <header className="page-head">
-        <h1>Console</h1>
-        <div className="inline">
+        <div>
+          <h1>Console</h1>
+          <p>Saída do launcher e do Minecraft, em tempo real.</p>
+        </div>
+        <div className="toolbar">
           <select value={filter} onChange={(e) => setFilter(e.target.value as Filter)} aria-label="Origem">
             <option value="all">Tudo</option>
             <option value="launcher">Launcher</option>
@@ -58,7 +61,7 @@ export function ConsolePage() {
             <option value="game-err">Jogo (erros)</option>
           </select>
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar…" aria-label="Buscar no console" />
-          <button className="link" onClick={() => void copy()} disabled={visible.length === 0}>
+          <button className="btn" onClick={() => void copy()} disabled={visible.length === 0}>
             {copied ? "Copiado" : "Copiar"}
           </button>
         </div>
