@@ -211,180 +211,255 @@ function wings(loadout: Loadout, age: number) {
     }
 }
 
+const ANJO = [
+        "...........cccc...",
+        "........cccccccc..",
+        "......ccccccccccc.",
+        "....cccccaaaacccc.",
+        "...cccaaaaaaaaaac.",
+        "..ccaaabaaabaaaaaa",
+        ".ccaabaaabaaabaaba",
+        "ccaabaabaabaabaaba",
+        "caabaabaabaabaa.ba",
+        ".abaabaabaab.ab...",
+        ".abaabaab.ab......",
+        "..baab.ab.........",
+        "..bab.............",
+        "...b..............",
+];
+
+const DRAGAO = [
+        "......w...........",
+        "......cc..........",
+        "......cccccc......",
+        ".....ccaaaacccccc.",
+        "....ccaacaaaaaaccc",
+        "...ccaaacaacaaaaac",
+        "..ccaaaacaaacaaaaa",
+        "ccccaaaacaaaacaaaa",
+        "ccaaaaaacaaaaacaaa",
+        ".aaaaaaacaaaaaaca.",
+        ".aaaaaa.caaaa.aac.",
+        ".aaa.aa.caa.......",
+        "..a...a..c........",
+];
+
+const ENERGIA = [
+        "............a.....",
+        "..........aaw.....",
+        "........aawa......",
+        "......aawa....aaw.",
+        "....aawa..aaawa...",
+        "...awa.aaawaa.....",
+        "..awaaawaa..aaaaw.",
+        "awwwwwwwwwwwwwwa..",
+        "..awaaawaa..aaaa..",
+        "...awa.aaawaa.....",
+        "....aawa..aaawa...",
+        "......aawa........",
+        "........aaw.......",
+];
+
+const FADA = [
+        "...........cccc...",
+        ".........ccaaaac..",
+        ".......ccaaaawac..",
+        ".....ccaaacaaaac..",
+        "...ccaaacaaaaac...",
+        "..caaacaaaaacc....",
+        ".caacaaaaccc......",
+        "cccccccccc........",
+        ".caacaaac.........",
+        "..caaacaac........",
+        "..caaaacaac.......",
+        "...caaaacac.......",
+        "....caawacc.......",
+        ".....cccc.........",
+];
+
+const MORCEGO = [
+        "....a.............",
+        "....aa............",
+        "...abbaaaaaaa.....",
+        "...abbbbabbbbaaaa.",
+        "..abbbbbabbbbbbbaa",
+        ".abbbbbbabbbbabbbb",
+        "aabbbbbbabbbbbabb.",
+        "aabbbbbbbabbbbbbb.",
+        ".bbb.bbbbab.bbbbb.",
+        ".b....bb.bb...bb..",
+        "......b...b....b..",
+];
+
+const BORBOLETA = [
+        "..........kkkkk...",
+        "........kkaaaaak..",
+        "......kkaaakkaaak.",
+        "....kkaaaakwwkaak.",
+        "...kaaccaaakkaaak.",
+        "..kacccccaaaaaak..",
+        ".kaccaaaaaaakkk...",
+        "kkkkkkkkkkkk......",
+        ".kaccaaaak........",
+        "..kacaaaaak.......",
+        "..kaaakkaaak......",
+        "...kaakwkaak......",
+        "....kaakaakk......",
+        ".....kkkkk........",
+];
+
+const MECANICA = [
+        "................mm",
+        "..............mmn.",
+        "............mman..",
+        "..........mman....",
+        "........mman..mmmm",
+        "......mman.mmaann.",
+        "...nnmmnmmaann....",
+        "..nwaammaaaaaammmm",
+        "..naammnnaannnnnn.",
+        "...nnnmmaann......",
+        "......mnnmmaam....",
+        ".........nnnmaam..",
+        "............nnnn..",
+];
+
+const CRISTAL = [
+        "..............c...",
+        "............cca...",
+        "...........caa....",
+        "......c....aa.....",
+        "......ca......ccc.",
+        ".......aa...ccwaa.",
+        "...c....a..caaa...",
+        "ccaa..............",
+        "...aa...ccccwaaaa.",
+        ".........aaaaa....",
+        "......c...........",
+        "......aca...cc....",
+        ".......aa....caa..",
+        ".........a.....a..",
+];
+
+const FENIX = [
+        "...........yyyy...",
+        "........yyyaaaayy.",
+        "......yyaaaaaaaay.",
+        "....yyaaaooaaaooa.",
+        "...yaaooaooooaoooo",
+        "..yaoooorooorooorr",
+        ".yaooroorrorrorrrr",
+        "yaorrorrorrorrorry",
+        "aorrorrorrorry.ry.",
+        ".orrorrorry..y...y",
+        ".rryrryry.y.......",
+        "..ry.ry...........",
+        "..y..y............",
+];
+
 function wing(loadout: Loadout, age: number) {
     let color = loadout.color(Slot.WINGS);
-    let style = loadout.item(Slot.WINGS);
-    if (style == 1) {
-        // Anjo: penas compridas, médias e curtas presas a um braço curvo.
-        for (let layer = 0; layer < 3; layer++) {
-            let count = 10 - layer;
-            for (let i = 0; i < count; i++) {
-                let t = i / (count - 1.0);
-                let angle = 1.78 - t * (layer == 0 ? 1.0 : 0.72);
-                let length = layer == 0 ? 8 + t * 7 : layer == 1 ? 6 + t * 2.5 : 3.4 + t;
-                let tone = Solid.shade(color, (0.8 + layer * 0.13 + (i % 2) * 0.07));
-                feather(tone, bez(1, 7, 20, t), bez(0, -11, -9, t), angle, length, 3.5 - layer * 0.3,
-                        layer * 0.14 + i * 0.006);
+    switch (loadout.item(Slot.WINGS)) {
+        case 1:
+            sprite(ANJO, color, 1.0, 0);
+            break;
+        case 2:
+            sprite(DRAGAO, color, 1.0, 0);
+            break;
+        case 3:
+            sprite(ENERGIA, color, 0.8, age);
+            break;
+        case 4:
+            sprite(FADA, color, 0.55, 0);
+            break;
+        case 5:
+            sprite(MORCEGO, Solid.shade(color, 0.72), 1.0, 0);
+            break;
+        case 6:
+            sprite(BORBOLETA, color, 1.0, 0);
+            break;
+        case 7:
+            sprite(MECANICA, color, 1.0, 0);
+            break;
+        case 8:
+            sprite(CRISTAL, color, 0.85, 0);
+            break;
+        default:
+            sprite(FENIX, color, 1.0, 0);
+            break;
+    }
+}
+
+/**
+ * Asa em blocos com espessura, como um item na mão: as duas faces e só as bordas expostas.
+ *
+ * @param opacity transparência das cores principais
+ * @param pulse relógio do brilho que corre pela asa; zero deixa parada
+ */
+function sprite(art: string[], color: number, opacity: number, pulse: number) {
+    let size = 1.25;
+    for (let row = 0; row < art.length; row++) {
+        for (let column = 0; column < 18; column++) {
+            if (!filled(art, column, row)) {
+                continue;
+            }
+            const key = art[row].charAt(column);
+            // Pequena variação de tom por bloco, como nas texturas do jogo.
+            let tone = Solid.shade(pixel(key, color), (0.95 + ((column * 7 + row * 13) % 3) * 0.05));
+            if (key == 'a' || key == 'b') {
+                tone = Solid.alpha(tone, opacity);
+            }
+            if (pulse > 0) {
+                tone = Solid.alpha(tone, (0.72 + 0.28 * Math.sin(pulse * 0.2 - column * 0.45)));
+            }
+            let x = column * size;
+            let y = (row - 7) * size;
+            let x2 = x + size;
+            let y2 = y + size;
+            Solid.quad(tone, x, y, 0.5, x2, y, 0.5, x2, y2, 0.5, x, y2, 0.5);
+            Solid.quad(tone, x, y, -0.5, x2, y, -0.5, x2, y2, -0.5, x, y2, -0.5);
+            if (!filled(art, column, row - 1)) {
+                Solid.quad(Solid.shade(tone, 1.12), x, y, -0.5, x2, y, -0.5, x2, y, 0.5, x, y, 0.5);
+            }
+            if (!filled(art, column, row + 1)) {
+                Solid.quad(Solid.shade(tone, 0.6), x, y2, -0.5, x2, y2, -0.5, x2, y2, 0.5, x, y2, 0.5);
+            }
+            if (!filled(art, column - 1, row)) {
+                Solid.quad(Solid.shade(tone, 0.75), x, y, -0.5, x, y, 0.5, x, y2, 0.5, x, y2, -0.5);
+            }
+            if (!filled(art, column + 1, row)) {
+                Solid.quad(Solid.shade(tone, 0.75), x2, y, -0.5, x2, y, 0.5, x2, y2, 0.5, x2, y2, -0.5);
             }
         }
-        arm(Solid.shade(color, 1.12), 20, -9, -11);
-    } else if (style == 2) {
-        // Dragão: membrana de borda recortada, dedos grossos e garras.
-        let tips = [23, -11, 22, 2, 16, 10, 8, 12, 1, 7];
-        membrane(color, 8, -6, tips, 0.34, 0);
-        Solid.triangle(Solid.alpha(Solid.shade(color, 0.5), 0.94), 0, 0, 0, 8, -6, 0, 1, 7, 0);
-        for (let side = -1; side <= 1; side += 2) {
-            let bone = Solid.shade(color, 1.15);
-            stroke(bone, 0, 0, 8, -6, 2.4, 1.8, side * 0.14);
-            for (let i = 0; i < 4; i++) {
-                stroke(bone, 8, -6, tips[i * 2], tips[i * 2 + 1], 1.4, 0.3, side * 0.14);
-            }
-            Solid.triangle(0xFFF1E7D2, 7.2, -6.4, side * 0.16, 9, -6.2, side * 0.16, 9.6, -11, side * 0.16);
-        }
-    } else if (style == 3) {
-        // Energia: fitas de luz curvas, com um halo em volta.
-        for (let i = 0; i < 6; i++) {
-            let pulse = 0.55 + 0.45 * Math.sin(age * 0.2 - i);
-            let angle = -0.9 + i * 0.36;
-            let reach = 23 - Math.abs(i - 1.5) * 2.4;
-            let px = 0;
-            let py = 0;
-            let pw = 1;
-            for (let s = 1; s <= 7; s++) {
-                let t = s / 7.0;
-                let qx = bez(0, Math.cos(angle - 0.4) * reach * 0.6, Math.cos(angle) * reach, t);
-                let qy = bez(0, Math.sin(angle - 0.4) * reach * 0.6, Math.sin(angle) * reach, t);
-                let qw = 0.2 + 2.4 * Math.sin(Math.PI * t);
-                stroke(Solid.alpha(color, 0.18 + 0.14 * pulse), px, py, qx, qy, pw * 1.8, qw * 1.8, 0);
-                stroke(Solid.alpha(Solid.blend(color, 0xFFFFFFFF, 0.5), 0.55 + 0.4 * pulse), px, py, qx, qy,
-                        pw * 0.55, qw * 0.55, 0.08);
-                px = qx;
-                py = qy;
-                pw = qw;
-            }
-            dot(Solid.alpha(0xFFFFFFFF, 0.5 + 0.4 * pulse), px, py, 0.6, 0.12);
-        }
-    } else if (style == 4) {
-        // Fada: duas pétalas translúcidas com borda e nervuras claras.
-        let upper = petal(0, 0, -0.68, 23, 12);
-        let lower = petal(0, 1, 0.8, 15, 8.5);
-        shape(Solid.alpha(color, 0.4), upper, 0.1);
-        shape(Solid.alpha(Solid.shade(color, 0.85), 0.4), lower, 0);
-        let line = Solid.alpha(Solid.blend(color, 0xFFFFFFFF, 0.55), 0.9);
-        rim(line, upper, 0.55, 0.1);
-        rim(line, lower, 0.5, 0);
-        stroke(line, 0, 0, 17, -13.8, 0.6, 0.15, 0.18);
-        stroke(line, 6, -4.9, 16, -7, 0.35, 0.1, 0.18);
-        stroke(line, 5, -4, 8, -11.5, 0.35, 0.1, 0.18);
-        stroke(line, 0, 1, 9, 10.2, 0.5, 0.12, 0.08);
-        stroke(line, 4, 5, 10, 7, 0.3, 0.1, 0.08);
-        dot(Solid.alpha(0xFFFFFFFF, 0.85), 15, -9.5, 0.9, 0.22);
-        dot(Solid.alpha(0xFFFFFFFF, 0.7), 7, 7, 0.6, 0.22);
-    } else if (style == 5) {
-        // Morcego: membrana escura bem recortada.
-        let tips = [22, -12, 21, 0, 15, 5, 9, 7, 2, 8];
-        membrane(Solid.shade(color, 0.7), 7, -8, tips, 0.45, 0);
-        Solid.triangle(Solid.alpha(Solid.shade(color, 0.35), 0.94), 0, 0, 0, 7, -8, 0, 2, 8, 0);
-        for (let side = -1; side <= 1; side += 2) {
-            let bone = Solid.shade(color, 0.85);
-            stroke(bone, 0, 0, 7, -8, 1.9, 1.4, side * 0.14);
-            for (let i = 0; i < 4; i++) {
-                stroke(bone, 7, -8, tips[i * 2], tips[i * 2 + 1], 1, 0.25, side * 0.14);
-            }
-            Solid.triangle(bone, 6.3, -8.2, side * 0.16, 7.9, -8.4, side * 0.16, 6, -11.8, side * 0.16);
-        }
-    } else if (style == 6) {
-        // Borboleta: duas pétalas cheias, borda escura, miolo claro e pintas.
-        let upper = petal(0, -0.5, -0.66, 23, 15);
-        let lower = petal(0, 1, 0.82, 16, 11.5);
-        shape(color, upper, 0.1);
-        shape(Solid.shade(color, 0.75), lower, 0);
-        shape(Solid.blend(color, 0xFFFFFFFF, 0.3), petal(1, -1.2, -0.66, 15, 7.5), 0.14);
-        shape(Solid.blend(color, 0xFFFFFFFF, 0.2), petal(1, 2, 0.82, 10, 5.5), 0.04);
-        rim(0xFF1B1C27, upper, 1.3, 0.12);
-        rim(0xFF1B1C27, lower, 1.1, 0.02);
-        dot(0xFF1B1C27, 13.5, -10.5, 2.3, 0.22);
-        dot(0xFFF4F5F9, 13.5, -10.5, 1.1, 0.26);
-        dot(0xFF1B1C27, 8.2, 9, 1.6, 0.12);
-        dot(0xFFF4F5F9, 8.2, 9, 0.75, 0.16);
-        dot(0xFFF4F5F9, 17.8, -11.4, 0.55, 0.22);
-        dot(0xFFF4F5F9, 17, -7.4, 0.45, 0.22);
-        stroke(0xFF1B1C27, 0, 0, 10, -7.8, 0.9, 0.2, 0.2);
-    } else if (style == 7) {
-        // Mecânica: lâminas de metal em dois tons, filete luminoso e um eixo.
-        for (let i = 0; i < 5; i++) {
-            let angle = -0.85 + i * 0.34 + Math.sin(age * 0.06) * 0.05;
-            let reach = 23 - i * 2.3;
-            let dx = Math.cos(angle);
-            let dy = Math.sin(angle);
-            let nx = -dy;
-            let ny = dx;
-            let z = 0.5 - i * 0.1;
-            let bx = dx * reach * 0.82 - nx * 1.9;
-            let by = dy * reach * 0.82 - ny * 1.9;
-            let cx = dx * reach * 0.7 + nx * 1.7;
-            let cy = dy * reach * 0.7 + ny * 1.7;
-            let tx = dx * reach;
-            let ty = dy * reach;
-            Solid.quad(Solid.shade(0xFFD3D8E4, 1 - i * 0.05), dx * 3, dy * 3, z, dx * 5 - nx * 1.7,
-                    dy * 5 - ny * 1.7, z, bx, by, z, tx, ty, z);
-            Solid.quad(Solid.shade(0xFF8A91A5, 1 - i * 0.05), dx * 3, dy * 3, z, tx, ty, z, cx, cy, z,
-                    dx * 5 + nx * 1.5, dy * 5 + ny * 1.5, z);
-            for (let side = -1; side <= 1; side += 2) {
-                stroke(color, dx * 5, dy * 5, dx * reach * 0.84, dy * reach * 0.84, 0.75, 0.3, z + side * 0.04);
-                stroke(0xFF3E4355, dx * reach * 0.45 - nx * 1.6, dy * reach * 0.45 - ny * 1.6,
-                        dx * reach * 0.45 + nx * 1.4, dy * reach * 0.45 + ny * 1.4, 0.45, 0.45, z + side * 0.05);
-            }
-        }
-        dot(0xFF3E4355, 2, 0, 3.4, 0.62);
-        dot(0xFFB9BFCC, 2, 0, 2.5, 0.66);
-        dot(color, 2, 0, 1.6, 0.7);
-        dot(0xFFFFFFFF, 1.5, -0.5, 0.5, 0.74);
-    } else if (style == 8) {
-        // Cristal: lascas facetadas que flutuam.
-        for (let i = 0; i < 7; i++) {
-            let angle = -1.1 + i * 0.35;
-            let bob = Math.sin(age * 0.1 + i) * 0.8;
-            let from = 4 + i % 2 * 3;
-            let to = 22 - i % 3 * 3.4;
-            let dx = Math.cos(angle);
-            let dy = Math.sin(angle);
-            let middle = from + (to - from) * 0.6;
-            let half = 1.5 + (to - from) * 0.07;
-            let ax = dx * from;
-            let ay = dy * from + bob;
-            let tx = dx * to;
-            let ty = dy * to + bob;
-            Solid.triangle(Solid.alpha(Solid.blend(color, 0xFFFFFFFF, 0.25), 0.9), ax, ay, 0,
-                    dx * middle - dy * half, dy * middle + dx * half + bob, 0, tx, ty, 0);
-            Solid.triangle(Solid.alpha(Solid.shade(color, 0.68), 0.9), ax, ay, 0, tx, ty, 0,
-                    dx * middle + dy * half, dy * middle - dx * half + bob, 0);
-            stroke(Solid.alpha(0xFFFFFFFF, 0.8), ax, ay, tx, ty, 0.15, 0.35, 0.07);
-            stroke(Solid.alpha(0xFFFFFFFF, 0.8), ax, ay, tx, ty, 0.15, 0.35, -0.07);
-        }
-    } else {
-        // Fênix: três camadas de penas em fogo, com chamas que tremem nas pontas.
-        for (let layer = 0; layer < 3; layer++) {
-            let count = 10 - layer;
-            for (let i = 0; i < count; i++) {
-                let t = i / (count - 1.0);
-                let x = bez(1, 7, 20, t);
-                let y = bez(0, -12, -11, t);
-                let angle = 1.74 - t * (layer == 0 ? 1.05 : 0.75);
-                let length = layer == 0 ? 7.5 + t * 6 : layer == 1 ? 5.5 + t * 2.5 : 3.4 + t;
-                let z = layer * 0.14 + i * 0.006;
-                let tone = layer == 0 ? Solid.blend(color, 0xFFE8362C, (0.35 + t * 0.55))
-                        : layer == 1 ? Solid.blend(color, 0xFFF58A27, 0.55) : Solid.blend(color, 0xFFFFD84A, 0.5);
-                feather(Solid.shade(tone, 1 + (i % 2) * 0.08), x, y, angle, length, 3.4 - layer * 0.3, z);
-                if (layer == 0) {
-                    let flame = length + 2.8 + Math.sin(age * 0.25 + i) * 1.4;
-                    feather(Solid.alpha(0xFFFFC93C, 0.85), x + Math.cos(angle) * length * 0.72,
-                            y + Math.sin(angle) * length * 0.72, angle - 0.12, flame - length * 0.72, 1.7,
-                            z + 0.03);
-                }
-            }
-        }
-        arm(Solid.blend(color, 0xFFFFD84A, 0.3), 20, -11, -12);
+    }
+}
+
+function filled(art: string[], column: number, row: number) {
+    return row >= 0 && row < art.length && column >= 0 && column < 18 && art[row].charAt(column) != '.';
+}
+
+function pixel(key: string, color: number) {
+    switch (key) {
+        case 'b':
+            return Solid.shade(color, 0.72);
+        case 'c':
+            return Solid.blend(color, 0xFFFFFFFF, 0.35);
+        case 'k':
+            return 0xFF1B1C27;
+        case 'w':
+            return 0xFFF7F8FC;
+        case 'm':
+            return 0xFFD3D8E4;
+        case 'n':
+            return 0xFF7C8398;
+        case 'y':
+            return 0xFFFFC93C;
+        case 'o':
+            return Solid.blend(color, 0xFFF58A27, 0.6);
+        case 'r':
+            return Solid.blend(color, 0xFFE8362C, 0.72);
+        default:
+            return color;
     }
 }
 
@@ -402,48 +477,6 @@ function stroke(color: number, ax: number, ay: number, bx: number, by: number, w
             ax - nx * wa, ay - ny * wa, z);
 }
 
-/** O braço curvo de onde saem as penas, visível dos dois lados. */
-function arm(color: number, endX: number, endY: number, bend: number) {
-    for (let i = 0; i < 8; i++) {
-        let t = i / 8.0;
-        let u = (i + 1) / 8.0;
-        for (let side = -1; side <= 1; side += 2) {
-            stroke(color, bez(0.5, 6, endX, t), bez(0, bend, endY, t), bez(0.5, 6, endX, u), bez(0, bend, endY, u),
-                    2.4 - t * 1.6, 2.4 - u * 1.6, side < 0 ? -0.1 : 0.46);
-        }
-    }
-}
-
-/** Pena de ponta redonda, com os dois lados da haste em tons diferentes. */
-function feather(color: number, x: number, y: number, angle: number, length: number, width: number, z: number) {
-    let dx = Math.cos(angle);
-    let dy = Math.sin(angle);
-    for (let side = -1; side <= 1; side += 2) {
-        let tone = Solid.shade(color, side < 0 ? 1.0 : 0.84);
-        let sx = -dy * width / 2 * side;
-        let sy = dx * width / 2 * side;
-        let mx = x + dx * length * 0.76;
-        let my = y + dy * length * 0.76;
-        Solid.quad(tone, x, y, z, x + dx * length * 0.28 + sx, y + dy * length * 0.28 + sy, z, mx + sx * 0.9,
-                my + sy * 0.9, z, mx, my, z);
-        Solid.quad(tone, mx, my, z, mx + sx * 0.9, my + sy * 0.9, z, x + dx * length * 0.95 + sx * 0.5,
-                y + dy * length * 0.95 + sy * 0.5, z, x + dx * length, y + dy * length, z);
-    }
-}
-
-/** Contorno {x, y, x, y...} de uma pétala: fina na raiz e cheia na ponta. */
-function petal(x: number, y: number, angle: number, length: number, width: number) {
-    let p = new Array<number>(32);
-    for (let i = 0; i < 16; i++) {
-        let a = Math.PI * 2 * i / 16;
-        let along = (1 - Math.cos(a)) / 2;
-        let across = Math.sin(a) * width / 2 * (0.4 + 0.6 * Math.sqrt(along));
-        p[i * 2] = x + Math.cos(angle) * along * length - Math.sin(angle) * across;
-        p[i * 2 + 1] = y + Math.sin(angle) * along * length + Math.cos(angle) * across;
-    }
-    return p;
-}
-
 /** Polígono cheio, em leque a partir do centro. */
 function shape(color: number, p: number[], z: number) {
     let n = p.length / 2;
@@ -456,52 +489,6 @@ function shape(color: number, p: number[], z: number) {
     for (let i = 0; i < n; i++) {
         let j = (i + 1) % n;
         Solid.triangle(color, cx, cy, z, p[i * 2], p[i * 2 + 1], z, p[j * 2], p[j * 2 + 1], z);
-    }
-}
-
-/** Contorno de um polígono, visível dos dois lados. */
-function rim(color: number, p: number[], width: number, z: number) {
-    let n = p.length / 2;
-    for (let i = 0; i < n; i++) {
-        let j = (i + 1) % n;
-        stroke(color, p[i * 2], p[i * 2 + 1], p[j * 2], p[j * 2 + 1], width, width, z + 0.06);
-        stroke(color, p[i * 2], p[i * 2 + 1], p[j * 2], p[j * 2 + 1], width, width, z - 0.06);
-    }
-}
-
-/** Membrana entre as pontas dos dedos, com a borda curvada para dentro. */
-function membrane(color: number, ex: number, ey: number, tips: number[], bend: number, z: number) {
-    for (let i = 0; i + 1 < tips.length / 2; i++) {
-        let ax = tips[i * 2];
-        let ay = tips[i * 2 + 1];
-        let bx = tips[i * 2 + 2];
-        let by = tips[i * 2 + 3];
-        let mx = (ax + bx) / 2 * (1 - bend) + ex * bend;
-        let my = (ay + by) / 2 * (1 - bend) + ey * bend;
-        let px = ax;
-        let py = ay;
-        for (let s = 1; s <= 5; s++) {
-            let t = s / 5.0;
-            let qx = bez(ax, mx, bx, t);
-            let qy = bez(ay, my, by, t);
-            Solid.triangle(Solid.alpha(Solid.shade(color, (0.52 + 0.1 * (i % 2) + t * 0.12)), 0.94), ex, ey, z,
-                    px, py, z, qx, qy, z);
-            stroke(Solid.shade(color, 0.9), px, py, qx, qy, 0.5, 0.5, z + 0.07);
-            px = qx;
-            py = qy;
-        }
-    }
-}
-
-/** Disco nas asas, desenhado dos dois lados. */
-function dot(color: number, x: number, y: number, radius: number, z: number) {
-    for (let i = 0; i < 10; i++) {
-        let a = Math.PI * 2 * i / 10;
-        let b = Math.PI * 2 * (i + 1) / 10;
-        for (let side = -1; side <= 1; side += 2) {
-            Solid.triangle(color, x, y, side * z, x + Math.cos(a) * radius, y + Math.sin(a) * radius, side * z,
-                    x + Math.cos(b) * radius, y + Math.sin(b) * radius, side * z);
-        }
     }
 }
 
@@ -548,13 +535,6 @@ function prism(color: number, p: number[], z0: number, z1: number) {
     }
 }
 
-function pyramid(color: number, x: number, y: number, z: number, half: number, height: number) {
-    Solid.triangle(color, x - half, y, z - half, x + half, y, z - half, x, y - height, z);
-    Solid.triangle(Solid.shade(color, 0.78), x + half, y, z - half, x + half, y, z + half, x, y - height, z);
-    Solid.triangle(Solid.shade(color, 0.9), x + half, y, z + half, x - half, y, z + half, x, y - height, z);
-    Solid.triangle(Solid.shade(color, 0.7), x - half, y, z + half, x - half, y, z - half, x, y - height, z);
-}
-
 function head(loadout: Loadout, age: number) {
     let color = loadout.color(Slot.HEAD);
     switch (loadout.item(Slot.HEAD)) {
@@ -568,26 +548,28 @@ function head(loadout: Loadout, age: number) {
             break;
         }
         case 2: {
-            Solid.box(color, -4.5, -10, -4.5, 9, 1.6, 0.7);
-            Solid.box(color, -4.5, -10, 3.8, 9, 1.6, 0.7);
-            Solid.box(color, -4.5, -10, -3.8, 0.7, 1.6, 7.6);
-            Solid.box(color, 3.8, -10, -3.8, 0.7, 1.6, 7.6);
-            let shine = Solid.blend(color, 0xFFFFFFFF, 0.4);
-            Solid.box(shine, -4.65, -8.8, -4.65, 9.3, 0.4, 0.2);
+            // Aro rente à cabeça e pontas em degraus de blocos.
+            Solid.box(color, -4.6, -9.2, -4.6, 9.2, 1.6, 0.7);
+            Solid.box(color, -4.6, -9.2, 3.9, 9.2, 1.6, 0.7);
+            Solid.box(color, -4.6, -9.2, -3.9, 0.7, 1.6, 7.8);
+            Solid.box(color, 3.9, -9.2, -3.9, 0.7, 1.6, 7.8);
+            let shine = Solid.blend(color, 0xFFFFFFFF, 0.35);
             for (let x = -1; x <= 1; x++) {
                 for (let z = -1; z <= 1; z++) {
                     if (x != 0 || z != 0) {
                         let corner = x != 0 && z != 0;
-                        let height = corner ? 2.7 : 1.9;
-                        pyramid(color, x * 3.85, -10, z * 3.85, corner ? 0.85 : 1.15, height);
-                        Solid.box(shine, x * 3.85 - 0.35, -10.6 - height, z * 3.85 - 0.35, 0.7, 0.7, 0.7);
+                        let px = x * 3.95;
+                        let pz = z * 3.95;
+                        Solid.box(color, px - 0.65, -10.4, pz - 0.65, 1.3, 1.2, 1.3);
+                        if (corner) {
+                            Solid.box(shine, px - 0.4, -11.6, pz - 0.4, 0.8, 1.2, 0.8);
+                        }
                     }
                 }
             }
-            Solid.box(0xFFE0455A, -0.7, -9.9, -4.75, 1.4, 1.3, 0.3);
-            Solid.box(0xFF4C8DF0, -3.1, -9.6, -4.7, 0.9, 0.8, 0.25);
-            Solid.box(0xFF4C8DF0, 2.2, -9.6, -4.7, 0.9, 0.8, 0.25);
-            Solid.box(0xFF4C8DF0, -0.6, -9.6, 4.45, 1.2, 0.9, 0.25);
+            Solid.box(0xFFE0455A, -0.6, -9, -4.8, 1.2, 1.2, 0.3);
+            Solid.box(0xFF4C8DF0, -3, -8.8, -4.75, 0.9, 0.8, 0.25);
+            Solid.box(0xFF4C8DF0, 2.1, -8.8, -4.75, 0.9, 0.8, 0.25);
             break;
         }
         case 3: {

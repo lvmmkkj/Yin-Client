@@ -36,8 +36,10 @@ public final class PlayerPreview {
 
         GlStateManager.enableColorMaterial();
         GlStateManager.enableDepth();
+        GlStateManager.clear(GL11.GL_DEPTH_BUFFER_BIT);
         GlStateManager.pushMatrix();
-        GlStateManager.translate(x, bottom, 50);
+        // Longe do painel, para as asas atrás do corpo não serem cortadas.
+        GlStateManager.translate(x, bottom, 400);
         GlStateManager.scale(-size, size, size);
         GlStateManager.rotate(180, 0, 0, 1);
         RenderHelper.enableStandardItemLighting();
