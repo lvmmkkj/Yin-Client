@@ -35,7 +35,7 @@ cosméticos.
 - **HUD Editor**: arraste, redimensione, alinhe e personalize cada elemento.
 - **Perfis** com salvamento automático, backup, exportação e importação.
 - **Cosméticos**: capas, asas, acessórios e auras, com conjuntos prontos, sorteio, efeitos de cor, tamanho
-  e movimento ajustáveis.
+  e movimento ajustáveis, nos estilos Realista ou Pixel, e opção de esconder a capa da Mojang.
 - **Capa com imagem própria**: escolha uma imagem do computador pelo menu (veja as regras abaixo).
 - **Mouse Strokes** em cinco modelos: Moderno, Clássico, Retrô, Setas e Minimalista.
 - **Discord Rich Presence** personalizável e **Spotify Tracker**.

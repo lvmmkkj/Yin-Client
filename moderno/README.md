@@ -46,7 +46,7 @@ Edição em **Fabric** para as versões recentes do Minecraft, separada do clien
   têm a skin trocada.
 - **Cosmetics**: capas, asas, acessórios na cabeça e no rosto, itens no corpo e auras no seu personagem, com cores e
   efeitos. Abra a tela **Cosméticos** (link na tela inicial): o personagem gira na prévia (ou fica de frente ou de costas)
-  e você troca item, cor, efeito de cor (fixa, pulsar ou duas cores) e tamanho de cada lugar, veste
+  e você troca item, estilo (Realista ou Pixel), cor, efeito de cor (fixa, pulsar ou duas cores) e tamanho de cada lugar, veste
   **Conjuntos prontos**, sorteia um visual ou tira tudo. Os cosméticos aparecem em você, na visão em terceira pessoa.
 - **Perfis prontos** no menu: PvP, BedWars, Desempenho, Sobrevivência e Minimalista. O perfil **Padrão**
   continua guardado, e a criação de um perfil não mexe em AutoGG, AutoText, Discord, Spotify e Nick Hider.
