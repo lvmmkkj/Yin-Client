@@ -29,6 +29,7 @@ export interface InstanceView {
   minecraftVersion: string;
   loader: "vanilla" | "forge" | "fabric";
   fabricLoaderVersion?: string;
+  forgeVersionId?: string;
   playtimeMinutes: number;
   lastPlayed: number | null;
 }
@@ -107,6 +108,7 @@ export interface LauncherApi {
   removeServer(id: string): Promise<void>;
   news(): Promise<NewsResult>;
   installFabric(instanceId: string): Promise<InstanceView>;
+  installForge(instanceId: string): Promise<InstanceView>;
   searchMods(instanceId: string, query: string): Promise<ModHit[]>;
   installedMods(instanceId: string): Promise<InstalledModView[]>;
   installMod(instanceId: string, projectId: string): Promise<InstalledModView[]>;
@@ -150,6 +152,7 @@ class TauriApi implements LauncherApi {
   removeServer(id: string) { return rpc<null>("remove_server", { id }).then(() => undefined); }
   news() { return rpc<NewsResult>("news"); }
   installFabric(instanceId: string) { return rpc<InstanceView>("install_fabric", { instanceId }); }
+  installForge(instanceId: string) { return rpc<InstanceView>("install_forge", { instanceId }); }
   searchMods(instanceId: string, query: string) { return rpc<ModHit[]>("mods_search", { instanceId, query }); }
   installedMods(instanceId: string) { return rpc<InstalledModView[]>("mods_installed", { instanceId }); }
   installMod(instanceId: string, projectId: string) { return rpc<InstalledModView[]>("mods_install", { instanceId, projectId }); }
@@ -242,6 +245,10 @@ class PreviewApi implements LauncherApi {
   }
   async installFabric(instanceId: string): Promise<InstanceView> {
     this.instances = this.instances.map((i) => (i.id === instanceId ? { ...i, loader: "fabric", fabricLoaderVersion: "0.20.1" } : i));
+    return this.instances.find((i) => i.id === instanceId)!;
+  }
+  async installForge(instanceId: string): Promise<InstanceView> {
+    this.instances = this.instances.map((i) => (i.id === instanceId ? { ...i, loader: "forge", forgeVersionId: "forge-prévia", fabricLoaderVersion: undefined } : i));
     return this.instances.find((i) => i.id === instanceId)!;
   }
   private mods: Record<string, InstalledModView[]> = {};
