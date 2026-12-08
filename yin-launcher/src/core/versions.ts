@@ -9,7 +9,7 @@ export const ASSET_BASE_URL = "https://resources.download.minecraft.net";
 export const LIBRARIES_DEFAULT_URL = "https://libraries.minecraft.net/";
 
 /** Atalhos das versões mais jogadas. Os ids reais vêm do manifesto oficial. */
-export const POPULAR_VERSIONS = ["1.8.9", "1.16.5", "1.18.2", "1.19.4", "1.20.1", "1.20.4", "1.21", "1.21.1", "1.21.4"] as const;
+export const POPULAR_VERSIONS = ["1.8.9", "1.16.5", "1.18.2", "1.19.4", "1.20.1", "1.20.4", "1.21", "1.21.1", "1.21.4", "1.21.8", "1.21.10", "1.21.11", "26.1"] as const;
 
 export async function fetchVersionManifest(fetcher: typeof fetch = fetch): Promise<VersionManifest> {
   const res = await fetcher(MOJANG_MANIFEST_URL);

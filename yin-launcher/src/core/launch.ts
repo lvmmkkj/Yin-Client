@@ -27,6 +27,8 @@ export interface LaunchInput {
   server?: { host: string; port: number };
   /** Tamanho da janela do jogo ou tela cheia (opcional). */
   window?: GameWindow;
+  /** Argumentos extras do jogo (modo avançado). */
+  extraGameArgs?: string[];
 }
 
 export interface GameWindow {
@@ -99,7 +101,7 @@ export function buildArgs(input: LaunchInput): string[] {
 
   const join = input.server ? serverArgs(json.id, input.server) : [];
   const size = input.window ? windowArgs(input.window) : [];
-  return [...memory, ...config.jvmArgs, ...jvmFromJson, json.mainClass, ...gameFromJson, ...size, ...join];
+  return [...memory, ...config.jvmArgs, ...jvmFromJson, json.mainClass, ...gameFromJson, ...size, ...join, ...(input.extraGameArgs ?? [])];
 }
 
 /** Extrai os natives de cada biblioteca marcada como native. */

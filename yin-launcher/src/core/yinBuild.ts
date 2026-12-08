@@ -1,39 +1,44 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { Downloader, type DownloaderOptions } from "./downloader.js";
-import type { YinBuild, YinManifest } from "./types.js";
-import type { YinClientConnector } from "./yinClient.js";
+import type { YinBuild } from "./types.js";
 
-/**
- * Instala o jar do Yin-Client (e extras, como mods) na pasta mods/ da instância.
- * Remove jars antigos do Yin antes de gravar, para não ficar com duas versões.
- * O download é validado por sha256 antes de ficar com o nome final.
- */
-export async function installYinBuild(
-  gameDir: string,
-  build: YinBuild,
-  connector: YinClientConnector,
-  manifest: YinManifest,
-  options: DownloaderOptions = {},
-): Promise<string> {
+const CLIENT_JAR = /^yinclient-.*\.jar$/i;
+
+/** Nome do arquivo no fim de um endereço, já sem os `%2B` e afins. */
+function fileName(url: string): string {
+  return path.basename(decodeURIComponent(new URL(url).pathname));
+}
+
+/** Tira o Yin-Client da pasta mods/ da instância. Os outros mods ficam como estão. */
+export async function removeYinBuild(gameDir: string, keep: string = ""): Promise<void> {
   const modsDir = path.join(gameDir, "mods");
-  await fs.mkdir(modsDir, { recursive: true });
-  const jarName = `yinclient-${manifest.version}.jar`;
-  const jobs = [
-    { url: connector.resolve(build.jar), dest: path.join(modsDir, jarName), sha256: build.sha256 },
-    ...(build.extras ?? []).map((extra) => ({
-      url: connector.resolve(extra.path),
-      dest: path.join(modsDir, path.basename(extra.path)),
-      sha256: extra.sha256,
-    })),
-  ];
-
-  const wanted = new Set(jobs.map((j) => path.basename(j.dest)));
-  for (const file of await fs.readdir(modsDir)) {
-    if (/^yinclient-.*\.jar$/i.test(file) && !wanted.has(file)) {
+  for (const file of await fs.readdir(modsDir).catch(() => [] as string[])) {
+    if (CLIENT_JAR.test(file) && file !== keep) {
       await fs.rm(path.join(modsDir, file), { force: true });
     }
   }
-  await new Downloader(options).run("Yin-Client", jobs);
+}
+
+/**
+ * Instala o jar do Yin-Client na pasta mods/ da instância, com os extras (Fabric API).
+ * Um extra é pulado se a pasta já tem aquele mod em outra versão. O jar antigo do
+ * client só sai depois que o novo baixou e a soma sha256 conferiu.
+ */
+export async function installYinBuild(gameDir: string, build: YinBuild, options: DownloaderOptions = {}): Promise<string> {
+  const modsDir = path.join(gameDir, "mods");
+  await fs.mkdir(modsDir, { recursive: true });
+  const present = (await fs.readdir(modsDir)).map((f) => f.toLowerCase());
+  const jarName = fileName(build.jar);
+  const extras = (build.extras ?? []).filter((extra) => {
+    const name = fileName(extra.path);
+    const prefix = name.slice(0, name.search(/-\d/) + 1).toLowerCase();
+    return prefix === "" || !present.some((f) => f.startsWith(prefix) && f.endsWith(".jar") && f !== name.toLowerCase());
+  });
+  await new Downloader(options).run("Yin-Client", [
+    { url: build.jar, dest: path.join(modsDir, jarName), sha256: build.sha256 },
+    ...extras.map((extra) => ({ url: extra.path, dest: path.join(modsDir, fileName(extra.path)), sha256: extra.sha256 })),
+  ]);
+  await removeYinBuild(gameDir, jarName);
   return path.join(modsDir, jarName);
 }

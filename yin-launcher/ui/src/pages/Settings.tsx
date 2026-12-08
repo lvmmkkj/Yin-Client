@@ -3,11 +3,12 @@ import { api, type AccountView, type SettingsView, type StorageView } from "../b
 import { errorText } from "../util";
 import { applyAppearance } from "../appearance";
 import { Banner } from "../components/Art";
-import { IconBolt, IconDisk, IconDownload, IconKey, IconPalette, IconSave } from "../components/Icons";
+import { IconBolt, IconDisk, IconDownload, IconKey, IconPalette, IconPlus, IconSave, IconSliders } from "../components/Icons";
+import { Modal } from "../components/Modal";
 
 type Settings = SettingsView;
 type Update = <K extends keyof Settings>(key: K, value: Settings[K]) => void;
-type Tab = "appearance" | "game" | "downloads" | "storage" | "account";
+type Tab = "appearance" | "game" | "downloads" | "storage" | "account" | "advanced";
 
 const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
   { id: "appearance", label: "Aparência", icon: <IconPalette /> },
@@ -24,7 +25,7 @@ const ACCENTS: { id: Settings["accent"]; label: string; color: string }[] = [
   { id: "ember", label: "Âmbar", color: "#ffb454" },
   { id: "ruby", label: "Rubi", color: "#ef4444" },
   { id: "rose", label: "Rosa", color: "#f472b6" },
-  { id: "mono", label: "Monocromático", color: "linear-gradient(135deg, #f5f5f8 50%, #1d1d27 50%)" },
+  { id: "mono", label: "Monocromático", color: "#d9dbe4" },
 ];
 
 export function SettingsPage() {
@@ -33,6 +34,7 @@ export function SettingsPage() {
   const [saved, setSaved] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [asking, setAsking] = useState<"advanced" | "reset" | null>(null);
   /** O que está gravado: a aparência volta para isto se sair sem salvar. */
   const stored = useRef<Settings | null>(null);
 
@@ -61,6 +63,36 @@ export function SettingsPage() {
     setDirty(true);
   };
 
+  /** Ligar ou desligar o modo avançado vale na hora, sem mexer no resto que ainda não foi salvo. */
+  async function setAdvanced(on: boolean): Promise<void> {
+    if (!stored.current) return;
+    try {
+      const result = await api.saveSettings({ ...stored.current, advancedMode: on, advancedAccepted: true });
+      stored.current = result;
+      setS((prev) => (prev ? { ...prev, advancedMode: on, advancedAccepted: true } : prev));
+      setTab(on ? "advanced" : "appearance");
+      setAsking(null);
+      setError(null);
+    } catch (e) {
+      setError(errorText(e));
+    }
+  }
+
+  async function reset(): Promise<void> {
+    try {
+      const result = await api.resetSettings();
+      stored.current = result;
+      setS(result);
+      setTab("appearance");
+      setAsking(null);
+      setDirty(false);
+      setSaved(true);
+      setError(null);
+    } catch (e) {
+      setError(errorText(e));
+    }
+  }
+
   async function save(): Promise<void> {
     if (!s) {
       return;
@@ -82,11 +114,20 @@ export function SettingsPage() {
   }
 
   return (
-    <section className="page narrow">
-      <Banner title="Configurações" hue={265} seed={9} />
+    <section className={dirty || saved ? "page narrow with-dock" : "page narrow"}>
+      <Banner title="Configurações" hue={265} seed={9}>
+        <button className={s.advancedMode ? "btn btn-primary" : "btn"} aria-pressed={s.advancedMode}
+          onClick={() => {
+            if (s.advancedMode) void setAdvanced(false);
+            else if (s.advancedAccepted) void setAdvanced(true);
+            else setAsking("advanced");
+          }}>
+          <IconSliders /> {s.advancedMode ? "Modo Avançado ligado" : "Modo Avançado"}
+        </button>
+      </Banner>
 
       <div className="settings-tabs" role="tablist">
-        {TABS.map((t) => (
+        {[...TABS, ...(s.advancedMode ? [{ id: "advanced" as const, label: "Avançado", icon: <IconSliders /> }] : [])].map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "tab active" : "tab"} onClick={() => setTab(t.id)}>
             {t.icon}
             <span>{t.label}</span>
@@ -99,13 +140,42 @@ export function SettingsPage() {
       {tab === "downloads" && <DownloadsSection s={s} update={update} />}
       {tab === "storage" && <StorageSection />}
       {tab === "account" && <MicrosoftAccountSection />}
+      {tab === "advanced" && <AdvancedSection s={s} update={update} />}
+
+      <div className="reset-line">
+        <span className="small muted">Algo deu errado?</span>
+        <button className="btn btn-ghost" onClick={() => setAsking("reset")}>Restaurar padrões</button>
+      </div>
 
       {error && <p className="alert error">{error}</p>}
       {(dirty || saved) && (
         <div className="savebar">
-          <button className="btn btn-primary" onClick={() => void save()} disabled={!dirty}><IconSave /> Salvar alterações</button>
-          {saved && <span className="status">Salvo</span>}
+          <div className="savebar-inner">
+            <span className={saved ? "status" : "small muted"}>{saved ? "Salvo" : "Há mudanças não salvas"}</span>
+            <button className="btn btn-primary" onClick={() => void save()} disabled={!dirty}><IconSave /> Salvar alterações</button>
+          </div>
         </div>
+      )}
+
+      {asking === "advanced" && (
+        <Modal title="Modo Avançado" onClose={() => setAsking(null)}>
+          <p>Estas opções mudam como o Java e o jogo são abertos. Um valor errado pode impedir o jogo de abrir ou deixá-lo instável.</p>
+          <p className="muted">Se algo der errado, use <strong>Restaurar padrões</strong> no fim desta tela ou desligue o Modo Avançado.</p>
+          <div className="modal-actions">
+            <button className="btn btn-ghost" onClick={() => setAsking(null)}>Cancelar</button>
+            <button className="btn btn-primary" onClick={() => void setAdvanced(true)}>Entendi, liberar</button>
+          </div>
+        </Modal>
+      )}
+      {asking === "reset" && (
+        <Modal title="Restaurar padrões" onClose={() => setAsking(null)}>
+          <p>Todas as configurações do launcher voltam ao original, inclusive aparência e a ordem do Início.</p>
+          <p className="muted">Contas, instâncias, mundos e mods não são apagados.</p>
+          <div className="modal-actions">
+            <button className="btn btn-ghost" onClick={() => setAsking(null)}>Cancelar</button>
+            <button className="btn btn-danger-solid" onClick={() => void reset()}>Restaurar tudo</button>
+          </div>
+        </Modal>
       )}
     </section>
   );
@@ -140,10 +210,13 @@ function AppearanceSection({ s, update, onError }: { s: Settings; update: Update
               <button key={a.id} type="button" className="swatch" style={{ background: a.color }} title={a.label}
                 aria-label={a.label} aria-pressed={s.accent === a.id} onClick={() => update("accent", a.id)} />
             ))}
-            <input type="color" className={s.accent === "custom" ? "on" : ""} value={s.accentColor.toLowerCase()}
-              title="Outra cor" aria-label="Outra cor"
-              onClick={() => update("accent", "custom")}
-              onChange={(e) => { update("accentColor", e.target.value); update("accent", "custom"); }} />
+            <label className="swatch swatch-pick" aria-pressed={s.accent === "custom"} title="Outra cor"
+              style={s.accent === "custom" ? { background: s.accentColor } : undefined}>
+              <IconPlus />
+              <input type="color" value={s.accentColor.toLowerCase()} aria-label="Outra cor"
+                onClick={() => update("accent", "custom")}
+                onChange={(e) => { update("accentColor", e.target.value); update("accent", "custom"); }} />
+            </label>
           </div>
         </Row>
         <Row label="Fundo">
@@ -211,14 +284,40 @@ function GameSection({ s, update }: { s: Settings; update: Update }) {
       <Row label="Abrir o console ao jogar">
         <input type="checkbox" checked={s.consoleOnPlay} onChange={(e) => update("consoleOnPlay", e.target.checked)} />
       </Row>
-      <Row label="Instalar o Yin Client" hint="Nas versões que têm o client.">
+      <Row label="Yin Client ligado por padrão" hint="Vale para instâncias novas e para as que você não mudou.">
         <input type="checkbox" checked={s.installYin} onChange={(e) => update("installYin", e.target.checked)} />
       </Row>
       <Row label="Java otimizado" hint="Menos travadas durante o jogo.">
         <input type="checkbox" checked={s.smoothJava} onChange={(e) => update("smoothJava", e.target.checked)} />
       </Row>
-      <Row label="Argumentos JVM padrão" hint="Separados por espaço.">
-        <input value={s.defaultJvmArgs} placeholder="-XX:+UseG1GC" onChange={(e) => update("defaultJvmArgs", e.target.value)} />
+    </div>
+  );
+}
+
+function AdvancedSection({ s, update }: { s: Settings; update: Update }) {
+  return (
+    <div className="settings-group">
+      <Row label="Java personalizado" hint="Caminho do javaw.exe. Vazio: o launcher escolhe.">
+        <input value={s.javaPath} placeholder={"C:\\Java\\bin\\javaw.exe"} spellCheck={false} onChange={(e) => update("javaPath", e.target.value)} />
+      </Row>
+      <Row label="Memória inicial" hint="Quanto o jogo reserva ao abrir.">
+        <select value={s.minMemoryMb} onChange={(e) => update("minMemoryMb", Number(e.target.value))}>
+          <option value={0}>Automática</option>
+          {[512, 1024, 2048, 4096, 8192].map((mb) => <option key={mb} value={mb}>{mb} MB</option>)}
+        </select>
+      </Row>
+      <Row label="Prioridade do jogo" hint="Quanto o Windows favorece o Minecraft.">
+        <select value={s.processPriority} onChange={(e) => update("processPriority", e.target.value as Settings["processPriority"])}>
+          <option value="normal">Normal</option>
+          <option value="above">Acima do normal</option>
+          <option value="high">Alta</option>
+        </select>
+      </Row>
+      <Row label="Argumentos JVM" hint="Separados por espaço.">
+        <input value={s.defaultJvmArgs} placeholder="-XX:+UseG1GC" spellCheck={false} onChange={(e) => update("defaultJvmArgs", e.target.value)} />
+      </Row>
+      <Row label="Argumentos do jogo" hint="Separados por espaço.">
+        <input value={s.gameArgs} placeholder="--demo" spellCheck={false} onChange={(e) => update("gameArgs", e.target.value)} />
       </Row>
     </div>
   );
