@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { api, type AccountView, type SettingsView } from "../bridge";
+import { api, type AccountView, type SettingsView, type StorageView } from "../bridge";
 import { errorText } from "../util";
 
 type Settings = SettingsView;
@@ -7,6 +7,13 @@ type Settings = SettingsView;
 /** Aplica o acento na página. Chamado ao carregar e ao salvar. */
 export function applyAccent(accent: Settings["accent"]): void {
   document.documentElement.dataset.accent = accent;
+}
+
+/** Aplica aparência: acento, tamanho da interface e redução de movimento. */
+export function applyAppearance(s: Pick<Settings, "accent" | "uiScale" | "reduceMotion">): void {
+  applyAccent(s.accent);
+  document.documentElement.style.zoom = String(s.uiScale / 100);
+  document.documentElement.dataset.motion = s.reduceMotion ? "reduced" : "normal";
 }
 
 /**
@@ -80,7 +87,7 @@ export function SettingsPage() {
   useEffect(() => {
     api.getSettings().then((loaded) => {
       setS(loaded);
-      applyAccent(loaded.accent);
+      applyAppearance(loaded);
     }).catch((e: unknown) => setError(errorText(e)));
   }, []);
 
@@ -96,7 +103,7 @@ export function SettingsPage() {
     try {
       const stored = await api.saveSettings(s);
       setS(stored);
-      applyAccent(stored.accent);
+      applyAppearance(stored);
       setSaved(true);
       setError(null);
     } catch (e) {
@@ -150,7 +157,7 @@ export function SettingsPage() {
 
       <div className="settings-section">
         <h2>Aparência</h2>
-        <p className="muted">Cor de destaque da interface.</p>
+        <p className="muted">Cor e tamanho da interface.</p>
         <div className="settings-group">
           <Row label="Acento" hint="Usado em botões e no item selecionado.">
             <select value={s.accent} onChange={(e) => update("accent", e.target.value as Settings["accent"])}>
@@ -160,8 +167,18 @@ export function SettingsPage() {
               <option value="jade">Jade</option>
             </select>
           </Row>
+          <Row label="Tamanho da interface" hint="Aumenta ou diminui todo o launcher. Aplica na hora.">
+            <select value={s.uiScale} onChange={(e) => update("uiScale", Number(e.target.value))}>
+              {[90, 100, 110, 125, 150].map((v) => <option key={v} value={v}>{v}%</option>)}
+            </select>
+          </Row>
+          <Row label="Reduzir movimento" hint="Tira animações e transições da interface.">
+            <input type="checkbox" checked={s.reduceMotion} onChange={(e) => update("reduceMotion", e.target.checked)} />
+          </Row>
         </div>
       </div>
+
+      <StorageSection />
 
       {error && <p className="alert error">{error}</p>}
       <div className="savebar">
@@ -186,4 +203,59 @@ function Row({ label, hint, children }: { label: string; hint: string; children:
 
 function clamp(n: number, min: number, max: number): number {
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : min;
+}
+
+/** Quanto espaço o launcher usa, por pasta. Só mostra; apagar é feito pelas próprias pastas. */
+function StorageSection() {
+  const [usage, setUsage] = useState<StorageView | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  function refresh(): void {
+    setLoading(true);
+    api.storageUsage()
+      .then((data) => { setUsage(data); setError(null); })
+      .catch((e: unknown) => setError(errorText(e)))
+      .finally(() => setLoading(false));
+  }
+
+  useEffect(refresh, []);
+
+  return (
+    <div className="settings-section">
+      <h2>Armazenamento</h2>
+      <p className="muted">{usage ? `${formatBytes(usage.totalBytes)} usados pelo launcher em ${usage.dataDir}` : "Calculando o espaço usado…"}</p>
+      <div className="settings-group">
+        {usage?.items.map((item) => (
+          <div className="settings-row" key={item.name}>
+            <div className="label" style={{ flex: 1 }}>
+              <strong>{item.label}</strong>
+              <div className="storage-bar" aria-hidden>
+                <div className="storage-fill" style={{ width: `${usage.totalBytes ? (item.bytes / usage.totalBytes) * 100 : 0}%` }} />
+              </div>
+            </div>
+            <span className="mono small">{formatBytes(item.bytes)}</span>
+          </div>
+        ))}
+        {usage && usage.items.length === 0 && <div className="settings-row"><span className="muted">Nada salvo ainda.</span></div>}
+        <div className="settings-row">
+          <span className="muted small">Mundos e mods ficam dentro de cada instância.</span>
+          <button className="btn" onClick={refresh} disabled={loading}>{loading ? "Atualizando…" : "Atualizar"}</button>
+        </div>
+      </div>
+      {error && <p className="alert error">{error}</p>}
+    </div>
+  );
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ["KB", "MB", "GB", "TB"];
+  let value = bytes / 1024;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return `${value.toFixed(value >= 100 ? 0 : 1)} ${units[unit]}`;
 }

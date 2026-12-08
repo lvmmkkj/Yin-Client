@@ -63,9 +63,15 @@ interface Settings {
   retries: number;
   defaultJvmArgs: string;
   accent: "violet" | "mono" | "ember" | "jade";
+  /** Tamanho da interface em porcentagem (90 a 150). */
+  uiScale: number;
+  /** Reduz animações e transições da interface. */
+  reduceMotion: boolean;
 }
 
 const DEFAULT_SETTINGS: Settings = {
+  uiScale: 100,
+  reduceMotion: false,
   downloadConcurrency: 8,
   networkTimeoutSec: 30,
   retries: 3,
@@ -78,6 +84,21 @@ function clampInt(value: unknown, min: number, max: number, fallback: number): n
   return Math.min(max, Math.max(min, n));
 }
 
+/** Soma o tamanho dos arquivos de uma pasta, recursivamente. Erros de leitura são ignorados. */
+async function directorySize(dir: string): Promise<number> {
+  let total = 0;
+  const entries = await fs.readdir(dir, { withFileTypes: true }).catch(() => []);
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      total += await directorySize(full);
+    } else {
+      total += (await fs.stat(full).catch(() => null))?.size ?? 0;
+    }
+  }
+  return total;
+}
+
 function sanitizeSettings(raw: Partial<Settings>): Settings {
   return {
     downloadConcurrency: clampInt(raw.downloadConcurrency, 1, 32, DEFAULT_SETTINGS.downloadConcurrency),
@@ -85,6 +106,8 @@ function sanitizeSettings(raw: Partial<Settings>): Settings {
     retries: clampInt(raw.retries, 0, 10, DEFAULT_SETTINGS.retries),
     defaultJvmArgs: typeof raw.defaultJvmArgs === "string" ? raw.defaultJvmArgs.slice(0, 500) : "",
     accent: raw.accent === "mono" || raw.accent === "ember" || raw.accent === "jade" ? raw.accent : "violet",
+    uiScale: clampInt(raw.uiScale, 90, 150, DEFAULT_SETTINGS.uiScale),
+    reduceMotion: raw.reduceMotion === true,
   };
 }
 
@@ -326,6 +349,27 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
 
   async get_settings() {
     return readSettings();
+  },
+
+  /** Uso de disco por pasta da pasta de dados do launcher (instâncias, bibliotecas, ativos e outros). */
+  async storage_usage() {
+    const labels: Record<string, string> = {
+      instances: "Instâncias (mundos, configs e mods)",
+      versions: "Versões do Minecraft",
+      libraries: "Bibliotecas",
+      assets: "Ativos do Minecraft (sons e texturas)",
+      forge: "Instaladores do Forge",
+      skins: "Skins das contas piratas",
+    };
+    const entries = await fs.readdir(DATA_DIR, { withFileTypes: true }).catch(() => []);
+    const items: Array<{ name: string; label: string; bytes: number }> = [];
+    for (const entry of entries) {
+      const full = path.join(DATA_DIR, entry.name);
+      const bytes = entry.isDirectory() ? await directorySize(full) : (await fs.stat(full).catch(() => null))?.size ?? 0;
+      items.push({ name: entry.name, label: labels[entry.name] ?? entry.name, bytes });
+    }
+    items.sort((a, b) => b.bytes - a.bytes);
+    return { dataDir: DATA_DIR, totalBytes: items.reduce((sum, item) => sum + item.bytes, 0), items };
   },
 
   async save_settings(params) {

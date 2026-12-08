@@ -6,7 +6,7 @@ import { NewInstancePage } from "./pages/NewInstance";
 import { AccountsPage } from "./pages/Accounts";
 import { ConsolePage } from "./pages/Console";
 import { ModsPage } from "./pages/Mods";
-import { SettingsPage, applyAccent } from "./pages/Settings";
+import { SettingsPage, applyAppearance } from "./pages/Settings";
 import { IconGear, IconHome, IconLayers, IconPlus, IconTerminal, IconUser } from "./components/Icons";
 
 export type Page = "home" | "instances" | "new" | "accounts" | "console" | "settings" | "mods";
@@ -26,7 +26,7 @@ export function App() {
   const activePage = page === "mods" ? "instances" : page;
 
   useEffect(() => {
-    void api.getSettings().then((s) => applyAccent(s.accent)).catch(() => undefined);
+    void api.getSettings().then((s) => applyAppearance(s)).catch(() => undefined);
   }, []);
 
   // A aba Contas só aparece sem conta Microsoft conectada. Confere ao trocar de tela.

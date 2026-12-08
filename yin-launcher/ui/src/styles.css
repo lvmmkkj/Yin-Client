@@ -449,3 +449,16 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .chip.loader-forge { color: #f5b15c; background: rgba(245, 177, 92, 0.14); }
 .chip.loader-fabric { color: #e7d7b0; background: rgba(231, 215, 176, 0.12); }
 .chip.loader-vanilla { color: var(--text-2); }
+
+/* Armazenamento: barra de uso por pasta */
+.storage-bar { height: 6px; border-radius: 4px; background: var(--surface-3); margin-top: 8px; overflow: hidden; }
+.storage-fill { height: 100%; background: var(--grad); border-radius: 4px; }
+
+/* Reduzir movimento: tira animações e transições quando ligado */
+[data-motion="reduced"] *,
+[data-motion="reduced"] *::before,
+[data-motion="reduced"] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
