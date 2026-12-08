@@ -34,6 +34,12 @@ export interface InstanceView {
   lastPlayed: number | null;
 }
 
+/** Skin de uma conta offline: PNG como data URL e limite de tamanho do arquivo. */
+export interface SkinView {
+  dataUrl: string;
+  maxBytes: number;
+}
+
 export interface ModHit {
   projectId: string;
   slug: string;
@@ -113,6 +119,9 @@ export interface LauncherApi {
   installedMods(instanceId: string): Promise<InstalledModView[]>;
   installMod(instanceId: string, projectId: string): Promise<InstalledModView[]>;
   removeMod(instanceId: string, projectId: string): Promise<InstalledModView[]>;
+  getOfflineSkin(uuid: string): Promise<SkinView | null>;
+  setOfflineSkin(uuid: string, dataBase64: string): Promise<SkinView>;
+  removeOfflineSkin(uuid: string): Promise<void>;
 }
 
 declare global {
@@ -157,6 +166,9 @@ class TauriApi implements LauncherApi {
   installedMods(instanceId: string) { return rpc<InstalledModView[]>("mods_installed", { instanceId }); }
   installMod(instanceId: string, projectId: string) { return rpc<InstalledModView[]>("mods_install", { instanceId, projectId }); }
   removeMod(instanceId: string, projectId: string) { return rpc<InstalledModView[]>("mods_remove", { instanceId, projectId }); }
+  getOfflineSkin(uuid: string) { return rpc<SkinView | null>("get_offline_skin", { uuid }); }
+  setOfflineSkin(uuid: string, dataBase64: string) { return rpc<SkinView>("set_offline_skin", { uuid, dataBase64 }); }
+  removeOfflineSkin(uuid: string) { return rpc<null>("remove_offline_skin", { uuid }).then(() => undefined); }
 }
 
 /**
@@ -264,6 +276,17 @@ class PreviewApi implements LauncherApi {
   async removeMod(instanceId: string, projectId: string): Promise<InstalledModView[]> {
     this.mods[instanceId] = (this.mods[instanceId] ?? []).filter((m) => m.projectId !== projectId);
     return this.mods[instanceId];
+  }
+  private skins: Record<string, SkinView> = {};
+  async getOfflineSkin(uuid: string): Promise<SkinView | null> {
+    return this.skins[uuid] ?? null;
+  }
+  async setOfflineSkin(uuid: string, dataBase64: string): Promise<SkinView> {
+    this.skins[uuid] = { dataUrl: `data:image/png;base64,${dataBase64}`, maxBytes: 64 * 1024 };
+    return this.skins[uuid];
+  }
+  async removeOfflineSkin(uuid: string): Promise<void> {
+    delete this.skins[uuid];
   }
 }
 

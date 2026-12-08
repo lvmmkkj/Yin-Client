@@ -12,6 +12,7 @@ import { redact, serverArgs } from "../core/launch.js";
 import { parseServerAddress } from "../core/servers.js";
 import { buildSearchUrl, pickModFile } from "../core/modrinth.js";
 import { AuthError, completeMinecraftLogin } from "../core/microsoftAuth.js";
+import { skinPath, validateSkinPng } from "../core/skins.js";
 
 const WIN = { osName: "windows" as const, arch: "x64" as const };
 
@@ -186,4 +187,33 @@ test("login Microsoft: erro XSTS traduz XErr para mensagem em português", async
     completeMinecraftLogin("ms", "refresh", fetcher),
     (error: unknown) => error instanceof AuthError && error.code === "NO_XBOX_ACCOUNT",
   );
+});
+
+/** PNG mínimo com IHDR válido (sem IDAT): basta para a validação de cabeçalho. */
+function pngHeader(width: number, height: number, bitDepth = 8, colorType = 6): Buffer {
+  const buf = Buffer.alloc(33);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(buf, 0);
+  buf.writeUInt32BE(13, 8);
+  buf.write("IHDR", 12, "ascii");
+  buf.writeUInt32BE(width, 16);
+  buf.writeUInt32BE(height, 20);
+  buf[24] = bitDepth;
+  buf[25] = colorType;
+  return buf;
+}
+
+test("skin: aceita 64x64 e 64x32, rejeita outros tamanhos, assinatura e profundidade", () => {
+  assert.equal(validateSkinPng(pngHeader(64, 64)), null);
+  assert.equal(validateSkinPng(pngHeader(64, 32)), null);
+  assert.match(validateSkinPng(pngHeader(128, 128)) ?? "", /64x64/);
+  assert.match(validateSkinPng(pngHeader(64, 64, 16)) ?? "", /8 bits/);
+  const notPng = pngHeader(64, 64);
+  notPng[0] = 0;
+  assert.match(validateSkinPng(notPng) ?? "", /PNG válido/);
+  assert.match(validateSkinPng(Buffer.alloc(10)) ?? "", /PNG/);
+});
+
+test("skin: caminho recusa UUID que escape da pasta", () => {
+  assert.throws(() => skinPath("/data", "../../etc/passwd"), /UUID/);
+  assert.ok(skinPath("/data", "b50ad385-829d-3141-a216-7e7d7539ba7f").endsWith("b50ad385-829d-3141-a216-7e7d7539ba7f.png"));
 });

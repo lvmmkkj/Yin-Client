@@ -126,6 +126,7 @@ export function AccountsPage() {
         </section>
 
         <OfflinePanel accounts={offline} onChanged={setAccounts} onError={setError} />
+        <SkinPanel accounts={offline} onError={setError} />
       </div>
 
       <h2 className="section-title">Contas piratas</h2>
@@ -238,6 +239,105 @@ function OfflinePanel({
         />
         <button className="btn" onClick={() => void add()}>Adicionar</button>
       </div>
+    </section>
+  );
+}
+
+/** Skin de uma conta pirata. O arquivo fica no launcher; o Minecraft oficial não mostra skin offline para outros jogadores. */
+function SkinPanel({ accounts, onError }: { accounts: AccountView[]; onError: (message: string | null) => void }) {
+  const [target, setTarget] = useState("");
+  const [skinUrl, setSkinUrl] = useState<string | null>(null);
+  const [maxBytes, setMaxBytes] = useState(64 * 1024);
+  const [busy, setBusy] = useState(false);
+
+  const selectedUuid = accounts.some((a) => a.uuid === target) ? target : accounts[0]?.uuid ?? "";
+  const selected = accounts.find((a) => a.uuid === selectedUuid);
+
+  useEffect(() => {
+    setSkinUrl(null);
+    if (!selectedUuid) {
+      return;
+    }
+    let cancelled = false;
+    api.getOfflineSkin(selectedUuid)
+      .then((skin) => { if (!cancelled && skin) { setSkinUrl(skin.dataUrl); setMaxBytes(skin.maxBytes); } })
+      .catch((e: unknown) => { if (!cancelled) onError(errorText(e)); });
+    return () => { cancelled = true; };
+  }, [selectedUuid, onError]);
+
+  function readFile(file: File): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const result = String(reader.result ?? "");
+        resolve(result.slice(result.indexOf(",") + 1));
+      };
+      reader.onerror = () => reject(new Error("Não foi possível ler o arquivo."));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function upload(file: File | undefined): Promise<void> {
+    if (!file || !selectedUuid) {
+      return;
+    }
+    if (file.size > maxBytes) {
+      onError("A skin deve ter no máximo 64 KB.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const skin = await api.setOfflineSkin(selectedUuid, await readFile(file));
+      setSkinUrl(skin.dataUrl);
+      onError(null);
+    } catch (e) {
+      onError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove(): Promise<void> {
+    setBusy(true);
+    try {
+      await api.removeOfflineSkin(selectedUuid);
+      setSkinUrl(null);
+      onError(null);
+    } catch (e) {
+      onError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="card account-panel">
+      <p className="eyebrow">Pirata</p>
+      <h2>Skin</h2>
+      {accounts.length === 0 ? (
+        <p className="muted">Adicione uma conta pirata para configurar a skin.</p>
+      ) : (
+        <div className="skin-row">
+          <div className="skin-head" aria-label={`Skin de ${selected?.username ?? ""}`} style={skinUrl ? { backgroundImage: `url(${skinUrl}), url(${skinUrl})` } : undefined} />
+          <div className="stack">
+            <label>
+              Conta
+              <select value={selectedUuid} onChange={(e) => setTarget(e.target.value)}>
+                {accounts.map((a) => <option key={a.uuid} value={a.uuid}>{a.username}</option>)}
+              </select>
+            </label>
+            <p className="muted small">PNG de 64x64 (ou 64x32), até 64 KB.</p>
+            <div className="inline">
+              <label className="btn btn-primary" style={{ cursor: busy ? "default" : "pointer" }}>
+                {busy ? "Salvando…" : "Enviar PNG"}
+                <input type="file" accept="image/png" disabled={busy} style={{ display: "none" }} onChange={(e) => void upload(e.target.files?.[0])} />
+              </label>
+              <button className="btn btn-danger" onClick={() => void remove()} disabled={busy || !skinUrl}>Remover skin</button>
+            </div>
+            <p className="muted small">Fica salva no launcher. Para outros jogadores verem sua skin, use um client ou mod que a leia.</p>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
