@@ -1,9 +1,11 @@
+import os from "node:os";
 import path from "node:path";
-import { installYinBuild } from "./yinBuild.js";
+import { installYinBuild, removeYinBuild } from "./yinBuild.js";
+import { YIN_EDITIONS, YIN_FABRIC_LOADER, YIN_FORGE_ID, YIN_FORGE_VERSION, type YinEdition } from "./yinEditions.js";
 import { YinClientConnector } from "./yinClient.js";
 import { refreshMicrosoftAccount } from "./microsoftAuth.js";
 import { loadFabricProfile } from "./fabric.js";
-import { loadForgeProfile } from "./forge.js";
+import { installForge, loadForgeProfile } from "./forge.js";
 import { loadNeoForgeProfile, loadQuiltProfile } from "./loaders.js";
 import { pickJava, detectJava, requiredJavaMajor, installJava } from "./java.js";
 import { buildArgs, prepareNatives, runGame, type GameWindow, type RunHandle } from "./launch.js";
@@ -19,6 +21,8 @@ export interface SessionOptions {
   yin: YinClientConnector;
   /** Se true, o Yin-Client é instalado nas mods/ da instância quando houver build compatível. */
   installYin: boolean;
+  /** Se true, o client foi desligado nesta instância e o jar dele sai de mods/. */
+  removeYin?: boolean;
   /** Ajustes de rede (settings do launcher). */
   downloads?: { concurrency: number; retries: number; timeoutMs: number };
   /** Argumentos JVM padrão do launcher, colocados antes dos da instância. */
@@ -26,6 +30,8 @@ export interface SessionOptions {
   /** Servidor favorito para entrar direto ao abrir o jogo. */
   server?: { host: string; port: number };
   window?: GameWindow;
+  /** Opções do modo avançado do launcher. */
+  advanced?: { javaPath: string; minMemoryMb: number; priority: "normal" | "above" | "high"; gameArgs: string[] };
   onProgress?: (event: ProgressEvent) => void;
   onLog?: (line: LogLine) => void;
 }
@@ -59,7 +65,19 @@ export async function playInstance(options: SessionOptions): Promise<SessionResu
   if (!entry) {
     throw new Error(`A versão ${instance.minecraftVersion} não existe no manifesto oficial.`);
   }
-  const versionJson = instance.fabricLoaderVersion
+  // O client só entra onde ele roda: sem loader (o launcher põe um por baixo) ou com o loader certo.
+  const edition = YIN_EDITIONS[instance.minecraftVersion];
+  const own = instance.fabricLoaderVersion ? "fabric"
+    : instance.forgeVersionId ? "forge"
+    : instance.neoforgeVersionId ? "neoforge"
+    : instance.quiltLoaderVersion ? "quilt"
+    : "vanilla";
+  const withYin = options.installYin && edition !== undefined && (own === "vanilla" || own === edition.loader);
+  const underneath = withYin && own === "vanilla" ? edition : undefined;
+
+  const versionJson = underneath
+    ? await loadUnderneath(options, underneath, log)
+    : instance.fabricLoaderVersion
     ? await loadFabricProfile(dataDir, instance.minecraftVersion, instance.fabricLoaderVersion)
     : instance.quiltLoaderVersion
       ? await loadQuiltProfile(dataDir, instance.minecraftVersion, instance.quiltLoaderVersion)
@@ -81,25 +99,40 @@ export async function playInstance(options: SessionOptions): Promise<SessionResu
   const nativesDir = path.join(dataDir, "versions", json.id, "natives");
   await prepareNatives(path.join(dataDir, "libraries"), files.libraries, nativesDir);
 
-  if (options.installYin && instance.yinBuild) {
+  if (withYin) {
     const status = await options.yin.loadManifest();
+    const build = status.kind === "unavailable" ? undefined : status.manifest.minecraft[instance.minecraftVersion];
     if (status.kind === "unavailable") {
-      notes.push(`Yin-Client indisponível: ${status.reason} O jogo abriu sem o client.`);
+      notes.push(`Yin-Client não foi atualizado: ${status.reason}`);
+    } else if (!build) {
+      notes.push(`A última versão do Yin-Client não traz o ${instance.minecraftVersion}.`);
     } else {
-      const build = status.manifest.minecraft[instance.minecraftVersion];
-      if (!build) {
-        notes.push(`O Yin-Client ainda não tem build para ${instance.minecraftVersion}.`);
-      } else {
-        await installYinBuild(instance.gameDir, build, options.yin, status.manifest, { onProgress: options.onProgress, retries: options.downloads?.retries, timeoutMs: options.downloads?.timeoutMs });
-        notes.push(status.kind === "fallback" ? `Yin-Client: ${status.reason}` : `Yin-Client ${status.manifest.version} instalado.`);
-      }
+      await installYinBuild(instance.gameDir, build, { onProgress: options.onProgress, retries: options.downloads?.retries, timeoutMs: options.downloads?.timeoutMs });
+      notes.push(`Yin-Client ${status.manifest.version} instalado.`);
     }
+  } else if (options.installYin) {
+    await removeYinBuild(instance.gameDir);
+    notes.push(edition
+      ? `O Yin-Client na ${instance.minecraftVersion} precisa de Vanilla ou ${edition.loader === "forge" ? "Forge" : "Fabric"}. O jogo abriu sem o client.`
+      : `O Yin-Client não existe para a ${instance.minecraftVersion}. O jogo abriu sem o client.`);
+  } else if (options.removeYin) {
+    await removeYinBuild(instance.gameDir);
   }
 
-  const javaPath = await resolveJava(instance, json, dataDir, log);
+  // O Java escolhido na instância vale mais que o do modo avançado.
+  const custom = instance.javaPath ? "" : options.advanced?.javaPath ?? "";
+  if (custom && !(await fs.stat(custom).then((s) => s.isFile(), () => false))) {
+    throw new Error("O Java definido no Modo Avançado não existe. Corrija o caminho ou restaure os padrões.");
+  }
+  const javaPath = custom || (await resolveJava(instance, json, dataDir, log));
+  const minimum = options.advanced?.minMemoryMb ?? 0;
   await fs.mkdir(instance.gameDir, { recursive: true });
   const args = buildArgs({
-    config: { ...instance, jvmArgs: [...(options.defaultJvmArgs ?? []), ...instance.jvmArgs] },
+    config: {
+      ...instance,
+      jvmArgs: [...(options.defaultJvmArgs ?? []), ...instance.jvmArgs],
+      minMemoryMb: minimum ? Math.min(minimum, instance.maxMemoryMb) : instance.minMemoryMb,
+    },
     json,
     clientJar: files.clientJar,
     libraries: files.libraries,
@@ -110,10 +143,42 @@ export async function playInstance(options: SessionOptions): Promise<SessionResu
     nativesDir,
     server: options.server,
     window: options.window,
+    extraGameArgs: options.advanced?.gameArgs,
   });
   const secrets = account.kind === "microsoft" ? [account.accessToken] : [];
   const handle = runGame({ javaPath, args, workingDir: instance.gameDir, nativesDir }, secrets, (line) => options.onLog?.(line));
+  const priority = options.advanced?.priority;
+  if (handle.pid && priority && priority !== "normal") {
+    try {
+      os.setPriority(handle.pid, priority === "high" ? os.constants.priority.PRIORITY_HIGH : os.constants.priority.PRIORITY_ABOVE_NORMAL);
+    } catch {
+      notes.push("O sistema não deixou mudar a prioridade do jogo.");
+    }
+  }
   return { handle, account, notes };
+}
+
+/** Forge ou Fabric usado só para carregar o client numa instância Vanilla. */
+async function loadUnderneath(options: SessionOptions, edition: YinEdition, log: (t: string) => void): Promise<VersionJson> {
+  const { dataDir, instance } = options;
+  if (edition.loader === "fabric") {
+    return loadFabricProfile(dataDir, instance.minecraftVersion, YIN_FABRIC_LOADER);
+  }
+  try {
+    return await loadForgeProfile(dataDir, YIN_FORGE_ID);
+  } catch {
+    log("Preparando o Forge que carrega o Yin-Client…");
+    const id = await installForge({
+      dataDir,
+      javaPath: await findJavaForMajor(instance, 8, dataDir, log),
+      minecraftVersion: instance.minecraftVersion,
+      forgeVersion: YIN_FORGE_VERSION,
+      retries: options.downloads?.retries ?? 3,
+      timeoutMs: options.downloads?.timeoutMs ?? 30_000,
+      log,
+    });
+    return loadForgeProfile(dataDir, id);
+  }
 }
 
 async function resolveJava(instance: InstanceConfig, json: VersionJson, dataDir: string, log: (t: string) => void): Promise<string> {

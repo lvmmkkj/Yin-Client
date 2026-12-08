@@ -3,6 +3,7 @@ import { api } from "../bridge";
 import { errorText } from "../util";
 import { Banner } from "../components/Art";
 import { IconBack, IconPlus } from "../components/Icons";
+import { YinToggle } from "../components/YinToggle";
 import { installLoader, LoaderPicker, LOADER_NAME, type LoaderChoice } from "../components/LoaderPicker";
 
 export function NewInstancePage({ onCreated, onBack }: { onCreated: () => void; onBack: () => void }) {
@@ -10,6 +11,7 @@ export function NewInstancePage({ onCreated, onBack }: { onCreated: () => void; 
   const [name, setName] = useState("");
   const [version, setVersion] = useState("1.8.9");
   const [choice, setChoice] = useState<LoaderChoice>({ loader: null, version: "" });
+  const [useYin, setUseYin] = useState(true);
   const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const busy = progress !== null;
@@ -21,6 +23,10 @@ export function NewInstancePage({ onCreated, onBack }: { onCreated: () => void; 
     }).catch((e: unknown) => setError(errorText(e)));
   }, []);
 
+  useEffect(() => {
+    api.getSettings().then((s) => setUseYin(s.installYin)).catch(() => undefined);
+  }, []);
+
   async function create(): Promise<void> {
     if (!name.trim()) {
       setError("Dê um nome para a instância.");
@@ -30,7 +36,7 @@ export function NewInstancePage({ onCreated, onBack }: { onCreated: () => void; 
     let created = false;
     try {
       setProgress("Criando a instância…");
-      const instance = await api.createInstance(name.trim(), version);
+      const instance = await api.createInstance(name.trim(), version, useYin);
       created = true;
       if (choice.loader) {
         setProgress(`Instalando ${LOADER_NAME[choice.loader]} ${choice.version}. Pode levar alguns minutos.`);
@@ -65,6 +71,7 @@ export function NewInstancePage({ onCreated, onBack }: { onCreated: () => void; 
 
         <h2>Como você quer jogar?</h2>
         <LoaderPicker minecraftVersion={version} vanilla disabled={busy} value={choice} onChange={setChoice} />
+        <YinToggle version={version} loader={choice.loader ?? "vanilla"} checked={useYin} disabled={busy} onChange={setUseYin} />
 
         {error && <p className="alert error">{error}</p>}
         {progress && <p className="alert info">{progress}</p>}

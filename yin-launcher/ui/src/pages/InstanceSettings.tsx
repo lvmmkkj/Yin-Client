@@ -6,6 +6,7 @@ import { Banner } from "../components/Art";
 import { Modal } from "../components/Modal";
 import { IconBack, IconBolt, IconBox, IconCopy, IconFolder, IconPlay, IconSave, IconShirt, IconSliders, IconTrash } from "../components/Icons";
 import { ModsPanel } from "./Mods";
+import { YinToggle } from "../components/YinToggle";
 
 /** Mods de desempenho oferecidos nas instâncias Fabric (identificadores do Modrinth). */
 const BOOSTERS = [
@@ -41,6 +42,11 @@ export function InstancePage({ instanceId, onNavigate, onCosmetics, onOpen }: {
   const [busy, setBusy] = useState<string | null>(null);
   const [dialog, setDialog] = useState<"clone" | "delete" | null>(null);
   const [text, setText] = useState("");
+  const [yinDefault, setYinDefault] = useState(true);
+
+  useEffect(() => {
+    api.getSettings().then((s) => setYinDefault(s.installYin)).catch(() => undefined);
+  }, []);
 
   function show(found: InstanceView): void {
     setInstance(found);
@@ -128,6 +134,17 @@ export function InstancePage({ instanceId, onNavigate, onCosmetics, onOpen }: {
         <div className="split">
           <div className="card stack">
             <h2>Ajustes</h2>
+            <YinToggle
+              version={instance.minecraftVersion}
+              loader={instance.loader}
+              checked={instance.useYin ?? yinDefault}
+              disabled={busy !== null}
+              onChange={(on) => void run("yin", async () => {
+                const saved = await api.updateInstance(instance.id, { useYin: on });
+                setInstance(saved);
+                setNotice(on ? "Yin Client ligado. Ele entra no próximo Jogar." : "Yin Client desligado. Ele sai no próximo Jogar.");
+              })}
+            />
             <label>Nome<input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} /></label>
             <label>
               Memória máxima

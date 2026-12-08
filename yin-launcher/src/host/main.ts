@@ -17,6 +17,7 @@ import { YinClientConnector } from "../core/yinClient.js";
 import { createOfflineAccount, validateOfflineUsername } from "../core/offline.js";
 import { MAX_SKIN_BYTES, moveSkin, readSkin, removeSkin, validateSkinPng, writeSkin } from "../core/skins.js";
 import { parseServerAddress } from "../core/servers.js";
+import { pingServer } from "../core/serverPing.js";
 import { fetchLatestFabricLoader, loadFabricProfile } from "../core/fabric.js";
 import { installNeoForge, listLoaderVersions, loadQuiltProfile, type LoaderId } from "../core/loaders.js";
 import { fetchRecommendedForge, installForge } from "../core/forge.js";
@@ -72,6 +73,9 @@ function openFolder(folder: string): void {
   spawn(opener, [folder], { detached: true, stdio: "ignore" }).unref();
 }
 
+const HOME_SECTIONS = ["stats", "news", "recent", "servers"] as const;
+type HomeSection = (typeof HOME_SECTIONS)[number];
+
 const ACCENTS = ["violet", "mono", "ember", "jade", "sky", "rose", "ruby", "custom"] as const;
 
 /** Ajustes globais do launcher. Valores fora da faixa são limitados ao salvar. */
@@ -103,6 +107,18 @@ interface Settings {
   reduceMotion: boolean;
   /** Ajustes do Java para o jogo travar menos. */
   smoothJava: boolean;
+  /** As opções avançadas só valem com este modo ligado. */
+  advancedMode: boolean;
+  /** O aviso do modo avançado já foi aceito. */
+  advancedAccepted: boolean;
+  javaPath: string;
+  /** 0 deixa o valor da instância. */
+  minMemoryMb: number;
+  processPriority: "normal" | "above" | "high";
+  gameArgs: string;
+  /** Ordem e seções escondidas da tela inicial. */
+  homeOrder: HomeSection[];
+  homeHidden: HomeSection[];
 }
 
 const DEFAULT_SETTINGS: Settings = {
@@ -128,7 +144,19 @@ const DEFAULT_SETTINGS: Settings = {
   minimizeOnPlay: false,
   consoleOnPlay: false,
   installYin: true,
+  advancedMode: false,
+  advancedAccepted: false,
+  javaPath: "",
+  minMemoryMb: 0,
+  processPriority: "normal",
+  gameArgs: "",
+  homeOrder: [...HOME_SECTIONS],
+  homeHidden: [],
 };
+
+function sections(value: unknown): HomeSection[] {
+  return Array.isArray(value) ? [...new Set(value.filter((v): v is HomeSection => HOME_SECTIONS.includes(v as HomeSection)))] : [];
+}
 
 function oneOf<T extends string>(value: unknown, options: readonly T[], fallback: T): T {
   return options.includes(value as T) ? (value as T) : fallback;
@@ -176,6 +204,16 @@ function sanitizeSettings(raw: Partial<Settings>): Settings {
     minimizeOnPlay: raw.minimizeOnPlay === true,
     consoleOnPlay: raw.consoleOnPlay === true,
     installYin: raw.installYin !== false,
+    // Quem já usava argumentos próprios continua com eles valendo.
+    advancedMode: raw.advancedMode ?? Boolean(String(raw.defaultJvmArgs ?? "").trim()),
+    advancedAccepted: raw.advancedAccepted === true,
+    javaPath: typeof raw.javaPath === "string" ? raw.javaPath.trim().slice(0, 500) : "",
+    minMemoryMb: clampInt(raw.minMemoryMb, 0, 32768, 0),
+    processPriority: oneOf(raw.processPriority, ["normal", "above", "high"] as const, "normal"),
+    gameArgs: typeof raw.gameArgs === "string" ? raw.gameArgs.slice(0, 500) : "",
+    // Seções novas entram no fim da ordem de quem já tinha uma salva.
+    homeOrder: [...new Set([...sections(raw.homeOrder), ...HOME_SECTIONS])],
+    homeHidden: sections(raw.homeHidden),
     uiScale: clampInt(raw.uiScale, 90, 150, DEFAULT_SETTINGS.uiScale),
     reduceMotion: raw.reduceMotion === true,
     smoothJava: raw.smoothJava !== false,
@@ -226,6 +264,7 @@ const readAccounts = () => readJson<OfflineAccount[]>(ACCOUNTS_FILE, []);
 const SERVERS_FILE = path.join(DATA_DIR, "servers.json");
 /** Servidor favorito salvo pelo usuário. */
 interface StoredServer {
+  favicon?: string;
   id: string;
   name: string;
   host: string;
@@ -531,6 +570,12 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
     return [...POPULAR_VERSIONS];
   },
 
+  /** Volta todos os ajustes do launcher ao padrão. Contas e instâncias não mudam. */
+  async reset_settings() {
+    await writeJson(SETTINGS_FILE, DEFAULT_SETTINGS);
+    return DEFAULT_SETTINGS;
+  },
+
   async get_settings() {
     return readSettings();
   },
@@ -588,6 +633,7 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
       minMemoryMb: 512,
       maxMemoryMb: (await readSettings()).defaultMemoryMb,
       yinBuild: "yin",
+      useYin: typeof params.useYin === "boolean" ? params.useYin : undefined,
       loader: "vanilla",
       playtimeMinutes: 0,
       lastPlayed: null,
@@ -721,6 +767,30 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
       list.push(server);
       return server;
     });
+  },
+
+  /** Ícone e jogadores de um servidor salvo. O ícone fica guardado para quando ele estiver fora do ar. */
+  async server_status(params) {
+    const id = requireString(params, "id");
+    const server = (await readServers()).find((s) => s.id === id);
+    if (!server) {
+      throw new Error("Servidor não encontrado.");
+    }
+    const status = await pingServer(server.host, server.port).catch(() => null);
+    if (status?.favicon && status.favicon !== server.favicon) {
+      await updateServers((list) => {
+        const stored = list.find((s) => s.id === id);
+        if (stored) {
+          stored.favicon = status.favicon!;
+        }
+      });
+    }
+    return {
+      reachable: status !== null,
+      favicon: status?.favicon ?? server.favicon ?? null,
+      online: status?.online ?? 0,
+      max: status?.max ?? 0,
+    };
   },
 
   async remove_server(params) {
@@ -985,6 +1055,7 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
       const stored = findStored(list, instanceId);
       const name = optionalString(params, "name");
       if (name) stored.name = name.slice(0, 40);
+      if (typeof params.useYin === "boolean") stored.useYin = params.useYin;
       if (params.maxMemoryMb !== undefined) {
         stored.maxMemoryMb = clampInt(params.maxMemoryMb, 512, 32768, stored.maxMemoryMb);
         stored.minMemoryMb = Math.min(stored.minMemoryMb, stored.maxMemoryMb);
@@ -1122,7 +1193,8 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
       account,
       instance,
       yin: new YinClientConnector(),
-      installYin: settings.installYin,
+      installYin: instance.useYin ?? settings.installYin,
+      removeYin: instance.useYin === false,
       window: { width: settings.gameWidth, height: settings.gameHeight, fullscreen: settings.fullscreen },
       downloads: {
         concurrency: settings.downloadConcurrency,
@@ -1130,10 +1202,18 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
         timeoutMs: settings.networkTimeoutSec * 1000,
       },
       defaultJvmArgs: withSmoothFlags(
-        [...settings.defaultJvmArgs.split(/\s+/).filter(Boolean), ...instance.jvmArgs],
+        [...(settings.advancedMode ? settings.defaultJvmArgs.split(/\s+/).filter(Boolean) : []), ...instance.jvmArgs],
         settings.smoothJava,
       ).filter((arg) => !instance.jvmArgs.includes(arg)),
       server,
+      advanced: settings.advancedMode
+        ? {
+            javaPath: settings.javaPath,
+            minMemoryMb: settings.minMemoryMb,
+            priority: settings.processPriority,
+            gameArgs: settings.gameArgs.split(/\s+/).filter(Boolean),
+          }
+        : undefined,
       onLog: (line: LogLine) => send({ event: "log", data: line }),
       onProgress: (p: ProgressEvent) => send({ event: "progress", data: p }),
     });

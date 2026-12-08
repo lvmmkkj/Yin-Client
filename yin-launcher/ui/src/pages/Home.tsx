@@ -1,13 +1,12 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { api, type AccountView, type InstanceView, type ReleaseItem, type ServerView, type YinStatusView } from "../bridge";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { api, type AccountView, type HomeSection, type InstanceView, type NewsItem, type ReleaseItem, type ServerStatusView, type ServerView, type SettingsView, type YinStatusView } from "../bridge";
+import { ago, change, highlights, longDate } from "../release";
 import { errorText, formatLastPlayed, formatPlaytime, LOADER_LABEL, versionHue } from "../util";
 import type { Page } from "../App";
 import { SceneArt } from "../components/Art";
-import { IconClock, IconDownload, IconLayers, IconPlay, IconPlus, IconServer, IconShirt, IconTrash } from "../components/Icons";
+import { IconClock, IconDownload, IconLayers, IconPlay, IconPlus, IconServer, IconShirt, IconSliders, IconTrash } from "../components/Icons";
 import { SkinViewer, useSkin } from "../skin/SkinViewer";
 import shotMenu from "../assets/menu.jpg";
-import shotHud from "../assets/hud.jpg";
-import shotCosmetics from "../assets/cosmeticos.jpg";
 
 /** Os servidores mais jogados pelo launcher, no máximo 5. Empate: o que foi jogado por último vem primeiro. */
 function topServers(list: ServerView[]): ServerView[] {
@@ -28,6 +27,51 @@ export function HomePage({ onNavigate, onConfigure }: { onNavigate: (p: Page) =>
   const [notes, setNotes] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const skin = useSkin(accountUuid);
+  const [layout, setLayout] = useState<SettingsView | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [changes, setChanges] = useState<NewsItem[]>([]);
+  const [statuses, setStatuses] = useState<Record<string, ServerStatusView>>({});
+  const asked = useRef(new Set<string>());
+
+  useEffect(() => {
+    void api.getSettings().then(setLayout).catch((e: unknown) => setError(errorText(e)));
+    void api.news().then((r) => setChanges(r.items.slice(0, 4))).catch(() => undefined);
+  }, []);
+
+  // Pergunta uma vez a cada servidor mostrado: ícone e quantas pessoas estão jogando.
+  useEffect(() => {
+    for (const server of topServers(servers)) {
+      if (asked.current.has(server.id)) continue;
+      asked.current.add(server.id);
+      void api.serverStatus(server.id)
+        .then((status) => setStatuses((all) => ({ ...all, [server.id]: status })))
+        .catch(() => undefined);
+    }
+  }, [servers]);
+
+  function arrange(next: Pick<SettingsView, "homeOrder" | "homeHidden">): void {
+    if (!layout) return;
+    const settings = { ...layout, ...next };
+    setLayout(settings);
+    // Lê de novo antes de gravar, para não desfazer o que mudou nas Configurações.
+    void api.getSettings()
+      .then((current) => api.saveSettings({ ...current, ...next }))
+      .catch((e: unknown) => setError(errorText(e)));
+  }
+
+  function move(index: number, step: number): void {
+    if (!layout) return;
+    const order = [...layout.homeOrder];
+    const [item] = order.splice(index, 1);
+    order.splice(index + step, 0, item!);
+    arrange({ homeOrder: order, homeHidden: layout.homeHidden });
+  }
+
+  function toggle(id: HomeSection): void {
+    if (!layout) return;
+    const hidden = layout.homeHidden.includes(id) ? layout.homeHidden.filter((x) => x !== id) : [...layout.homeHidden, id];
+    arrange({ homeOrder: layout.homeOrder, homeHidden: hidden });
+  }
 
   useEffect(() => {
     void api.yinStatus().then(setYin).catch((e: unknown) => setYin({ kind: "unavailable", reason: errorText(e) }));
@@ -64,6 +108,110 @@ export function HomePage({ onNavigate, onConfigure }: { onNavigate: (p: Page) =>
   const account = accounts?.find((a) => a.uuid === accountUuid);
   const minutes = instances?.reduce((sum, i) => sum + i.playtimeMinutes, 0) ?? 0;
   const clientVersion = yin && yin.kind !== "unavailable" ? yin.version : release?.version ?? "—";
+  const notable = release ? highlights(release.body) : [];
+
+  const sections: Record<HomeSection, ReactNode> = {
+    stats: (
+      <div className="stats">
+        <Stat icon={<IconClock />} value={formatPlaytime(minutes)} label="de jogo" />
+        <Stat icon={<IconLayers />} value={String(instances?.length ?? "—")} label="instâncias" />
+        <Stat icon={<IconServer />} value={String(servers.length)} label="servidores salvos" />
+        <Stat icon={<IconDownload />} value={clientVersion} label={selected ? `client para ${selected.minecraftVersion}` : "versão do client"} />
+      </div>
+    ),
+    news: (
+      <>
+        <div className="section-head">
+          <h2>Novidades</h2>
+          <button className="link small" onClick={() => onNavigate("news")}>Ver tudo →</button>
+        </div>
+        <div className="home-news">
+          <button className="home-release" onClick={() => onNavigate("news")}>
+            <img src={shotMenu} alt="" />
+            <span className="home-release-body">
+              <small>{release ? `Última versão · ${ago(release.date)}` : "Yin Client"}</small>
+              <strong>{release?.title ?? "Sem notas de versão no momento"}</strong>
+              {notable.slice(0, 3).map((h, i) => (
+                <span key={i} className="home-point">{h.title || h.text}</span>
+              ))}
+              {notable.length > 3 && <em>e mais {notable.length - 3} mudanças</em>}
+            </span>
+          </button>
+          <div className="card home-changes">
+            <h3>No launcher</h3>
+            {changes.length === 0 && <p className="muted small">Sem mudanças para mostrar agora.</p>}
+            <ul>
+              {changes.map((c) => (
+                <li key={c.sha}>
+                  <span>{change(c.message).text}</span>
+                  <small>{longDate(c.date)}</small>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </>
+    ),
+    recent: instances && instances.length > 0 ? (
+      <>
+        <div className="section-head">
+          <h2>Continue jogando</h2>
+          <button className="link small" onClick={() => onNavigate("instances")}>Ver todas →</button>
+        </div>
+        <div className="recent">
+          {instances.slice(0, 3).map((i) => (
+            <article key={i.id} className="recent-card">
+              <div className="recent-art"><SceneArt seed={versionHue(i.minecraftVersion) + i.name.length} hue={versionHue(i.minecraftVersion)} /></div>
+              <button className="recent-info" onClick={() => onConfigure(i.id)} title="Configurar">
+                <strong>{i.name}</strong>
+                <small>{i.minecraftVersion} · {LOADER_LABEL[i.loader]} · {formatLastPlayed(i.lastPlayed)}</small>
+              </button>
+              <button className="btn btn-primary" onClick={() => void play(i.id)} disabled={busy || !accountUuid} aria-label={`Jogar ${i.name}`}><IconPlay /></button>
+            </article>
+          ))}
+        </div>
+      </>
+    ) : <p className="muted small">Crie uma instância para ela aparecer aqui.</p>,
+    servers: (
+      <>
+        <div className="section-head">
+          <h2>Servidores mais jogados</h2>
+        </div>
+        <div className="server-grid">
+          {topServers(servers).map((s) => {
+            const status = statuses[s.id];
+            const icon = status?.favicon ?? s.favicon;
+            return (
+              <article key={s.id} className="server-card">
+                <div className="server-top">
+                  <div className="server-icon" aria-hidden>{icon ? <img src={icon} alt="" /> : <IconServer />}</div>
+                  <div className="server-body">
+                    <strong>{s.name}</strong>
+                    <span className="small muted mono">{s.port === 25565 ? s.host : `${s.host}:${s.port}`}</span>
+                    <span className={`small server-state${status?.reachable ? " up" : ""}`}>
+                      {!status ? "Verificando…" : status.reachable ? `${status.online.toLocaleString("pt-BR")} jogando` : "Sem resposta"}
+                    </span>
+                  </div>
+                </div>
+                <div className="server-actions">
+                  <button className="btn btn-primary" onClick={() => void play(instanceId, s.id)} disabled={!canPlay}><IconPlay /> Entrar</button>
+                  <button
+                    className="btn btn-ghost"
+                    onClick={() => void api.removeServer(s.id).then(() => setServers((list) => list.filter((x) => x.id !== s.id))).catch((e: unknown) => setError(errorText(e)))}
+                    aria-label={`Remover ${s.name}`}
+                    title="Remover"
+                  >
+                    <IconTrash />
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+          <AddServer onAdded={(server) => setServers((list) => [...list, server])} onError={setError} />
+        </div>
+      </>
+    ),
+  };
 
   return (
     <section className="page">
@@ -106,80 +254,40 @@ export function HomePage({ onNavigate, onConfigure }: { onNavigate: (p: Page) =>
       {error && <p className="alert error">{error}</p>}
       {notes.length > 0 && <ul className="alert info">{notes.map((n) => <li key={n}>{n}</li>)}</ul>}
 
-      <div className="stats">
-        <Stat icon={<IconClock />} value={formatPlaytime(minutes)} label="de jogo" />
-        <Stat icon={<IconLayers />} value={String(instances?.length ?? "—")} label="instâncias" />
-        <Stat icon={<IconServer />} value={String(servers.length)} label="servidores salvos" />
-        <Stat icon={<IconDownload />} value={clientVersion} label={selected ? `client para ${selected.minecraftVersion}` : "versão do client"} />
-      </div>
-
-      <div className="features">
-        <button className="feature wide" onClick={() => onNavigate("news")}>
-          <img src={shotMenu} alt="" loading="lazy" />
-          <span><small>Novidades</small><strong>{release?.title ?? "Atualizações"}</strong></span>
-        </button>
-        <button className="feature" onClick={() => onNavigate("cosmetics")}>
-          <img src={shotCosmetics} alt="" loading="lazy" />
-          <span><small>Cosméticos</small><strong>Seu visual</strong></span>
-        </button>
-        <button className="feature" onClick={() => onNavigate("instances")}>
-          <img src={shotHud} alt="" loading="lazy" />
-          <span><small>Instâncias</small><strong>HUD e módulos</strong></span>
+      <div className="home-tools">
+        {editing && <span className="muted small">Use as setas para mudar a ordem. O olho esconde ou mostra a seção.</span>}
+        <button className={`btn small-btn${editing ? " btn-primary" : ""}`} onClick={() => setEditing((on) => !on)} disabled={!layout}>
+          <IconSliders /> {editing ? "Concluir" : "Organizar o Início"}
         </button>
       </div>
 
-      {instances && instances.length > 0 && (
-        <section>
-          <div className="section-head">
-            <h2>Continue jogando</h2>
-            <button className="link small" onClick={() => onNavigate("instances")}>Ver todas →</button>
-          </div>
-          <div className="recent">
-            {instances.slice(0, 3).map((i) => (
-              <article key={i.id} className="recent-card">
-                <div className="recent-art"><SceneArt seed={versionHue(i.minecraftVersion) + i.name.length} hue={versionHue(i.minecraftVersion)} /></div>
-                <button className="recent-info" onClick={() => onConfigure(i.id)} title="Configurar">
-                  <strong>{i.name}</strong>
-                  <small>{i.minecraftVersion} · {LOADER_LABEL[i.loader]} · {formatLastPlayed(i.lastPlayed)}</small>
-                </button>
-                <button className="btn btn-primary" onClick={() => void play(i.id)} disabled={busy || !accountUuid} aria-label={`Jogar ${i.name}`}><IconPlay /></button>
-              </article>
-            ))}
-          </div>
-        </section>
-      )}
-
-      <section>
-        <div className="section-head">
-          <h2>Servidores mais jogados</h2>
-        </div>
-        <div className="server-grid">
-          {topServers(servers).map((s) => (
-            <article key={s.id} className="server-card">
-              <div className="server-art" aria-hidden><IconServer /></div>
-              <div className="server-body">
-                <strong>{s.name}</strong>
-                <span className="small muted mono">{s.host}:{s.port}</span>
+      {layout?.homeOrder.map((id, index) => {
+        const hidden = layout.homeHidden.includes(id);
+        if (!editing && hidden) return null;
+        return (
+          <section key={id} className={editing ? `home-edit${hidden ? " is-hidden" : ""}` : undefined}>
+            {editing && (
+              <div className="home-edit-bar">
+                <strong>{SECTION_NAME[id]}{hidden ? " (escondida)" : ""}</strong>
+                <button className="btn small-btn" onClick={() => move(index, -1)} disabled={index === 0} aria-label={`Subir ${SECTION_NAME[id]}`}>↑</button>
+                <button className="btn small-btn" onClick={() => move(index, 1)} disabled={index === layout.homeOrder.length - 1} aria-label={`Descer ${SECTION_NAME[id]}`}>↓</button>
+                <button className="btn small-btn" onClick={() => toggle(id)}>{hidden ? "Mostrar" : "Esconder"}</button>
               </div>
-              <div className="server-actions">
-                <button className="btn btn-primary" onClick={() => void play(instanceId, s.id)} disabled={!canPlay}><IconPlay /> Entrar</button>
-                <button
-                  className="btn btn-ghost"
-                  onClick={() => void api.removeServer(s.id).then(() => setServers((list) => list.filter((x) => x.id !== s.id))).catch((e: unknown) => setError(errorText(e)))}
-                  aria-label={`Remover ${s.name}`}
-                  title="Remover"
-                >
-                  <IconTrash />
-                </button>
-              </div>
-            </article>
-          ))}
-          <AddServer onAdded={(server) => setServers((list) => [...list, server])} onError={setError} />
-        </div>
-      </section>
+            )}
+            {!hidden && sections[id]}
+          </section>
+        );
+      })}
     </section>
   );
 }
+
+const SECTION_NAME: Record<HomeSection, string> = {
+  stats: "Resumo",
+  news: "Novidades",
+  recent: "Continue jogando",
+  servers: "Servidores mais jogados",
+};
 
 function Stat({ icon, value, label }: { icon: ReactNode; value: string; label: string }) {
   return (

@@ -1,9 +1,10 @@
 import type { YinManifest } from "./types.js";
+import { fabricApiUrl, YIN_EDITIONS } from "./yinEditions.js";
 
-/** Base pública do Yin-Client. Pode ser trocada nas configurações do launcher. */
-export const DEFAULT_YIN_BASE = "https://lvmmkkj.github.io/Yin-Client/";
-export const YIN_MANIFEST_PATH = "launcher/manifest.json";
-const TIMEOUT_MS = 5000;
+/** A última release do Yin-Client no GitHub é a fonte dos jars e das somas. */
+export const YIN_RELEASE_URL = "https://api.github.com/repos/lvmmkkj/Yin-Client/releases/latest";
+const DOWNLOAD_BASE = "https://github.com/lvmmkkj/Yin-Client/releases/download/";
+const TIMEOUT_MS = 8000;
 
 export type YinStatus =
   | { kind: "ok"; manifest: YinManifest; source: "remote" }
@@ -12,40 +13,35 @@ export type YinStatus =
 
 export class YinClientConnector {
   constructor(
-    private readonly baseUrl: string = DEFAULT_YIN_BASE,
+    private readonly releaseUrl: string = YIN_RELEASE_URL,
     private readonly fetcher: typeof fetch = fetch,
     private readonly localFallback?: YinManifest,
   ) {}
 
-  /** URL absoluta de um caminho relativo à base do site. */
-  resolve(path: string): string {
-    const base = this.baseUrl.endsWith("/") ? this.baseUrl : `${this.baseUrl}/`;
-    return new URL(path.replace(/^\/+/, ""), base).toString();
-  }
-
   /**
-   * Busca o manifesto remoto com timeout curto. Se o site responder 404, der
-   * erro de rede ou o JSON for inválido, usa o manifesto local (se houver) e
-   * informa o motivo, sem lançar erro.
+   * Lê a última release com timeout curto. Em resposta de erro, falta de rede ou
+   * dados inesperados, usa o manifesto local (se houver) e informa o motivo.
    */
   async loadManifest(): Promise<YinStatus> {
-    const url = this.resolve(YIN_MANIFEST_PATH);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
     try {
-      const res = await this.fetcher(url, { signal: controller.signal, headers: { Accept: "application/json" } });
+      const res = await this.fetcher(this.releaseUrl, {
+        signal: controller.signal,
+        headers: { Accept: "application/vnd.github+json", "User-Agent": "YinLauncher/0.1.0" },
+      });
       if (!res.ok) {
-        return this.fallback(`O manifesto do Yin-Client respondeu ${res.status}.`);
+        return this.fallback(`O GitHub respondeu ${res.status} ao procurar o Yin-Client.`);
       }
-      const data: unknown = await res.json();
-      if (!isYinManifest(data)) {
-        return this.fallback("O manifesto do Yin-Client está em formato inválido.");
+      const manifest = manifestFromRelease(await res.json());
+      if (!manifest) {
+        return this.fallback("A release do Yin-Client não tem os arquivos esperados.");
       }
-      return { kind: "ok", manifest: data, source: "remote" };
+      return { kind: "ok", manifest, source: "remote" };
     } catch (error) {
       const reason = error instanceof Error && error.name === "AbortError"
-        ? "Tempo esgotado ao falar com o Yin-Client."
-        : "Sem conexão com o Yin-Client.";
+        ? "Tempo esgotado ao falar com o GitHub."
+        : "Sem conexão com o GitHub.";
       return this.fallback(reason);
     } finally {
       clearTimeout(timer);
@@ -60,7 +56,45 @@ export class YinClientConnector {
   }
 }
 
-/** Validação estrutural do manifesto remoto (sem dependências externas). */
+/**
+ * Monta o manifesto a partir da release: um jar por versão do Minecraft, aceito
+ * só com soma sha256 publicada e endereço dentro das releases do próprio projeto.
+ */
+export function manifestFromRelease(release: unknown): YinManifest | null {
+  const data = release as { tag_name?: unknown; name?: unknown; assets?: unknown } | null;
+  const tag = typeof data?.tag_name === "string" ? data.tag_name : "";
+  if (!/^v\d+(\.\d+)+$/.test(tag) || !Array.isArray(data?.assets)) {
+    return null;
+  }
+  const version = tag.slice(1);
+  const minecraft: YinManifest["minecraft"] = {};
+  for (const asset of data.assets as Array<Record<string, unknown> | null>) {
+    const name = typeof asset?.name === "string" ? asset.name : "";
+    const url = typeof asset?.browser_download_url === "string" ? asset.browser_download_url : "";
+    const sha256 = /^sha256:([a-f0-9]{64})$/i.exec(typeof asset?.digest === "string" ? asset.digest : "")?.[1];
+    if (!sha256 || url !== `${DOWNLOAD_BASE}${tag}/${name}`) {
+      continue;
+    }
+    const modern = /^yinclient-fabric-(\d+(?:\.\d+)+)-\d+(?:\.\d+)+\.jar$/.exec(name)?.[1];
+    const game = name === `yinclient-${version}.jar` ? "1.8.9" : modern;
+    const edition = game ? YIN_EDITIONS[game] : undefined;
+    if (!game || !edition) {
+      continue;
+    }
+    minecraft[game] = {
+      jar: url,
+      sha256,
+      loader: edition.loader,
+      extras: edition.fabricApi ? [{ path: fabricApiUrl(edition.fabricApi.version), sha256: edition.fabricApi.sha256 }] : [],
+    };
+  }
+  if (Object.keys(minecraft).length === 0) {
+    return null;
+  }
+  return { version, notes: typeof data.name === "string" ? data.name : undefined, minecraft };
+}
+
+/** Validação estrutural de um manifesto (sem dependências externas). */
 export function isYinManifest(value: unknown): value is YinManifest {
   if (typeof value !== "object" || value === null) {
     return false;

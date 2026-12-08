@@ -1,3 +1,5 @@
+import { createServer } from "node:net";
+import { parseStatus, pingServer, varInt } from "../core/serverPing.js";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
 import os from "node:os";
@@ -12,7 +14,8 @@ import { safeTarget } from "../core/zip.js";
 import { parseJavaMajor, requiredJavaMajor, pickJava } from "../core/java.js";
 import { mavenPath, selectLibraries } from "../core/versions.js";
 import { expandArguments } from "../core/versions.js";
-import { isYinManifest, YinClientConnector } from "../core/yinClient.js";
+import { isYinManifest, manifestFromRelease, YinClientConnector } from "../core/yinClient.js";
+import { requiredJavaMajor as javaFor } from "../core/java.js";
 import { redact, serverArgs } from "../core/launch.js";
 import { parseServerAddress } from "../core/servers.js";
 import { buildSearchUrl, pickModFile } from "../core/modrinth.js";
@@ -166,7 +169,27 @@ test("Yin-Client: 404 cai no manifesto local sem lançar erro", async () => {
   );
   const status = await connector.loadManifest();
   assert.equal(status.kind, "fallback");
-  assert.equal(connector.resolve("builds/a.jar"), "https://example.invalid/base/builds/a.jar");
+});
+
+test("Yin-Client: manifesto sai da release, só com soma e endereço do projeto", () => {
+  const base = "https://github.com/lvmmkkj/Yin-Client/releases/download/v1.2.0/";
+  const asset = (name: string, url = base + name, digest = `sha256:${"b".repeat(64)}`) => ({ name, browser_download_url: url, digest });
+  const manifest = manifestFromRelease({
+    tag_name: "v1.2.0",
+    assets: [
+      asset("yinclient-1.2.0.jar"),
+      asset("yinclient-fabric-1.21.1-0.1.0.jar"),
+      asset("yinclient-fabric-1.20.1-0.1.0.jar", "https://example.invalid/x.jar"),
+      asset("yinclient-fabric-1.21.4-0.1.0.jar", base + "yinclient-fabric-1.21.4-0.1.0.jar", ""),
+    ],
+  });
+  assert.ok(manifest && isYinManifest(manifest));
+  assert.deepEqual(Object.keys(manifest.minecraft).sort(), ["1.21.1", "1.8.9"]);
+  assert.equal(manifest.minecraft["1.8.9"]?.loader, "forge");
+  assert.equal(manifest.minecraft["1.21.1"]?.extras?.length, 1);
+  assert.equal(manifestFromRelease({ tag_name: "../x", assets: [] }), null);
+  assert.equal(javaFor("26.1"), 25);
+  assert.equal(javaFor("1.8.9"), 8);
 });
 
 test("Yin-Client: sem fallback e sem rede devolve unavailable", async () => {
@@ -290,4 +313,20 @@ test("login pela página: troca o código que volta em localhost usando PKCE", a
   assert.equal(sent!.get("redirect_uri"), redirect);
   const challenge = createHash("sha256").update(sent!.get("code_verifier")!).digest("base64url");
   assert.equal(page.searchParams.get("code_challenge"), challenge);
+});
+
+test("ping de servidor: lê ícone e jogadores e descarta ícone estranho", async () => {
+  const icon = "data:image/png;base64,iVBORw0KGgo=";
+  const server = createServer((socket) => {
+    socket.once("data", () => {
+      const body = Buffer.from(JSON.stringify({ favicon: icon, players: { online: 3, max: 20 } }), "utf8");
+      const reply = Buffer.concat([varInt(0), varInt(body.length), body]);
+      socket.end(Buffer.concat([varInt(reply.length), reply]));
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const status = await pingServer("127.0.0.1", (server.address() as { port: number }).port);
+  server.close();
+  assert.deepEqual(status, { favicon: icon, online: 3, max: 20 });
+  assert.equal(parseStatus('{"favicon":"https://exemplo.com/x.png"}').favicon, null);
 });

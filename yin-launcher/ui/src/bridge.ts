@@ -64,6 +64,8 @@ export interface ModVersionView {
 
 export interface InstanceView {
   id: string;
+  /** Yin-Client ligado ou desligado nesta instância. Sem valor, vale o ajuste do launcher. */
+  useYin?: boolean;
   name: string;
   minecraftVersion: string;
   loader: "vanilla" | LoaderId;
@@ -116,7 +118,24 @@ export interface LogEntry {
   at: number;
 }
 
+export type HomeSection = "stats" | "news" | "recent" | "servers";
+
+export interface ServerStatusView {
+  reachable: boolean;
+  favicon: string | null;
+  online: number;
+  max: number;
+}
+
 export interface SettingsView {
+  advancedMode: boolean;
+  advancedAccepted: boolean;
+  javaPath: string;
+  minMemoryMb: number;
+  processPriority: "normal" | "above" | "high";
+  gameArgs: string;
+  homeOrder: HomeSection[];
+  homeHidden: HomeSection[];
   downloadConcurrency: number;
   networkTimeoutSec: number;
   retries: number;
@@ -165,6 +184,7 @@ export interface StorageView {
 }
 
 export interface ServerView {
+  favicon?: string;
   id: string;
   name: string;
   host: string;
@@ -190,9 +210,11 @@ export interface LauncherApi {
   saveSettings(settings: SettingsView): Promise<SettingsView>;
   storageUsage(): Promise<StorageView>;
   openDataFolder(): Promise<void>;
+  resetSettings(): Promise<SettingsView>;
+  serverStatus(id: string): Promise<ServerStatusView>;
   yinStatus(): Promise<YinStatusView>;
   listInstances(): Promise<InstanceView[]>;
-  createInstance(name: string, minecraftVersion: string): Promise<InstanceView>;
+  createInstance(name: string, minecraftVersion: string, useYin: boolean): Promise<InstanceView>;
   cloneInstance(sourceId: string, name: string): Promise<InstanceView>;
   listAccounts(): Promise<AccountView[]>;
   addOfflineAccount(username: string): Promise<AccountView>;
@@ -222,7 +244,7 @@ export interface LauncherApi {
   setOfflineSkin(uuid: string, dataBase64: string): Promise<SkinView>;
   removeOfflineSkin(uuid: string): Promise<void>;
   releases(): Promise<{ items: ReleaseItem[]; error?: string }>;
-  updateInstance(instanceId: string, changes: { name?: string; maxMemoryMb?: number; jvmArgs?: string }): Promise<InstanceView>;
+  updateInstance(instanceId: string, changes: { name?: string; maxMemoryMb?: number; jvmArgs?: string; useYin?: boolean }): Promise<InstanceView>;
   deleteInstance(instanceId: string): Promise<void>;
   openInstanceFolder(instanceId: string, sub: string): Promise<void>;
   accountSkin(uuid: string): Promise<{ dataUrl: string; slim?: boolean } | null>;
@@ -247,12 +269,14 @@ class TauriApi implements LauncherApi {
   getSettings() { return rpc<SettingsView>("get_settings"); }
   storageUsage() { return rpc<StorageView>("storage_usage"); }
   openDataFolder() { return rpc<void>("open_data_folder"); }
+  resetSettings() { return rpc<SettingsView>("reset_settings"); }
+  serverStatus(id: string) { return rpc<ServerStatusView>("server_status", { id }); }
   saveSettings(settings: SettingsView) { return rpc<SettingsView>("save_settings", { settings }); }
   yinStatus() { return rpc<YinStatusView>("yin_status"); }
   listInstances() { return rpc<InstanceView[]>("list_instances"); }
   cloneInstance(sourceId: string, name: string) { return rpc<InstanceView>("clone_instance", { sourceId, name }); }
-  createInstance(name: string, minecraftVersion: string) {
-    return rpc<InstanceView>("create_instance", { name, minecraftVersion });
+  createInstance(name: string, minecraftVersion: string, useYin: boolean) {
+    return rpc<InstanceView>("create_instance", { name, minecraftVersion, useYin });
   }
   listAccounts() { return rpc<AccountView[]>("list_accounts"); }
   addOfflineAccount(username: string) { return rpc<AccountView>("add_offline_account", { username }); }
@@ -291,7 +315,7 @@ class TauriApi implements LauncherApi {
   setOfflineSkin(uuid: string, dataBase64: string) { return rpc<SkinView>("set_offline_skin", { uuid, dataBase64 }); }
   removeOfflineSkin(uuid: string) { return rpc<null>("remove_offline_skin", { uuid }).then(() => undefined); }
   releases() { return rpc<{ items: ReleaseItem[]; error?: string }>("releases"); }
-  updateInstance(instanceId: string, changes: { name?: string; maxMemoryMb?: number; jvmArgs?: string }) {
+  updateInstance(instanceId: string, changes: { name?: string; maxMemoryMb?: number; jvmArgs?: string; useYin?: boolean }) {
     return rpc<InstanceView>("update_instance", { instanceId, ...changes });
   }
   deleteInstance(instanceId: string) { return rpc<null>("delete_instance", { instanceId }).then(() => undefined); }
@@ -334,6 +358,8 @@ const PREVIEW_DEFAULTS: SettingsView = {
   accentColor: "#8B5CF6", theme: "system", background: "glow", backgroundImage: "", corners: "soft", font: "launcher",
   showBanners: true, gameWidth: 854, gameHeight: 480, fullscreen: false, defaultMemoryMb: 2048,
   minimizeOnPlay: false, consoleOnPlay: false, installYin: true,
+  advancedMode: false, advancedAccepted: false, javaPath: "", minMemoryMb: 0, processPriority: "normal", gameArgs: "",
+  homeOrder: ["stats", "news", "recent", "servers"], homeHidden: [],
 };
 
 class PreviewApi implements LauncherApi {
@@ -344,6 +370,12 @@ class PreviewApi implements LauncherApi {
     } catch {
       return PREVIEW_DEFAULTS;
     }
+  }
+  async resetSettings(): Promise<SettingsView> {
+    return this.saveSettings(PREVIEW_DEFAULTS);
+  }
+  async serverStatus(): Promise<ServerStatusView> {
+    return { reachable: false, favicon: null, online: 0, max: 0 };
   }
   async openDataFolder(): Promise<void> {
     // No navegador não há pasta para abrir.
@@ -384,8 +416,9 @@ class PreviewApi implements LauncherApi {
     this.instances = [...this.instances, copy];
     return copy;
   }
-  async createInstance(name: string, minecraftVersion: string) {
+  async createInstance(name: string, minecraftVersion: string, useYin: boolean) {
     const inst: InstanceView = {
+      useYin,
       id: `${Date.now()}`, name, minecraftVersion,
       loader: minecraftVersion === "1.8.9" ? "forge" : "vanilla", playtimeMinutes: 0, lastPlayed: null,
     };
@@ -483,9 +516,9 @@ class PreviewApi implements LauncherApi {
       items: [{ version: "0.18.0", title: "Yin Client 0.18.0 (exemplo)", date: new Date().toISOString(), body: "## Novidades\n\n- Texto de exemplo: dentro do launcher as notas vêm do GitHub.\n- **Cosméticos** com miniatura de cada item." }],
     };
   }
-  async updateInstance(instanceId: string, changes: { name?: string; maxMemoryMb?: number; jvmArgs?: string }) {
+  async updateInstance(instanceId: string, changes: { name?: string; maxMemoryMb?: number; jvmArgs?: string; useYin?: boolean }) {
     this.instances = this.instances.map((i) => (i.id === instanceId
-      ? { ...i, name: changes.name ?? i.name, maxMemoryMb: changes.maxMemoryMb ?? i.maxMemoryMb, jvmArgs: changes.jvmArgs?.split(" ") ?? i.jvmArgs }
+      ? { ...i, name: changes.name ?? i.name, useYin: changes.useYin ?? i.useYin, maxMemoryMb: changes.maxMemoryMb ?? i.maxMemoryMb, jvmArgs: changes.jvmArgs?.split(" ") ?? i.jvmArgs }
       : i));
     return this.instances.find((i) => i.id === instanceId)!;
   }

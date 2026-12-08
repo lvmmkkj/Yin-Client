@@ -119,6 +119,8 @@ export interface InstanceConfig {
   maxMemoryMb: number;
   javaPath?: string;
   yinBuild?: string;
+  /** Liga ou desliga o Yin-Client nesta instância. Sem valor, vale o ajuste do launcher. */
+  useYin?: boolean;
   /** Versão do Fabric Loader instalada nesta instância. Ausente quando é vanilla. */
   fabricLoaderVersion?: string;
   /** Id da versão Forge instalada (ex.: 1.20.1-forge-47.4.28). Ausente quando não é Forge. */

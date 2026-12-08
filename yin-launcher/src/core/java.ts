@@ -13,6 +13,10 @@ const EXE = process.platform === "win32" ? "java.exe" : "java";
  */
 export function requiredJavaMajor(minecraftVersion: string): number {
   const [, minor = 0, patch = 0] = minecraftVersion.split(".").map((n) => Number.parseInt(n, 10));
+  // Numeração nova do Minecraft (26.1 em diante) pede Java 25.
+  if (Number.parseInt(minecraftVersion, 10) >= 26) {
+    return 25;
+  }
   if (minor >= 21) {
     return 21;
   }
