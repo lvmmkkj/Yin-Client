@@ -13,6 +13,7 @@ import com.yinclient.module.Previewable;
 import com.yinclient.profile.ProfileManager;
 import com.yinclient.render.RenderUtils;
 import com.yinclient.render.Scissor;
+import com.yinclient.render.SidebarIcon;
 import com.yinclient.render.Theme;
 import com.yinclient.setting.KeybindSetting;
 import com.yinclient.ui.Appearance;
@@ -42,6 +43,8 @@ public class ClickGuiScreen extends GuiScreen implements HidesHud {
     private static final int HEADER = 28;
     private static final int FOOTER = 26;
     private static final int SIDEBAR_ENTRY = 18;
+    /** Largura do ícone da barra lateral mais o vão até o texto. */
+    private static final int ICON_SPACE = SidebarIcon.SIZE + 4;
     private static final int PREVIEW_HEIGHT = 66;
     private static final int SCROLL_STEP = 24;
     private static final long MESSAGE_MILLIS = 5000;
@@ -196,7 +199,7 @@ public class ClickGuiScreen extends GuiScreen implements HidesHud {
         for (Category category : Category.values()) {
             widest = Math.max(widest, fontRendererObj.getStringWidth(shortName(category)));
         }
-        return Math.min(widest + 4 * Theme.PADDING, panelWidth * 34 / 100);
+        return Math.min(widest + ICON_SPACE + 4 * Theme.PADDING, panelWidth * 34 / 100);
     }
 
     private void drawHeader(int x, int top, int headerWidth) {
@@ -235,29 +238,46 @@ public class ClickGuiScreen extends GuiScreen implements HidesHud {
         int entryX = x + Theme.PADDING - 2;
         int entryWidth = sidebar - 2 * (Theme.PADDING - 2);
         int offset = HEADER + Theme.GAP;
-        offset += entry("Todos", onList && selected == null, entryX, y + offset, entryWidth, () -> select(null));
+        offset += entry(SidebarIcon.ALL, "Todos", onList && selected == null, entryX, y + offset, entryWidth, () -> select(null));
         for (Category category : Category.values()) {
-            offset += entry(shortName(category), onList && selected == category, entryX, y + offset, entryWidth,
+            offset += entry(icon(category), shortName(category), onList && selected == category, entryX, y + offset, entryWidth,
                     () -> select(category));
         }
         offset += Theme.PADDING;
-        offset += entry("Cosméticos", false, entryX, y + offset, entryWidth,
+        offset += entry(SidebarIcon.COSMETICS, "Cosméticos", false, entryX, y + offset, entryWidth,
                 () -> mc.displayGuiScreen(new CosmeticsScreen(profiles, this, parent)));
-        offset += entry("Perfis", view == profilesView, entryX, y + offset, entryWidth, () -> {
+        offset += entry(SidebarIcon.PROFILES, "Perfis", view == profilesView, entryX, y + offset, entryWidth, () -> {
             profilesView.refresh();
             show(profilesView);
         });
-        entry("Aparência", view == appearanceView, entryX, y + offset, entryWidth, () -> show(appearanceView));
+        entry(SidebarIcon.APPEARANCE, "Aparência", view == appearanceView, entryX, y + offset, entryWidth, () -> show(appearanceView));
     }
 
-    private int entry(String label, boolean active, int x, int y, int entryWidth, Runnable action) {
+    private static SidebarIcon icon(Category category) {
+        switch (category) {
+            case PERFORMANCE:
+                return SidebarIcon.PERFORMANCE;
+            case PVP:
+                return SidebarIcon.PVP;
+            case VISUAL:
+                return SidebarIcon.VISUAL;
+            default:
+                return SidebarIcon.UTILITY;
+        }
+    }
+
+    private int entry(SidebarIcon icon, String label, boolean active, int x, int y, int entryWidth, Runnable action) {
         if (active) {
             RenderUtils.roundedRect(x, y, entryWidth, SIDEBAR_ENTRY, Theme.RADIUS, Theme.ACCENT_SOFT);
             RenderUtils.roundedRect(x, y + 4, 2, SIDEBAR_ENTRY - 8, 1, Theme.ACCENT);
         } else if (canvas.hovered(x, y, entryWidth, SIDEBAR_ENTRY)) {
             RenderUtils.roundedRect(x, y, entryWidth, SIDEBAR_ENTRY, Theme.RADIUS, Theme.SURFACE_HOVER);
         }
-        fontRendererObj.drawString(label, x + Theme.PADDING, y + 5, active ? Theme.TEXT : Theme.TEXT_MUTED);
+        int tint = active ? Theme.ACCENT : Theme.TEXT_MUTED;
+        icon.draw(x + Theme.PADDING - 1, y + (SIDEBAR_ENTRY - SidebarIcon.SIZE) / 2,
+                (left, top, width, height) -> RenderUtils.rect(left, top, width, height, tint));
+        fontRendererObj.drawString(label, x + Theme.PADDING - 1 + ICON_SPACE, y + 5,
+                active ? Theme.TEXT : Theme.TEXT_MUTED);
         canvas.area(x, y, entryWidth, SIDEBAR_ENTRY, (mx, b) -> action.run());
         return SIDEBAR_ENTRY + 2;
     }

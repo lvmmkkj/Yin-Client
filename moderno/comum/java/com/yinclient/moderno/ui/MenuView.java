@@ -7,6 +7,7 @@ import com.yinclient.moderno.core.YinCore;
 import com.yinclient.moderno.module.AppearanceModule;
 import com.yinclient.moderno.module.YinModule;
 import com.yinclient.module.Category;
+import com.yinclient.render.SidebarIcon;
 import com.yinclient.render.Theme;
 import com.yinclient.setting.BooleanSetting;
 import com.yinclient.setting.ColorSetting;
@@ -26,7 +27,7 @@ import java.util.function.IntConsumer;
 /** Menu de mods: categorias à esquerda, módulos ou opções à direita. */
 public final class MenuView implements View {
 
-    private static final int SIDEBAR = 84;
+    private static final int SIDEBAR = 96;
     private static final int HEADER = 28;
     private static final int FOOTER = 16;
     private static final int PAD = 5;
@@ -115,23 +116,23 @@ public final class MenuView implements View {
         int entryX = left + PAD;
         int entryW = SIDEBAR - 2 * PAD;
         int y = top + HEADER + GAP;
-        y += entry(canvas, "Todos", !profiles && category == null, entryX, y, entryW, mouseX, mouseY, () -> select(null));
+        y += entry(canvas, SidebarIcon.ALL, "Todos", !profiles && category == null, entryX, y, entryW, mouseX, mouseY, () -> select(null));
         for (Category each : Category.values()) {
             if (modulesOf(each).isEmpty()) {
                 continue;
             }
-            y += entry(canvas, shortName(each), !profiles && category == each, entryX, y, entryW, mouseX, mouseY,
+            y += entry(canvas, icon(each), shortName(each), !profiles && category == each, entryX, y, entryW, mouseX, mouseY,
                     () -> select(each));
         }
         y += PAD;
         YinCosmetics cosmetics = cosmetics();
         if (cosmetics != null) {
-            y += entry(canvas, "Cosméticos", false, entryX, y, entryW, mouseX, mouseY,
+            y += entry(canvas, SidebarIcon.COSMETICS, "Cosméticos", false, entryX, y, entryW, mouseX, mouseY,
                     () -> core.platform().open(new CosmeticsView(core.platform(), cosmetics)));
         }
         for (YinModule each : core.modules()) {
             if (each.hidden() && each.name().equals(AppearanceModule.NAME)) {
-                y += entry(canvas, AppearanceModule.NAME, !profiles && selected == each, entryX, y, entryW, mouseX,
+                y += entry(canvas, SidebarIcon.APPEARANCE, AppearanceModule.NAME, !profiles && selected == each, entryX, y, entryW, mouseX,
                         mouseY, () -> {
                             profiles = false;
                             selected = each;
@@ -139,7 +140,7 @@ public final class MenuView implements View {
                         });
             }
         }
-        entry(canvas, "Perfis", profiles, entryX, y, entryW, mouseX, mouseY, () -> {
+        entry(canvas, SidebarIcon.PROFILES, "Perfis", profiles, entryX, y, entryW, mouseX, mouseY, () -> {
             profiles = true;
             selected = null;
             offset = 0;
@@ -202,7 +203,20 @@ public final class MenuView implements View {
         offset = 0;
     }
 
-    private int entry(Canvas canvas, String label, boolean active, int x, int y, int width, int mouseX, int mouseY,
+    private static SidebarIcon icon(Category category) {
+        switch (category) {
+            case PERFORMANCE:
+                return SidebarIcon.PERFORMANCE;
+            case PVP:
+                return SidebarIcon.PVP;
+            case VISUAL:
+                return SidebarIcon.VISUAL;
+            default:
+                return SidebarIcon.UTILITY;
+        }
+    }
+
+    private int entry(Canvas canvas, SidebarIcon icon, String label, boolean active, int x, int y, int width, int mouseX, int mouseY,
                       Runnable action) {
         int height = 18;
         boolean hover = mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height;
@@ -212,7 +226,11 @@ public final class MenuView implements View {
         } else if (hover) {
             Shapes.rounded(canvas, x, y, width, height, Theme.RADIUS, Theme.SURFACE_HOVER);
         }
-        canvas.text(fit(canvas, label, width - 2 * Theme.PADDING), x + Theme.PADDING, y + 5,
+        int tint = active ? Theme.ACCENT : Theme.TEXT_MUTED;
+        int textX = x + Theme.PADDING - 1 + SidebarIcon.SIZE + 4;
+        icon.draw(x + Theme.PADDING - 1, y + (height - SidebarIcon.SIZE) / 2,
+                (left, top, wide, tall) -> canvas.fill(left, top, wide, tall, tint));
+        canvas.text(fit(canvas, label, x + width - 2 - textX), textX, y + 5,
                 active ? Theme.TEXT : Theme.TEXT_MUTED, false);
         hits.add(new Hit(x, y, width, height, b -> action.run()));
         return height + 2;

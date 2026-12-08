@@ -62,6 +62,7 @@ sourceSets.main {
         include 'com/yinclient/module/hud/HudPosition.java'
         include 'com/yinclient/module/hud/TextFormat.java'
         include 'com/yinclient/render/Theme.java'
+        include 'com/yinclient/render/SidebarIcon.java'
         include 'com/yinclient/module/impl/performance/Occlusion.java'
         include 'com/yinclient/module/impl/performance/OptionOverride.java'
         include 'com/yinclient/module/impl/visual/ZoomLevel.java'
