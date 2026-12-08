@@ -64,12 +64,16 @@ export function ModsPage({ instanceId, onBack }: { instanceId: string; onBack: (
           <div className="empty-icon"><IconBox /></div>
           <h2>Instale um loader para usar mods</h2>
           <p>Fabric ou Forge carregam os mods do Modrinth. Ficam só nesta instância e não mudam o Minecraft oficial.</p>
-          <div className="inline" style={{ justifyContent: "center", gap: 10 }}>
-            <button className="btn btn-primary" onClick={() => void installLoader("fabric")} disabled={busy !== null}>
-              {busy === "fabric" ? "Instalando Fabric…" : "Instalar Fabric"}
+          <div className="loader-picker">
+            <button className="choice" onClick={() => void installLoader("fabric")} disabled={busy !== null}>
+              <span className="choice-badge">F</span>
+              <strong>{busy === "fabric" ? "Instalando Fabric…" : "Instalar Fabric"}</strong>
+              <span className="small muted">Leve e rápido. Versões a partir do 1.14.</span>
             </button>
-            <button className="btn" onClick={() => void installLoader("forge")} disabled={busy !== null}>
-              {busy === "forge" ? "Instalando Forge…" : "Instalar Forge"}
+            <button className="choice" onClick={() => void installLoader("forge")} disabled={busy !== null}>
+              <span className="choice-badge">Fo</span>
+              <strong>{busy === "forge" ? "Instalando Forge…" : "Instalar Forge"}</strong>
+              <span className="small muted">Clássico, com a maior biblioteca de mods.</span>
             </button>
           </div>
         </div>
