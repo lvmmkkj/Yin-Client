@@ -13,7 +13,8 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { YinClientConnector } from "../core/yinClient.js";
-import { createOfflineAccount } from "../core/offline.js";
+import { createOfflineAccount, validateOfflineUsername } from "../core/offline.js";
+import { parseServerAddress } from "../core/servers.js";
 import { protectSecret, unprotectSecret } from "../core/secrets.js";
 import { playInstance } from "../core/session.js";
 import { POPULAR_VERSIONS } from "../core/versions.js";
@@ -45,7 +46,7 @@ interface Settings {
   networkTimeoutSec: number;
   retries: number;
   defaultJvmArgs: string;
-  accent: "mono" | "ember" | "jade";
+  accent: "violet" | "mono" | "ember" | "jade";
 }
 
 const DEFAULT_SETTINGS: Settings = {
@@ -53,7 +54,7 @@ const DEFAULT_SETTINGS: Settings = {
   networkTimeoutSec: 30,
   retries: 3,
   defaultJvmArgs: "",
-  accent: "mono",
+  accent: "violet",
 };
 
 function clampInt(value: unknown, min: number, max: number, fallback: number): number {
@@ -67,7 +68,7 @@ function sanitizeSettings(raw: Partial<Settings>): Settings {
     networkTimeoutSec: clampInt(raw.networkTimeoutSec, 5, 120, DEFAULT_SETTINGS.networkTimeoutSec),
     retries: clampInt(raw.retries, 0, 10, DEFAULT_SETTINGS.retries),
     defaultJvmArgs: typeof raw.defaultJvmArgs === "string" ? raw.defaultJvmArgs.slice(0, 500) : "",
-    accent: raw.accent === "ember" || raw.accent === "jade" ? raw.accent : "mono",
+    accent: raw.accent === "mono" || raw.accent === "ember" || raw.accent === "jade" ? raw.accent : "violet",
   };
 }
 
@@ -111,6 +112,57 @@ function locked<T>(task: () => Promise<T>): Promise<T> {
 
 const readInstances = () => readJson<StoredInstance[]>(INSTANCES_FILE, []);
 const readAccounts = () => readJson<OfflineAccount[]>(ACCOUNTS_FILE, []);
+
+const SERVERS_FILE = path.join(DATA_DIR, "servers.json");
+/** Servidor favorito salvo pelo usuário. */
+interface StoredServer {
+  id: string;
+  name: string;
+  host: string;
+  port: number;
+}
+const readServers = () => readJson<StoredServer[]>(SERVERS_FILE, []);
+
+function updateServers<T>(change: (list: StoredServer[]) => T | Promise<T>): Promise<T> {
+  return locked(async () => {
+    const list = await readServers();
+    const result = await change(list);
+    await writeJson(SERVERS_FILE, list);
+    return result;
+  });
+}
+
+/** Novidades: commits recentes da pasta yin-launcher no GitHub, guardados por 10 minutos. */
+const NEWS_URL = "https://api.github.com/repos/lvmmkkj/Yin-Client/commits?path=yin-launcher&per_page=15";
+const NEWS_TTL_MS = 10 * 60 * 1000;
+let newsCache: { at: number; items: NewsItem[] } | null = null;
+
+interface NewsItem {
+  sha: string;
+  message: string;
+  date: string;
+}
+
+async function loadNews(): Promise<NewsItem[]> {
+  if (newsCache && Date.now() - newsCache.at < NEWS_TTL_MS) {
+    return newsCache.items;
+  }
+  const response = await fetch(NEWS_URL, {
+    headers: { Accept: "application/vnd.github+json", "User-Agent": "YinLauncher" },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok) {
+    throw new Error(`GitHub respondeu ${response.status}.`);
+  }
+  const commits = (await response.json()) as Array<{ sha: string; commit: { message: string; committer: { date: string } } }>;
+  const items = commits.map((c) => ({
+    sha: c.sha.slice(0, 7),
+    message: c.commit.message.split("\n")[0] ?? "",
+    date: c.commit.committer.date,
+  }));
+  newsCache = { at: Date.now(), items };
+  return items;
+}
 /** Contas Microsoft guardam tokens: o arquivo fica só na pasta de dados do usuário e nunca vai para a interface. */
 const MS_ACCOUNTS_FILE = path.join(DATA_DIR, "accounts-microsoft.json");
 
@@ -348,12 +400,75 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
     return null;
   },
 
+  async news() {
+    try {
+      return { items: await loadNews() };
+    } catch (error) {
+      return { items: [], error: error instanceof Error ? error.message : "Não foi possível carregar as novidades." };
+    }
+  },
+
+  async list_servers() {
+    return readServers();
+  },
+
+  async add_server(params) {
+    const name = requireString(params, "name");
+    const address = parseServerAddress(requireString(params, "address"));
+    return updateServers((list) => {
+      const server: StoredServer = { id: `${Date.now().toString(36)}`, name, ...address };
+      list.push(server);
+      return server;
+    });
+  },
+
+  async remove_server(params) {
+    const id = requireString(params, "id");
+    await updateServers((list) => {
+      const index = list.findIndex((s) => s.id === id);
+      if (index >= 0) {
+        list.splice(index, 1);
+      }
+    });
+    return null;
+  },
+
+  /** Troca o nick de uma conta offline. O UUID muda junto, porque é derivado do nick. */
+  async rename_offline_account(params) {
+    const uuid = requireString(params, "uuid");
+    const username = requireString(params, "username");
+    const error = validateOfflineUsername(username);
+    if (error) {
+      throw new Error(error);
+    }
+    const renamed = createOfflineAccount(username);
+    return updateAccounts((list) => {
+      const index = list.findIndex((a) => a.uuid === uuid);
+      if (index < 0) {
+        throw new Error("Conta offline não encontrada.");
+      }
+      if (list.some((a, i) => i !== index && a.uuid === renamed.uuid)) {
+        throw new Error("Já existe uma conta offline com esse nick.");
+      }
+      list[index] = renamed;
+      return { kind: "offline" as const, username: renamed.username, uuid: renamed.uuid, ownsGame: true };
+    });
+  },
+
   async play(params) {
     const instanceId = requireString(params, "instanceId");
     const accountUuid = requireString(params, "accountUuid");
     const instance = (await readInstances()).find((i) => i.id === instanceId);
     if (!instance) {
       throw new Error("Instância não encontrada.");
+    }
+    let server: { host: string; port: number } | undefined;
+    if (typeof params.serverId === "string" && params.serverId !== "") {
+      const saved = (await readServers()).find((s) => s.id === params.serverId);
+      if (!saved) {
+        throw new Error("Servidor não encontrado.");
+      }
+      server = { host: saved.host, port: saved.port };
     }
     const account: Account | undefined =
       (await readMsAccounts()).find((a) => a.uuid === accountUuid) ??
@@ -379,6 +494,7 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
         timeoutMs: settings.networkTimeoutSec * 1000,
       },
       defaultJvmArgs: settings.defaultJvmArgs.split(/\s+/).filter(Boolean),
+      server,
       onLog: (line: LogLine) => send({ event: "log", data: line }),
       onProgress: (p: ProgressEvent) => send({ event: "progress", data: p }),
     });

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, type AccountView, type InstanceView, type YinStatusView } from "../bridge";
+import { api, type AccountView, type InstanceView, type NewsResult, type ServerView, type YinStatusView } from "../bridge";
 import { errorText } from "../util";
 import type { Page } from "../App";
 
@@ -7,6 +7,8 @@ export function HomePage({ onNavigate }: { onNavigate: (p: Page) => void }) {
   const [yin, setYin] = useState<YinStatusView | null>(null);
   const [instances, setInstances] = useState<InstanceView[] | null>(null);
   const [accounts, setAccounts] = useState<AccountView[] | null>(null);
+  const [servers, setServers] = useState<ServerView[]>([]);
+  const [news, setNews] = useState<NewsResult | null>(null);
   const [instanceId, setInstanceId] = useState("");
   const [accountUuid, setAccountUuid] = useState("");
   const [busy, setBusy] = useState(false);
@@ -23,14 +25,16 @@ export function HomePage({ onNavigate }: { onNavigate: (p: Page) => void }) {
       setAccounts(list);
       setAccountUuid((current) => current || list[0]?.uuid || "");
     }).catch((e: unknown) => setError(errorText(e)));
+    void api.listServers().then(setServers).catch((e: unknown) => setError(errorText(e)));
+    void api.news().then(setNews).catch((e: unknown) => setNews({ items: [], error: errorText(e) }));
   }, []);
 
-  async function play(): Promise<void> {
+  async function play(serverId?: string): Promise<void> {
     setBusy(true);
     setError(null);
     setNotes([]);
     try {
-      const result = await api.play(instanceId, accountUuid);
+      const result = await api.play(instanceId, accountUuid, serverId);
       setNotes(result.notes);
     } catch (e) {
       setError(errorText(e));
@@ -78,13 +82,13 @@ export function HomePage({ onNavigate }: { onNavigate: (p: Page) => void }) {
               <select value={accountUuid} onChange={(e) => setAccountUuid(e.target.value)} disabled={!accounts?.length}>
                 {accounts?.map((a) => (
                   <option key={a.uuid} value={a.uuid}>
-                    {a.username} · {a.kind === "offline" ? "offline" : "Microsoft"}
+                    {a.username} · {a.kind === "offline" ? "pirata" : "Microsoft"}
                   </option>
                 ))}
               </select>
             </label>
             <button className="btn-play" onClick={() => void play()} disabled={!canPlay}>
-              {busy ? "Preparando…" : "JOGAR"}
+              {busy ? "PREPARANDO…" : "JOGAR"}
             </button>
           </div>
         )}
@@ -97,7 +101,53 @@ export function HomePage({ onNavigate }: { onNavigate: (p: Page) => void }) {
         </ul>
       )}
 
+      <section className="favorites">
+        <div className="section-head">
+          <h2>Servidores favoritos</h2>
+        </div>
+        <div className="server-grid">
+          {servers.map((s) => (
+            <article key={s.id} className="server-card">
+              <div className="server-art" aria-hidden>{s.name.slice(0, 1).toUpperCase()}</div>
+              <div className="server-body">
+                <strong>{s.name}</strong>
+                <span className="small muted mono">{s.host}:{s.port}</span>
+              </div>
+              <div className="server-actions">
+                <button className="btn btn-primary" onClick={() => void play(s.id)} disabled={!canPlay || needsSetup}>Entrar</button>
+                <button
+                  className="btn btn-ghost"
+                  onClick={() => void api.removeServer(s.id).then(() => setServers((list) => list.filter((x) => x.id !== s.id)))}
+                  aria-label={`Remover ${s.name}`}
+                >
+                  Remover
+                </button>
+              </div>
+            </article>
+          ))}
+          <AddServer onAdded={(server) => setServers((list) => [...list, server])} onError={setError} />
+        </div>
+      </section>
+
       <div className="cards">
+        <article className="card">
+          <p className="eyebrow">Novidades</p>
+          <h2>O que mudou no launcher</h2>
+          {news === null && <p className="muted">Carregando…</p>}
+          {news?.error && <p className="muted small">{news.error}</p>}
+          {news && news.items.length > 0 && (
+            <ul className="news">
+              {news.items.slice(0, 6).map((item) => (
+                <li key={item.sha}>
+                  <span className="news-sha mono">{item.sha}</span>
+                  <span>{item.message}</span>
+                  <span className="small muted">{formatDate(item.date)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </article>
+
         <article className="card">
           <p className="eyebrow">Yin-Client</p>
           <h2>Status</h2>
@@ -111,6 +161,7 @@ export function HomePage({ onNavigate }: { onNavigate: (p: Page) => void }) {
           )}
           {yin === null && <p className="muted">Verificando…</p>}
         </article>
+
         <article className="card">
           <p className="eyebrow">Próximo passo</p>
           <h2>{noInstances ? "Crie a primeira instância" : "Crie outra versão"}</h2>
@@ -122,6 +173,53 @@ export function HomePage({ onNavigate }: { onNavigate: (p: Page) => void }) {
       </div>
     </section>
   );
+}
+
+function AddServer({ onAdded, onError }: { onAdded: (server: ServerView) => void; onError: (message: string | null) => void }) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [address, setAddress] = useState("");
+
+  async function save(): Promise<void> {
+    if (!name.trim() || !address.trim()) {
+      onError("Informe um nome e um endereço para o servidor.");
+      return;
+    }
+    try {
+      const server = await api.addServer(name.trim(), address.trim());
+      onAdded(server);
+      setName("");
+      setAddress("");
+      setOpen(false);
+      onError(null);
+    } catch (e) {
+      onError(errorText(e));
+    }
+  }
+
+  if (!open) {
+    return (
+      <button className="server-add" onClick={() => setOpen(true)}>
+        <span aria-hidden>+</span> Adicionar servidor
+      </button>
+    );
+  }
+
+  return (
+    <div className="server-add-form">
+      <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nome" maxLength={40} aria-label="Nome do servidor" />
+      <input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="endereço ou endereço:porta" aria-label="Endereço do servidor" />
+      <div className="inline">
+        <button className="btn btn-primary" onClick={() => void save()}>Salvar</button>
+        <button className="btn btn-ghost" onClick={() => setOpen(false)}>Cancelar</button>
+      </div>
+    </div>
+  );
+}
+
+function formatDate(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("pt-BR");
 }
 
 function EmptyStart({ noInstances, noAccounts, onNavigate }: { noInstances: boolean; noAccounts: boolean; onNavigate: (p: Page) => void }) {

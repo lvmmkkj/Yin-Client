@@ -8,7 +8,8 @@ import { parseJavaMajor, requiredJavaMajor, pickJava } from "../core/java.js";
 import { mavenPath, selectLibraries } from "../core/versions.js";
 import { expandArguments } from "../core/versions.js";
 import { isYinManifest, YinClientConnector } from "../core/yinClient.js";
-import { redact } from "../core/launch.js";
+import { redact, serverArgs } from "../core/launch.js";
+import { parseServerAddress } from "../core/servers.js";
 import { AuthError, completeMinecraftLogin } from "../core/microsoftAuth.js";
 
 const WIN = { osName: "windows" as const, arch: "x64" as const };
@@ -105,6 +106,22 @@ test("argumentos com regras condicionais", () => {
 
 test("redação de tokens no log", () => {
   assert.equal(redact("token=eyJsecretvalue123 ok", ["eyJsecretvalue123"]), "token=[REDACTED] ok");
+});
+
+test("servidor direto: formato antigo (1.8.9) e quick play (1.20+)", () => {
+  const server = { host: "pvp.exemplo.com", port: 25565 };
+  assert.deepEqual(serverArgs("1.8.9", server), ["--server", "pvp.exemplo.com", "--port", "25565"]);
+  assert.deepEqual(serverArgs("1.20.1", server), ["--quickPlayMultiplayer", "pvp.exemplo.com:25565"]);
+  assert.deepEqual(serverArgs("1.21.1", server), ["--quickPlayMultiplayer", "pvp.exemplo.com:25565"]);
+});
+
+test("endereço de servidor: host, host:porta e erros", () => {
+  assert.deepEqual(parseServerAddress(" jogar.exemplo.com "), { host: "jogar.exemplo.com", port: 25565 });
+  assert.deepEqual(parseServerAddress("192.168.0.10:25566"), { host: "192.168.0.10", port: 25566 });
+  assert.throws(() => parseServerAddress("com espaço"), /Endereço inválido/);
+  assert.throws(() => parseServerAddress("host:0"), /porta/);
+  assert.throws(() => parseServerAddress("host:70000"), /porta/);
+  assert.throws(() => parseServerAddress("host:abc"), /porta/);
 });
 
 test("manifesto do Yin: validação estrutural", () => {
