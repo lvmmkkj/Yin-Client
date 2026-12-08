@@ -77,7 +77,7 @@ mapeamento de erros do XSTS. Eles não baixam nada da rede.
 ## Pendências conhecidas
 
 - A janela Tauri foi compilada (`cargo check`), mas ainda não foi aberta e testada de ponta a ponta.
-- Armazenamento seguro de tokens (keychain do SO) ainda não está ligado.
+- Tokens Microsoft ficam cifrados com DPAPI (Windows, usuário atual). Fora do Windows ainda são guardados sem cifra (prefixo `plain:`).
 - Java automático só no Windows (zip do Temurin). Em macOS e Linux, instale o Java e aponte na instância.
 - `client_id` da Microsoft é o público do PrismLauncher; registrar um app próprio no Azure antes de publicar.
 - Não foi testado um login real nem um lançamento real do jogo nesta etapa.
