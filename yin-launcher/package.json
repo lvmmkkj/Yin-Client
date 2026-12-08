@@ -1,0 +1,18 @@
+{
+  "name": "yin-launcher",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Yin Launcher: launcher de Minecraft Java com integração ao Yin-Client",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test dist/test/core.test.js"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

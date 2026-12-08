@@ -1,0 +1,149 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import path from "node:path";
+import { offlineUuid, validateOfflineUsername, createOfflineAccount } from "../core/offline.js";
+import { evaluateRules } from "../core/rules.js";
+import { safeTarget } from "../core/zip.js";
+import { parseJavaMajor, requiredJavaMajor, pickJava } from "../core/java.js";
+import { mavenPath, selectLibraries } from "../core/versions.js";
+import { expandArguments } from "../core/versions.js";
+import { isYinManifest, YinClientConnector } from "../core/yinClient.js";
+import { redact } from "../core/launch.js";
+import { AuthError, completeMinecraftLogin } from "../core/microsoftAuth.js";
+
+const WIN = { osName: "windows" as const, arch: "x64" as const };
+
+test("UUID offline bate com o valor conhecido para Notch", () => {
+  assert.equal(offlineUuid("Notch"), "b50ad385-829d-3141-a216-7e7d7539ba7f");
+});
+
+test("UUID offline tem versão 3 e variante RFC 4122", () => {
+  const uuid = offlineUuid("Steve");
+  assert.match(uuid, /^[0-9a-f]{8}-[0-9a-f]{4}-3[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+});
+
+test("validação de nick offline", () => {
+  assert.notEqual(validateOfflineUsername("ab"), null);
+  assert.equal(validateOfflineUsername("Steve_01"), null);
+  assert.notEqual(validateOfflineUsername("nome-com-hifen"), null);
+  assert.notEqual(validateOfflineUsername("a".repeat(17)), null);
+  assert.throws(() => createOfflineAccount("x y"));
+});
+
+test("regras: allow/disallow por SO e ordem", () => {
+  const rules = [{ action: "allow" as const }, { action: "disallow" as const, os: { name: "windows" } }];
+  assert.equal(evaluateRules(rules, WIN), false);
+  assert.equal(evaluateRules(rules, { osName: "linux", arch: "x64" }), true);
+  assert.equal(evaluateRules(undefined, WIN), true);
+  assert.equal(evaluateRules([{ action: "allow", features: { is_demo_user: true } }], WIN), false);
+});
+
+test("extração bloqueia path traversal e caminhos absolutos", () => {
+  const root = path.resolve("/dest/natives");
+  assert.equal(safeTarget(root, "a/b.dll"), path.join(root, "a", "b.dll"));
+  assert.throws(() => safeTarget(root, "../../etc/passwd"));
+  assert.throws(() => safeTarget(root, "/etc/passwd"));
+  assert.throws(() => safeTarget(root, "C:/Windows/evil.dll"));
+});
+
+test("versão do Java: formato antigo e novo", () => {
+  assert.equal(parseJavaMajor('java version "1.8.0_402"'), 8);
+  assert.equal(parseJavaMajor('openjdk version "17.0.2" 2022-01-18'), 17);
+  assert.equal(parseJavaMajor('openjdk version "21.0.1"'), 21);
+  assert.equal(parseJavaMajor("nada"), null);
+});
+
+test("Java exigido por versão", () => {
+  assert.equal(requiredJavaMajor("1.8.9"), 8);
+  assert.equal(requiredJavaMajor("1.16.5"), 8);
+  assert.equal(requiredJavaMajor("1.18.2"), 17);
+  assert.equal(requiredJavaMajor("1.20.4"), 17);
+  assert.equal(requiredJavaMajor("1.21.1"), 21);
+  const runtimes = [{ path: "a", majorVersion: 17, vendor: "x" }, { path: "b", majorVersion: 8, vendor: "x" }];
+  assert.equal(pickJava(runtimes, 8)?.path, "b");
+  assert.equal(pickJava(runtimes, 21), null);
+});
+
+test("coordenadas Maven viram caminho", () => {
+  assert.equal(mavenPath("org.ow2.asm:asm:9.6"), "org/ow2/asm/asm/9.6/asm-9.6.jar");
+  assert.equal(mavenPath("org.lwjgl:lwjgl:3.3.1:natives-windows"), "org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-natives-windows.jar");
+});
+
+test("bibliotecas nativas: escolhe o classificador do SO", () => {
+  const libs = selectLibraries(
+    [
+      {
+        name: "org.lwjgl:lwjgl:3.3.1",
+        natives: { windows: "natives-windows", linux: "natives-linux" },
+        downloads: {
+          classifiers: {
+            "natives-windows": { path: "w.jar", url: "https://x/w.jar", sha1: "a", size: 1 },
+            "natives-linux": { path: "l.jar", url: "https://x/l.jar", sha1: "b", size: 1 },
+          },
+        },
+        extract: { exclude: ["META-INF/"] },
+      },
+    ],
+    WIN,
+  );
+  assert.equal(libs.length, 1);
+  assert.equal(libs[0]!.path, "w.jar");
+  assert.equal(libs[0]!.native, true);
+  assert.deepEqual(libs[0]!.exclude, ["META-INF/"]);
+});
+
+test("argumentos com regras condicionais", () => {
+  const out = expandArguments(
+    ["--a", { rules: [{ action: "allow", os: { name: "windows" } }], value: ["--win"] }, { rules: [{ action: "allow", os: { name: "osx" } }], value: "--mac" }],
+    WIN,
+  );
+  assert.deepEqual(out, ["--a", "--win"]);
+});
+
+test("redação de tokens no log", () => {
+  assert.equal(redact("token=eyJsecretvalue123 ok", ["eyJsecretvalue123"]), "token=[REDACTED] ok");
+});
+
+test("manifesto do Yin: validação estrutural", () => {
+  const good = { version: "1.0.0", minecraft: { "1.8.9": { jar: "b/y.jar", sha256: "a".repeat(64), loader: "forge" } } };
+  assert.equal(isYinManifest(good), true);
+  assert.equal(isYinManifest({ version: "1", minecraft: { "1.8.9": { jar: "x", sha256: "curto", loader: "forge" } } }), false);
+  assert.equal(isYinManifest(null), false);
+});
+
+test("Yin-Client: 404 cai no manifesto local sem lançar erro", async () => {
+  const local = { version: "0.0.1", minecraft: {} };
+  const connector = new YinClientConnector(
+    "https://example.invalid/base/",
+    (async () => new Response("nope", { status: 404 })) as typeof fetch,
+    local,
+  );
+  const status = await connector.loadManifest();
+  assert.equal(status.kind, "fallback");
+  assert.equal(connector.resolve("builds/a.jar"), "https://example.invalid/base/builds/a.jar");
+});
+
+test("Yin-Client: sem fallback e sem rede devolve unavailable", async () => {
+  const connector = new YinClientConnector("https://example.invalid/", (async () => {
+    throw new TypeError("fetch failed");
+  }) as typeof fetch);
+  const status = await connector.loadManifest();
+  assert.equal(status.kind, "unavailable");
+});
+
+test("login Microsoft: erro XSTS traduz XErr para mensagem em português", async () => {
+  const fetcher = (async (url: string | URL | Request) => {
+    const u = String(url);
+    if (u.includes("user.auth.xboxlive.com")) {
+      return new Response(JSON.stringify({ Token: "xbl" }), { status: 200 });
+    }
+    if (u.includes("xsts.auth.xboxlive.com")) {
+      return new Response(JSON.stringify({ XErr: 2148916233 }), { status: 401 });
+    }
+    return new Response("{}", { status: 500 });
+  }) as typeof fetch;
+  await assert.rejects(
+    completeMinecraftLogin("ms", "refresh", fetcher),
+    (error: unknown) => error instanceof AuthError && error.code === "NO_XBOX_ACCOUNT",
+  );
+});
