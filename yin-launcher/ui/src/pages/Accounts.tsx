@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, type AccountView } from "../bridge";
+import { api, subscribeLauncherEvents, type AccountView, type MsLoginStart } from "../bridge";
 import { errorText } from "../util";
 
 const USERNAME_RE = /^[A-Za-z0-9_]{3,16}$/;
@@ -8,10 +8,69 @@ export function AccountsPage() {
   const [accounts, setAccounts] = useState<AccountView[]>([]);
   const [nick, setNick] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [login, setLogin] = useState<MsLoginStart | null>(null);
+  const [loginStatus, setLoginStatus] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     api.listAccounts().then(setAccounts).catch((e: unknown) => setError(errorText(e)));
   }, []);
+
+  // Resultado do login Microsoft chega como evento, quando o usuário confirma no navegador.
+  useEffect(() => {
+    let stop: (() => void) | undefined;
+    let cancelled = false;
+    void subscribeLauncherEvents((event, data) => {
+      if (event !== "ms-login") {
+        return;
+      }
+      const result = data as { status: "ok" | "error"; username?: string; ownsGame?: boolean; message?: string };
+      if (result.status === "ok") {
+        setLogin(null);
+        setLoginStatus(result.ownsGame === false
+          ? `Entrou como ${result.username}, mas esta conta não possui o Minecraft Java.`
+          : `Conta Microsoft ${result.username} adicionada.`);
+        void api.listAccounts().then(setAccounts);
+      } else {
+        setLogin(null);
+        setLoginStatus(result.message ?? "O login Microsoft falhou.");
+      }
+    }).then((fn) => {
+      if (cancelled) {
+        fn();
+      } else {
+        stop = fn;
+      }
+    });
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
+  }, []);
+
+  async function startMicrosoft(): Promise<void> {
+    setStarting(true);
+    setLoginStatus(null);
+    setError(null);
+    try {
+      setLogin(await api.startMicrosoftLogin());
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setStarting(false);
+    }
+  }
+
+  async function copyCode(code: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setCopied(false);
+    }
+  }
 
   async function addOffline(): Promise<void> {
     if (!USERNAME_RE.test(nick)) {
@@ -45,10 +104,26 @@ export function AccountsPage() {
         <article className="card">
           <h2>Conta Microsoft</h2>
           <p className="muted">
-            O login Microsoft ainda não está ligado neste launcher. Até lá, use uma conta offline
-            ou entre pelo PrismLauncher.
+            Entre com a sua conta original para usar o seu nick e a sua skin em qualquer servidor.
           </p>
-          <button className="link" disabled>Entrar com a Microsoft (em breve)</button>
+          {login ? (
+            <div className="login-code">
+              <p>1. Abra <a href={login.verificationUri} target="_blank" rel="noreferrer">{login.verificationUri}</a></p>
+              <p>2. Digite o código:</p>
+              <p className="code mono">{login.userCode}</p>
+              <div className="inline">
+                <button className="link" onClick={() => void copyCode(login.userCode)}>
+                  {copied ? "Copiado" : "Copiar código"}
+                </button>
+                <span className="muted small">Aguardando a confirmação… expira em {Math.ceil(login.expiresInSec / 60)} min.</span>
+              </div>
+            </div>
+          ) : (
+            <button className="play" onClick={() => void startMicrosoft()} disabled={starting}>
+              {starting ? "Gerando código…" : "Entrar com a Microsoft"}
+            </button>
+          )}
+          {loginStatus && <p className="alert info">{loginStatus}</p>}
         </article>
 
         <article className="card">
@@ -79,6 +154,7 @@ export function AccountsPage() {
               <span className={`badge ${a.kind === "offline" ? "fallback" : "ok"}`}>
                 {a.kind === "offline" ? "Offline" : "Microsoft"}
               </span>
+              {a.ownsGame === false && <span className="badge unavailable">Sem Minecraft</span>}
               <p className="muted small mono">{a.uuid}</p>
             </div>
             <button className="link danger" onClick={() => void remove(a.uuid)}>Remover</button>

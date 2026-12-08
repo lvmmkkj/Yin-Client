@@ -13,6 +13,14 @@ export interface AccountView {
   kind: "microsoft" | "offline";
   username: string;
   uuid: string;
+  /** Falso quando a conta Microsoft não tem o Minecraft Java. */
+  ownsGame?: boolean;
+}
+
+export interface MsLoginStart {
+  userCode: string;
+  verificationUri: string;
+  expiresInSec: number;
 }
 
 export interface InstanceView {
@@ -51,6 +59,7 @@ export interface LauncherApi {
   createInstance(name: string, minecraftVersion: string): Promise<InstanceView>;
   listAccounts(): Promise<AccountView[]>;
   addOfflineAccount(username: string): Promise<AccountView>;
+  startMicrosoftLogin(): Promise<MsLoginStart>;
   removeAccount(uuid: string): Promise<void>;
   play(instanceId: string, accountUuid: string): Promise<{ notes: string[] }>;
   availableVersions(): Promise<string[]>;
@@ -79,6 +88,7 @@ class TauriApi implements LauncherApi {
   }
   listAccounts() { return rpc<AccountView[]>("list_accounts"); }
   addOfflineAccount(username: string) { return rpc<AccountView>("add_offline_account", { username }); }
+  startMicrosoftLogin() { return rpc<MsLoginStart>("ms_login_start"); }
   removeAccount(uuid: string) { return rpc<null>("remove_account", { uuid }).then(() => undefined); }
   play(instanceId: string, accountUuid: string) {
     return rpc<{ notes: string[] }>("play", { instanceId, accountUuid });
@@ -141,6 +151,9 @@ class PreviewApi implements LauncherApi {
     return inst;
   }
   async listAccounts() { return [...this.accounts]; }
+  async startMicrosoftLogin(): Promise<MsLoginStart> {
+    throw new Error("O login Microsoft só funciona dentro do launcher instalado.");
+  }
   async addOfflineAccount(username: string) {
     const acc: AccountView = { kind: "offline", username, uuid: `previa-${Date.now()}` };
     this.accounts = [...this.accounts, acc];
