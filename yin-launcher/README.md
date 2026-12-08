@@ -1,0 +1,83 @@
+# Yin Launcher
+
+Launcher de Minecraft Java Edition com o **Yin-Client** como integração principal.
+Esta pasta contém o **núcleo** (TypeScript puro, sem UI). A interface em Tauri + React
+e o projeto `src-tauri/` virão em seguida, chamando estas funções pelo IPC.
+
+## Arquitetura
+
+```
+UI (Tauri + React)  ──IPC──▶  núcleo (src/core)
+                               ├─ offline.ts       UUID offline (MD5 v3) e validação do nick
+                               ├─ microsoftAuth.ts Device Code → Xbox → XSTS → Minecraft → posse do jogo
+                               ├─ yinClient.ts     manifesto do Yin-Client com timeout e fallback
+                               ├─ versions.ts      manifesto oficial, inheritsFrom, bibliotecas, assets
+                               ├─ downloader.ts    pool concorrente, retry, sha1/sha256, .part atômico
+                               ├─ zip.ts           leitura de ZIP/JAR, extração de natives sem path traversal
+                               ├─ rules.ts         regras os/arch/features
+                               ├─ java.ts          detecção de Java e versão exigida
+                               ├─ yinBuild.ts      instala o jar do Yin (e extras) em mods/
+                               ├─ launch.ts        argumentos JVM/jogo, redação de tokens, runner
+                               └─ session.ts       fluxo "Jogar" de ponta a ponta
+```
+
+## Fluxo "Jogar"
+
+1. Renova a conta Microsoft se o token estiver perto de expirar (`refreshMicrosoftAccount`).
+2. Busca `version_manifest_v2.json`, resolve a versão e baixa o JSON dela.
+3. Mescla `inheritsFrom` (Fabric/Forge) e baixa cliente, bibliotecas e assets com hash.
+4. Extrai os natives para a pasta da versão, pulando `META-INF/`.
+5. Instala o Yin-Client em `mods/` (se houver build para a versão). Se o site não responder, o jogo abre sem ele e o motivo aparece nas notas.
+6. Escolhe o Java pelo `javaVersion` oficial (fallback por faixa de versão) e inicia o processo. Tokens saem redigidos dos logs.
+
+## Estrutura de dados
+
+```
+<dataDir>/
+  instances/<id>/      gameDir isolado por instância (mods/, config/, resourcepacks/, shaderpacks/)
+  versions/<versão>/   <versão>.json, <versão>.jar, natives/
+  libraries/           caminho Maven
+  assets/indexes/      índices de assets
+  assets/objects/      objetos por hash (2 primeiros caracteres como pasta)
+  runtimes/            Java baixado pelo launcher (quando implementado)
+  accounts/            contas (tokens cifrados na UI — a fazer)
+  cache/               manifestos e downloads temporários
+```
+
+## Yin-Client: contrato com o site
+
+O conector busca `launcher/manifest.json` na base `https://lvmmkkj.github.io/Yin-Client/`.
+**Esse arquivo ainda não existe no site.** Enquanto não existir, o launcher usa o
+manifesto local (se configurado) ou informa que o Yin-Client está indisponível.
+
+```json
+{
+  "version": "0.18.0",
+  "minecraft": {
+    "1.8.9": { "jar": "launcher/builds/1.8.9/yinclient-0.18.0.jar", "sha256": "<64 hex>", "loader": "forge" }
+  },
+  "notes": "Texto curto para a tela inicial"
+}
+```
+
+`extras` (lista de `{ path, sha256 }`) permite publicar mods adicionais junto com o jar.
+
+## Desenvolvimento
+
+```powershell
+cd yin-launcher
+npm install
+npm test
+```
+
+Os testes (`src/test/core.test.ts`) cobrem UUID offline, regras, extração segura, Java,
+coordenadas Maven, natives, argumentos, redação de tokens, o conector do Yin e o
+mapeamento de erros do XSTS. Eles não baixam nada da rede.
+
+## Pendências conhecidas
+
+- Interface Tauri/React e `src-tauri/` ainda não existem.
+- Armazenamento seguro de tokens (keychain do SO) ainda não está ligado.
+- Download do runtime Java (Adoptium) ainda não existe: hoje o launcher usa o Java instalado.
+- `client_id` da Microsoft é o público do PrismLauncher; registrar um app próprio no Azure antes de publicar.
+- Não foi testado um login real nem um lançamento real do jogo nesta etapa.

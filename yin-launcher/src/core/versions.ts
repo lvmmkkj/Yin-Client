@@ -1,0 +1,151 @@
+import path from "node:path";
+import { Downloader, type DownloaderOptions } from "./downloader.js";
+import { evaluateRules, currentContext, type RuleContext } from "./rules.js";
+import type { ArgumentValue, AssetIndex, Library, VersionJson, VersionManifest, VersionManifestEntry } from "./types.js";
+import { promises as fs } from "node:fs";
+
+export const MOJANG_MANIFEST_URL = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
+export const ASSET_BASE_URL = "https://resources.download.minecraft.net";
+
+/** Atalhos das versões mais jogadas. Os ids reais vêm do manifesto oficial. */
+export const POPULAR_VERSIONS = ["1.8.9", "1.16.5", "1.18.2", "1.19.4", "1.20.1", "1.20.4", "1.21", "1.21.1", "1.21.4"] as const;
+
+export async function fetchVersionManifest(fetcher: typeof fetch = fetch): Promise<VersionManifest> {
+  const res = await fetcher(MOJANG_MANIFEST_URL);
+  if (!res.ok) {
+    throw new Error(`Manifesto de versões respondeu ${res.status}`);
+  }
+  return (await res.json()) as VersionManifest;
+}
+
+/** Procura uma versão pelo id no manifesto. Retorna null se não existir. */
+export function findVersion(manifest: VersionManifest, id: string): VersionManifestEntry | null {
+  return manifest.versions.find((v) => v.id === id) ?? null;
+}
+
+/** Baixa o JSON de uma versão e valida o sha1 declarado no manifesto. */
+export async function fetchVersionJson(entry: VersionManifestEntry, cacheDir: string, fetcher: typeof fetch = fetch): Promise<VersionJson> {
+  const file = path.join(cacheDir, "versions", entry.id, `${entry.id}.json`);
+  await new Downloader({ fetcher, retries: 2 }).run("Metadados da versão", [
+    { url: entry.url, dest: file, sha1: entry.sha1 },
+  ]);
+  return JSON.parse(await fs.readFile(file, "utf8")) as VersionJson;
+}
+
+/**
+ * Resolve `inheritsFrom` (usado por loaders como Fabric/Forge) mesclando o JSON
+ * filho sobre o pai. Bibliotecas e argumentos são somados; os campos simples do
+ * filho prevalecem.
+ */
+export async function resolveVersion(
+  json: VersionJson,
+  loadParent: (id: string) => Promise<VersionJson>,
+): Promise<VersionJson> {
+  if (!json.inheritsFrom) {
+    return json;
+  }
+  const parent = await resolveVersion(await loadParent(json.inheritsFrom), loadParent);
+  return {
+    ...parent,
+    ...json,
+    libraries: [...parent.libraries, ...json.libraries],
+    arguments: parent.arguments || json.arguments
+      ? {
+          game: [...(parent.arguments?.game ?? []), ...(json.arguments?.game ?? [])],
+          jvm: [...(parent.arguments?.jvm ?? []), ...(json.arguments?.jvm ?? [])],
+        }
+      : undefined,
+    downloads: json.downloads ?? parent.downloads,
+  };
+}
+
+/** Caminho Maven de uma biblioteca "grupo:artefato:versão[:classificador]". */
+export function mavenPath(name: string): string {
+  const [group, artifact, version, classifier] = name.split(":") as [string, string, string, string | undefined];
+  const file = classifier ? `${artifact}-${version}-${classifier}.jar` : `${artifact}-${version}.jar`;
+  return `${group!.replace(/\./g, "/")}/${artifact}/${version}/${file}`;
+}
+
+export interface ResolvedLibrary {
+  path: string;
+  url: string;
+  sha1?: string;
+  size?: number;
+  /** Verdadeiro para JARs de natives que precisam ser extraídos. */
+  native: boolean;
+  exclude: string[];
+}
+
+/** Lista as bibliotecas que valem para o sistema atual (regras + natives). */
+export function selectLibraries(libs: Library[], ctx: RuleContext = currentContext()): ResolvedLibrary[] {
+  const out: ResolvedLibrary[] = [];
+  for (const lib of libs) {
+    if (!evaluateRules(lib.rules, ctx)) {
+      continue;
+    }
+    const nativeKey = lib.natives?.[ctx.osName]?.replace("${arch}", ctx.arch === "x64" ? "64" : "32");
+    if (nativeKey && lib.downloads?.classifiers?.[nativeKey]) {
+      const c = lib.downloads.classifiers[nativeKey]!;
+      out.push({ path: c.path, url: c.url, sha1: c.sha1, size: c.size, native: true, exclude: lib.extract?.exclude ?? [] });
+      continue;
+    }
+    if (nativeKey) {
+      continue;
+    }
+    const artifact = lib.downloads?.artifact;
+    if (artifact) {
+      out.push({ path: artifact.path, url: artifact.url, sha1: artifact.sha1, size: artifact.size, native: false, exclude: [] });
+    } else if (lib.url) {
+      const p = mavenPath(lib.name);
+      out.push({ path: p, url: `${lib.url.replace(/\/?$/, "/")}${p}`, native: false, exclude: [] });
+    }
+  }
+  return out;
+}
+
+/** Baixa o cliente, as bibliotecas e os assets, e retorna o caminho do client.jar. */
+export async function downloadGameFiles(
+  json: VersionJson,
+  opts: { cacheDir: string; fetcher?: typeof fetch; concurrency?: number; onProgress?: DownloaderOptions["onProgress"] },
+): Promise<{ clientJar: string; libraries: ResolvedLibrary[]; assetsDir: string }> {
+  const fetcher = opts.fetcher ?? fetch;
+  const downloader = new Downloader({ fetcher, concurrency: opts.concurrency ?? 8, onProgress: opts.onProgress });
+  const clientJar = path.join(opts.cacheDir, "versions", json.id, `${json.id}.jar`);
+  const libraries = selectLibraries(json.libraries);
+  const libRoot = path.join(opts.cacheDir, "libraries");
+
+  await downloader.run("Cliente", [{ url: json.downloads.client.url, dest: clientJar, sha1: json.downloads.client.sha1 }]);
+  await downloader.run(
+    "Bibliotecas",
+    libraries.map((lib) => ({ url: lib.url, dest: path.join(libRoot, lib.path), sha1: lib.sha1, size: lib.size })),
+  );
+
+  const assetsDir = path.join(opts.cacheDir, "assets");
+  const indexFile = path.join(assetsDir, "indexes", `${json.assetIndex.id}.json`);
+  await downloader.run("Índice de assets", [{ url: json.assetIndex.url, dest: indexFile, sha1: json.assetIndex.sha1 }]);
+  const index = JSON.parse(await fs.readFile(indexFile, "utf8")) as AssetIndex;
+  const objects = Object.values(index.objects).map((o) => ({
+    url: `${ASSET_BASE_URL}/${o.hash.slice(0, 2)}/${o.hash}`,
+    dest: path.join(assetsDir, "objects", o.hash.slice(0, 2), o.hash),
+    sha1: o.hash,
+    size: o.size,
+  }));
+  await downloader.run("Assets", objects);
+  return { clientJar, libraries, assetsDir };
+}
+
+/** Argumentos do jogo/JVM em texto, a partir do formato novo (arguments) ou do antigo (minecraftArguments). */
+export function expandArguments(values: ArgumentValue[] | undefined, ctx: RuleContext = currentContext()): string[] {
+  const out: string[] = [];
+  for (const value of values ?? []) {
+    if (typeof value === "string") {
+      out.push(value);
+      continue;
+    }
+    if (!evaluateRules(value.rules, ctx)) {
+      continue;
+    }
+    out.push(...(Array.isArray(value.value) ? value.value : [value.value]));
+  }
+  return out;
+}

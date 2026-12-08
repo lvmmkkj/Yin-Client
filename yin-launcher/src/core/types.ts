@@ -1,0 +1,136 @@
+/** Tipos centrais compartilhados pelo núcleo do Yin Launcher. */
+
+export type AccountKind = "microsoft" | "offline";
+
+export interface MicrosoftAccount {
+  kind: "microsoft";
+  uuid: string;
+  username: string;
+  accessToken: string;
+  refreshToken: string;
+  /** Epoch em ms em que o accessToken do Minecraft expira. */
+  expiresAt: number;
+  /** Se o perfil possui o jogo; false impede o lançamento. */
+  ownsGame: boolean;
+}
+
+export interface OfflineAccount {
+  kind: "offline";
+  uuid: string;
+  username: string;
+}
+
+export type Account = MicrosoftAccount | OfflineAccount;
+
+/** Resultado de um lançamento que falhou por motivo conhecido. */
+export type AuthErrorCode =
+  | "NO_XBOX_ACCOUNT"
+  | "REGION_BLOCKED"
+  | "ADULT_VERIFICATION"
+  | "CHILD_ACCOUNT"
+  | "NOT_OWNED"
+  | "TOKEN_EXPIRED"
+  | "NETWORK"
+  | "UNKNOWN";
+
+export interface VersionManifestEntry {
+  id: string;
+  type: "release" | "snapshot" | "old_alpha" | "old_beta";
+  url: string;
+  sha1: string;
+  releaseTime: string;
+}
+
+export interface VersionManifest {
+  latest: { release: string; snapshot: string };
+  versions: VersionManifestEntry[];
+}
+
+export interface Rule {
+  action: "allow" | "disallow";
+  os?: { name?: string; arch?: string; version?: string };
+  features?: Record<string, boolean>;
+}
+
+export interface Library {
+  name: string;
+  downloads?: {
+    artifact?: { path: string; url: string; sha1: string; size: number };
+    classifiers?: Record<string, { path: string; url: string; sha1: string; size: number }>;
+  };
+  natives?: Record<string, string>;
+  extract?: { exclude?: string[] };
+  rules?: Rule[];
+  url?: string;
+}
+
+export type ArgumentValue = string | { rules?: Rule[]; value: string | string[] };
+
+export interface VersionJson {
+  id: string;
+  type: string;
+  mainClass: string;
+  assetIndex: { id: string; url: string; sha1: string; size: number; totalSize: number };
+  assets: string;
+  downloads: { client: { url: string; sha1: string; size: number } };
+  libraries: Library[];
+  javaVersion?: { component: string; majorVersion: number };
+  arguments?: { game: ArgumentValue[]; jvm: ArgumentValue[] };
+  /** Formato antigo (1.12 e anteriores), usado pela 1.8.9. */
+  minecraftArguments?: string;
+  inheritsFrom?: string;
+}
+
+export interface AssetIndex {
+  objects: Record<string, { hash: string; size: number }>;
+}
+
+export interface YinManifest {
+  /** Versão do Yin-Client disponível. */
+  version: string;
+  /** Versões do Minecraft suportadas, por id. */
+  minecraft: Record<string, YinBuild>;
+  /** Changelog curto para a tela inicial. */
+  notes?: string;
+}
+
+export interface YinBuild {
+  /** Caminho relativo à base do site, ex.: "builds/1.8.9/yinclient.jar". */
+  jar: string;
+  sha256: string;
+  /** Arquivos extras (mods, configs) copiados para a pasta mods/ da instância. */
+  extras?: { path: string; sha256: string }[];
+  loader: "vanilla" | "forge" | "fabric";
+}
+
+export interface JavaRuntime {
+  path: string;
+  majorVersion: number;
+  vendor: string;
+}
+
+export interface InstanceConfig {
+  id: string;
+  name: string;
+  minecraftVersion: string;
+  gameDir: string;
+  jvmArgs: string[];
+  minMemoryMb: number;
+  maxMemoryMb: number;
+  javaPath?: string;
+  yinBuild?: string;
+}
+
+export type LogSource = "launcher" | "game-out" | "game-err";
+
+export interface LogLine {
+  source: LogSource;
+  text: string;
+  at: number;
+}
+
+export interface ProgressEvent {
+  stage: string;
+  done: number;
+  total: number;
+}
