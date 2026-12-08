@@ -1,16 +1,18 @@
 import { useEffect, useState } from "react";
-import { api } from "../bridge";
+import { api, type LoaderId } from "../bridge";
 import { errorText } from "../util";
 import { Modal } from "../components/Modal";
 
-type Loader = "fabric" | "forge";
 type Step = "type" | "loader";
 
-/** Fabric só existe a partir do 1.14. Versões mais antigas usam só o Forge. */
-function fabricSupports(version: string): boolean {
-  const [major = 0, minor = 0] = version.split(".").map((n) => Number(n));
-  return major > 1 || (major === 1 && minor >= 14);
-}
+const LOADERS: Array<{ id: LoaderId; name: string; badge: string; hint: string }> = [
+  { id: "fabric", name: "Fabric", badge: "F", hint: "Leve e rápido, com muitos mods no Modrinth." },
+  { id: "forge", name: "Forge", badge: "Fo", hint: "O loader clássico, com a maior biblioteca de mods." },
+  { id: "neoforge", name: "NeoForge", badge: "Ne", hint: "Sucessor do Forge para versões novas (1.20.2 em diante)." },
+  { id: "quilt", name: "Quilt", badge: "Q", hint: "Parecido com o Fabric, com mods próprios." },
+];
+
+const LOADER_NAME: Record<LoaderId, string> = { fabric: "Fabric", forge: "Forge", neoforge: "NeoForge", quilt: "Quilt" };
 
 export function NewInstancePage({ onCreated }: { onCreated: () => void }) {
   const [versions, setVersions] = useState<string[]>([]);
@@ -19,6 +21,9 @@ export function NewInstancePage({ onCreated }: { onCreated: () => void }) {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Step | null>(null);
+  const [loader, setLoader] = useState<LoaderId | null>(null);
+  const [loaderVersions, setLoaderVersions] = useState<string[] | null>(null);
+  const [chosenVersion, setChosenVersion] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -28,6 +33,22 @@ export function NewInstancePage({ onCreated }: { onCreated: () => void }) {
     }).catch((e: unknown) => setError(errorText(e)));
   }, []);
 
+  // Ao escolher um loader, busca as versões dele para o Minecraft escolhido.
+  useEffect(() => {
+    if (!loader) return;
+    let cancelled = false;
+    setLoaderVersions(null);
+    setChosenVersion("");
+    api.listLoaderVersions(loader, version)
+      .then((list) => {
+        if (cancelled) return;
+        setLoaderVersions(list.versions);
+        setChosenVersion(list.recommended ?? list.versions[0] ?? "");
+      })
+      .catch((e: unknown) => { if (!cancelled) setError(errorText(e)); });
+    return () => { cancelled = true; };
+  }, [loader, version]);
+
   /** Valida o nome e abre a escolha do tipo. A criação acontece na escolha. */
   function review(): void {
     if (!name.trim()) {
@@ -35,11 +56,12 @@ export function NewInstancePage({ onCreated }: { onCreated: () => void }) {
       return;
     }
     setError(null);
+    setLoader(null);
     setDialog("type");
   }
 
-  /** Cria a instância. Sem loader é Yin Client puro; com loader, instala o escolhido. */
-  async function create(loader: Loader | null): Promise<void> {
+  /** Cria a instância. Sem loader é Yin Client puro; com loader, instala o escolhido na versão escolhida. */
+  async function create(kind: LoaderId | null): Promise<void> {
     setBusy(true);
     setError(null);
     let createdId: string | null = null;
@@ -47,12 +69,15 @@ export function NewInstancePage({ onCreated }: { onCreated: () => void }) {
       setProgress("Criando a instância…");
       const instance = await api.createInstance(name.trim(), version);
       createdId = instance.id;
-      if (loader === "fabric") {
-        setProgress("Baixando o Fabric para esta versão…");
-        await api.installFabric(instance.id);
-      } else if (loader === "forge") {
-        setProgress("Baixando e instalando o Forge. Pode levar alguns minutos.");
-        await api.installForge(instance.id);
+      if (kind) {
+        setProgress(`Instalando ${LOADER_NAME[kind]} ${chosenVersion}. Pode levar alguns minutos.`);
+        const install = {
+          fabric: () => api.installFabric(instance.id, chosenVersion),
+          forge: () => api.installForge(instance.id, chosenVersion),
+          neoforge: () => api.installNeoForge(instance.id, chosenVersion),
+          quilt: () => api.installQuilt(instance.id, chosenVersion),
+        }[kind];
+        await install();
       }
       setDialog(null);
       onCreated();
@@ -105,10 +130,10 @@ export function NewInstancePage({ onCreated }: { onCreated: () => void }) {
               <strong>Vanilla</strong>
               <span className="small muted">Só o Yin Client, sem mods externos. Ideal para PvP e para jogar limpo.</span>
             </button>
-            <button className="choice" disabled={busy} onClick={() => setDialog("loader")}>
+            <button className="choice" disabled={busy} onClick={() => { setLoader("fabric"); setDialog("loader"); }}>
               <span className="choice-badge">M</span>
               <strong>Com mods</strong>
-              <span className="small muted">Escolha o loader e o launcher baixa a versão certa para o Minecraft {version}.</span>
+              <span className="small muted">Escolha o loader e a versão dele. O launcher baixa tudo para o Minecraft {version}.</span>
             </button>
           </div>
           {progress && <p className="alert info">{progress}</p>}
@@ -116,24 +141,44 @@ export function NewInstancePage({ onCreated }: { onCreated: () => void }) {
       )}
 
       {dialog === "loader" && (
-        <Modal title="Qual loader de mods?" onClose={() => { if (!busy) setDialog(null); }}>
-          <div className="choice-list">
-            <button className="choice" disabled={busy || !fabricSupports(version)} onClick={() => void create("fabric")}>
-              <span className="choice-badge">F</span>
-              <strong>Fabric</strong>
-              <span className="small muted">
-                {fabricSupports(version)
-                  ? "Leve e rápido, com muitos mods no Modrinth para esta versão."
-                  : `Indisponível para ${version}. O Fabric começa na versão 1.14.`}
-              </span>
-            </button>
-            <button className="choice" disabled={busy} onClick={() => void create("forge")}>
-              <span className="choice-badge">Fo</span>
-              <strong>Forge</strong>
-              <span className="small muted">O loader clássico, com a maior biblioteca de mods, inclusive para versões antigas.</span>
+        <Modal title="Qual loader e versão?" onClose={() => { if (!busy) setDialog(null); }}>
+          <div className="loader-picker loader-picker-4">
+            {LOADERS.map((l) => (
+              <button key={l.id} className={`choice${loader === l.id ? " selected" : ""}`} disabled={busy} onClick={() => setLoader(l.id)}>
+                <span className="choice-badge">{l.badge}</span>
+                <strong>{l.name}</strong>
+                <span className="small muted">{l.hint}</span>
+              </button>
+            ))}
+          </div>
+
+          {loader && (
+            <div className="loader-version">
+              {loaderVersions === null && <p className="muted small">Buscando versões do {LOADER_NAME[loader]}…</p>}
+              {loaderVersions !== null && loaderVersions.length === 0 && (
+                <p className="alert error">O {LOADER_NAME[loader]} não tem versão para o Minecraft {version}.</p>
+              )}
+              {loaderVersions !== null && loaderVersions.length > 0 && (
+                <label className="field">
+                  Versão do {LOADER_NAME[loader]}
+                  <select value={chosenVersion} onChange={(e) => setChosenVersion(e.target.value)} disabled={busy}>
+                    {loaderVersions.map((v) => <option key={v} value={v}>{v}{v === loaderVersions[0] ? " (mais nova)" : ""}</option>)}
+                  </select>
+                </label>
+              )}
+            </div>
+          )}
+
+          <div className="modal-footer">
+            <button className="btn btn-ghost" onClick={() => setDialog("type")} disabled={busy}>← Voltar</button>
+            <button
+              className="btn btn-primary"
+              onClick={() => loader && void create(loader)}
+              disabled={busy || !loader || !chosenVersion}
+            >
+              {busy ? "Criando…" : loader ? `Criar com ${LOADER_NAME[loader]}` : "Escolha um loader"}
             </button>
           </div>
-          <button className="btn btn-ghost" onClick={() => setDialog("type")} disabled={busy}>← Voltar</button>
           {progress && <p className="alert info">{progress}</p>}
         </Modal>
       )}

@@ -118,13 +118,13 @@ test("servidor direto: formato antigo (1.8.9) e quick play (1.20+)", () => {
 });
 
 test("Modrinth: busca filtra por versão, loader e tipo de projeto", () => {
-  const url = new URL(buildSearchUrl("sodium", "1.21.1", "fabric"));
+  const url = new URL(buildSearchUrl("sodium", { gameVersion: "1.21.1", loader: "fabric" }));
   assert.equal(url.origin + url.pathname, "https://api.modrinth.com/v2/search");
   assert.equal(url.searchParams.get("query"), "sodium");
   assert.deepEqual(JSON.parse(url.searchParams.get("facets") ?? "[]"), [
+    ["project_type:mod"],
     ["versions:1.21.1"],
     ["categories:fabric"],
-    ["project_type:mod"],
   ]);
 });
 

@@ -23,13 +23,54 @@ export interface MsLoginStart {
   expiresInSec: number;
 }
 
+export type LoaderId = "fabric" | "forge" | "neoforge" | "quilt";
+
+export interface LoaderVersionsView {
+  /** Da mais nova para a mais antiga. */
+  versions: string[];
+  recommended: string | null;
+}
+
+export type ModSort = "relevance" | "downloads" | "follows" | "updated" | "newest";
+
+export interface ModSearchParams {
+  query: string;
+  /** Versão do Minecraft. Vazio para qualquer versão. */
+  gameVersion?: string;
+  /** Loader. Vazio para qualquer loader. */
+  loader?: string;
+  category?: string;
+  sort?: ModSort;
+  page: number;
+}
+
+export interface ModSearchPage {
+  hits: ModHit[];
+  totalHits: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface ModVersionView {
+  id: string;
+  versionNumber: string;
+  name: string;
+  gameVersions: string[];
+  loaders: string[];
+  datePublished: string;
+  /** release, beta ou alpha. */
+  versionType: string;
+}
+
 export interface InstanceView {
   id: string;
   name: string;
   minecraftVersion: string;
-  loader: "vanilla" | "forge" | "fabric";
+  loader: "vanilla" | LoaderId;
   fabricLoaderVersion?: string;
   forgeVersionId?: string;
+  neoforgeVersionId?: string;
+  quiltLoaderVersion?: string;
   playtimeMinutes: number;
   lastPlayed: number | null;
 }
@@ -130,11 +171,15 @@ export interface LauncherApi {
   addServer(name: string, address: string): Promise<ServerView>;
   removeServer(id: string): Promise<void>;
   news(): Promise<NewsResult>;
-  installFabric(instanceId: string): Promise<InstanceView>;
-  installForge(instanceId: string): Promise<InstanceView>;
-  searchMods(instanceId: string, query: string): Promise<ModHit[]>;
+  listLoaderVersions(loader: LoaderId, minecraftVersion: string): Promise<LoaderVersionsView>;
+  installFabric(instanceId: string, version?: string): Promise<InstanceView>;
+  installForge(instanceId: string, version?: string): Promise<InstanceView>;
+  installNeoForge(instanceId: string, version?: string): Promise<InstanceView>;
+  installQuilt(instanceId: string, version?: string): Promise<InstanceView>;
+  searchMods(instanceId: string, params: ModSearchParams): Promise<ModSearchPage>;
+  modVersions(instanceId: string, projectId: string): Promise<ModVersionView[]>;
   installedMods(instanceId: string): Promise<InstalledModView[]>;
-  installMod(instanceId: string, projectId: string): Promise<InstalledModView[]>;
+  installMod(instanceId: string, projectId: string, versionId?: string): Promise<InstalledModView[]>;
   removeMod(instanceId: string, projectId: string): Promise<InstalledModView[]>;
   setModEnabled(instanceId: string, projectId: string, enabled: boolean): Promise<InstalledModView[]>;
   getOfflineSkin(uuid: string): Promise<SkinView | null>;
@@ -180,11 +225,19 @@ class TauriApi implements LauncherApi {
   addServer(name: string, address: string) { return rpc<ServerView>("add_server", { name, address }); }
   removeServer(id: string) { return rpc<null>("remove_server", { id }).then(() => undefined); }
   news() { return rpc<NewsResult>("news"); }
-  installFabric(instanceId: string) { return rpc<InstanceView>("install_fabric", { instanceId }); }
-  installForge(instanceId: string) { return rpc<InstanceView>("install_forge", { instanceId }); }
-  searchMods(instanceId: string, query: string) { return rpc<ModHit[]>("mods_search", { instanceId, query }); }
+  listLoaderVersions(loader: LoaderId, minecraftVersion: string) {
+    return rpc<LoaderVersionsView>("list_loader_versions", { loader, minecraftVersion });
+  }
+  installFabric(instanceId: string, version?: string) { return rpc<InstanceView>("install_fabric", { instanceId, version }); }
+  installForge(instanceId: string, version?: string) { return rpc<InstanceView>("install_forge", { instanceId, version }); }
+  installNeoForge(instanceId: string, version?: string) { return rpc<InstanceView>("install_neoforge", { instanceId, version }); }
+  installQuilt(instanceId: string, version?: string) { return rpc<InstanceView>("install_quilt", { instanceId, version }); }
+  searchMods(instanceId: string, params: ModSearchParams) { return rpc<ModSearchPage>("mods_search", { instanceId, ...params }); }
+  modVersions(instanceId: string, projectId: string) { return rpc<ModVersionView[]>("mods_versions", { instanceId, projectId }); }
   installedMods(instanceId: string) { return rpc<InstalledModView[]>("mods_installed", { instanceId }); }
-  installMod(instanceId: string, projectId: string) { return rpc<InstalledModView[]>("mods_install", { instanceId, projectId }); }
+  installMod(instanceId: string, projectId: string, versionId?: string) {
+    return rpc<InstalledModView[]>("mods_install", { instanceId, projectId, versionId });
+  }
   removeMod(instanceId: string, projectId: string) { return rpc<InstalledModView[]>("mods_remove", { instanceId, projectId }); }
   setModEnabled(instanceId: string, projectId: string, enabled: boolean) {
     return rpc<InstalledModView[]>("mods_set_enabled", { instanceId, projectId, enabled });
@@ -300,13 +353,29 @@ class PreviewApi implements LauncherApi {
     this.instances = this.instances.map((i) => (i.id === instanceId ? { ...i, loader: "fabric", fabricLoaderVersion: "0.20.1" } : i));
     return this.instances.find((i) => i.id === instanceId)!;
   }
+  async listLoaderVersions(loader: LoaderId): Promise<LoaderVersionsView> {
+    const versions = loader === "forge" ? ["11.15.1.2318", "11.15.0.1656"] : loader === "neoforge" ? ["21.1.268", "21.1.267"] : ["0.20.1", "0.20.0"];
+    return { versions, recommended: versions[0] ?? null };
+  }
+  async installNeoForge(instanceId: string): Promise<InstanceView> {
+    this.instances = this.instances.map((i) => (i.id === instanceId ? { ...i, loader: "neoforge", neoforgeVersionId: "neoforge-prévia", forgeVersionId: undefined, fabricLoaderVersion: undefined } : i));
+    return this.instances.find((i) => i.id === instanceId)!;
+  }
+  async installQuilt(instanceId: string): Promise<InstanceView> {
+    this.instances = this.instances.map((i) => (i.id === instanceId ? { ...i, loader: "quilt", quiltLoaderVersion: "0.24.0", fabricLoaderVersion: undefined } : i));
+    return this.instances.find((i) => i.id === instanceId)!;
+  }
+  async modVersions(): Promise<ModVersionView[]> {
+    return [{ id: "prévia-1", versionNumber: "0.6.0", name: "Sodium 0.6.0", gameVersions: ["1.21.1"], loaders: ["fabric"], datePublished: "", versionType: "release" }];
+  }
   async installForge(instanceId: string): Promise<InstanceView> {
     this.instances = this.instances.map((i) => (i.id === instanceId ? { ...i, loader: "forge", forgeVersionId: "forge-prévia", fabricLoaderVersion: undefined } : i));
     return this.instances.find((i) => i.id === instanceId)!;
   }
   private mods: Record<string, InstalledModView[]> = {};
-  async searchMods(): Promise<ModHit[]> {
-    return [{ projectId: "AANobbMI", slug: "sodium", title: "Sodium", description: "Otimização de renderização (prévia).", author: "prévia", iconUrl: null, downloads: 0 }];
+  async searchMods(_instanceId: string, params: ModSearchParams): Promise<ModSearchPage> {
+    const hits: ModHit[] = [{ projectId: "AANobbMI", slug: "sodium", title: "Sodium", description: "Otimização de renderização (prévia).", author: "prévia", iconUrl: null, downloads: 0 }];
+    return { hits, totalHits: hits.length, page: params.page, pageSize: 20 };
   }
   async installedMods(instanceId: string) { return this.mods[instanceId] ?? []; }
   async installMod(instanceId: string, projectId: string): Promise<InstalledModView[]> {

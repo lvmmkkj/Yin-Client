@@ -17,6 +17,7 @@ import { createOfflineAccount, validateOfflineUsername } from "../core/offline.j
 import { MAX_SKIN_BYTES, moveSkin, readSkin, removeSkin, validateSkinPng, writeSkin } from "../core/skins.js";
 import { parseServerAddress } from "../core/servers.js";
 import { fetchLatestFabricLoader, loadFabricProfile } from "../core/fabric.js";
+import { installNeoForge, listLoaderVersions, loadQuiltProfile, type LoaderId } from "../core/loaders.js";
 import { fetchRecommendedForge, installForge } from "../core/forge.js";
 import { requiredJavaMajor } from "../core/java.js";
 import { findJavaForMajor } from "../core/session.js";
@@ -24,13 +25,16 @@ import {
   downloadModFile,
   fetchProjectInfo,
   setModFileEnabled,
+  fetchModVersion,
   findModVersion,
+  listModVersions,
   pickModFile,
   readInstalledMods,
   removeModFile,
   searchMods,
   writeInstalledMods,
   type InstalledMod,
+  type ModSort,
 } from "../core/modrinth.js";
 import { protectSecret, unprotectSecret } from "../core/secrets.js";
 import { playInstance } from "../core/session.js";
@@ -46,7 +50,7 @@ import type { Account, InstanceConfig, LogLine, MicrosoftAccount, OfflineAccount
 
 /** Instância como o launcher guarda em disco (inclui os campos de exibição). */
 interface StoredInstance extends InstanceConfig {
-  loader: "vanilla" | "forge" | "fabric";
+  loader: "vanilla" | LoaderId;
   playtimeMinutes: number;
   lastPlayed: number | null;
 }
@@ -167,6 +171,8 @@ interface StoredServer {
 const readServers = () => readJson<StoredServer[]>(SERVERS_FILE, []);
 
 /** Pastas que não são copiadas ao duplicar uma instância: mundos, logs e capturas são da instância original. */
+const SORTS = ["relevance", "downloads", "follows", "updated", "newest"];
+
 const CLONE_SKIP = new Set(["saves", "logs", "crash-reports", "screenshots"]);
 
 function updateServers<T>(change: (list: StoredServer[]) => T | Promise<T>): Promise<T> {
@@ -309,19 +315,67 @@ function requireString(params: Record<string, unknown>, key: string): string {
   return value.trim();
 }
 
-/** Instância com um loader de mods instalado (Fabric ou Forge). Mods só funcionam com um deles. */
-async function requireModdedInstance(instanceId: string): Promise<{ instance: StoredInstance; loader: "fabric" | "forge" }> {
+/** Instância pelo id (fora da fila de gravação, para leitura antes de instalar). */
+async function findInstance(instanceId: string): Promise<StoredInstance> {
   const instance = (await readInstances()).find((i) => i.id === instanceId);
   if (!instance) {
     throw new Error("Instância não encontrada.");
   }
-  if (instance.fabricLoaderVersion) {
-    return { instance, loader: "fabric" };
+  return instance;
+}
+
+function findStored(list: StoredInstance[], instanceId: string): StoredInstance {
+  const stored = list.find((i) => i.id === instanceId);
+  if (!stored) {
+    throw new Error("Instância não encontrada.");
   }
-  if (instance.forgeVersionId) {
-    return { instance, loader: "forge" };
+  return stored;
+}
+
+function optionalString(params: Record<string, unknown>, key: string): string | undefined {
+  const value = params[key];
+  return typeof value === "string" && value.trim() !== "" ? value.trim() : undefined;
+}
+
+function isLoaderId(value: string): value is LoaderId {
+  return value === "fabric" || value === "forge" || value === "neoforge" || value === "quilt";
+}
+
+/** Troca o loader da instância: limpa os campos dos outros loaders e grava o novo. */
+function setLoader(instance: StoredInstance, loader: LoaderId, fields: Partial<StoredInstance>): void {
+  delete instance.fabricLoaderVersion;
+  delete instance.forgeVersionId;
+  delete instance.neoforgeVersionId;
+  delete instance.quiltLoaderVersion;
+  Object.assign(instance, fields);
+  instance.loader = loader;
+}
+
+/** Log, configurações e Java para rodar um instalador de loader. */
+async function installContext(instance: StoredInstance) {
+  const settings = await readSettings();
+  const log = (text: string): void => send({ event: "log", data: { source: "launcher", text, at: Date.now() } });
+  const javaPath = await findJavaForMajor(instance, requiredJavaMajor(instance.minecraftVersion), DATA_DIR, log);
+  return { settings, log, javaPath };
+}
+
+/** Instância com um loader de mods instalado (Fabric ou Forge). Mods só funcionam com um deles. */
+async function requireModdedInstance(instanceId: string): Promise<{ instance: StoredInstance; loader: LoaderId }> {
+  const instance = await findInstance(instanceId);
+  const loader = instanceLoader(instance);
+  if (!loader) {
+    throw new Error("Instale um loader (Fabric, Forge, NeoForge ou Quilt) nesta instância antes de adicionar mods.");
   }
-  throw new Error("Instale o Fabric ou o Forge nesta instância antes de adicionar mods.");
+  return { instance, loader };
+}
+
+/** Loader de mods instalado na instância, ou null se ela não tiver nenhum. */
+function instanceLoader(instance: StoredInstance): LoaderId | null {
+  if (instance.fabricLoaderVersion) return "fabric";
+  if (instance.quiltLoaderVersion) return "quilt";
+  if (instance.neoforgeVersionId) return "neoforge";
+  if (instance.forgeVersionId) return "forge";
+  return null;
 }
 
 /** Fila própria para mods: um download longo não trava a gravação de instâncias e contas. */
@@ -578,40 +632,38 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
     });
   },
 
-  /** Instala o Fabric Loader (versão estável mais recente) nesta instância. */
+  /** Versões de um loader para um Minecraft, para a escolha na interface. */
+  async list_loader_versions(params) {
+    const loader = requireString(params, "loader");
+    if (!isLoaderId(loader)) {
+      throw new Error("Loader desconhecido.");
+    }
+    return listLoaderVersions(loader, requireString(params, "minecraftVersion"));
+  },
+
+  /** Instala o Fabric. Sem versão escolhida, usa a estável mais recente. */
   async install_fabric(params) {
-    const instanceId = requireString(params, "instanceId");
-    return updateInstances(async (list) => {
-      const instance = list.find((i) => i.id === instanceId);
-      if (!instance) {
-        throw new Error("Instância não encontrada.");
-      }
-      const loaderVersion = await fetchLatestFabricLoader(instance.minecraftVersion);
-      if (!loaderVersion) {
-        throw new Error(`O Fabric não tem suporte para o Minecraft ${instance.minecraftVersion}.`);
-      }
-      await loadFabricProfile(DATA_DIR, instance.minecraftVersion, loaderVersion);
-      instance.fabricLoaderVersion = loaderVersion;
-      delete instance.forgeVersionId;
-      instance.loader = "fabric";
-      return instance;
+    const instance = await findInstance(requireString(params, "instanceId"));
+    const loaderVersion = optionalString(params, "version") ?? (await fetchLatestFabricLoader(instance.minecraftVersion));
+    if (!loaderVersion) {
+      throw new Error(`O Fabric não tem suporte para o Minecraft ${instance.minecraftVersion}.`);
+    }
+    await loadFabricProfile(DATA_DIR, instance.minecraftVersion, loaderVersion);
+    return updateInstances((list) => {
+      const stored = findStored(list, instance.id);
+      setLoader(stored, "fabric", { fabricLoaderVersion: loaderVersion });
+      return stored;
     });
   },
 
-  /** Instala o Forge recomendado para a versão, usando o instalador oficial. */
+  /** Instala o Forge. Sem versão escolhida, usa a recomendada para o Minecraft. */
   async install_forge(params) {
-    const instanceId = requireString(params, "instanceId");
-    const instance = (await readInstances()).find((i) => i.id === instanceId);
-    if (!instance) {
-      throw new Error("Instância não encontrada.");
-    }
-    const forgeVersion = await fetchRecommendedForge(instance.minecraftVersion);
+    const instance = await findInstance(requireString(params, "instanceId"));
+    const forgeVersion = optionalString(params, "version") ?? (await fetchRecommendedForge(instance.minecraftVersion));
     if (!forgeVersion) {
       throw new Error(`O Forge não tem versão para o Minecraft ${instance.minecraftVersion}.`);
     }
-    const settings = await readSettings();
-    const log = (text: string): void => send({ event: "log", data: { source: "launcher", text, at: Date.now() } });
-    const javaPath = await findJavaForMajor(instance, requiredJavaMajor(instance.minecraftVersion), DATA_DIR, log);
+    const { settings, log, javaPath } = await installContext(instance);
     const forgeVersionId = await installForge({
       dataDir: DATA_DIR,
       javaPath,
@@ -622,21 +674,75 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
       log,
     });
     return updateInstances((list) => {
-      const stored = list.find((i) => i.id === instanceId);
-      if (!stored) {
-        throw new Error("Instância não encontrada.");
-      }
-      stored.forgeVersionId = forgeVersionId;
-      delete stored.fabricLoaderVersion;
-      stored.loader = "forge";
+      const stored = findStored(list, instance.id);
+      setLoader(stored, "forge", { forgeVersionId });
       return stored;
     });
   },
 
+  /** Instala o NeoForge (1.20.2 em diante). Sem versão escolhida, usa a mais recente estável. */
+  async install_neoforge(params) {
+    const instance = await findInstance(requireString(params, "instanceId"));
+    const neoForgeVersion = optionalString(params, "version") ?? (await listLoaderVersions("neoforge", instance.minecraftVersion)).recommended;
+    if (!neoForgeVersion) {
+      throw new Error(`O NeoForge não tem versão para o Minecraft ${instance.minecraftVersion}.`);
+    }
+    const { settings, log, javaPath } = await installContext(instance);
+    const neoforgeVersionId = await installNeoForge({
+      dataDir: DATA_DIR,
+      javaPath,
+      neoForgeVersion,
+      retries: settings.retries,
+      timeoutMs: settings.networkTimeoutSec * 1000,
+      log,
+    });
+    return updateInstances((list) => {
+      const stored = findStored(list, instance.id);
+      setLoader(stored, "neoforge", { neoforgeVersionId });
+      return stored;
+    });
+  },
+
+  /** Instala o Quilt. Sem versão escolhida, usa a mais recente estável. */
+  async install_quilt(params) {
+    const instance = await findInstance(requireString(params, "instanceId"));
+    const quiltVersion = optionalString(params, "version") ?? (await listLoaderVersions("quilt", instance.minecraftVersion)).recommended;
+    if (!quiltVersion) {
+      throw new Error(`O Quilt não tem versão para o Minecraft ${instance.minecraftVersion}.`);
+    }
+    await loadQuiltProfile(DATA_DIR, instance.minecraftVersion, quiltVersion);
+    return updateInstances((list) => {
+      const stored = findStored(list, instance.id);
+      setLoader(stored, "quilt", { quiltLoaderVersion: quiltVersion });
+      return stored;
+    });
+  },
+
+  /** Busca no Modrinth com filtros e paginação. Por padrão filtra pela versão e pelo loader da instância. */
   async mods_search(params) {
     const { instance, loader } = await requireModdedInstance(requireString(params, "instanceId"));
     const query = typeof params.query === "string" ? params.query.trim().slice(0, 100) : "";
-    return searchMods(query, instance.minecraftVersion, loader);
+    const gameVersion = params.gameVersion === undefined ? instance.minecraftVersion : (optionalString(params, "gameVersion") ?? "");
+    const modLoader = params.loader === undefined ? loader : (optionalString(params, "loader") ?? "");
+    const category = optionalString(params, "category");
+    const sort = SORTS.includes(params.sort as string) ? (params.sort as ModSort) : "relevance";
+    const pageSize = 20;
+    const page = Math.max(1, Math.floor(Number(params.page) || 1));
+    const result = await searchMods(query, {
+      gameVersion: gameVersion || undefined,
+      loader: modLoader || undefined,
+      category,
+      sort,
+      offset: (page - 1) * pageSize,
+      limit: pageSize,
+    });
+    return { ...result, page, pageSize };
+  },
+
+  /** Versões de um mod compatíveis com a instância, para escolher qual instalar. */
+  async mods_versions(params) {
+    const { instance, loader } = await requireModdedInstance(requireString(params, "instanceId"));
+    return listModVersions(requireString(params, "projectId"), instance.minecraftVersion, loader);
   },
 
   async mods_installed(params) {
@@ -651,6 +757,7 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
   async mods_install(params) {
     const { instance, loader } = await requireModdedInstance(requireString(params, "instanceId"));
     const projectId = requireString(params, "projectId");
+    const chosenVersion = optionalString(params, "versionId");
     const settings = await readSettings();
     return lockedMods(async () => {
       const installed = await readInstalledMods(instance.gameDir);
@@ -661,7 +768,12 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
         if (depth > 3 || installed.some((m) => m.projectId === id)) {
           return;
         }
-        const version = await findModVersion(id, instance.minecraftVersion, loader);
+        const version = id === projectId && chosenVersion
+          ? await fetchModVersion(chosenVersion)
+          : await findModVersion(id, instance.minecraftVersion, loader);
+        if (version && version.projectId !== id) {
+          throw new Error("A versão escolhida não é deste mod.");
+        }
         const file = version ? pickModFile(version) : null;
         if (!version || !file) {
           throw new Error(`Não há versão de ${id} para o Minecraft ${instance.minecraftVersion} com ${loader === "fabric" ? "Fabric" : "Forge"}.`);
