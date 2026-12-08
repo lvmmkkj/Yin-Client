@@ -718,12 +718,7 @@ function head(loadout: Loadout, age: number) {
 
 // ==== Estilo Realista (volumes arredondados) e acessórios do estilo Pixel ====
 
-/** Curva da asa: as pontas se afastam das costas. */
-function bow(x: number) {
-    return x * x * 0.0048;
-}
-
-/** Haste redonda entre dois pontos quaisquer, afinando de ra para rb. */
+/** Haste entre dois pontos quaisquer, afinando de ra para rb; com 4 lados, é uma barra quadrada. */
 function rod(color: number, sides: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number, ra: number, rb: number) {
     let dx = bx - ax;
     let dy = by - ay;
@@ -771,267 +766,159 @@ function gem(color: number, x: number, y: number, z: number, r: number, up: numb
     }
 }
 
-/** Pena com nervura saliente: as duas metades pegam luzes diferentes e dão volume. */
-function feather(base: number, tip: number, bx: number, by: number, tx: number, ty: number, width: number, z: number) {
-    let dx = tx - bx;
-    let dy = ty - by;
-    let length = Math.max(0.001, Math.hypot(dx, dy));
-    let nx = -dy / length;
-    let ny = dx / length;
-    let at = [0, 0.3, 0.65, 0.88, 1];
-    let wide = [0.45, 0.95, 1, 0.68, 0.06];
-    for (let i = 0; i < 4; i++) {
-        let ax = bx + dx * at[i];
-        let ay = by + dy * at[i];
-        let cx = bx + dx * at[i + 1];
-        let cy = by + dy * at[i + 1];
-        let wa = width * wide[i] / 2;
-        let wc = width * wide[i + 1] / 2;
-        let az = z + bow(ax);
-        let cz = z + bow(cx);
-        let tone = Solid.blend(base, tip, (i / 3.0));
-        Solid.quad(Solid.shade(tone, 1.06), ax, ay, az + 0.35, cx, cy, cz + 0.35, cx + nx * wc, cy + ny * wc, cz,
-                ax + nx * wa, ay + ny * wa, az);
-        Solid.quad(Solid.shade(tone, 0.86), ax, ay, az + 0.35, cx, cy, cz + 0.35, cx - nx * wc, cy - ny * wc, cz,
-                ax - nx * wa, ay - ny * wa, az);
-    }
-}
-
-/** Asa de ave em três camadas de penas sobre o osso do ombro. */
-function bird(color: number, tip: number, flicker: number) {
-    let soft = Solid.blend(color, tip, 0.35);
-    for (let i = 0; i < 9; i++) {
-        let t = i / 8.0;
-        let x = bez(9, 17, 21, t);
-        let y = bez(-6.8, -9.4, -6.6, t);
-        let wave = Math.sin(flicker * 0.25 - i * 0.7) * 0.7;
-        feather(soft, tip, x, y, 10.5 + t * 12 + wave, 7.5 + Math.sin(t * 3) * 3.5 - t * 6.5 + wave, 3.2,
-                -0.3 + t * 0.2);
-    }
-    for (let i = 0; i < 7; i++) {
-        let t = i / 6.0;
-        let wave = Math.sin(flicker * 0.25 - i * 0.9) * 0.5;
-        feather(color, soft, 1 + t * 10, -0.6 - t * 6.6, 1.4 + t * 9 + wave, 8 + t * 3.2 + wave, 3.4,
-                0.1 + (i % 2) * 0.06);
-    }
-    for (let i = 0; i < 12; i++) {
-        let t = i / 11.0;
-        let x = bez(0.6, 9, 20, t);
-        let y = bez(-0.8, -10.4, -7, t);
-        feather(Solid.blend(color, 0xFFFFFFFF, 0.25), color, x, y, x + 0.6 + t * 1.8, y + 6.2 - t * 1.2, 2.8, 0.55);
-    }
-    for (let i = 0; i < 10; i++) {
-        let t = i / 9.0;
-        let x = bez(0.4, 9, 19, t);
-        let y = bez(-1, -10.8, -7.8, t);
-        feather(Solid.blend(color, 0xFFFFFFFF, 0.5), Solid.blend(color, 0xFFFFFFFF, 0.2), x, y, x + 1, y + 3.2, 2.2,
-                0.95);
-    }
-    for (let i = 0; i < 10; i++) {
-        let t = i / 10.0;
-        let u = (i + 1) / 10.0;
-        let ax = bez(0, 9, 21, t);
-        let bx = bez(0, 9, 21, u);
-        rod(Solid.blend(color, 0xFFFFFFFF, 0.3), 6, ax, bez(0, -12, -6.8, t), bow(ax) + 0.8, bx,
-                bez(0, -12, -6.8, u), bow(bx) + 0.8, 1.05 - t * 0.7, 1.05 - u * 0.7);
-    }
-}
-
-/** Membrana entre o ponto c e a borda curva de a até b, um pouco enfunada. */
-function web(color: number, cx: number, cy: number, ax: number, ay: number, bx: number, by: number, sag: number) {
-    let mx = (ax + bx) / 2 + (cx - (ax + bx) / 2) * sag;
-    let my = (ay + by) / 2 + (cy - (ay + by) / 2) * sag;
-    for (let i = 0; i < 6; i++) {
-        let t = i / 6.0;
-        let u = (i + 1) / 6.0;
-        let px = bez(ax, mx, bx, t);
-        let py = bez(ay, my, by, t);
-        let qx = bez(ax, mx, bx, u);
-        let qy = bez(ay, my, by, u);
-        let ix = (cx + px) / 2;
-        let iy = (cy + py) / 2;
-        let jx = (cx + qx) / 2;
-        let jy = (cy + qy) / 2;
-        let belly = Math.sin(Math.PI * (t + u) / 2) * 0.9;
-        let light = (0.82 + 0.26 * (t + u) / 2);
-        Solid.triangle(Solid.shade(color, light), cx, cy, bow(cx), ix, iy, bow(ix) - belly, jx, jy, bow(jx) - belly);
-        Solid.quad(Solid.shade(color, light * 0.92), ix, iy, bow(ix) - belly, px, py, bow(px), qx, qy, bow(qx), jx, jy,
-                bow(jx) - belly);
-    }
-}
-
-function bone(color: number, ax: number, ay: number, bx: number, by: number, ra: number, rb: number) {
-    let mx = (ax + bx) / 2;
-    let my = (ay + by) / 2 - 0.7;
-    rod(color, 6, ax, ay, bow(ax), mx, my, bow(mx), ra, (ra + rb) / 2);
-    rod(color, 6, mx, my, bow(mx), bx, by, bow(bx), (ra + rb) / 2, rb);
-}
-
-/** Asa de dragão ou de morcego: ossos, dedos e membrana recortada. */
-function leather(skin: number, bones: number, claw: number, wx: number, wy: number, sag: number) {
-    web(skin, wx, wy, 22.5, -6.5, 20.5, 3.5, sag);
-    web(Solid.shade(skin, 0.94), wx, wy, 20.5, 3.5, 15, 10, sag);
-    web(skin, wx, wy, 15, 10, 8, 11.5, sag);
-    web(Solid.shade(skin, 0.94), wx, wy, 8, 11.5, 0.5, 4, sag);
-    web(Solid.shade(skin, 0.9), wx, wy, 0.5, 4, 0.3, -0.5, 0.05);
-    bone(bones, 0.2, 0, 5.5, -6.5, 1.25, 0.95);
-    bone(bones, 5.5, -6.5, wx, wy, 0.95, 0.8);
-    bone(bones, wx, wy, 22.5, -6.5, 0.7, 0.18);
-    bone(bones, wx, wy, 20.5, 3.5, 0.55, 0.15);
-    bone(bones, wx, wy, 15, 10, 0.55, 0.15);
-    bone(bones, wx, wy, 8, 11.5, 0.5, 0.14);
-    gem(claw, wx, wy - 0.4, bow(wx), 0.9, 2.8);
-    gem(claw, 22.7, -6.5, bow(22.7), 0.45, 1.2);
-    gem(claw, 5.5, -6.8, bow(5.5), 0.7, 2);
-}
-
-/** Lóbulo translúcido ou pintado, entre duas curvas que saem da raiz. */
-function lobe(color: number, rim: number, rx: number, ry: number, tx: number, ty: number, ax: number, ay: number, bx: number, by: number, z: number, edge: number) {
-    let cx = (rx + tx) / 2;
-    let cy = (ry + ty) / 2;
-    for (let side = 0; side < 2; side++) {
-        let kx = side == 0 ? ax : bx;
-        let ky = side == 0 ? ay : by;
-        for (let i = 0; i < 10; i++) {
-            let t = i / 10.0;
-            let u = (i + 1) / 10.0;
-            let px = bez(rx, kx, tx, t);
-            let py = bez(ry, ky, ty, t);
-            let qx = bez(rx, kx, tx, u);
-            let qy = bez(ry, ky, ty, u);
-            Solid.triangle(Solid.shade(color, (0.88 + 0.24 * (t + u) / 2)), cx, cy, bow(cx) + z, px, py,
-                    bow(px) + z, qx, qy, bow(qx) + z);
-            if (edge > 0) {
-                rod(rim, 4, px, py, bow(px) + z, qx, qy, bow(qx) + z, edge, edge);
-            }
-        }
-    }
-}
-
-function vein(color: number, ax: number, ay: number, bx: number, by: number, width: number) {
-    let mx = (ax + bx) / 2;
-    let my = (ay + by) / 2 - 0.8;
-    rod(color, 4, ax, ay, bow(ax) + 0.2, mx, my, bow(mx) + 0.2, width, width * 0.75);
-    rod(color, 4, mx, my, bow(mx) + 0.2, bx, by, bow(bx) + 0.2, width * 0.75, width * 0.3);
-}
-
-function fairy(color: number) {
-    let glass = Solid.alpha(color, 0.42);
-    let light = Solid.alpha(Solid.blend(color, 0xFFFFFFFF, 0.55), 0.9);
-    lobe(glass, light, 0.4, 0, 20, -10, 3, -12, 21, 0, 0, 0.22);
-    lobe(Solid.alpha(color, 0.34), light, 0.4, 1, 13.5, 11.5, 15, 0, 3, 13, -0.15, 0.2);
-    vein(light, 0.4, 0, 19, -9.4, 0.22);
-    vein(light, 3, -2.4, 16, -3.4, 0.16);
-    vein(light, 6, -4.6, 13, -9, 0.14);
-    vein(light, 0.4, 1, 12.6, 10.6, 0.2);
-    vein(light, 3, 3.4, 11.5, 4.6, 0.14);
-    gem(0xFFF7F8FC, 14, -5.4, bow(14) + 0.5, 0.5, 0.5);
-    gem(0xFFF7F8FC, 9, 6.4, bow(9) + 0.5, 0.4, 0.4);
-}
-
-function butterfly(color: number) {
-    let dark = 0xFF1B1C27;
-    lobe(dark, dark, 0.4, -0.5, 21, -10, 4, -13.5, 23, 1.5, 0, 0.3);
-    lobe(dark, dark, 0.4, 1, 14, 11.5, 18, 0.5, 5, 14, -0.1, 0.3);
-    for (let face = -1; face <= 1; face += 2) {
-        let z = face * 0.22;
-        lobe(color, color, 1.8, -1.2, 18.4, -8.7, 5.4, -11.4, 19.6, 0, z, 0);
-        lobe(Solid.blend(color, 0xFFFFE27A, 0.45), color, 1.8, 1.8, 12.4, 9.4, 14.6, 2, 5.4, 11.4, z - 0.1, 0);
-    }
-    vein(dark, 1, -0.8, 19.4, -8.6, 0.28);
-    vein(dark, 1, -0.6, 17.6, -2.6, 0.24);
-    vein(dark, 1, -1, 11, -9.8, 0.22);
-    vein(dark, 1, 1.4, 13, 9.8, 0.26);
-    vein(dark, 1, 1.4, 6, 9.4, 0.2);
-    gem(0xFFF7F8FC, 19.6, -8, bow(19.6), 0.6, 0.6);
-    gem(0xFFF7F8FC, 20, -4.6, bow(20), 0.45, 0.45);
-    gem(0xFFF7F8FC, 18.2, -1.4, bow(18.2), 0.45, 0.45);
-    gem(0xFFF7F8FC, 13, 9, bow(13), 0.5, 0.5);
-    gem(0xFFF7F8FC, 15.2, 5.4, bow(15.2), 0.45, 0.45);
-}
-
-function energy(color: number, age: number) {
-    let core = Solid.blend(color, 0xFFFFFFFF, 0.65);
-    for (let i = 0; i < 6; i++) {
-        let t = i / 5.0;
-        let pulse = 0.75 + 0.25 * Math.sin(age * 0.2 - i * 0.8);
-        let bx = 0.6 + t * 3.4;
-        let by = -1 - t * 1.6 + t * t * 2.4;
-        let tx = 21.5 - t * t * 13;
-        let ty = -10.5 + t * 22;
-        feather(Solid.alpha(color, (0.28 * pulse)), Solid.alpha(color, 0.08), bx, by, tx + 1.2, ty + (t - 0.4) * 1.4,
-                4.6 - t, -0.4);
-        feather(Solid.alpha(core, (0.95 * pulse)), Solid.alpha(color, (0.7 * pulse)), bx, by, tx, ty,
-                2.1 - t * 0.5, 0.15);
-    }
-    gem(core, 1, -0.6, 0.8, 1.3, 1.3);
-}
-
-function mechanical(color: number) {
-    let steel = 0xFFD3D8E4;
-    let iron = 0xFF7C8398;
-    for (let i = 0; i < 6; i++) {
-        let t = i / 5.0;
-        let bx = 4 + t * 15;
-        let by = bez(-5.4, -9.6, -7, t);
-        let tx = 4.6 + t * 17.5;
-        let ty = 8.5 + Math.sin(t * 3.1) * 3 - t * 7;
-        let z = bow(bx) - 0.5 + i * 0.07;
-        prism(i % 2 == 0 ? steel : Solid.shade(steel, 0.88), [bx - 1.2, by, bx + 1.3, by, tx + 1,
-                ty - 2.4, tx, ty, tx - 1.1, ty - 1.4], z + 0.55, z);
-        stroke(color, bx, by + 1.6, tx - 0.15, ty - 2.6, 0.75, 0.35, z + 0.6);
-        stroke(color, bx, by + 1.6, tx - 0.15, ty - 2.6, 0.75, 0.35, z - 0.06);
-    }
-    rod(iron, 8, 0, 0, 0.3, 7, -8, bow(7) + 0.3, 1.2, 1);
-    rod(iron, 8, 7, -8, bow(7) + 0.3, 19.5, -7.4, bow(19.5) + 0.3, 1, 0.6);
-    rod(steel, 6, 1.5, 1.5, 0.3, 9, -5.4, bow(9) + 0.3, 0.45, 0.45);
-    gem(Solid.blend(color, 0xFFFFFFFF, 0.3), 0.6, -0.2, 1.3, 1.3, 1.3);
-    gem(color, 7, -8, bow(7) + 1.3, 1.1, 1.1);
-    gem(color, 19.5, -7.4, bow(19.5) + 0.9, 0.8, 0.8);
-}
-
-/** Lasca de cristal: duas pirâmides unidas por um losango. */
-function shard(color: number, bx: number, by: number, tx: number, ty: number, width: number, z: number) {
+/** Pena grossa de ponta arredondada, como as orelhas e os laços: uma placa com espessura. */
+function plume(color: number, bx: number, by: number, tx: number, ty: number, width: number, half: number) {
     let dx = tx - bx;
     let dy = ty - by;
     let length = Math.max(0.001, Math.hypot(dx, dy));
     let nx = -dy / length * width / 2;
     let ny = dx / length * width / 2;
-    let mx = bx + dx * 0.32;
-    let my = by + dy * 0.32;
-    let mz = z + bow(mx);
-    let front = mz + width * 0.35;
-    let back = mz - width * 0.35;
-    Solid.triangle(Solid.shade(color, 1.25), tx, ty, z + bow(tx), mx + nx, my + ny, mz, mx, my, front);
-    Solid.triangle(Solid.shade(color, 0.9), tx, ty, z + bow(tx), mx - nx, my - ny, mz, mx, my, front);
-    Solid.triangle(Solid.shade(color, 1.05), bx, by, z + bow(bx), mx + nx, my + ny, mz, mx, my, front);
-    Solid.triangle(Solid.shade(color, 0.68), bx, by, z + bow(bx), mx - nx, my - ny, mz, mx, my, front);
-    Solid.triangle(Solid.shade(color, 0.8), tx, ty, z + bow(tx), mx + nx, my + ny, mz, mx, my, back);
-    Solid.triangle(Solid.shade(color, 0.6), tx, ty, z + bow(tx), mx - nx, my - ny, mz, mx, my, back);
+    prism(color, [bx + nx * 0.7, by + ny * 0.7, bx + dx * 0.7 + nx, by + dy * 0.7 + ny,
+            bx + dx * 0.9 + nx * 0.65, by + dy * 0.9 + ny * 0.65, tx, ty,
+            bx + dx * 0.9 - nx * 0.65, by + dy * 0.9 - ny * 0.65, bx + dx * 0.7 - nx, by + dy * 0.7 - ny,
+            bx - nx * 0.7, by - ny * 0.7], half, -half);
+}
+
+/** O braço da asa: três barras do ombro até a ponta. */
+function arm(color: number, ex: number, ey: number, wx: number, wy: number, tx: number, ty: number, radius: number) {
+    rod(color, 4, 0.2, 0, 0, ex, ey, 0, radius, radius * 0.9);
+    rod(color, 4, ex, ey, 0, wx, wy, 0, radius * 0.9, radius * 0.75);
+    rod(color, 4, wx, wy, 0, tx, ty, 0, radius * 0.75, radius * 0.4);
+}
+
+/** Asa de penas: uma fileira comprida, uma curta por cima e o braço. */
+function bird(color: number, tip: number) {
+    for (let i = 0; i < 7; i++) {
+        let t = i / 6.0;
+        let bx = 2 + t * 17;
+        let by = bez(-2, -11.5, -7, t);
+        let tx = bez(2, 17, 23, t);
+        let ty = bez(7.5, 14, -1.5, t);
+        plume(Solid.shade(color, i % 2 == 0 ? 0.9 : 0.82), bx, by, tx, ty, 4.2, 0.3 + i * 0.025);
+        plume(tip, bx + (tx - bx) * 0.62, by + (ty - by) * 0.62, tx, ty, 3.1, 0.36 + i * 0.025);
+    }
+    for (let i = 0; i < 6; i++) {
+        let t = i / 5.0;
+        let bx = 1.5 + t * 16;
+        let by = bez(-1.5, -12, -7.8, t);
+        plume(color, bx, by, bx + 1 + t * 1.5, by + 6.8 - t * 1.8, 4, 0.65 + i * 0.025);
+    }
+    arm(Solid.blend(color, 0xFFFFFFFF, 0.3), 6, -7.5, 14, -10, 21, -7, 1.25);
+}
+
+/** Um gomo de couro entre o punho e dois dedos, com a borda recortada. */
+function web(color: number, cx: number, cy: number, ax: number, ay: number, bx: number, by: number, sag: number) {
+    let mx = (ax + bx) / 2 + (cx - (ax + bx) / 2) * sag;
+    let my = (ay + by) / 2 + (cy - (ay + by) / 2) * sag;
+    Solid.triangle(color, cx, cy, 0, ax, ay, 0, mx, my, 0);
+    Solid.triangle(Solid.shade(color, 0.86), cx, cy, 0, mx, my, 0, bx, by, 0);
+}
+
+/** Asa de dragão ou de morcego: poucos gomos e ossos grossos. */
+function leather(skin: number, bones: number, claw: number, wx: number, wy: number, sag: number) {
+    web(skin, wx, wy, 22.5, -6.5, 20.5, 4, sag);
+    web(skin, wx, wy, 20.5, 4, 13, 10.5, sag);
+    web(skin, wx, wy, 13, 10.5, 3, 8, sag);
+    web(Solid.shade(skin, 0.92), wx, wy, 3, 8, 0.3, 0, 0.1);
+    arm(bones, 5.5, -6.5, wx, wy, 22.5, -6.5, 1.15);
+    rod(bones, 4, wx, wy, 0, 20.5, 4, 0, 0.6, 0.3);
+    rod(bones, 4, wx, wy, 0, 13, 10.5, 0, 0.6, 0.3);
+    rod(bones, 4, wx, wy, 0, 3, 8, 0, 0.55, 0.3);
+    gem(claw, wx, wy - 0.6, 0, 1, 2.8);
+}
+
+function fairy(color: number) {
+    let rim = Solid.alpha(Solid.blend(color, 0xFFFFFFFF, 0.55), 0.95);
+    let upper = [0.6, -0.5, 5, -7.5, 12, -10.5, 20, -10, 20.5, -5.5, 16, -1.5, 8, 0.5];
+    let lower = [0.6, 1, 8, 1.5, 13.5, 5, 13, 10, 8.5, 11.5, 3.5, 7.5];
+    shape(Solid.alpha(color, 0.5), upper, 0);
+    shape(Solid.alpha(color, 0.4), lower, 0);
+    loop(rim, upper, 0, 0.4);
+    loop(rim, lower, 0, 0.4);
+    gem(0xFFF7F8FC, 16, -6.5, 0.4, 0.9, 0.9);
+    gem(0xFFF7F8FC, 9.5, 7, 0.4, 0.7, 0.7);
+}
+
+function butterfly(color: number) {
+    let dark = 0xFF2A2733;
+    prism(dark, [0.5, -0.5, 4, -8, 12, -11, 21, -10.5, 22, -5, 17, 0, 8, 0.8], 0.35, -0.35);
+    prism(dark, [0.5, 1, 9, 1, 15.5, 4.5, 14.5, 10.5, 9, 12.5, 3, 8], 0.32, -0.32);
+    prism(color, [3, -2, 6, -7, 12.5, -9, 19, -8.8, 19.8, -5, 16, -1.8, 9, -1], 0.5, -0.5);
+    prism(Solid.blend(color, 0xFFFFE27A, 0.5), [3, 2.4, 9, 2.8, 13, 5.4, 12.4, 9, 9, 10.4, 5, 7.2],
+            0.48, -0.48);
+    Solid.box(0xFFF7F8FC, 18.6, -8, -0.6, 1.4, 1.4, 1.2);
+    Solid.box(0xFFF7F8FC, 19.4, -5.4, -0.6, 1.1, 1.1, 1.2);
+    Solid.box(0xFFF7F8FC, 12.6, 9.4, -0.6, 1.1, 1.1, 1.2);
+}
+
+function energy(color: number, age: number) {
+    let core = Solid.blend(color, 0xFFFFFFFF, 0.45);
+    for (let i = 0; i < 5; i++) {
+        let t = i / 4.0;
+        let pulse = 0.82 + 0.18 * Math.sin(age * 0.2 - i * 0.8);
+        let tx = bez(21, 25, 9, t);
+        let ty = bez(-10.5, 3, 12, t);
+        plume(Solid.alpha(color, (0.4 * pulse)), 1, -1 + t * 2, tx, ty, 4.6 - t, 0.2 + i * 0.02);
+        plume(Solid.alpha(core, pulse), 2, -1 + t * 2, tx * 0.9, ty * 0.9, 2 - t * 0.4, 0.4 + i * 0.02);
+    }
+    gem(core, 1, -0.4, 0.6, 1.5, 1.5);
+}
+
+function mechanical(color: number) {
+    let steel = 0xFFC9CFDC;
+    for (let i = 0; i < 5; i++) {
+        let t = i / 4.0;
+        let bx = 4 + t * 15;
+        let by = bez(-6, -11, -7.5, t);
+        let tx = 4.5 + t * 17.5;
+        let ty = bez(9, 12, -0.5, t);
+        let half = 0.35 + i * 0.025;
+        prism(i % 2 == 0 ? steel : Solid.shade(steel, 0.85), [bx - 1.6, by, bx + 1.6, by, tx + 1.5,
+                ty - 2.5, tx, ty, tx - 1.5, ty - 1], half, -half);
+        stroke(color, bx, by + 2, tx - 0.1, ty - 3, 1, 0.8, half + 0.08);
+        stroke(color, bx, by + 2, tx - 0.1, ty - 3, 1, 0.8, -half - 0.08);
+    }
+    arm(0xFF6C7388, 6.5, -8, 13, -9.8, 20, -7.5, 1.2);
+    Solid.box(color, -0.4, -1.2, -1.4, 2.6, 2.6, 2.8);
+    Solid.box(color, 5.4, -9, -1.3, 2.2, 2.2, 2.6);
+}
+
+/** Lasca de cristal: duas pirâmides unidas por um losango. */
+function shard(color: number, bx: number, by: number, tx: number, ty: number, width: number) {
+    let dx = tx - bx;
+    let dy = ty - by;
+    let length = Math.max(0.001, Math.hypot(dx, dy));
+    let nx = -dy / length * width / 2;
+    let ny = dx / length * width / 2;
+    let mx = bx + dx * 0.35;
+    let my = by + dy * 0.35;
+    for (let face = -1; face <= 1; face += 2) {
+        let mz = face * width * 0.3;
+        Solid.triangle(Solid.shade(color, 1.2), tx, ty, 0, mx + nx, my + ny, 0, mx, my, mz);
+        Solid.triangle(Solid.shade(color, 0.88), tx, ty, 0, mx - nx, my - ny, 0, mx, my, mz);
+        Solid.triangle(Solid.shade(color, 1.0), bx, by, 0, mx + nx, my + ny, 0, mx, my, mz);
+        Solid.triangle(Solid.shade(color, 0.7), bx, by, 0, mx - nx, my - ny, 0, mx, my, mz);
+    }
 }
 
 function crystal(color: number) {
-    let glass = Solid.alpha(color, 0.86);
-    let pale = Solid.alpha(Solid.blend(color, 0xFFFFFFFF, 0.4), 0.86);
-    shard(glass, 2, -2, 13, -11.5, 3.4, 0);
-    shard(pale, 4, -2.5, 22.5, -8, 4, 0.25);
-    shard(glass, 4, -1, 21, 0, 3.6, -0.1);
-    shard(pale, 3, 0, 17, 7.5, 3.4, 0.15);
-    shard(glass, 2, 1, 11, 12, 3, -0.05);
-    shard(pale, 1, 2, 4.5, 10.5, 2.2, 0.2);
-    shard(pale, 0.3, 0, 8, -4, 2.6, 0.7);
-    shard(glass, 13, -8, 18, -12, 1.8, 0.5);
-    shard(pale, 15, 2, 20.5, 6.5, 1.6, 0.4);
+    let glass = Solid.alpha(color, 0.9);
+    let pale = Solid.alpha(Solid.blend(color, 0xFFFFFFFF, 0.4), 0.9);
+    shard(pale, 3, -2.5, 22.5, -10, 5);
+    shard(glass, 3.5, -1, 22, 0.5, 4.6);
+    shard(pale, 3, 0.5, 16.5, 8.5, 4.2);
+    shard(glass, 2, 1.5, 8, 12, 3.6);
+    shard(glass, 1.5, -3, 11, -11, 3.4);
 }
 
 function wingReal(loadout: Loadout, age: number) {
     let color = loadout.color(Slot.WINGS);
     switch (loadout.item(Slot.WINGS)) {
         case 1:
-            bird(color, Solid.shade(color, 0.82), 0);
+            bird(color, Solid.blend(color, 0xFFFFFFFF, 0.2));
             break;
         case 2:
-            leather(color, Solid.shade(color, 0.62), 0xFFF1E9D6, 11, -8.5, 0.28);
+            leather(color, Solid.shade(color, 0.6), 0xFFF1E9D6, 11, -8.5, 0.28);
             break;
         case 3:
             energy(color, age);
@@ -1040,7 +927,7 @@ function wingReal(loadout: Loadout, age: number) {
             fairy(color);
             break;
         case 5:
-            leather(Solid.shade(color, 0.55), Solid.shade(color, 0.36), Solid.shade(color, 0.85), 9, -7.5, 0.42);
+            leather(Solid.shade(color, 0.58), Solid.shade(color, 0.36), Solid.shade(color, 0.85), 9, -7.5, 0.4);
             break;
         case 6:
             butterfly(color);
@@ -1052,7 +939,7 @@ function wingReal(loadout: Loadout, age: number) {
             crystal(color);
             break;
         default:
-            bird(Solid.blend(color, 0xFFE8362C, 0.45), Solid.blend(color, 0xFFFFD23C, 0.8), age + 1);
+            bird(Solid.blend(color, 0xFFE8362C, 0.45), Solid.blend(color, 0xFFFFD23C, 0.8));
             break;
     }
 }

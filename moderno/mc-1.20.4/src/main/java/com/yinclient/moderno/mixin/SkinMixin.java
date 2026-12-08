@@ -18,11 +18,14 @@ public class SkinMixin {
     @Inject(method = "getSkin", at = @At("RETURN"), cancellable = true)
     private void yin$skin(CallbackInfoReturnable<PlayerSkin> callback) {
         SkinLibrary.Look look = Hooks.skin(this);
-        if (look != null) {
+        boolean bare = Hooks.hidesCape(this);
+        if (look != null || bare) {
             PlayerSkin original = callback.getReturnValue();
-            callback.setReturnValue(new PlayerSkin(Pictures.location((Picture) look.texture), original.textureUrl(),
-                    original.capeTexture(), original.elytraTexture(),
-                    look.thin ? PlayerSkin.Model.SLIM : PlayerSkin.Model.WIDE, original.secure()));
+            callback.setReturnValue(new PlayerSkin(
+                    look == null ? original.texture() : Pictures.location((Picture) look.texture),
+                    original.textureUrl(), bare ? null : original.capeTexture(), original.elytraTexture(),
+                    look == null ? original.model() : look.thin ? PlayerSkin.Model.SLIM : PlayerSkin.Model.WIDE,
+                    original.secure()));
         }
     }
 }

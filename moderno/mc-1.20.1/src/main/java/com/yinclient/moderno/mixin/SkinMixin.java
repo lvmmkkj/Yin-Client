@@ -23,6 +23,13 @@ public class SkinMixin {
         }
     }
 
+    @Inject(method = "getCapeLocation", at = @At("RETURN"), cancellable = true)
+    private void yin$cape(CallbackInfoReturnable<ResourceLocation> callback) {
+        if (Hooks.hidesCape(this)) {
+            callback.setReturnValue(null);
+        }
+    }
+
     @Inject(method = "getModelName", at = @At("RETURN"), cancellable = true)
     private void yin$arms(CallbackInfoReturnable<String> callback) {
         SkinLibrary.Look look = Hooks.skin(this);

@@ -70,7 +70,13 @@ export const STYLES = ["Realista", "Pixel"] as const;
 export type Style = (typeof STYLES)[number];
 const styleSetting = (slot: SlotInfo) => `Estilo: ${slot.title.toLowerCase()}`;
 
+/** A capa da conta quando não há capa do client; os mesmos valores do client. */
+export const ACCOUNT_CAPES = ["Escondida", "Visível"] as const;
+export type AccountCape = (typeof ACCOUNT_CAPES)[number];
+const ACCOUNT_CAPE = "Capa da Mojang";
+
 export interface Look {
+  accountCape: AccountCape;
   styles: Style[];
   items: number[];
   /** "#RRGGBB" por lugar. */
@@ -124,6 +130,7 @@ export function defaultLook(): Look {
     effects: SLOTS.map(() => "Fixa" as Effect),
     seconds: SLOTS.map(() => SECOND),
     styles: SLOTS.map(() => "Realista" as Style),
+    accountCape: "Escondida",
   };
 }
 
@@ -170,6 +177,7 @@ export function lookFromSettings(settings: Record<string, string | number | bool
     }
   });
   look.detail = color(DETAIL, look.detail);
+  if (settings[ACCOUNT_CAPE] === "Visível") look.accountCape = "Visível";
   SLOTS.forEach((slot, i) => {
     const effect = String(settings[effectSetting(slot)] ?? "") as Effect;
     if (String(settings[slot.colorSetting] ?? "").endsWith(":RGB")) look.effects[i] = RAINBOW;
@@ -196,5 +204,6 @@ export function settingsFromLook(look: Look, before: Look): Record<string, strin
     if (before.adjust[i] !== look.adjust[i]) out[slot.adjust.setting] = look.adjust[i]!;
   });
   if (before.detail !== look.detail) out[DETAIL] = full(look.detail);
+  if (before.accountCape !== look.accountCape) out[ACCOUNT_CAPE] = look.accountCape;
   return out;
 }

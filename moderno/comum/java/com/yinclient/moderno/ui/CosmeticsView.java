@@ -219,6 +219,12 @@ public final class CosmeticsView implements View {
             button(canvas, x, y, width, ROW, "Estilo: " + style.get(), false, mouseX, mouseY, style::cycle);
             y += ROW + GAP;
         }
+        if (slot == Slot.CAPE) {
+            ModeSetting account = cosmetics.accountCape();
+            button(canvas, x, y, width, ROW, "Capa da Mojang: " + account.get(), false, mouseX, mouseY,
+                    account::cycle);
+            y += ROW + GAP;
+        }
         ColorSetting paint = cosmetics.paint(slot);
         int half = (width - GAP) / 2;
         ModeSetting effect = cosmetics.effect(slot);
