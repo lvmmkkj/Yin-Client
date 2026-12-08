@@ -76,6 +76,15 @@ export interface SettingsView {
   retries: number;
   defaultJvmArgs: string;
   accent: "violet" | "mono" | "ember" | "jade";
+  uiScale: number;
+  reduceMotion: boolean;
+}
+
+/** Uso de disco da pasta de dados do launcher. */
+export interface StorageView {
+  dataDir: string;
+  totalBytes: number;
+  items: Array<{ name: string; label: string; bytes: number }>;
 }
 
 export interface ServerView {
@@ -102,6 +111,7 @@ export interface NewsResult {
 export interface LauncherApi {
   getSettings(): Promise<SettingsView>;
   saveSettings(settings: SettingsView): Promise<SettingsView>;
+  storageUsage(): Promise<StorageView>;
   yinStatus(): Promise<YinStatusView>;
   listInstances(): Promise<InstanceView[]>;
   createInstance(name: string, minecraftVersion: string): Promise<InstanceView>;
@@ -143,6 +153,7 @@ function rpc<T>(method: string, params: Record<string, unknown> = {}): Promise<T
 
 class TauriApi implements LauncherApi {
   getSettings() { return rpc<SettingsView>("get_settings"); }
+  storageUsage() { return rpc<StorageView>("storage_usage"); }
   saveSettings(settings: SettingsView) { return rpc<SettingsView>("save_settings", { settings }); }
   yinStatus() { return rpc<YinStatusView>("yin_status"); }
   listInstances() { return rpc<InstanceView[]>("list_instances"); }
@@ -192,7 +203,7 @@ export async function subscribeLauncherEvents(onEvent: (event: string, data: unk
 /** Prévia no navegador: estado só em memória, sem rede e sem autenticação real. */
 const PREVIEW_SETTINGS_KEY = "yin-launcher:settings";
 const PREVIEW_DEFAULTS: SettingsView = {
-  downloadConcurrency: 8, networkTimeoutSec: 30, retries: 3, defaultJvmArgs: "", accent: "violet",
+  downloadConcurrency: 8, networkTimeoutSec: 30, retries: 3, defaultJvmArgs: "", accent: "violet", uiScale: 100, reduceMotion: false,
 };
 
 class PreviewApi implements LauncherApi {
@@ -203,6 +214,17 @@ class PreviewApi implements LauncherApi {
     } catch {
       return PREVIEW_DEFAULTS;
     }
+  }
+  async storageUsage(): Promise<StorageView> {
+    return {
+      dataDir: "Prévia no navegador",
+      totalBytes: 2.1e9,
+      items: [
+        { name: "instances", label: "Instâncias (mundos, configs e mods)", bytes: 1.2e9 },
+        { name: "assets", label: "Ativos do Minecraft (sons e texturas)", bytes: 0.6e9 },
+        { name: "libraries", label: "Bibliotecas", bytes: 0.3e9 },
+      ],
+    };
   }
   async saveSettings(settings: SettingsView): Promise<SettingsView> {
     try {
