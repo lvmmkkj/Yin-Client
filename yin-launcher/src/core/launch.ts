@@ -25,6 +25,19 @@ export interface LaunchInput {
   nativesDir: string;
   /** Servidor para entrar direto ao abrir o jogo (opcional). */
   server?: { host: string; port: number };
+  /** Tamanho da janela do jogo ou tela cheia (opcional). */
+  window?: GameWindow;
+}
+
+export interface GameWindow {
+  width: number;
+  height: number;
+  fullscreen: boolean;
+}
+
+/** Todas as versões, inclusive a 1.8.9, entendem estes argumentos. */
+export function windowArgs(window: GameWindow): string[] {
+  return window.fullscreen ? ["--fullscreen"] : ["--width", String(window.width), "--height", String(window.height)];
 }
 
 /**
@@ -85,7 +98,8 @@ export function buildArgs(input: LaunchInput): string[] {
     : (json.minecraftArguments ?? "").split(" ").filter(Boolean).map(fill);
 
   const join = input.server ? serverArgs(json.id, input.server) : [];
-  return [...memory, ...config.jvmArgs, ...jvmFromJson, json.mainClass, ...gameFromJson, ...join];
+  const size = input.window ? windowArgs(input.window) : [];
+  return [...memory, ...config.jvmArgs, ...jvmFromJson, json.mainClass, ...gameFromJson, ...size, ...join];
 }
 
 /** Extrai os natives de cada biblioteca marcada como native. */

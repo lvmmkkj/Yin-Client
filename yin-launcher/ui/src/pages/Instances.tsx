@@ -3,6 +3,7 @@ import { api, type InstanceView } from "../bridge";
 import { errorText, formatLastPlayed, formatPlaytime, LOADER_LABEL, playWithDefaultAccount, versionHue } from "../util";
 import type { Page } from "../App";
 import { Banner, SceneArt } from "../components/Art";
+import { LoaderIcon } from "../components/LoaderIcon";
 import { IconBox, IconClock, IconPlay, IconPlus, IconSliders } from "../components/Icons";
 
 export function InstancesPage({ onNavigate, onConfigure }: { onNavigate: (p: Page) => void; onConfigure: (instanceId: string) => void }) {
@@ -36,7 +37,7 @@ export function InstancesPage({ onNavigate, onConfigure }: { onNavigate: (p: Pag
 
   return (
     <section className="page">
-      <Banner title="Instâncias" text="Cada instância tem os próprios mods, configurações e mundos." hue={215} seed={7}>
+      <Banner title="Instâncias" hue={215} seed={7}>
         <button className="btn btn-primary btn-lg" onClick={() => onNavigate("new")}><IconPlus /> Nova instância</button>
       </Banner>
 
@@ -48,7 +49,7 @@ export function InstancesPage({ onNavigate, onConfigure }: { onNavigate: (p: Pag
         <div className="empty">
           <div className="empty-icon"><IconBox /></div>
           <h2>Nenhuma instância ainda</h2>
-          <p>Crie uma instância para começar. Uma 1.8.9 é ótima para PvP.</p>
+          <p>Crie uma instância para começar.</p>
           <button className="btn btn-primary" onClick={() => onNavigate("new")}><IconPlus /> Criar a primeira</button>
         </div>
       )}
@@ -59,7 +60,7 @@ export function InstancesPage({ onNavigate, onConfigure }: { onNavigate: (p: Pag
             <div className="tile-art">
               <SceneArt seed={versionHue(inst.minecraftVersion) + inst.name.length} hue={versionHue(inst.minecraftVersion)} />
               <span className="ver">{inst.minecraftVersion}</span>
-              <span className={`chip loader-${inst.loader}`}>{LOADER_LABEL[inst.loader]}</span>
+              <span className={`chip loader-${inst.loader}`}><LoaderIcon loader={inst.loader} />{LOADER_LABEL[inst.loader]}</span>
             </div>
             <div className="tile-body">
               <h2>{inst.name}</h2>

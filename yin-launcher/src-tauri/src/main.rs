@@ -14,7 +14,7 @@ use std::process::{ChildStdin, Command, Stdio};
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
 
 /// Tempo máximo de espera por uma resposta. "play" pode demorar com downloads grandes.
 const REPLY_TIMEOUT: Duration = Duration::from_secs(900);
@@ -150,6 +150,47 @@ async fn rpc(method: String, params: Value, host: State<'_, Arc<Host>>) -> Resul
         .map_err(|e| e.to_string())?
 }
 
+/// Página oficial onde a conta Microsoft é autorizada com o código do launcher.
+const MS_LOGIN_URL: &str = "https://www.microsoft.com/link";
+
+/// Abre o login da Microsoft em uma janela própria. A janela não tem acesso a nenhum comando do
+/// launcher e não guarda a sessão: cada login começa limpo. É `async` porque criar janelas em um
+/// comando síncrono trava no Windows.
+#[tauri::command]
+async fn open_ms_login(app: AppHandle) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window("ms-login") {
+        return window.set_focus().map_err(|e| e.to_string());
+    }
+    let url = MS_LOGIN_URL.parse().map_err(|_| "Endereço de login inválido.".to_string())?;
+    WebviewWindowBuilder::new(&app, "ms-login", WebviewUrl::External(url))
+        .title("Entrar com a Microsoft")
+        .inner_size(480.0, 660.0)
+        .center()
+        .incognito(true)
+        .build()
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn close_ms_login(app: AppHandle) {
+    if let Some(window) = app.get_webview_window("ms-login") {
+        let _ = window.close();
+    }
+}
+
+/// Minimiza o launcher ao abrir o jogo e o traz de volta depois.
+#[tauri::command]
+async fn set_minimized(app: AppHandle, minimized: bool) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = if minimized {
+            window.minimize()
+        } else {
+            window.unminimize().and_then(|_| window.set_focus())
+        };
+    }
+}
+
 fn main() {
     tauri::Builder::default()
         .setup(|app| {
@@ -157,7 +198,7 @@ fn main() {
             app.manage(Arc::new(host));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![rpc])
+        .invoke_handler(tauri::generate_handler![rpc, open_ms_login, close_ms_login, set_minimized])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o Yin Launcher");
 }

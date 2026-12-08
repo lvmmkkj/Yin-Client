@@ -70,9 +70,7 @@ export function HomePage({ onNavigate, onConfigure }: { onNavigate: (p: Page) =>
       <header className="hero">
         <SceneArt seed={11} hue={255} />
         <div className="hero-main">
-          <p className="eyebrow">Yin Client</p>
-          <h1>{account ? `Bora jogar, ${account.username}?` : "Bora jogar?"}</h1>
-          <p className="hero-text">Escolha a instância e a conta. O launcher baixa o que falta e prepara o Java.</p>
+          <h1>{account ? `Olá, ${account.username}` : "Yin Client"}</h1>
 
           {noInstances || noAccounts ? (
             <div className="play-dock">
@@ -109,7 +107,7 @@ export function HomePage({ onNavigate, onConfigure }: { onNavigate: (p: Page) =>
       {notes.length > 0 && <ul className="alert info">{notes.map((n) => <li key={n}>{n}</li>)}</ul>}
 
       <div className="stats">
-        <Stat icon={<IconClock />} value={formatPlaytime(minutes)} label="jogados pelo launcher" />
+        <Stat icon={<IconClock />} value={formatPlaytime(minutes)} label="de jogo" />
         <Stat icon={<IconLayers />} value={String(instances?.length ?? "—")} label="instâncias" />
         <Stat icon={<IconServer />} value={String(servers.length)} label="servidores salvos" />
         <Stat icon={<IconDownload />} value={clientVersion} label={selected ? `client para ${selected.minecraftVersion}` : "versão do client"} />
@@ -118,15 +116,15 @@ export function HomePage({ onNavigate, onConfigure }: { onNavigate: (p: Page) =>
       <div className="features">
         <button className="feature wide" onClick={() => onNavigate("news")}>
           <img src={shotMenu} alt="" loading="lazy" />
-          <span><small>Novidades</small><strong>{release?.title ?? "Veja o que mudou"}</strong></span>
+          <span><small>Novidades</small><strong>{release?.title ?? "Atualizações"}</strong></span>
         </button>
         <button className="feature" onClick={() => onNavigate("cosmetics")}>
           <img src={shotCosmetics} alt="" loading="lazy" />
-          <span><small>Cosméticos</small><strong>Monte o seu visual</strong></span>
+          <span><small>Cosméticos</small><strong>Seu visual</strong></span>
         </button>
         <button className="feature" onClick={() => onNavigate("instances")}>
           <img src={shotHud} alt="" loading="lazy" />
-          <span><small>HUD e módulos</small><strong>Suas instâncias</strong></span>
+          <span><small>Instâncias</small><strong>HUD e módulos</strong></span>
         </button>
       </div>
 
@@ -154,7 +152,6 @@ export function HomePage({ onNavigate, onConfigure }: { onNavigate: (p: Page) =>
       <section>
         <div className="section-head">
           <h2>Servidores mais jogados</h2>
-          <span className="small muted">Os 5 que você mais entra pelo launcher</span>
         </div>
         <div className="server-grid">
           {topServers(servers).map((s) => (

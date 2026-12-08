@@ -40,7 +40,7 @@ import {
 import { protectSecret, unprotectSecret } from "../core/secrets.js";
 import { playInstance } from "../core/session.js";
 import { readCosmetics, writeCosmetics } from "../core/cosmetics.js";
-import { fetchMojangSkin } from "../core/mojangSkin.js";
+import { defaultSkin, fetchMojangSkin } from "../core/mojangSkin.js";
 import { withSmoothFlags } from "../core/jvm.js";
 import { POPULAR_VERSIONS } from "../core/versions.js";
 import {
@@ -49,6 +49,7 @@ import {
   completeMinecraftLogin,
   pollDeviceToken,
   startDeviceCode,
+  type DeviceCodePrompt,
 } from "../core/microsoftAuth.js";
 import type { Account, InstanceConfig, LogLine, MicrosoftAccount, OfflineAccount, ProgressEvent } from "../core/types.js";
 
@@ -65,13 +66,37 @@ const ACCOUNTS_FILE = path.join(DATA_DIR, "accounts.json");
 const SETTINGS_FILE = path.join(DATA_DIR, "settings.json");
 const VERSION_RE = /^\d+\.\d+(\.\d+)?$/;
 
+/** Abre a pasta no gerenciador de arquivos do sistema. */
+function openFolder(folder: string): void {
+  const opener = process.platform === "win32" ? "explorer.exe" : process.platform === "darwin" ? "open" : "xdg-open";
+  spawn(opener, [folder], { detached: true, stdio: "ignore" }).unref();
+}
+
+const ACCENTS = ["violet", "mono", "ember", "jade", "sky", "rose", "ruby", "custom"] as const;
+
 /** Ajustes globais do launcher. Valores fora da faixa são limitados ao salvar. */
 interface Settings {
   downloadConcurrency: number;
   networkTimeoutSec: number;
   retries: number;
   defaultJvmArgs: string;
-  accent: "violet" | "mono" | "ember" | "jade";
+  accent: (typeof ACCENTS)[number];
+  /** Cor escolhida quando o acento é "custom". */
+  accentColor: string;
+  theme: "system" | "dark" | "light";
+  background: "glow" | "plain" | "image";
+  /** Imagem de fundo escolhida, como data URL. */
+  backgroundImage: string;
+  corners: "square" | "soft" | "round";
+  font: "launcher" | "system";
+  showBanners: boolean;
+  gameWidth: number;
+  gameHeight: number;
+  fullscreen: boolean;
+  defaultMemoryMb: number;
+  minimizeOnPlay: boolean;
+  consoleOnPlay: boolean;
+  installYin: boolean;
   /** Tamanho da interface em porcentagem (90 a 150). */
   uiScale: number;
   /** Reduz animações e transições da interface. */
@@ -89,7 +114,25 @@ const DEFAULT_SETTINGS: Settings = {
   retries: 3,
   defaultJvmArgs: "",
   accent: "violet",
+  accentColor: "#8B5CF6",
+  theme: "system",
+  background: "glow",
+  backgroundImage: "",
+  corners: "soft",
+  font: "launcher",
+  showBanners: true,
+  gameWidth: 854,
+  gameHeight: 480,
+  fullscreen: false,
+  defaultMemoryMb: 2048,
+  minimizeOnPlay: false,
+  consoleOnPlay: false,
+  installYin: true,
 };
+
+function oneOf<T extends string>(value: unknown, options: readonly T[], fallback: T): T {
+  return options.includes(value as T) ? (value as T) : fallback;
+}
 
 function clampInt(value: unknown, min: number, max: number, fallback: number): number {
   const n = typeof value === "number" && Number.isFinite(value) ? Math.round(value) : fallback;
@@ -118,7 +161,21 @@ function sanitizeSettings(raw: Partial<Settings>): Settings {
     networkTimeoutSec: clampInt(raw.networkTimeoutSec, 5, 120, DEFAULT_SETTINGS.networkTimeoutSec),
     retries: clampInt(raw.retries, 0, 10, DEFAULT_SETTINGS.retries),
     defaultJvmArgs: typeof raw.defaultJvmArgs === "string" ? raw.defaultJvmArgs.slice(0, 500) : "",
-    accent: raw.accent === "mono" || raw.accent === "ember" || raw.accent === "jade" ? raw.accent : "violet",
+    accent: oneOf(raw.accent, ACCENTS, "violet"),
+    accentColor: /^#[0-9a-f]{6}$/i.test(raw.accentColor ?? "") ? raw.accentColor! : DEFAULT_SETTINGS.accentColor,
+    theme: oneOf(raw.theme, ["system", "dark", "light"] as const, "system"),
+    background: oneOf(raw.background, ["glow", "plain", "image"] as const, "glow"),
+    backgroundImage: /^data:image\/jpeg;base64,[A-Za-z0-9+/=]{1,3000000}$/.test(raw.backgroundImage ?? "") ? raw.backgroundImage! : "",
+    corners: oneOf(raw.corners, ["square", "soft", "round"] as const, "soft"),
+    font: oneOf(raw.font, ["launcher", "system"] as const, "launcher"),
+    showBanners: raw.showBanners !== false,
+    gameWidth: clampInt(raw.gameWidth, 640, 7680, DEFAULT_SETTINGS.gameWidth),
+    gameHeight: clampInt(raw.gameHeight, 360, 4320, DEFAULT_SETTINGS.gameHeight),
+    fullscreen: raw.fullscreen === true,
+    defaultMemoryMb: clampInt(raw.defaultMemoryMb, 1024, 32768, DEFAULT_SETTINGS.defaultMemoryMb),
+    minimizeOnPlay: raw.minimizeOnPlay === true,
+    consoleOnPlay: raw.consoleOnPlay === true,
+    installYin: raw.installYin !== false,
     uiScale: clampInt(raw.uiScale, 90, 150, DEFAULT_SETTINGS.uiScale),
     reduceMotion: raw.reduceMotion === true,
     smoothJava: raw.smoothJava !== false,
@@ -338,7 +395,7 @@ function updateMsAccounts<T>(change: (list: MicrosoftAccount[]) => T | Promise<T
   });
 }
 
-let msLoginRunning = false;
+let msLogin: Promise<DeviceCodePrompt> | null = null;
 
 function updateInstances<T>(change: (list: StoredInstance[]) => T | Promise<T>): Promise<T> {
   return locked(async () => {
@@ -458,6 +515,12 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
   },
 
   /** Uso de disco por pasta da pasta de dados do launcher (instâncias, bibliotecas, ativos e outros). */
+  async open_data_folder() {
+    await fs.mkdir(DATA_DIR, { recursive: true });
+    openFolder(DATA_DIR);
+    return null;
+  },
+
   async storage_usage() {
     const labels: Record<string, string> = {
       instances: "Instâncias (mundos, configs e mods)",
@@ -502,7 +565,7 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
       gameDir: path.join(DATA_DIR, "instances", id),
       jvmArgs: [],
       minMemoryMb: 512,
-      maxMemoryMb: 2048,
+      maxMemoryMb: (await readSettings()).defaultMemoryMb,
       yinBuild: "yin",
       loader: "vanilla",
       playtimeMinutes: 0,
@@ -521,11 +584,19 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
    * e o evento `ms-login` avisa a interface (status "ok" ou "error").
    */
   async ms_login_start() {
-    if (msLoginRunning) {
-      throw new Error("Já há um login Microsoft em andamento. Conclua ou aguarde o código expirar.");
+    const view = (prompt: DeviceCodePrompt) => ({
+      userCode: prompt.userCode,
+      verificationUri: prompt.verificationUri,
+      expiresInSec: Math.max(0, Math.round((prompt.expiresAt - Date.now()) / 1000)),
+    });
+    if (msLogin) {
+      return view(await msLogin);
     }
-    const prompt = await startDeviceCode();
-    msLoginRunning = true;
+    msLogin = startDeviceCode();
+    const prompt = await msLogin.catch((error: unknown) => {
+      msLogin = null;
+      throw error;
+    });
     void (async () => {
       try {
         const tokens = await pollDeviceToken(prompt);
@@ -546,14 +617,10 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
         const message = error instanceof AuthError || error instanceof Error ? error.message : AUTH_MESSAGES.UNKNOWN;
         send({ event: "ms-login", data: { status: "error", message } });
       } finally {
-        msLoginRunning = false;
+        msLogin = null;
       }
     })();
-    return {
-      userCode: prompt.userCode,
-      verificationUri: prompt.verificationUri,
-      expiresInSec: Math.max(0, Math.round((prompt.expiresAt - Date.now()) / 1000)),
-    };
+    return view(prompt);
   },
 
   async list_accounts() {
@@ -945,8 +1012,7 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
     }
     const folder = path.join(instance.gameDir, sub);
     await fs.mkdir(folder, { recursive: true });
-    const opener = process.platform === "win32" ? "explorer.exe" : process.platform === "darwin" ? "open" : "xdg-open";
-    spawn(opener, [folder], { detached: true, stdio: "ignore" }).unref();
+    openFolder(folder);
     return null;
   },
 
@@ -954,10 +1020,10 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
   async account_skin(params) {
     const uuid = requireString(params, "uuid");
     if ((await readMsMeta()).some((a) => a.uuid === uuid)) {
-      return fetchMojangSkin(uuid).catch(() => null);
+      return (await fetchMojangSkin(uuid).catch(() => null)) ?? defaultSkin(DATA_DIR, uuid);
     }
     const data = await readSkin(DATA_DIR, uuid).catch(() => null);
-    return data ? { dataUrl: `data:image/png;base64,${data.toString("base64")}` } : null;
+    return data ? { dataUrl: `data:image/png;base64,${data.toString("base64")}` } : defaultSkin(DATA_DIR, uuid);
   },
 
   async get_cosmetics(params) {
@@ -1047,7 +1113,8 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
       account,
       instance,
       yin: new YinClientConnector(),
-      installYin: true,
+      installYin: settings.installYin,
+      window: { width: settings.gameWidth, height: settings.gameHeight, fullscreen: settings.fullscreen },
       downloads: {
         concurrency: settings.downloadConcurrency,
         retries: settings.retries,
@@ -1081,6 +1148,7 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
     });
 
     running.add(instanceId);
+    send({ event: "started", data: { instanceId } });
     session.handle.exited.then(async (code) => {
       running.delete(instanceId);
       const minutes = Math.max(0, Math.round((Date.now() - startedAt) / 60_000));

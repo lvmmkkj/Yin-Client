@@ -10,7 +10,7 @@ export function useSkin(uuid: string, revision = 0): Skin | null {
   const [skin, setSkin] = useState<Skin | null>(null);
   useEffect(() => {
     let cancelled = false;
-    const found = uuid ? api.accountSkin(uuid).catch(() => null) : Promise.resolve(null);
+    const found = api.accountSkin(uuid || "default").catch(() => null);
     void found.then((data) => loadSkin(data?.dataUrl ?? null, data?.slim)).then((ready) => {
       if (!cancelled) setSkin(ready);
     });
@@ -65,7 +65,7 @@ export function SkinViewer({ skin, look = null, back = false, label = "Prévia d
       const turning = !still && !view.current.held && !view.current.touched;
       const moving = !still && (turning || (worn?.items.some(Boolean) ?? false));
       if (!moving && !dirty.current) return;
-      if (turning && now - last < 200) view.current.yaw += (now - last) * 0.0005;
+      if (turning) view.current.yaw = 0.35 + Math.sin(now / 1600) * 0.45;
       last = now;
       dirty.current = false;
       const ratio = Math.min(2, window.devicePixelRatio || 1);
@@ -104,7 +104,7 @@ export function SkinViewer({ skin, look = null, back = false, label = "Prévia d
       ref={canvas}
       className="skin-viewer"
       role="img"
-      aria-label={`${label}. Arraste ou use as setas para girar.`}
+      aria-label={label}
       tabIndex={0}
       onPointerDown={(e) => { view.current.held = true; e.currentTarget.setPointerCapture(e.pointerId); }}
       onPointerUp={() => { view.current.held = false; }}

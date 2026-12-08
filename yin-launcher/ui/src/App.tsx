@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
-import { api, inTauri } from "./bridge";
+import { api, setMinimized, subscribeLauncherEvents } from "./bridge";
 import { HomePage } from "./pages/Home";
 import { applyAppearance } from "./appearance";
 import { startLogs } from "./logs";
@@ -39,6 +39,39 @@ export function App() {
     void api.getSettings().then(applyAppearance).catch(() => undefined);
   }, []);
 
+  // O que fazer com a janela quando o jogo abre e fecha (Configurações → Jogo).
+  useEffect(() => {
+    let stop: () => void = () => undefined;
+    let cancelled = false;
+    let minimized = false;
+    void subscribeLauncherEvents((event) => {
+      if (event === "started") {
+        void api.getSettings().then(async (s) => {
+          if (s.consoleOnPlay) {
+            setPage("console");
+          }
+          if (s.minimizeOnPlay) {
+            minimized = true;
+            await setMinimized(true);
+          }
+        });
+      } else if (event === "exited" && minimized) {
+        minimized = false;
+        void setMinimized(false);
+      }
+    }).then((off) => {
+      if (cancelled) {
+        off();
+      } else {
+        stop = off;
+      }
+    });
+    return () => {
+      cancelled = true;
+      stop();
+    };
+  }, []);
+
   // A aba Contas só aparece sem conta Microsoft conectada. Confere ao trocar de tela.
   useEffect(() => {
     void api.listAccounts()
@@ -63,10 +96,6 @@ export function App() {
           <img className="brand-mark" src={logo} alt="" />
           <div>
             <div className="brand-name">Yin Launcher</div>
-            <div className="brand-sub">
-              <span className={`dot ${inTauri ? "ok" : ""}`} aria-hidden />
-              {inTauri ? "Conectado ao núcleo" : "Prévia no navegador"}
-            </div>
           </div>
         </div>
 

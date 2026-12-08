@@ -51,7 +51,7 @@ export function NewsPage() {
 
   return (
     <section className="page">
-      <Banner title="Novidades" text="O que mudou no Yin Client e no launcher." hue={285} seed={33} image={shotInicio} />
+      <Banner title="Novidades" hue={285} seed={33} image={shotInicio} />
       <div className="split news-split">
         <div className="stack">
           {releases === null && <p className="muted">Carregando…</p>}

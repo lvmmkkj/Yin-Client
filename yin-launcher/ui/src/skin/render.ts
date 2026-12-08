@@ -68,7 +68,7 @@ function player(skin: Skin): number[] {
 
 let versions = 0;
 
-/** Prepara uma skin 64x64 (ou 64x32, antiga). Sem imagem, um personagem padrão desenhado aqui. */
+/** Prepara uma skin 64x64 (ou 64x32, antiga). Sem imagem, um manequim neutro. */
 export async function loadSkin(dataUrl: string | null, slim?: boolean): Promise<Skin> {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 64;
@@ -80,6 +80,7 @@ export async function loadSkin(dataUrl: string | null, slim?: boolean): Promise<
     paintDefault(g);
   }
   const legacy = image !== null && image.height === 32;
+  if (image) fixLayers(g, legacy);
   // Skins de braço fino deixam esta coluna do braço transparente.
   const thin = slim ?? (image !== null && !legacy && g.getImageData(54, 20, 1, 1).data[3] === 0);
   return { image: canvas, slim: thin, legacy, version: ++versions };
@@ -94,26 +95,39 @@ function decode(src: string): Promise<HTMLImageElement> {
   });
 }
 
-/** Personagem de roupa escura e detalhes violeta, para quem ainda não tem skin. */
+/**
+ * O mesmo tratamento que o jogo dá às skins: o corpo é sempre opaco, e nas antigas um "chapéu"
+ * totalmente preenchido é ignorado (senão vira um cubo em volta da cabeça).
+ */
+function fixLayers(g: CanvasRenderingContext2D, legacy: boolean): void {
+  const opaque = (x: number, y: number, w: number, h: number) => {
+    const area = g.getImageData(x, y, w, h);
+    for (let i = 3; i < area.data.length; i += 4) area.data[i] = 255;
+    g.putImageData(area, x, y);
+  };
+  opaque(0, 0, 32, 16);
+  opaque(0, 16, 64, 16);
+  opaque(16, 48, 32, 16);
+  if (legacy) {
+    const hat = g.getImageData(32, 0, 32, 16).data;
+    let seeThrough = false;
+    for (let i = 3; i < hat.length; i += 4) seeThrough ||= hat[i]! < 128;
+    if (!seeThrough) g.clearRect(32, 0, 32, 16);
+  }
+}
+
+/** Manequim liso, para quando não há como obter a skin padrão (sem internet). */
 function paintDefault(g: CanvasRenderingContext2D): void {
   const fill = (color: string, x: number, y: number, w: number, h: number) => {
     g.fillStyle = color;
     g.fillRect(x, y, w, h);
   };
-  // Cabeça: pele, cabelo e rosto.
-  fill("#e0ac7e", 0, 8, 32, 8); fill("#e0ac7e", 16, 0, 8, 8);
-  fill("#2b2540", 8, 0, 8, 8); fill("#2b2540", 0, 8, 32, 2); fill("#2b2540", 24, 8, 8, 6);
-  fill("#ffffff", 9, 12, 2, 1); fill("#6c4bd8", 10, 12, 1, 1); fill("#ffffff", 13, 12, 2, 1); fill("#6c4bd8", 13, 12, 1, 1);
-  fill("#a96f52", 11, 14, 2, 1);
-  // Casaco e mangas.
-  fill("#4a3a8c", 16, 16, 24, 16); fill("#4a3a8c", 40, 16, 16, 16); fill("#4a3a8c", 32, 48, 16, 16);
-  fill("#8b5cf6", 23, 20, 2, 12);
-  fill("#e0ac7e", 40, 28, 16, 4); fill("#e0ac7e", 32, 60, 16, 4);
-  // Calça e tênis.
-  for (const [x, y] of [[0, 16], [16, 48]] as const) {
-    fill("#23252f", x, y, 16, 16);
-    fill("#d8dbe6", x, y + 13, 16, 3);
-  }
+  fill("#b9bccb", 0, 0, 32, 16);
+  fill("#9a9db0", 16, 16, 24, 16);
+  fill("#b9bccb", 40, 16, 16, 16);
+  fill("#b9bccb", 32, 48, 16, 16);
+  fill("#7d8095", 0, 16, 16, 16);
+  fill("#7d8095", 16, 48, 16, 16);
 }
 
 class Renderer {

@@ -66,7 +66,7 @@ export const SceneArt = memo(function SceneArt({ seed, hue }: { seed: number; hu
 /** Cabeçalho de cada seção, com a paisagem ou uma foto do client ao fundo. */
 export function Banner({ title, text, hue, seed, image, children }: {
   title: string;
-  text: string;
+  text?: string;
   hue: number;
   seed: number;
   image?: string;
@@ -78,7 +78,7 @@ export function Banner({ title, text, hue, seed, image, children }: {
       {image && <img className="banner-shot" src={image} alt="" />}
       <div className="banner-text">
         <h1>{title}</h1>
-        <p>{text}</p>
+        {text && <p>{text}</p>}
       </div>
       {children && <div className="banner-actions">{children}</div>}
     </header>

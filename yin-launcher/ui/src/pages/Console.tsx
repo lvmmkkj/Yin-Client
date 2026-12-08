@@ -30,7 +30,7 @@ export function ConsolePage() {
 
   return (
     <section className="page">
-      <Banner title="Console" text="Saída do launcher e do Minecraft, em tempo real." hue={235} seed={2} />
+      <Banner title="Console" hue={235} seed={2} />
         <div className="toolbar">
           <select value={filter} onChange={(e) => setFilter(e.target.value as Filter)} aria-label="Origem">
             <option value="all">Tudo</option>

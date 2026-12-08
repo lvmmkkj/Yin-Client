@@ -90,21 +90,20 @@ export function CosmeticsPage({ initialInstance, onNavigate }: { initialInstance
 
   return (
     <section className="page">
-      <Banner title="Cosméticos" text="Escolha o visual aqui e entre no jogo já vestido." hue={320} seed={5} image={shot} />
+      <Banner title="Cosméticos" hue={320} seed={5} image={shot} />
       {error && <p className="alert error">{error}</p>}
 
       {instances?.length === 0 ? (
         <div className="empty">
           <div className="empty-icon"><IconBox /></div>
           <h2>Crie uma instância primeiro</h2>
-          <p>Os cosméticos ficam gravados no perfil do client de cada instância.</p>
+          <p>Cada instância guarda o próprio visual.</p>
           <button className="btn btn-primary" onClick={() => onNavigate("new")}><IconPlus /> Nova instância</button>
         </div>
       ) : (
         <div className="wardrobe">
           <div className="card stage">
             <SkinViewer skin={skin} look={look} back label="Prévia dos cosméticos" />
-            <p className="small muted">Arraste para girar</p>
             <div className="form-row">
               <label>
                 Instância
@@ -124,7 +123,6 @@ export function CosmeticsPage({ initialInstance, onNavigate }: { initialInstance
             <button className="btn btn-primary btn-lg" onClick={() => void save()} disabled={busy || !data || data.suspended || !dirty}>
               <IconSave /> {busy ? "Salvando…" : "Salvar no perfil"}
             </button>
-            {data && <p className="small muted">Perfil do client: {data.profile}</p>}
             {data?.suspended && <p className="alert error">Os cosméticos estão suspensos nesta instalação.</p>}
             {notice && <p className="alert info">{notice}</p>}
           </div>
