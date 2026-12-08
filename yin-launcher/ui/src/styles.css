@@ -388,3 +388,17 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Skin de conta pirata: mostra a cabeça (8x8 do rosto) e a camada do chapéu, em escala 12. */
+.skin-row { display: flex; gap: 18px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+.skin-head {
+  width: 96px;
+  height: 96px;
+  flex: 0 0 auto;
+  border-radius: 14px;
+  background-color: var(--surface-2, rgba(255, 255, 255, 0.06));
+  background-repeat: no-repeat, no-repeat;
+  background-size: 768px auto, 768px auto;
+  background-position: -96px -96px, -480px -96px;
+  image-rendering: pixelated;
+}

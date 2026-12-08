@@ -14,6 +14,7 @@ import os from "node:os";
 import path from "node:path";
 import { YinClientConnector } from "../core/yinClient.js";
 import { createOfflineAccount, validateOfflineUsername } from "../core/offline.js";
+import { MAX_SKIN_BYTES, moveSkin, readSkin, removeSkin, validateSkinPng, writeSkin } from "../core/skins.js";
 import { parseServerAddress } from "../core/servers.js";
 import { fetchLatestFabricLoader, loadFabricProfile } from "../core/fabric.js";
 import { fetchRecommendedForge, installForge } from "../core/forge.js";
@@ -435,6 +436,36 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
         list.splice(index, 1);
       }
     });
+    await removeSkin(DATA_DIR, uuid);
+    return null;
+  },
+
+  /** Grava a skin (PNG em base64) de uma conta offline. Valida o arquivo antes de salvar. */
+  async set_offline_skin(params) {
+    const uuid = requireString(params, "uuid");
+    const dataBase64 = requireString(params, "dataBase64");
+    const data = Buffer.from(dataBase64, "base64");
+    const error = validateSkinPng(data);
+    if (error) {
+      throw new Error(error);
+    }
+    const account = (await readAccounts()).find((a) => a.uuid === uuid);
+    if (!account) {
+      throw new Error("Conta offline não encontrada.");
+    }
+    await writeSkin(DATA_DIR, uuid, data);
+    return { dataUrl: `data:image/png;base64,${data.toString("base64")}`, maxBytes: MAX_SKIN_BYTES };
+  },
+
+  /** Devolve a skin de uma conta offline como data URL, ou null se não houver skin. */
+  async get_offline_skin(params) {
+    const uuid = requireString(params, "uuid");
+    const data = await readSkin(DATA_DIR, uuid);
+    return data ? { dataUrl: `data:image/png;base64,${data.toString("base64")}`, maxBytes: MAX_SKIN_BYTES } : null;
+  },
+
+  async remove_offline_skin(params) {
+    await removeSkin(DATA_DIR, requireString(params, "uuid"));
     return null;
   },
 
@@ -490,6 +521,9 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
       }
       list[index] = renamed;
       return { kind: "offline" as const, username: renamed.username, uuid: renamed.uuid, ownsGame: true };
+    }).then(async (result) => {
+      await moveSkin(DATA_DIR, uuid, result.uuid);
+      return result;
     });
   },
 
