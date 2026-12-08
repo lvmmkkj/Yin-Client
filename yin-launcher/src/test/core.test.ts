@@ -217,3 +217,24 @@ test("skin: caminho recusa UUID que escape da pasta", () => {
   assert.throws(() => skinPath("/data", "../../etc/passwd"), /UUID/);
   assert.ok(skinPath("/data", "b50ad385-829d-3141-a216-7e7d7539ba7f").endsWith("b50ad385-829d-3141-a216-7e7d7539ba7f.png"));
 });
+
+test("mods: desativar renomeia o jar com .disabled e ativar volta ao nome original", async () => {
+  const { mkdtemp, mkdir, writeFile, readdir, rm } = await import("node:fs/promises");
+  const os = await import("node:os");
+  const { setModFileEnabled, installedFileName, removeModFile } = await import("../core/modrinth.js");
+  const gameDir = await mkdtemp(path.join(os.tmpdir(), "yin-mod-"));
+  try {
+    await mkdir(path.join(gameDir, "mods"), { recursive: true });
+    await writeFile(path.join(gameDir, "mods", "sodium.jar"), "x");
+    const mod = { projectId: "AANobbMI", title: "Sodium", versionNumber: "1", fileName: "sodium.jar", dependency: false, enabled: true };
+    await setModFileEnabled(gameDir, mod, false);
+    assert.deepEqual(await readdir(path.join(gameDir, "mods")), ["sodium.jar.disabled"]);
+    assert.equal(installedFileName({ ...mod, enabled: false }), "sodium.jar.disabled");
+    await setModFileEnabled(gameDir, { ...mod, enabled: false }, true);
+    assert.deepEqual(await readdir(path.join(gameDir, "mods")), ["sodium.jar"]);
+    await removeModFile(gameDir, "sodium.jar");
+    assert.deepEqual(await readdir(path.join(gameDir, "mods")), []);
+  } finally {
+    await rm(gameDir, { recursive: true, force: true });
+  }
+});
