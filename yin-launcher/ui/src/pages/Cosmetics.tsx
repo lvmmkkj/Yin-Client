@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, type AccountView, type CosmeticsView, type InstanceView } from "../bridge";
 import { errorText } from "../util";
 import type { Page } from "../App";
 import { Banner } from "../components/Art";
-import { IconBox, IconPlus, IconSave, IconShuffle, IconTrash } from "../components/Icons";
+import { IconBox, IconPlus, IconShuffle, IconTrash } from "../components/Icons";
 import { ACCOUNT_CAPES, defaultLook, lookFromSettings, OUTFITS, settingsFromLook, Slot, SLOTS, STYLES, type Look } from "../skin/catalog";
 import { ColorPanel, PALETTE } from "../components/ColorPanel";
 import { CosmeticThumb, SkinViewer, useSkin } from "../skin/SkinViewer";
@@ -23,18 +23,24 @@ export function CosmeticsPage({ initialInstance, onNavigate }: { initialInstance
   const [swing, setSwing] = useState(0.5);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [touched, setTouched] = useState(false);
+  const [yinDefault, setYinDefault] = useState(true);
+  /** Gravação ainda esperando; é feita na hora se a tela ou a instância mudar. */
+  const pending = useRef<(() => void) | null>(null);
   const skin = useSkin(accountUuid);
 
   useEffect(() => {
     api.listInstances().then((list) => {
       setInstances(list);
-      setInstanceId(list.some((i) => i.id === initialInstance) ? initialInstance : list[0]?.id ?? "");
+      // Sem uma pedida, abre na que foi jogada por último.
+      const latest = [...list].sort((a, b) => (b.lastPlayed ?? 0) - (a.lastPlayed ?? 0))[0];
+      setInstanceId(list.some((i) => i.id === initialInstance) ? initialInstance : latest?.id ?? "");
     }).catch((e: unknown) => setError(errorText(e)));
     api.listAccounts().then((list) => {
       setAccounts(list);
       setAccountUuid(list[0]?.uuid ?? "");
     }).catch((e: unknown) => setError(errorText(e)));
+    api.getSettings().then((s) => setYinDefault(s.installYin)).catch(() => undefined);
   }, [initialInstance]);
 
   useEffect(() => {
@@ -42,7 +48,7 @@ export function CosmeticsPage({ initialInstance, onNavigate }: { initialInstance
     let cancelled = false;
     setData(null);
     setError(null);
-    setNotice(null);
+    setTouched(false);
     api.getCosmetics(instanceId).then((found) => {
       if (cancelled) return;
       const worn = lookFromSettings(found.settings);
@@ -56,7 +62,8 @@ export function CosmeticsPage({ initialInstance, onNavigate }: { initialInstance
   const info = SLOTS[slot]!;
   const set = (change: Partial<Look>) => {
     setLook((current) => ({ ...current, ...change }));
-    setNotice(null);
+    setTouched(true);
+    setError(null);
   };
   const at = <T,>(list: T[], value: T) => list.map((old, i) => (i === slot ? value : old));
   const changes = settingsFromLook(look, saved);
@@ -75,11 +82,34 @@ export function CosmeticsPage({ initialInstance, onNavigate }: { initialInstance
       await api.saveCosmetics(instanceId, wearing, send);
       setSaved(look);
       setData((d) => (d ? { ...d, enabled: wearing, settings: { ...d.settings, ...send } } : d));
-      setNotice("Salvo. Vale na próxima vez que o jogo abrir.");
     } catch (e) {
       setError(errorText(e));
     } finally {
       setBusy(false);
+    }
+  }
+
+  // Cada escolha é gravada sozinha, logo depois.
+  useEffect(() => {
+    if (!touched || !dirty || busy || error || !data || data.suspended) return;
+    const run = () => {
+      pending.current = null;
+      void save();
+    };
+    pending.current = run;
+    const timer = setTimeout(run, 350);
+    return () => clearTimeout(timer);
+  }, [look, data, busy, error, touched]);
+  useEffect(() => () => pending.current?.(), []);
+
+  const instance = instances?.find((i) => i.id === instanceId);
+  const yinOff = instance !== undefined && !(instance.useYin ?? yinDefault);
+  async function enableYin(): Promise<void> {
+    try {
+      const updated = await api.updateInstance(instanceId, { useYin: true });
+      setInstances((list) => list?.map((i) => (i.id === updated.id ? updated : i)) ?? null);
+    } catch (e) {
+      setError(errorText(e));
     }
   }
 
@@ -116,7 +146,7 @@ export function CosmeticsPage({ initialInstance, onNavigate }: { initialInstance
             <div className="form-row">
               <label>
                 Instância
-                <select value={instanceId} onChange={(e) => setInstanceId(e.target.value)}>
+                <select value={instanceId} onChange={(e) => { pending.current?.(); setInstanceId(e.target.value); }}>
                   {instances?.map((i) => <option key={i.id} value={i.id}>{i.name} · {i.minecraftVersion}</option>)}
                 </select>
               </label>
@@ -129,14 +159,22 @@ export function CosmeticsPage({ initialInstance, onNavigate }: { initialInstance
                 </label>
               )}
             </div>
-            <button className="btn btn-primary btn-lg" onClick={() => void save()} disabled={busy || !data || data.suspended || !dirty}>
-              <IconSave /> {busy ? "Salvando…" : "Salvar no perfil"}
-            </button>
             {data?.suspended && <p className="alert error">Os cosméticos estão suspensos nesta instalação.</p>}
-            {notice && <p className="alert info">{notice}</p>}
           </div>
 
           <div className="card stack">
+            {yinOff ? (
+              <div className="alert error yin-off">
+                <span>O Yin Client está desligado em <b>{instance.name}</b>: os cosméticos não aparecem no jogo.</span>
+                <button type="button" className="btn" onClick={() => void enableYin()}>Ligar o Yin Client</button>
+              </div>
+            ) : (
+              <p className="small muted" role="status">
+                {busy || (touched && dirty && !error)
+                  ? "Salvando…"
+                  : `${touched && !error ? "✓ Salvo em" : "Mudanças são salvas sozinhas em"} ${instance?.name ?? "…"}. Vale na próxima vez que o jogo abrir.`}
+              </p>
+            )}
             <div className="chips-row">
               <span className="small muted">Conjuntos</span>
               {OUTFITS.map((o) => <button key={o.title} className="pill" onClick={() => wear(o.items, o.colors)}>{o.title}</button>)}
