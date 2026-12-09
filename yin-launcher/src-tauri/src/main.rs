@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
-use std::process::{ChildStdin, Command, Stdio};
+use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -20,6 +20,7 @@ use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder
 const REPLY_TIMEOUT: Duration = Duration::from_secs(900);
 
 struct Host {
+    child: Mutex<Child>,
     stdin: Mutex<ChildStdin>,
     pending: Arc<Mutex<HashMap<u64, Sender<Value>>>>,
     next_id: Mutex<u64>,
@@ -115,9 +116,8 @@ fn start_host(app: &AppHandle) -> Result<Host, String> {
 
     // O processo filho segue vivo enquanto o app roda; ao fechar o app o stdin é
     // fechado e o núcleo encerra sozinho (ver rl.on("close") no host).
-    drop(child);
-
     Ok(Host {
+        child: Mutex::new(child),
         stdin: Mutex::new(stdin),
         pending,
         next_id: Mutex::new(0),
@@ -211,6 +211,30 @@ async fn set_minimized(app: AppHandle, minimized: bool) {
     }
 }
 
+/// Baixa o instalador novo, encerra o núcleo (o instalador troca o node.exe dele), roda o
+/// instalador em modo passivo, que reabre o launcher no fim, e fecha este.
+#[tauri::command]
+async fn apply_update(app: AppHandle, host: State<'_, Arc<Host>>) -> Result<(), String> {
+    let host = Arc::clone(host.inner());
+    tauri::async_runtime::spawn_blocking(move || {
+        let reply = call(&host, "download_launcher_update", json!({}))?;
+        let installer = reply.as_str().ok_or("Instalador não encontrado.")?.to_string();
+        {
+            let mut child = host.child.lock().map_err(|e| e.to_string())?;
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+        Command::new(installer)
+            .args(["/P", "/R", "/UPDATE"])
+            .spawn()
+            .map_err(|e| format!("Não foi possível abrir o instalador: {e}"))?;
+        app.exit(0);
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 fn main() {
     tauri::Builder::default()
         .setup(|app| {
@@ -218,7 +242,7 @@ fn main() {
             app.manage(Arc::new(host));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![rpc, open_ms_login, close_ms_login, set_minimized])
+        .invoke_handler(tauri::generate_handler![rpc, open_ms_login, close_ms_login, set_minimized, apply_update])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o Yin Launcher");
 }

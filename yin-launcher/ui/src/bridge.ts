@@ -156,6 +156,7 @@ export interface SettingsView {
   minimizeOnPlay: boolean;
   consoleOnPlay: boolean;
   installYin: boolean;
+  performanceMods: boolean;
   uiScale: number;
   reduceMotion: boolean;
   /** Ajustes do Java para o jogo travar menos. */
@@ -333,6 +334,14 @@ class TauriApi implements LauncherApi {
 async function shell(command: "open_ms_login" | "close_ms_login" | "set_minimized", args?: Record<string, unknown>): Promise<void> {
   if (inTauri) await invoke(command, args);
 }
+/** Versão nova do launcher publicada, se houver. No navegador não há. */
+export async function launcherUpdate(): Promise<{ version: string; auto: boolean } | null> {
+  return inTauri && import.meta.env.PROD ? rpc<{ version: string; auto: boolean } | null>("launcher_update") : null;
+}
+export async function applyLauncherUpdate(): Promise<void> {
+  if (inTauri) await invoke("apply_update");
+}
+
 /** Sem endereço, abre a página do login por código. */
 export const openLoginWindow = (url?: string) => shell("open_ms_login", { url });
 export const closeLoginWindow = () => shell("close_ms_login");
@@ -357,7 +366,7 @@ const PREVIEW_DEFAULTS: SettingsView = {
   downloadConcurrency: 8, networkTimeoutSec: 30, retries: 3, defaultJvmArgs: "", accent: "violet", uiScale: 100, reduceMotion: false, smoothJava: true,
   accentColor: "#8B5CF6", theme: "system", background: "glow", backgroundImage: "", corners: "soft", font: "launcher",
   showBanners: true, gameWidth: 854, gameHeight: 480, fullscreen: false, defaultMemoryMb: 2048,
-  minimizeOnPlay: false, consoleOnPlay: false, installYin: true,
+  minimizeOnPlay: false, consoleOnPlay: false, installYin: true, performanceMods: true,
   advancedMode: false, advancedAccepted: false, javaPath: "", minMemoryMb: 0, processPriority: "normal", gameArgs: "",
   homeOrder: ["stats", "news", "recent", "servers"], homeHidden: [],
 };

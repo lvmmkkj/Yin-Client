@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
-import { api, setMinimized, subscribeLauncherEvents } from "./bridge";
+import { api, applyLauncherUpdate, launcherUpdate, setMinimized, subscribeLauncherEvents } from "./bridge";
 import { HomePage } from "./pages/Home";
 import { applyAppearance } from "./appearance";
 import { startLogs } from "./logs";
@@ -37,6 +37,20 @@ export function App() {
   useEffect(() => {
     startLogs();
     void api.getSettings().then(applyAppearance).catch(() => undefined);
+  }, []);
+
+  // Atualização do próprio launcher: instala sozinho na abertura.
+  const [update, setUpdate] = useState<{ version: string; busy: boolean; error?: string } | null>(null);
+  const install = (version: string) => {
+    setUpdate({ version, busy: true });
+    void applyLauncherUpdate().catch((e) => setUpdate({ version, busy: false, error: String(e) }));
+  };
+  useEffect(() => {
+    void launcherUpdate().then((found) => {
+      if (!found) return;
+      if (found.auto) install(found.version);
+      else setUpdate({ version: found.version, busy: false });
+    }).catch(() => undefined);
   }, []);
 
   // O que fazer com a janela quando o jogo abre e fecha (Configurações → Jogo).
@@ -123,6 +137,17 @@ export function App() {
           </button>
         </div>
       </header>
+
+      {update && (
+        <div className={update.busy ? "update-bar busy" : "update-bar"} role="status">
+          <span>
+            {update.busy
+              ? `Atualizando o Yin Launcher para a ${update.version}… ele reabre sozinho.`
+              : update.error ?? `O Yin Launcher ${update.version} está disponível.`}
+          </span>
+          {!update.busy && <button className="btn" onClick={() => install(update.version)}>Atualizar agora</button>}
+        </div>
+      )}
 
       <main className="content" key={page}>
         <Suspense fallback={<p className="muted">Carregando…</p>}>

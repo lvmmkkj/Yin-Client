@@ -13,6 +13,8 @@ import { spawn } from "node:child_process";
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { downloadLauncherUpdate, findLauncherUpdate } from "../core/launcherUpdate.js";
 import { YinClientConnector } from "../core/yinClient.js";
 import { createOfflineAccount, validateOfflineUsername } from "../core/offline.js";
 import { MAX_SKIN_BYTES, moveSkin, readSkin, removeSkin, validateSkinPng, writeSkin } from "../core/skins.js";
@@ -101,6 +103,7 @@ interface Settings {
   minimizeOnPlay: boolean;
   consoleOnPlay: boolean;
   installYin: boolean;
+  performanceMods: boolean;
   /** Tamanho da interface em porcentagem (90 a 150). */
   uiScale: number;
   /** Reduz animações e transições da interface. */
@@ -144,6 +147,7 @@ const DEFAULT_SETTINGS: Settings = {
   minimizeOnPlay: false,
   consoleOnPlay: false,
   installYin: true,
+  performanceMods: true,
   advancedMode: false,
   advancedAccepted: false,
   javaPath: "",
@@ -204,6 +208,7 @@ function sanitizeSettings(raw: Partial<Settings>): Settings {
     minimizeOnPlay: raw.minimizeOnPlay === true,
     consoleOnPlay: raw.consoleOnPlay === true,
     installYin: raw.installYin !== false,
+    performanceMods: raw.performanceMods !== false,
     // Quem já usava argumentos próprios continua com eles valendo.
     advancedMode: raw.advancedMode ?? Boolean(String(raw.defaultJvmArgs ?? "").trim()),
     advancedAccepted: raw.advancedAccepted === true,
@@ -554,7 +559,35 @@ function lockedMods<T>(task: () => Promise<T>): Promise<T> {
   return run;
 }
 
+/** Versão deste launcher, do package.json que vai junto no app. */
+async function launcherVersion(): Promise<string> {
+  const pkg = await readJson<{ version?: string }>(fileURLToPath(new URL("../../package.json", import.meta.url)), {});
+  return pkg.version ?? "0.0.0";
+}
+
 const methods: Record<string, (params: Record<string, unknown>) => Promise<unknown>> = {
+  /** Há instalador mais novo publicado? `auto` é falso se esta versão já foi tentada e não ficou. */
+  async launcher_update() {
+    const update = await findLauncherUpdate(await launcherVersion()).catch(() => null);
+    if (!update) return null;
+    const tried = await readJson<{ version?: string }>(path.join(DATA_DIR, "updates", "tentativa.json"), {});
+    return { version: update.version, auto: tried.version !== update.version };
+  },
+
+  async download_launcher_update() {
+    if (running.size > 0) {
+      throw new Error("Feche o jogo antes de atualizar o launcher.");
+    }
+    const update = await findLauncherUpdate(await launcherVersion());
+    if (!update) {
+      throw new Error("Não há versão nova do launcher.");
+    }
+    const dir = path.join(DATA_DIR, "updates");
+    const installer = await downloadLauncherUpdate(update, dir);
+    await writeJson(path.join(dir, "tentativa.json"), { version: update.version });
+    return installer;
+  },
+
   async yin_status() {
     const status = await new YinClientConnector().loadManifest();
     if (status.kind === "ok") {
@@ -1195,6 +1228,7 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
       yin: new YinClientConnector(),
       installYin: instance.useYin ?? settings.installYin,
       removeYin: instance.useYin === false,
+      performanceMods: settings.performanceMods,
       window: { width: settings.gameWidth, height: settings.gameHeight, fullscreen: settings.fullscreen },
       downloads: {
         concurrency: settings.downloadConcurrency,
