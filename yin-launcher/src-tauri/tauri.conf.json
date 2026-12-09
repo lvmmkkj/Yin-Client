@@ -4,9 +4,9 @@
   "version": "0.1.0",
   "identifier": "dev.yinclient.launcher",
   "build": {
-    "beforeDevCommand": "npm run build && npm --prefix ui run dev",
+    "beforeDevCommand": "npm run build && node scripts/preparar-node.mjs && npm --prefix ui run dev",
     "devUrl": "http://localhost:5173",
-    "beforeBuildCommand": "npm run build && npm --prefix ui run build",
+    "beforeBuildCommand": "npm run build && node scripts/preparar-node.mjs && npm --prefix ui run build",
     "frontendDist": "../ui/dist"
   },
   "app": {
@@ -36,7 +36,9 @@
     },
     "resources": {
       "../dist": "core/dist",
-      "../package.json": "core/package.json"
+      "../package.json": "core/package.json",
+      "node/node.exe": "core/node.exe",
+      "AVISO-NODE.txt": "core/AVISO-NODE.txt"
     }
   }
 }

@@ -88,8 +88,8 @@ O Rust inicia `dist/host/main.js` com `node` e repassa as chamadas da interface 
 (uma linha por mensagem, `src/host/main.ts`). Os eventos do núcleo (log, progresso,
 jogo encerrado) chegam à interface pelo evento `launcher-event`.
 
-Pré-requisitos: Node.js 20+ no PATH (o processo auxiliar roda com `node`), Rust e as
-dependências do Tauri para Windows (WebView2).
+O instalador leva o próprio Node.js (`scripts/preparar-node.mjs`), então quem usa não precisa
+instalar nada. Para compilar: Node.js 20+, Rust e as dependências do Tauri para Windows (WebView2).
 
 ```powershell
 cd yin-launcher

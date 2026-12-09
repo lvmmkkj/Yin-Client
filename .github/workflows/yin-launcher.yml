@@ -1,0 +1,49 @@
+name: Instalador do Yin Launcher
+
+# Compila o instalador e anexa a uma versão que já existe.
+on:
+  workflow_call:
+    inputs:
+      etiqueta:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      etiqueta:
+        description: Etiqueta da versão que recebe o instalador (ex. v0.19.0)
+        type: string
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  instalador:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Instalar dependências
+        shell: pwsh
+        working-directory: yin-launcher
+        run: |
+          npm ci
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm --prefix ui ci
+      - name: Testar o núcleo
+        working-directory: yin-launcher
+        run: npm test
+      - name: Compilar o instalador
+        working-directory: yin-launcher
+        run: npm run tauri -- build
+      - name: Anexar à versão
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ETIQUETA: ${{ inputs.etiqueta }}
+        run: |
+          $feito = Get-ChildItem yin-launcher/src-tauri/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          Copy-Item $feito.FullName YinLauncher-Instalador.exe
+          gh release upload $env:ETIQUETA YinLauncher-Instalador.exe --clobber

@@ -54,3 +54,10 @@ jobs:
             "launcher/saida/YinClient-Launcher.exe" `
             --title "Yin Client $env:VERSAO" `
             --notes-file "versoes/$env:VERSAO.md"
+
+  # Depois da versão no ar, para uma falha aqui não segurar o client.
+  yin-launcher:
+    needs: publicar
+    uses: ./.github/workflows/yin-launcher.yml
+    with:
+      etiqueta: ${{ github.ref_name }}
