@@ -89,7 +89,9 @@ O Rust inicia `dist/host/main.js` com `node` e repassa as chamadas da interface 
 jogo encerrado) chegam à interface pelo evento `launcher-event`.
 
 O instalador leva o próprio Node.js (`scripts/preparar-node.mjs`), então quem usa não precisa
-instalar nada. Para compilar: Node.js 20+, Rust e as dependências do Tauri para Windows (WebView2).
+instalar nada. Ao abrir, ele instala sozinho uma versão nova se houver: para publicar uma, suba o número em `package.json`,
+`src-tauri/tauri.conf.json` e `src-tauri/Cargo.toml` antes de criar a etiqueta da versão.
+Para compilar: Node.js 20+, Rust e as dependências do Tauri para Windows (WebView2).
 
 ```powershell
 cd yin-launcher

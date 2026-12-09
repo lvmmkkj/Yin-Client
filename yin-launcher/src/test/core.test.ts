@@ -3,7 +3,7 @@ import { parseStatus, pingServer, varInt } from "../core/serverPing.js";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
 import os from "node:os";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { readCosmetics, writeCosmetics } from "../core/cosmetics.js";
 import { withSmoothFlags } from "../core/jvm.js";
 import assert from "node:assert/strict";
@@ -21,6 +21,9 @@ import { parseServerAddress } from "../core/servers.js";
 import { buildSearchUrl, pickModFile } from "../core/modrinth.js";
 import { AuthError, completeMinecraftLogin, startBrowserLogin } from "../core/microsoftAuth.js";
 import { skinPath, validateSkinPng } from "../core/skins.js";
+import { modFile, PERFORMANCE_MODS, syncPerformanceMods } from "../core/performanceMods.js";
+
+import { isNewerVersion, updateFromRelease } from "../core/launcherUpdate.js";
 
 const WIN = { osName: "windows" as const, arch: "x64" as const };
 
@@ -329,4 +332,51 @@ test("ping de servidor: lê ícone e jogadores e descarta ícone estranho", asyn
   server.close();
   assert.deepEqual(status, { favicon: icon, online: 3, max: 20 });
   assert.equal(parseStatus('{"favicon":"https://exemplo.com/x.png"}').favicon, null);
+});
+
+test("mods de desempenho: respeita o que já está na pasta e desliga sem apagar", async () => {
+  const gameDir = await mkdtemp(path.join(os.tmpdir(), "yin-perf-"));
+  const mods = path.join(gameDir, "mods");
+  await mkdir(mods, { recursive: true });
+  const list = PERFORMANCE_MODS["1.21.1"];
+  // Todos presentes em alguma forma: nada é baixado.
+  await writeFile(path.join(mods, modFile(list[0])), "a");
+  await writeFile(path.join(mods, "lithium-fabric-0.1.jar.disabled"), "b");
+  await writeFile(path.join(mods, "ferritecore-1.0.jar"), "c");
+  await writeFile(path.join(mods, modFile(list[3])), "d");
+  const offline = { fetcher: (async () => { throw new Error("sem rede"); }) as typeof fetch, retries: 0 };
+  assert.deepEqual(await syncPerformanceMods(gameDir, "1.21.1", true, offline), []);
+
+  await syncPerformanceMods(gameDir, "1.21.1", false, offline);
+  const off = await readdir(mods);
+  assert.ok(off.includes(`${modFile(list[0])}.yin-desligado`));
+  assert.ok(off.includes("ferritecore-1.0.jar"), "mod que não é nosso fica como está");
+
+  await syncPerformanceMods(gameDir, "1.21.1", true, offline);
+  assert.ok((await readdir(mods)).includes(modFile(list[0])));
+  assert.deepEqual(await syncPerformanceMods(gameDir, "1.8.9", true, offline), []);
+});
+
+test("atualização do launcher: só aceita versão mais nova, com soma e endereço do repositório", () => {
+  const asset = {
+    name: "YinLauncher-Instalador.exe",
+    label: "Yin Launcher 0.10.0",
+    digest: `sha256:${"a".repeat(64)}`,
+    browser_download_url: "https://github.com/lvmmkkj/Yin-Client/releases/download/v1.0.0/YinLauncher-Instalador.exe",
+  };
+  const release = (changes: object) => ({ assets: [{ ...asset, ...changes }] });
+  assert.equal(updateFromRelease(release({}), "0.9.1")?.version, "0.10.0");
+  assert.equal(updateFromRelease(release({}), "0.10.0"), null);
+  assert.equal(updateFromRelease(release({ digest: null }), "0.9.1"), null);
+  assert.equal(updateFromRelease(release({ label: "" }), "0.9.1"), null);
+  assert.equal(updateFromRelease(release({ browser_download_url: "https://exemplo.com/x.exe" }), "0.9.1"), null);
+  assert.equal(isNewerVersion("1.0.0", "0.99.99"), true);
+});
+
+test("versão do launcher é a mesma no pacote e no Tauri", async () => {
+  const root = new URL("../../", import.meta.url);
+  const pkg = JSON.parse(await readFile(new URL("package.json", root), "utf8")) as { version: string };
+  const tauri = JSON.parse(await readFile(new URL("src-tauri/tauri.conf.json", root), "utf8")) as { version: string };
+  const cargo = /^version = "([^"]+)"/m.exec(await readFile(new URL("src-tauri/Cargo.toml", root), "utf8"))?.[1];
+  assert.deepEqual([tauri.version, cargo], [pkg.version, pkg.version]);
 });

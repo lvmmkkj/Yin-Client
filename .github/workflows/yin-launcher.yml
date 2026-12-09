@@ -46,4 +46,6 @@ jobs:
         run: |
           $feito = Get-ChildItem yin-launcher/src-tauri/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
           Copy-Item $feito.FullName YinLauncher-Instalador.exe
-          gh release upload $env:ETIQUETA YinLauncher-Instalador.exe --clobber
+          # O launcher instalado lê a versão neste rótulo para saber se há atualização.
+          $versao = (Get-Content yin-launcher/package.json -Raw | ConvertFrom-Json).version
+          gh release upload $env:ETIQUETA "YinLauncher-Instalador.exe#Yin Launcher $versao" --clobber

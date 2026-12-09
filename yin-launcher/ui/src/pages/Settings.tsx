@@ -294,6 +294,9 @@ function GameSection({ s, update }: { s: Settings; update: Update }) {
       <Row label="Yin Client ligado por padrão" hint="Vale para instâncias novas e para as que você não mudou.">
         <input type="checkbox" checked={s.installYin} onChange={(e) => update("installYin", e.target.checked)} />
       </Row>
+      <Row label="Mods de desempenho" hint="Sodium, Lithium, FerriteCore e ImmediatelyFast nas versões novas com o Yin Client.">
+        <input type="checkbox" checked={s.performanceMods} onChange={(e) => update("performanceMods", e.target.checked)} />
+      </Row>
       <Row label="Java otimizado" hint="Menos travadas durante o jogo.">
         <input type="checkbox" checked={s.smoothJava} onChange={(e) => update("smoothJava", e.target.checked)} />
       </Row>

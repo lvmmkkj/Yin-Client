@@ -1,6 +1,7 @@
 import os from "node:os";
 import path from "node:path";
 import { installYinBuild, removeYinBuild } from "./yinBuild.js";
+import { syncPerformanceMods } from "./performanceMods.js";
 import { YIN_EDITIONS, YIN_FABRIC_LOADER, YIN_FORGE_ID, YIN_FORGE_VERSION, type YinEdition } from "./yinEditions.js";
 import { YinClientConnector } from "./yinClient.js";
 import { refreshMicrosoftAccount } from "./microsoftAuth.js";
@@ -23,6 +24,8 @@ export interface SessionOptions {
   installYin: boolean;
   /** Se true, o client foi desligado nesta instância e o jar dele sai de mods/. */
   removeYin?: boolean;
+  /** Sodium e companhia junto do client nas versões novas. */
+  performanceMods?: boolean;
   /** Ajustes de rede (settings do launcher). */
   downloads?: { concurrency: number; retries: number; timeoutMs: number };
   /** Argumentos JVM padrão do launcher, colocados antes dos da instância. */
@@ -117,6 +120,20 @@ export async function playInstance(options: SessionOptions): Promise<SessionResu
       : `O Yin-Client não existe para a ${instance.minecraftVersion}. O jogo abriu sem o client.`);
   } else if (options.removeYin) {
     await removeYinBuild(instance.gameDir);
+  }
+
+  if (withYin && edition.loader === "fabric") {
+    try {
+      const added = await syncPerformanceMods(instance.gameDir, instance.minecraftVersion, options.performanceMods !== false, {
+        onProgress: options.onProgress,
+        retries: options.downloads?.retries,
+        timeoutMs: options.downloads?.timeoutMs,
+      });
+      if (added.length) notes.push(`Mods de desempenho instalados: ${added.join(", ")}.`);
+    } catch (error) {
+      // Sem eles o jogo abre do mesmo jeito.
+      notes.push(`Os mods de desempenho não foram baixados: ${error instanceof Error ? error.message : error}`);
+    }
   }
 
   // O Java escolhido na instância vale mais que o do modo avançado.

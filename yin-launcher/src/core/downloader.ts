@@ -10,6 +10,7 @@ export interface DownloadJob {
   dest: string;
   sha1?: string;
   sha256?: string;
+  sha512?: string;
   size?: number;
 }
 
@@ -31,7 +32,7 @@ export class DownloadError extends Error {
   }
 }
 
-export async function hashFile(file: string, algorithm: "sha1" | "sha256"): Promise<string> {
+export async function hashFile(file: string, algorithm: "sha1" | "sha256" | "sha512"): Promise<string> {
   const hash = createHash(algorithm);
   for await (const chunk of createReadStream(file)) {
     hash.update(chunk as Buffer);
@@ -40,7 +41,7 @@ export async function hashFile(file: string, algorithm: "sha1" | "sha256"): Prom
 }
 
 /** Verdadeiro se `file` existe e bate com os hashes/tamanho de `job`. */
-export async function matchesJob(file: string, job: Pick<DownloadJob, "sha1" | "sha256" | "size">): Promise<boolean> {
+export async function matchesJob(file: string, job: Pick<DownloadJob, "sha1" | "sha256" | "sha512" | "size">): Promise<boolean> {
   let stat;
   try {
     stat = await fs.stat(file);
@@ -49,6 +50,9 @@ export async function matchesJob(file: string, job: Pick<DownloadJob, "sha1" | "
   }
   if (!stat.isFile()) {
     return false;
+  }
+  if (job.sha512) {
+    return (await hashFile(file, "sha512")).toLowerCase() === job.sha512.toLowerCase();
   }
   if (job.sha1) {
     return (await hashFile(file, "sha1")).toLowerCase() === job.sha1.toLowerCase();
