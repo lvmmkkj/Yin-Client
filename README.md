@@ -22,7 +22,7 @@ cosméticos.
 ## Recursos
 
 - **Tela inicial animada** com acesso direto aos cosméticos, e botão em destaque no menu de pausa.
-- **Seletor de contas** na tela inicial com nomes offline.
+- **Seletor de contas** na tela inicial, com login Microsoft e nomes offline.
 - **Troca de skin** para contas offline, ao lado do seletor: copie a de um nick original ou escolha um PNG seu,
   com braços largos ou finos.
 - **Skins entre usuários do client** em servidores offline: mostrar a sua e ver as dos outros são opções

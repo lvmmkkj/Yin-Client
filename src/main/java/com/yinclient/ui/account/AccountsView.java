@@ -99,8 +99,8 @@ final class AccountsView implements View {
     }
 
     private int microsoft(Canvas canvas, int x, int y, int width) {
-        int offset = canvas.text("MICROSOFT (aguardando liberação)", x, y, width, Theme.ACCENT) + Theme.GAP;
-        for (String line : canvas.wrap("Por enquanto, o seletor só entra com nomes offline (contas piratas).",
+        int offset = canvas.text("MICROSOFT", x, y, width, Theme.ACCENT) + Theme.GAP;
+        for (String line : canvas.wrap("Entre com a sua conta original. A senha é digitada só no site da Microsoft.",
                 width)) {
             offset += canvas.text(line, x, y + offset, width, Theme.TEXT_MUTED);
         }
