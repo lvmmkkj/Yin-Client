@@ -1299,6 +1299,15 @@ function maybeExit(): void {
 }
 
 const rl = createInterface({ input: process.stdin });
+// Um erro solto em um download ou evento não pode derrubar o launcher inteiro: fica registrado e segue.
+function recordCrash(error: unknown): void {
+  const text = error instanceof Error ? error.stack ?? error.message : String(error);
+  process.stderr.write(`erro não tratado: ${text}\n`);
+  send({ event: "log", data: { source: "launcher", text: `Erro interno: ${text.split(/\r?\n/)[0]}`, at: Date.now() } });
+}
+process.on("uncaughtException", recordCrash);
+process.on("unhandledRejection", recordCrash);
+
 rl.on("line", (line) => {
   let request: { id?: number; method?: string; params?: Record<string, unknown> };
   try {
