@@ -49,9 +49,22 @@ fn strip_verbatim(path: PathBuf) -> PathBuf {
     }
 }
 
+/// O Node que vem junto no app instalado; rodando do código, o do PATH.
+fn node_program(app: &AppHandle) -> PathBuf {
+    if !cfg!(debug_assertions) {
+        if let Ok(dir) = app.path().resource_dir() {
+            let bundled = dir.join("core").join("node.exe");
+            if bundled.is_file() {
+                return strip_verbatim(bundled);
+            }
+        }
+    }
+    PathBuf::from("node")
+}
+
 fn start_host(app: &AppHandle) -> Result<Host, String> {
     let script = core_script(app)?;
-    let mut command = Command::new("node");
+    let mut command = Command::new(node_program(app));
     command
         .arg(&script)
         .stdin(Stdio::piped())
@@ -64,7 +77,7 @@ fn start_host(app: &AppHandle) -> Result<Host, String> {
         command.creation_flags(0x0800_0000);
     }
     let mut child = command.spawn().map_err(|e| {
-        format!("Não foi possível iniciar o Node.js. Ele precisa estar instalado e no PATH. ({e})")
+        format!("Não foi possível iniciar o núcleo do launcher. Reinstale o Yin Launcher. ({e})")
     })?;
 
     let stdin = child.stdin.take().ok_or("stdin do núcleo indisponível")?;
