@@ -11,6 +11,7 @@ use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -20,7 +21,9 @@ use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder
 const REPLY_TIMEOUT: Duration = Duration::from_secs(900);
 
 struct Host {
-    child: Mutex<Child>,
+    child: Arc<Mutex<Child>>,
+    /// Falso depois que o processo do núcleo termina.
+    alive: Arc<AtomicBool>,
     stdin: Mutex<ChildStdin>,
     pending: Arc<Mutex<HashMap<u64, Sender<Value>>>>,
     next_id: Mutex<u64>,
@@ -63,6 +66,33 @@ fn node_program(app: &AppHandle) -> PathBuf {
     PathBuf::from("node")
 }
 
+/// Guarda o que o núcleo escreveu em erro, para saber por que ele caiu.
+fn record(app: &AppHandle, line: &str) {
+    eprintln!("[núcleo] {line}");
+    let Ok(dir) = app.path().app_log_dir() else { return };
+    let _ = std::fs::create_dir_all(&dir);
+    let file = dir.join("nucleo.log");
+    if std::fs::metadata(&file).is_ok_and(|m| m.len() > 512 * 1024) {
+        let _ = std::fs::remove_file(&file);
+    }
+    if let Ok(mut out) = std::fs::OpenOptions::new().create(true).append(true).open(file) {
+        let _ = writeln!(out, "{line}");
+    }
+}
+
+/// O núcleo em uso. Se ele tiver caído, sobe outro.
+struct HostSlot(Mutex<Arc<Host>>);
+
+impl HostSlot {
+    fn current(&self, app: &AppHandle) -> Result<Arc<Host>, String> {
+        let mut host = self.0.lock().map_err(|e| e.to_string())?;
+        if !host.alive.load(Ordering::SeqCst) {
+            *host = Arc::new(start_host(app)?);
+        }
+        Ok(Arc::clone(&host))
+    }
+}
+
 fn start_host(app: &AppHandle) -> Result<Host, String> {
     let script = core_script(app)?;
     let mut command = Command::new(node_program(app));
@@ -88,6 +118,10 @@ fn start_host(app: &AppHandle) -> Result<Host, String> {
     let pending: Arc<Mutex<HashMap<u64, Sender<Value>>>> = Arc::new(Mutex::new(HashMap::new()));
     let reader_pending = Arc::clone(&pending);
     let reader_app = app.clone();
+    let alive = Arc::new(AtomicBool::new(true));
+    let child = Arc::new(Mutex::new(child));
+    let reader_alive = Arc::clone(&alive);
+    let reader_child = Arc::clone(&child);
     std::thread::spawn(move || {
         for line in BufReader::new(stdout).lines().map_while(Result::ok) {
             let Ok(message) = serde_json::from_str::<Value>(&line) else {
@@ -106,18 +140,27 @@ fn start_host(app: &AppHandle) -> Result<Host, String> {
                 }
             }
         }
+        // A saída fechou: o núcleo terminou. Quem esperava resposta é avisado na hora.
+        reader_alive.store(false, Ordering::SeqCst);
+        if let Ok(mut map) = reader_pending.lock() {
+            map.clear();
+        }
+        let status = reader_child.lock().ok().and_then(|mut c| c.wait().ok());
+        record(&reader_app, &format!("núcleo encerrado: {status:?}"));
     });
 
+    let error_app = app.clone();
     std::thread::spawn(move || {
         for line in BufReader::new(stderr).lines().map_while(Result::ok) {
-            eprintln!("[núcleo] {line}");
+            record(&error_app, &line);
         }
     });
 
     // O processo filho segue vivo enquanto o app roda; ao fechar o app o stdin é
     // fechado e o núcleo encerra sozinho (ver rl.on("close") no host).
     Ok(Host {
-        child: Mutex::new(child),
+        child,
+        alive,
         stdin: Mutex::new(stdin),
         pending,
         next_id: Mutex::new(0),
@@ -147,7 +190,10 @@ fn call(host: &Host, method: &str, params: Value) -> Result<Value, String> {
 
     let reply = rx
         .recv_timeout(REPLY_TIMEOUT)
-        .map_err(|_| "O núcleo não respondeu a tempo.".to_string())?;
+        .map_err(|e| match e {
+            mpsc::RecvTimeoutError::Timeout => "O núcleo não respondeu a tempo.".to_string(),
+            mpsc::RecvTimeoutError::Disconnected => "O launcher teve um problema interno. Tente de novo.".to_string(),
+        })?;
     if let Some(error) = reply.get("error").and_then(Value::as_str) {
         return Err(error.to_string());
     }
@@ -156,8 +202,8 @@ fn call(host: &Host, method: &str, params: Value) -> Result<Value, String> {
 
 /// Ponto único de chamada: a interface envia `method` e `params`, recebe `result` ou erro em português.
 #[tauri::command]
-async fn rpc(method: String, params: Value, host: State<'_, Arc<Host>>) -> Result<Value, String> {
-    let host = Arc::clone(host.inner());
+async fn rpc(app: AppHandle, method: String, params: Value, slot: State<'_, HostSlot>) -> Result<Value, String> {
+    let host = slot.current(&app)?;
     tauri::async_runtime::spawn_blocking(move || call(&host, &method, params))
         .await
         .map_err(|e| e.to_string())?
@@ -214,8 +260,8 @@ async fn set_minimized(app: AppHandle, minimized: bool) {
 /// Baixa o instalador novo, encerra o núcleo (o instalador troca o node.exe dele), roda o
 /// instalador em modo passivo, que reabre o launcher no fim, e fecha este.
 #[tauri::command]
-async fn apply_update(app: AppHandle, host: State<'_, Arc<Host>>) -> Result<(), String> {
-    let host = Arc::clone(host.inner());
+async fn apply_update(app: AppHandle, slot: State<'_, HostSlot>) -> Result<(), String> {
+    let host = slot.current(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         let reply = call(&host, "download_launcher_update", json!({}))?;
         let installer = reply.as_str().ok_or("Instalador não encontrado.")?.to_string();
@@ -239,7 +285,7 @@ fn main() {
     tauri::Builder::default()
         .setup(|app| {
             let host = start_host(app.handle())?;
-            app.manage(Arc::new(host));
+            app.manage(HostSlot(Mutex::new(Arc::new(host))));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![rpc, open_ms_login, close_ms_login, set_minimized, apply_update])
