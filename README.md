@@ -8,10 +8,8 @@ cosméticos.
 > **English:** Yin Client is a client mod for Minecraft: Java Edition 1.8.9 (Forge) with HUD elements, visual and
 > performance options, settings profiles and cosmetics.
 
-> **Contas:** quer jogar com a sua **conta original**? Abra o jogo por um launcher em que você já entrou com a
-> conta Microsoft, como o Minecraft Launcher oficial ou o PrismLauncher: o client usa essa conta, com o seu
-> nick e a sua skin, em qualquer servidor. O que ainda aguarda liberação é o login Microsoft **dentro** do
-> client; até lá, o seletor de contas da tela inicial entra apenas com **nomes offline**.
+> **Contas:** no Yin Launcher, entre em **Contas** com a sua **conta Microsoft** e jogue com o seu nick e a sua
+> skin em qualquer servidor, ou crie um **nome offline**.
 
 ![Tela inicial](docs/inicio.png)
 
@@ -54,12 +52,12 @@ cosméticos.
 
 ## Instalação
 
-### Com o launcher (PrismLauncher)
+### Com o Yin Launcher
 
-Baixe o [YinClient-Launcher.exe](https://github.com/lvmmkkj/Yin-Client/releases/latest/download/YinClient-Launcher.exe)
-e abra. Escolha a versão do Minecraft; o botão principal instala o PrismLauncher (se faltar), cria a instância
-dela (Forge na 1.8.9, Fabric com Fabric API nas novas), coloca o client e abre o jogo. Entre com a sua conta
-Microsoft dentro do PrismLauncher.
+Baixe o [YinLauncher-Instalador.exe](https://github.com/lvmmkkj/Yin-Client/releases/latest/download/YinLauncher-Instalador.exe),
+instale e abra o **Yin Launcher**. Crie uma instância com a versão do Minecraft que quiser, com a chave
+**Yin Client** ligada, adicione a sua conta em **Contas** e clique em **Jogar**. Ele baixa o Minecraft, o Java,
+o Forge ou o Fabric e o client; não é preciso ter outro launcher.
 
 ### Com o instalador
 
@@ -68,7 +66,7 @@ Microsoft dentro do PrismLauncher.
    abra e clique em **Instalar**.
 3. No Minecraft Launcher, escolha o perfil **Yin Client**. Em outros launchers, escolha o Forge 1.8.9.
 
-No **PrismLauncher**, crie uma instância 1.8.9 com Forge e escolha **Instância do PrismLauncher** no instalador.
+Em outro launcher, crie uma instância 1.8.9 com Forge e coloque o `.jar` na pasta `mods`.
 
 O instalador não é assinado, então o Windows pode mostrar o aviso do SmartScreen: **Mais informações →
 Executar assim mesmo**. Para instalar à mão, coloque o `yinclient-<versão>.jar` da
@@ -111,11 +109,9 @@ podem ser registrados.
 
 ## Privacidade
 
-- Nas versões novas, o launcher baixa do [Modrinth](https://modrinth.com) os mods de desempenho Sodium,
-  Lithium, FerriteCore e ImmediatelyFast, em versões fixadas e conferidas. Dá para desligar em
-  **Configurações**.
-- O launcher consulta o GitHub para saber das versões e das novidades. Se você pedir para instalar o
-  PrismLauncher, ele baixa o instalador oficial do GitHub daquele projeto. Ele não lê nem guarda contas.
+- O Yin Launcher baixa o jogo, o Java e os loaders das fontes oficiais (Mojang, Adoptium, Forge, Fabric,
+  NeoForge e Quilt), os mods escolhidos do [Modrinth](https://modrinth.com) e o client do GitHub.
+- No login Microsoft a senha é digitada só na página da Microsoft; os tokens ficam cifrados no seu computador.
 - Ao abrir, o client pergunta ao GitHub qual é a versão mais recente e, se houver uma nova, baixa o arquivo e
   confere a assinatura dele antes de usar.
 - O client consulta um arquivo público deste repositório; nada sobre você é enviado nesse pedido além do
@@ -146,8 +142,7 @@ podem ser registrados.
 | Teclado sem `Shift` direito | Abra o menu pelo botão de pausa e troque a tecla em **Aparência** |
 | O Discord não mostra a atividade | Ligue o módulo e ative o compartilhamento de atividade no Discord |
 | O Discord mostra um dado com `?` | É a detecção de jogos do próprio Discord: remova a entrada em **Configurações → Jogos registrados** |
-| "O aplicativo ainda não foi liberado" no login Microsoft | A liberação do acesso ao Minecraft ainda está em análise |
-| Servidor recusa a conta offline | O servidor exige conta original: volte para a conta do launcher em **Contas** |
+| Servidor recusa a conta offline | O servidor exige conta original: entre com a conta Microsoft em **Contas** no launcher |
 | A minha capa não aparece na lista | Use **Escolher imagem...**; se for colocar direto na pasta, só PNG ou JPG de até 20 MB aparecem |
 | Pouco FPS | Use o perfil pronto **Desempenho** |
 | Um mapa baixado fecha o mundo ao abrir | Mapas de versões mais novas que a 1.8.9 não são compatíveis |
