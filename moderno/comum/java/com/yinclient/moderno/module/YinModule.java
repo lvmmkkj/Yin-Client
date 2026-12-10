@@ -249,6 +249,16 @@ public abstract class YinModule {
     }
 
     /** Verdadeiro quando o jogador tem um ícone ao lado do nome no Tab. */
+    /** Texto a escrever depois do nome sobre a cabeça do ser vivo com esse número, ou {@code null}. */
+    public String nameSuffix(int id) {
+        return null;
+    }
+
+    /** Verdadeiro para trocar as barrinhas de ping do Tab pelo número em milissegundos. */
+    public boolean tabPingNumbers() {
+        return false;
+    }
+
     public boolean hasTabIcon(String name, java.util.UUID id) {
         return false;
     }

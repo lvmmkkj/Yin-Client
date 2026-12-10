@@ -38,6 +38,7 @@ public final class Modules {
         modules.add(new MouseStrokes(platform));
         modules.add(new Crosshair(platform));
         modules.add(new Hitboxes(platform));
+        modules.add(new HealthTags(platform));
         modules.add(new BlockOverlay(platform));
         modules.add(new HurtCam(platform));
         modules.add(new ScoreboardHud(platform));

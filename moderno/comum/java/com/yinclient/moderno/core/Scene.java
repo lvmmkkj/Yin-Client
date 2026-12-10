@@ -25,12 +25,33 @@ public interface Scene {
         }
     }
 
+    /** Vida de um ser vivo, para o Health Tags. */
+    final class Health {
+        public final String name;
+        public final boolean player;
+        public final float current;
+        public final float max;
+        public final float absorption;
+
+        public Health(String name, boolean player, float current, float max, float absorption) {
+            this.name = name;
+            this.player = player;
+            this.current = current;
+            this.max = max;
+            this.absorption = absorption;
+        }
+    }
+
+    /** A vida do ser vivo com esse número, ou {@code null} se ele não está mais no mundo ou está invisível. */
+    Health health(int id);
+
     /** O que decide as variações do campo de visão. */
     final class Motion {
         public boolean flying;
         public double speed;
         public float walkSpeed;
         public boolean sprinting;
+        public boolean sneaking;
         /** Há quantos ticks o arco está puxado, ou negativo sem arco. */
         public int bowTicks;
         public boolean scoping;
@@ -76,6 +97,9 @@ public interface Scene {
 
     /** Campo de visão das opções, podendo passar dos limites do menu do jogo. */
     OptionOverride<Integer> fieldOfView(UnaryOperator<Integer> target);
+
+    /** A opção "Agachar: alternar" do jogo, trocada sem ser salva. */
+    OptionOverride<Boolean> toggleSneak(UnaryOperator<Boolean> target);
 
     /** Intensidade do tremor ao levar dano, de 0 a 1. */
     OptionOverride<Double> damageTilt(UnaryOperator<Double> target);

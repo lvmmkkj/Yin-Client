@@ -17,7 +17,7 @@ final class ModuleInfo {
         TEXTS.put("Render Distance", "Reduz a distância de renderização.");
         TEXTS.put("Keystrokes", "Mostra as teclas de movimento apertadas.");
         TEXTS.put("CPS Counter", "Mostra os cliques por segundo.");
-        TEXTS.put("Toggle Sprint", "Corre sem segurar a tecla.");
+        TEXTS.put("Toggle Sprint", "Corre e agacha sem segurar as teclas.");
         TEXTS.put("Ping Display", "Mostra o ping até o servidor.");
         TEXTS.put("ArmorStatus", "Mostra a durabilidade da armadura.");
         TEXTS.put("PotionStatus", "Mostra o tempo restante das poções.");
@@ -26,6 +26,7 @@ final class ModuleInfo {
         TEXTS.put("Cooldowns", "Mostra o tempo de recarga dos itens.");
         TEXTS.put("Mouse Strokes", "Mostra os cliques do mouse.");
         TEXTS.put("Crosshair", "Troca a mira do centro da tela.");
+        TEXTS.put("Health Tags", "Vida e absorção sobre a cabeça ou ao bater.");
         TEXTS.put("Hitboxes", "Mostra as caixas de colisão das entidades.");
         TEXTS.put("Block Overlay", "Destaca o bloco que você mira.");
         TEXTS.put("Hurt Cam", "Tinge a tela ao receber dano.");

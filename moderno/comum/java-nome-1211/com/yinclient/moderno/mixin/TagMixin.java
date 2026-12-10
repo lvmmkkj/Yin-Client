@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Põe o cargo da equipe antes do nome, só enquanto o jogo desenha o nome sobre a cabeça. */
+/** Põe o cargo da equipe antes do nome e a vida depois dele, só enquanto o jogo desenha o nome sobre a cabeça. */
 @Mixin(Player.class)
 public class TagMixin {
 
@@ -20,6 +20,10 @@ public class TagMixin {
             String prefix = Hooks.nameTag(player.getName().getString(), player.getUUID());
             if (prefix != null) {
                 info.setReturnValue(yin$build(prefix).append(info.getReturnValue()));
+            }
+            String suffix = Hooks.nameSuffix(player.getId());
+            if (suffix != null) {
+                info.setReturnValue(Component.empty().append(info.getReturnValue()).append(Component.literal(suffix)));
             }
         }
     }
