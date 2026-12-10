@@ -29,6 +29,7 @@ import java.util.List;
 final class GamePlatform extends GameBase {
 
     private YinCore core;
+    private java.util.function.Supplier<net.minecraft.world.entity.player.PlayerSkin> menuSkin;
 
     void attach(YinCore core) {
         this.core = core;
@@ -52,11 +53,17 @@ final class GamePlatform extends GameBase {
 
     @Override
     public byte[] localSkin() {
-        if (game().player == null) {
-            return null;
-        }
         try {
-            ClientAsset.Texture body = game().player.getSkin().body();
+            // No menu não há jogador: a skin vem da conta, pelo gerenciador de skins do jogo.
+            ClientAsset.Texture body;
+            if (game().player != null) {
+                body = game().player.getSkin().body();
+            } else {
+                if (menuSkin == null) {
+                    menuSkin = game().getSkinManager().createLookup(game().getGameProfile(), false);
+                }
+                body = menuSkin.get().body();
+            }
             Identifier id = body.texturePath();
             if (game().getTextureManager().getTexture(id) instanceof DynamicTexture texture) {
                 Path file = Files.createTempFile("yin-skin", ".png");

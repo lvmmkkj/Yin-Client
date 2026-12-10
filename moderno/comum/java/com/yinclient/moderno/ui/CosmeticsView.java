@@ -86,6 +86,10 @@ public final class CosmeticsView implements View {
     @Override
     public void render(Canvas canvas, int width, int height, int mouseX, int mouseY) {
         factor = Scale.factor(platform);
+        // Fora de um mundo não há jogo por baixo: usa o fundo da tela inicial, em vez de um preto sólido.
+        if (!platform.inWorld()) {
+            MenuBackground.draw(canvas, width, height, mouseX, mouseY);
+        }
         canvas.push(0, 0, factor);
         draw(canvas, Math.round(width / factor), Math.round(height / factor), Math.round(mouseX / factor),
                 Math.round(mouseY / factor));
@@ -94,8 +98,8 @@ public final class CosmeticsView implements View {
 
     private void draw(Canvas canvas, int width, int height, int mouseX, int mouseY) {
         hits.clear();
-        int panelWidth = Math.min(440, width - 16);
-        int panelHeight = Math.min(280, height - 16);
+        int panelWidth = Math.min(Math.max(440, width * 62 / 100), Math.min(620, width - 16));
+        int panelHeight = Math.min(Math.max(280, height * 70 / 100), Math.min(380, height - 16));
         int left = (width - panelWidth) / 2;
         int top = (height - panelHeight) / 2;
         canvas.fill(0, 0, width, height, Theme.OVERLAY);
@@ -148,9 +152,10 @@ public final class CosmeticsView implements View {
 
     private void drawStage(Canvas canvas) {
         Shapes.rounded(canvas, stageX, stageY, stageWidth, stageHeight, Theme.RADIUS + 2, Theme.SURFACE);
-        canvas.text(MenuView.fit(canvas, "Arraste para girar, roda para aproximar", stageWidth - 8), stageX + 4,
-                stageY + 4, Theme.TEXT_MUTED, false);
-        drawPreview(canvas, stageX, stageY + 14, stageWidth, stageHeight - 14);
+        drawPreview(canvas, stageX, stageY + 4, stageWidth, stageHeight - 16);
+        String hint = MenuView.fit(canvas, "Arraste para girar · roda para aproximar", stageWidth - 8);
+        canvas.text(hint, stageX + (stageWidth - canvas.textWidth(hint)) / 2, stageY + stageHeight - 11,
+                Theme.TEXT_MUTED, false);
     }
 
     private void drawCatalog(Canvas canvas, int mouseX, int mouseY) {
@@ -476,9 +481,13 @@ public final class CosmeticsView implements View {
     /** A skin lida uma vez; sem ela (menu, sem jogador), tenta de novo depois de um tempo. */
     private int[] skin() {
         long now = System.currentTimeMillis();
-        if (skin == null && now - skinAt >= 2000) {
+        // No menu a skin da conta chega depois da padrão: nos primeiros segundos, lê de novo.
+        if ((skin == null || now - opened < 12000) && now - skinAt >= 2000) {
             skinAt = now;
-            skin = loadSkin();
+            int[] fresh = loadSkin();
+            if (fresh != null) {
+                skin = fresh;
+            }
         }
         return skin;
     }

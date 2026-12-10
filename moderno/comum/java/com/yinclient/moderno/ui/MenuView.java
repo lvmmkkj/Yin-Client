@@ -65,6 +65,12 @@ public final class MenuView implements View {
         this.core = core;
     }
 
+    /** Abre direto nas opções de um módulo, como o botão "Opções" do editor de HUD. */
+    public MenuView(YinCore core, YinModule module) {
+        this.core = core;
+        this.selected = module;
+    }
+
     private static final class Hit {
         private final int x;
         private final int y;
