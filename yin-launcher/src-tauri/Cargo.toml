@@ -1,6 +1,6 @@
 [package]
 name = "yin-launcher"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2021"
 description = "Yin Launcher: launcher de Minecraft Java com o Yin-Client"
 
