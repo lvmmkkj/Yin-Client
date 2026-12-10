@@ -35,6 +35,51 @@
    "chars": [
     "\ue004"
    ]
+  },
+  {
+   "type": "bitmap",
+   "file": "yinclient:font/heart_full.png",
+   "ascent": 7,
+   "height": 8,
+   "chars": [
+    "\ue010"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "yinclient:font/heart_half.png",
+   "ascent": 7,
+   "height": 8,
+   "chars": [
+    "\ue011"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "yinclient:font/heart_empty.png",
+   "ascent": 7,
+   "height": 8,
+   "chars": [
+    "\ue012"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "yinclient:font/heart_gold.png",
+   "ascent": 7,
+   "height": 8,
+   "chars": [
+    "\ue013"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "yinclient:font/heart_gold_half.png",
+   "ascent": 7,
+   "height": 8,
+   "chars": [
+    "\ue014"
+   ]
   }
  ]
 }

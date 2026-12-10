@@ -9,7 +9,7 @@ import com.yinclient.setting.ModeSetting;
 import com.yinclient.setting.NumberSetting;
 
 /**
- * Vida de jogadores e mobs: a vida ao lado do nome sobre a cabeça e um aviso com o nome ao golpear,
+ * Vida de jogadores e mobs: corações ao lado do nome sobre a cabeça e um aviso com o nome ao golpear,
  * como o Health Tags do 1.8.9. O nome sobre a cabeça já some atrás de paredes como no jogo.
  */
 final class HealthTags extends Hud {
@@ -19,6 +19,13 @@ final class HealthTags extends Hud {
     private static final String BOTH = "Ambos";
     private static final int PADDING = 4;
     private static final int BAR_MIN_WIDTH = 90;
+    private static final int MAX_HEARTS = 10;
+    /** Caracteres da fonte do client com os corações: cheio, meio, vazio e os dourados da absorção. */
+    private static final char HEART_FULL = '\ue010';
+    private static final char HEART_HALF = '\ue011';
+    private static final char HEART_EMPTY = '\ue012';
+    private static final char HEART_GOLD = '\ue013';
+    private static final char HEART_GOLD_HALF = '\ue014';
     private static final Scene.Health SAMPLE = new Scene.Health("Jogador de exemplo", true, 14, 20, 4);
 
     private final ModeSetting display = register(new ModeSetting("Exibir", BOTH, BOTH, HEARTS, HIT));
@@ -32,7 +39,7 @@ final class HealthTags extends Hud {
     private long hitAt;
 
     HealthTags(Platform platform) {
-        super("Health Tags", Category.VISUAL, 50, 70);
+        super("Health Tags", Category.VISUAL, 50, 36);
         this.platform = platform;
     }
 
@@ -60,11 +67,31 @@ final class HealthTags extends Hud {
         if (health == null) {
             return null;
         }
-        String text = " §c" + (numbers.get() ? number(health.current) + " " : "") + "❤";
-        if (absorption.get() && health.absorption > 0) {
-            text += " §6+" + number(health.absorption);
+        // Corações próprios do Yin (fonte do client), como os desenhados sobre a cabeça no 1.8.9.
+        StringBuilder text = new StringBuilder(" ");
+        float max = Math.max(1, health.max);
+        int hearts = Math.min(MAX_HEARTS, Math.max(1, (int) Math.ceil(max / 2)));
+        int halves = Math.round(health.current / max * hearts * 2);
+        for (int i = 0; i < hearts; i++) {
+            int left = halves - 2 * i;
+            text.append(left >= 2 ? HEART_FULL : left == 1 ? HEART_HALF : HEART_EMPTY);
         }
-        return text;
+        if (absorption.get() && health.absorption > 0) {
+            int gold = Math.min(MAX_HEARTS * 2, Math.round(health.absorption));
+            for (int i = 0; i < gold / 2; i++) {
+                text.append(HEART_GOLD);
+            }
+            if (gold % 2 == 1) {
+                text.append(HEART_GOLD_HALF);
+            }
+        }
+        if (numbers.get()) {
+            text.append(" §c").append(number(health.current));
+            if (absorption.get() && health.absorption > 0) {
+                text.append(" §6+").append(number(health.absorption));
+            }
+        }
+        return text.toString();
     }
 
     /** O alvo do último golpe, enquanto o aviso ainda vale. */
