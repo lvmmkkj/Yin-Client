@@ -22,7 +22,7 @@ public interface View {
 
     /** As teclas que as telas tratam de um jeito próprio. */
     enum Key {
-        ESCAPE, ENTER, BACKSPACE, DELETE, PASTE, OTHER
+        ESCAPE, ENTER, BACKSPACE, DELETE, PASTE, LEFT, RIGHT, UP, DOWN, OTHER
     }
 
     /** @return verdadeiro quando a tela usou a tecla e o jogo não deve tratá-la. */

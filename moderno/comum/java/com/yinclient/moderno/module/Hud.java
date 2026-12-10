@@ -80,6 +80,15 @@ public abstract class Hud extends YinModule {
         return (int) Math.round(scale.get() * 100);
     }
 
+    /** Escala livre, para a alça de canto do editor; fica dentro dos limites da opção. */
+    public final void scaleTo(double value) {
+        scale.set(value);
+    }
+
+    public final double scale() {
+        return scale.get();
+    }
+
     public final void adjustScale(int steps) {
         scale.set(scale.get() + steps * scale.getStep());
     }
