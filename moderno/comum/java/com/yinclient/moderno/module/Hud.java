@@ -76,14 +76,21 @@ public abstract class Hud extends YinModule {
         positionY.set(HudPosition.toPercent(y, screenHeight, height(canvas)));
     }
 
+    public final int scalePercent() {
+        return (int) Math.round(scale.get() * 100);
+    }
+
     public final void adjustScale(int steps) {
         scale.set(scale.get() + steps * scale.getStep());
     }
 
     public final void draw(Canvas canvas, int screenWidth, int screenHeight) {
         canvas.push(x(canvas, screenWidth), y(canvas, screenHeight), scale.getFloat());
-        drawContent(canvas);
-        canvas.pop();
+        try {
+            drawContent(canvas);
+        } finally {
+            canvas.pop();
+        }
     }
 
     protected final void box(Canvas canvas, int x, int y, int width, int height) {

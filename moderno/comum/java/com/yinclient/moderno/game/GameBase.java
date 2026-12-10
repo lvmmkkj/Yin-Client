@@ -538,6 +538,15 @@ public abstract class GameBase implements Platform {
 
     @Override
     public List<Equipment> sampleEquipment(boolean held) {
+        // No menu os itens ainda não têm componentes (só ao entrar num mundo): sem exemplo, em vez de fechar o jogo.
+        try {
+            return samples(held);
+        } catch (RuntimeException e) {
+            return new ArrayList<>();
+        }
+    }
+
+    private List<Equipment> samples(boolean held) {
         List<Equipment> pieces = new ArrayList<>(Arrays.asList(
                 piece(new ItemStack(Items.DIAMOND_HELMET)), piece(new ItemStack(Items.DIAMOND_CHESTPLATE)),
                 piece(new ItemStack(Items.DIAMOND_LEGGINGS)), piece(new ItemStack(Items.DIAMOND_BOOTS))));

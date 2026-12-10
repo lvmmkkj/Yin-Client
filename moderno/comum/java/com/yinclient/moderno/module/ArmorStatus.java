@@ -90,6 +90,12 @@ final class ArmorStatus extends Hud {
     protected void drawContent(Canvas canvas) {
         List<Equipment> pieces = pieces();
         if (pieces.isEmpty()) {
+            // No editor, fora de um mundo, não há itens de exemplo: mostra o nome para o quadro não ficar vazio.
+            if (editing()) {
+                box(canvas, 0, 0, contentWidth(canvas), contentHeight(canvas));
+                centered(canvas, "Armadura", 0, (contentHeight(canvas) - Canvas.FONT_HEIGHT) / 2,
+                        contentWidth(canvas));
+            }
             return;
         }
         box(canvas, 0, 0, contentWidth(canvas), contentHeight(canvas));

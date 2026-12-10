@@ -10,31 +10,91 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Editor dos elementos do HUD. Arraste para mover e use a roda para mudar o tamanho. O painel
- * da esquerda liga e desliga elementos; a barra de cima organiza, alinha e volta ao menu.
+ * Editor do HUD no layout do client 1.8.9: os elementos com contorno, uma barra no meio da tela, a lista de
+ * elementos num painel lateral e, sob o elemento escolhido, uma barra rápida com tamanho, chave e opções.
  */
 public final class HudEditorView implements View {
 
-    private static final String HELP = "Arraste para mover. A roda muda o tamanho. Esc sai.";
-    private static final int BAR = 18;
-    private static final int PANEL_WIDTH = 170;
-    private static final int PANEL_ROW = 17;
-    private static final int SNAP = 6;
+    private static final int MARGIN = 4;
+    private static final int PANEL_WIDTH = 176;
+    private static final int PANEL_HEIGHT = 220;
+    private static final int CONTROL = Theme.CONTROL_HEIGHT;
+    private static final int BAR_NAME = 96;
+    private static final int SCROLL_STEP = 24;
+    private static final int REACH = 4;
 
     private final YinCore core;
+    /** Áreas clicáveis da barra e do painel, em unidades do menu. */
     private final List<Hit> hits = new ArrayList<>();
     private Canvas canvas;
     private int width;
     private int height;
+    private float factor = 1;
+    private Hud selected;
     private Hud dragged;
     private int grabX;
     private int grabY;
-    private boolean panel = true;
+    private boolean listing;
     private boolean snap = true;
-    private int panelOffset;
+    private int scroll;
+    private int maxScroll;
+    private int guideX = Snap.NONE;
+    private int guideY = Snap.NONE;
 
     public HudEditorView(YinCore core) {
         this.core = core;
+    }
+
+    private List<Hud> elements() {
+        List<Hud> result = new ArrayList<>();
+        for (YinModule module : core.modules()) {
+            if (module instanceof Hud) {
+                result.add((Hud) module);
+            }
+        }
+        return result;
+    }
+
+    /** Os ligados e o escolhido, que fica por cima dos demais. */
+    private List<Hud> shown() {
+        List<Hud> result = new ArrayList<>();
+        for (Hud hud : elements()) {
+            if (hud.isEnabled() && hud != selected) {
+                result.add(hud);
+            }
+        }
+        if (selected != null) {
+            result.add(selected);
+        }
+        return result;
+    }
+
+    private Hud at(int mouseX, int mouseY) {
+        if (canvas == null) {
+            return null;
+        }
+        List<Hud> list = shown();
+        for (int i = list.size() - 1; i >= 0; i--) {
+            Hud hud = list.get(i);
+            try {
+                int x = hud.x(canvas, width);
+                int y = hud.y(canvas, height);
+                if (mouseX >= x && mouseX < x + hud.width(canvas) && mouseY >= y && mouseY < y + hud.height(canvas)) {
+                    return hud;
+                }
+            } catch (RuntimeException e) {
+                // Um elemento que não pode ser medido agora fica fora do alcance do ponteiro.
+            }
+        }
+        return null;
+    }
+
+    private int uiWidth() {
+        return Math.round(width / factor);
+    }
+
+    private int uiHeight() {
+        return Math.round(height / factor);
     }
 
     @Override
@@ -42,81 +102,187 @@ public final class HudEditorView implements View {
         this.canvas = canvas;
         this.width = width;
         this.height = height;
+        factor = Scale.factor(core.platform());
         hits.clear();
-        // Fora de um mundo não há jogo por baixo: usa o fundo da tela inicial, em vez de um preto sólido.
         if (!core.platform().inWorld()) {
             MenuBackground.draw(canvas, width, height, mouseX, mouseY);
+        } else {
+            canvas.fill(0, 0, width, height, Theme.OVERLAY);
         }
-        canvas.fill(0, 0, width, height, Theme.OVERLAY);
-        // Com o painel aberto, a ajuda fica à direita dele para não ser coberta.
-        int left = panel ? PANEL_WIDTH + 16 : 8;
-        String help = MenuView.fit(canvas, HELP, width - left - 8);
-        canvas.text(help, left + (width - left - canvas.textWidth(help)) / 2, height / 3, Theme.TEXT, false);
-        drawToolbar(mouseX, mouseY);
-        if (panel) {
-            drawPanel(mouseX, mouseY);
+        if (dragged == null) {
+            guideX = Snap.NONE;
+            guideY = Snap.NONE;
         }
-        Hud hovered = dragged != null ? dragged : at(mouseX, mouseY);
-        // O HUD do jogo continua desenhado por baixo; aqui entram só os contornos.
-        for (YinModule module : core.modules()) {
-            if (module.isEnabled() && module instanceof Hud) {
-                Hud hud = (Hud) module;
-                hud.editing(true);
-                outline(hud.x(canvas, width), hud.y(canvas, height), hud.width(canvas), hud.height(canvas),
-                        hud == hovered ? Theme.ACCENT : 0x60FFFFFF);
+        if (guideX != Snap.NONE) {
+            canvas.fill(Math.min(guideX, width - 1), 0, 1, height, Shapes.alpha(Theme.ACCENT, 0.45F));
+        }
+        if (guideY != Snap.NONE) {
+            canvas.fill(0, Math.min(guideY, height - 1), width, 1, Shapes.alpha(Theme.ACCENT, 0.45F));
+        }
+
+        Hud hovered = at(mouseX, mouseY);
+        for (Hud hud : shown()) {
+            hud.editing(true);
+            try {
+                int x = hud.x(canvas, width);
+                int y = hud.y(canvas, height);
+                hud.draw(canvas, width, height);
+                if (!hud.isEnabled()) {
+                    canvas.fill(x, y, hud.width(canvas), hud.height(canvas), 0x90000000);
+                }
+                border(x - 1, y - 1, hud.width(canvas) + 2, hud.height(canvas) + 2,
+                        hud == selected ? Theme.ACCENT : hud == hovered ? Theme.TEXT_MUTED : Theme.BORDER);
+            } catch (RuntimeException e) {
+                // Fora de um mundo a falha pode ser só da prévia: o elemento continua ligado.
             }
+        }
+        // Um único rótulo por vez, para nomes não invadirem elementos vizinhos; a barra do escolhido já tem o nome.
+        Hud labelled = dragged != null ? dragged : hovered != null ? hovered : selected;
+        if (labelled != null && !(labelled == selected && dragged == null)) {
+            label(labelled);
+        }
+
+        if (dragged == null) {
+            canvas.push(0, 0, factor);
+            int uiMouseX = Math.round(mouseX / factor);
+            int uiMouseY = Math.round(mouseY / factor);
+            drawToolbar(uiMouseX, uiMouseY);
+            if (listing) {
+                drawPanel(uiMouseX, uiMouseY);
+            } else if (selected != null) {
+                drawQuickBar(selected, uiMouseX, uiMouseY);
+            }
+            canvas.pop();
         }
     }
 
+    /** Barra no meio da tela, região que os elementos do HUD costumam deixar livre. */
     private void drawToolbar(int mouseX, int mouseY) {
-        String[] labels = {"Elementos", snap ? "Alinhar: Sutil" : "Alinhar: Livre", "Organizar", "Voltar ao menu"};
-        int[] widths = new int[labels.length];
-        int total = -4;
-        for (int i = 0; i < labels.length; i++) {
-            widths[i] = canvas.textWidth(labels[i]) + 16;
-            total += widths[i] + 4;
+        String snapping = snap ? "Alinhar: Sutil" : "Alinhar: Livre";
+        int list = buttonWidth("Elementos");
+        int align = buttonWidth(snapping);
+        int tidy = buttonWidth("Organizar");
+        int menu = buttonWidth("Voltar ao menu");
+        int barWidth = list + align + tidy + menu + 5 * Theme.GAP;
+        int screen = uiWidth();
+        int x = (screen - barWidth) / 2;
+        if (listing) {
+            // Com o painel aberto, a barra se centraliza no espaço que sobra.
+            int free = screen - panelWidth() - 2 * MARGIN;
+            x = Math.min(Math.max(MARGIN, (free - barWidth) / 2), screen - barWidth - MARGIN);
         }
-        int x = (width - total) / 2;
-        Runnable[] actions = {
-                () -> panel = !panel,
-                () -> snap = !snap,
-                this::organize,
-                () -> core.platform().open(new MenuView(core))
-        };
-        boolean[] active = {panel, snap, false, false};
-        for (int i = 0; i < labels.length; i++) {
-            button(x, 8, widths[i], labels[i], active[i], mouseX, mouseY, actions[i]);
-            x += widths[i] + 4;
-        }
+        int y = (uiHeight() - CONTROL) / 2 - Theme.GAP;
+        Shapes.rounded(canvas, x, y, barWidth, CONTROL + 2 * Theme.GAP, Theme.RADIUS, 0xFF000000 | Theme.PANEL);
+        hits.add(new Hit(x, y, barWidth, CONTROL + 2 * Theme.GAP, () -> { }));
+        int at = x + Theme.GAP;
+        button(at, y + Theme.GAP, list, "Elementos", listing, mouseX, mouseY, () -> {
+            listing = !listing;
+            selected = null;
+            scroll = 0;
+        });
+        at += list + Theme.GAP;
+        button(at, y + Theme.GAP, align, snapping, false, mouseX, mouseY, () -> snap = !snap);
+        at += align + Theme.GAP;
+        button(at, y + Theme.GAP, tidy, "Organizar", false, mouseX, mouseY, this::organize);
+        at += tidy + Theme.GAP;
+        button(at, y + Theme.GAP, menu, "Voltar ao menu", false, mouseX, mouseY,
+                () -> core.platform().open(new MenuView(core)));
     }
 
+    /** Controles mais usados, ao lado do elemento e sem cobrir a tela. */
+    private void drawQuickBar(Hud hud, int mouseX, int mouseY) {
+        String name = MenuView.fit(canvas, hud.name(), BAR_NAME);
+        String size = hud.scalePercent() + "%";
+        int nameWidth = canvas.textWidth(name);
+        int sizeWidth = canvas.textWidth("300%");
+        int step = CONTROL;
+        int more = buttonWidth("Opções");
+        int barWidth = nameWidth + sizeWidth + 3 * step + more + Theme.SWITCH_WIDTH + 8 * Theme.GAP + 4;
+        int barHeight = CONTROL + 2 * Theme.GAP;
+        int center = Math.round((hud.x(canvas, width) + hud.width(canvas) / 2.0F) / factor);
+        int below = Math.round((hud.y(canvas, height) + hud.height(canvas)) / factor) + 6;
+        int above = Math.round(hud.y(canvas, height) / factor) - barHeight - 6;
+        int x = Math.max(2, Math.min(center - barWidth / 2, uiWidth() - barWidth - 2));
+        int y = below + barHeight <= uiHeight() - 2 ? below : Math.max(2, above);
+
+        Shapes.rounded(canvas, x, y, barWidth, barHeight, Theme.RADIUS + 3, 0xF2000000 | Theme.PANEL);
+        hits.add(new Hit(x, y, barWidth, barHeight, () -> { }));
+        int at = x + Theme.GAP + 3;
+        int top = y + Theme.GAP;
+        canvas.text(name, at, top + 3, hud.isEnabled() ? Theme.TEXT : Theme.TEXT_MUTED, false);
+        at += nameWidth + 2 * Theme.GAP;
+        button(at, top, step, "-", false, mouseX, mouseY, () -> hud.adjustScale(-1));
+        at += step + Theme.GAP;
+        canvas.text(size, at + (sizeWidth - canvas.textWidth(size)) / 2, top + 3, Theme.TEXT_MUTED, false);
+        at += sizeWidth + Theme.GAP;
+        button(at, top, step, "+", false, mouseX, mouseY, () -> hud.adjustScale(1));
+        at += step + Theme.GAP;
+        toggle(at, top, hud.isEnabled());
+        hits.add(new Hit(at, top, Theme.SWITCH_WIDTH, CONTROL, () -> hud.setEnabled(!hud.isEnabled())));
+        at += Theme.SWITCH_WIDTH + Theme.GAP;
+        button(at, top, more, "Opções", false, mouseX, mouseY, () -> core.platform().open(new MenuView(core, hud)));
+        at += more + Theme.GAP;
+        button(at, top, step, "x", false, mouseX, mouseY, () -> selected = null);
+    }
+
+    private int panelWidth() {
+        return Math.min(PANEL_WIDTH, uiWidth() * 45 / 100);
+    }
+
+    /** Lista de elementos, à direita e centrada na altura, como no 1.8.9. */
     private void drawPanel(int mouseX, int mouseY) {
-        int x = 8;
-        int y = 8 + BAR + 6;
-        int bottom = height - 8;
-        canvas.fill(x, y, PANEL_WIDTH, bottom - y, Theme.PANEL);
-        canvas.text("Elementos do HUD", x + 6, y + 5, Theme.TEXT, false);
-        y += 20;
-        List<Hud> elements = new ArrayList<>();
-        for (YinModule module : core.modules()) {
-            if (module instanceof Hud) {
-                elements.add((Hud) module);
+        int panelWidth = panelWidth();
+        int rowHeight = CONTROL + 2 * Theme.GAP;
+        List<Hud> elements = elements();
+        int content = Canvas.FONT_HEIGHT + Theme.PADDING + elements.size() * (rowHeight + Theme.GAP) - Theme.GAP;
+        int panelHeight = Math.min(Math.min(PANEL_HEIGHT, uiHeight() - 2 * MARGIN), content + 2 * Theme.PADDING);
+        int x = uiWidth() - panelWidth - MARGIN;
+        int y = (uiHeight() - panelHeight) / 2;
+        // Opaco, para os elementos atrás não atravessarem o texto.
+        Shapes.rounded(canvas, x, y, panelWidth, panelHeight, Theme.PANEL_RADIUS, Theme.BORDER);
+        Shapes.rounded(canvas, x + 1, y + 1, panelWidth - 2, panelHeight - 2, Theme.PANEL_RADIUS - 1,
+                0xFF000000 | Theme.PANEL);
+        int innerX = x + Theme.PADDING;
+        int innerY = y + Theme.PADDING;
+        int innerWidth = panelWidth - 2 * Theme.PADDING;
+        int innerHeight = panelHeight - 2 * Theme.PADDING;
+        maxScroll = Math.max(0, content - innerHeight);
+        scroll = Math.max(0, Math.min(scroll, maxScroll));
+
+        canvas.clip(innerX, innerY, innerWidth, innerHeight);
+        int top = innerY - scroll;
+        canvas.text("Elementos do HUD", innerX, top + 2, Theme.TEXT, false);
+        int used = Canvas.FONT_HEIGHT + Theme.PADDING;
+        for (Hud hud : elements) {
+            int rowY = top + used;
+            boolean visible = rowY + rowHeight > innerY && rowY < innerY + innerHeight;
+            if (visible) {
+                boolean hover = inside(mouseX, mouseY, innerX, rowY, innerWidth, rowHeight)
+                        && mouseY >= innerY && mouseY < innerY + innerHeight;
+                Shapes.rounded(canvas, innerX, rowY, innerWidth, rowHeight, Theme.RADIUS,
+                        hover ? Theme.SURFACE_HOVER : Theme.SURFACE);
+                String name = MenuView.fit(canvas, hud.name(), innerWidth - Theme.SWITCH_WIDTH - 3 * Theme.PADDING);
+                canvas.text(name, innerX + Theme.PADDING, rowY + (rowHeight - 8) / 2,
+                        hud.isEnabled() ? Theme.TEXT : Theme.TEXT_MUTED, false);
+                int switchX = innerX + innerWidth - Theme.PADDING - Theme.SWITCH_WIDTH;
+                toggle(switchX, rowY + (rowHeight - CONTROL) / 2, hud.isEnabled());
+                int clipTop = Math.max(rowY, innerY);
+                int clipBottom = Math.min(rowY + rowHeight, innerY + innerHeight);
+                hits.add(new Hit(innerX, clipTop, innerWidth, clipBottom - clipTop, () -> {
+                    // Escolher na lista leva à barra rápida do elemento, ligando-o se preciso.
+                    if (!hud.isEnabled()) {
+                        hud.setEnabled(true);
+                    }
+                    selected = hud;
+                    listing = false;
+                }));
+                hits.add(new Hit(switchX, clipTop, Theme.SWITCH_WIDTH, clipBottom - clipTop,
+                        () -> hud.setEnabled(!hud.isEnabled())));
             }
+            used += rowHeight + Theme.GAP;
         }
-        int visible = Math.max(1, (bottom - y) / PANEL_ROW);
-        panelOffset = Math.max(0, Math.min(panelOffset, elements.size() - visible));
-        for (int i = panelOffset; i < elements.size() && i < panelOffset + visible; i++) {
-            Hud hud = elements.get(i);
-            int rowY = y + (i - panelOffset) * PANEL_ROW;
-            boolean hover = mouseX >= x && mouseX < x + PANEL_WIDTH && mouseY >= rowY && mouseY < rowY + PANEL_ROW;
-            canvas.fill(x + 2, rowY, PANEL_WIDTH - 4, PANEL_ROW - 2, hover ? Theme.SURFACE_HOVER : Theme.SURFACE);
-            boolean on = hud.isEnabled();
-            canvas.fill(x + 8, rowY + 4, 9, 9, on ? Theme.ACCENT : Theme.CONTROL);
-            canvas.text(MenuView.fit(canvas, hud.name(), PANEL_WIDTH - 30), x + 22, rowY + 4,
-                    on ? Theme.TEXT : Theme.TEXT_MUTED, false);
-            hits.add(new Hit(x, rowY, PANEL_WIDTH, PANEL_ROW - 2, () -> hud.setEnabled(!hud.isEnabled())));
-        }
-        hits.add(new Hit(x, y, PANEL_WIDTH, visible * PANEL_ROW, () -> { }) {
+        canvas.unclip();
+        hits.add(new Hit(x, y, panelWidth, panelHeight, () -> { }) {
             @Override
             boolean scrolls() {
                 return true;
@@ -124,96 +290,136 @@ public final class HudEditorView implements View {
 
             @Override
             void scroll(int direction) {
-                panelOffset = Math.max(0, panelOffset - direction);
+                scroll = Math.max(0, Math.min(maxScroll, scroll - direction * SCROLL_STEP));
             }
         });
     }
 
-    private void button(int x, int y, int wide, String label, boolean active, int mouseX, int mouseY,
-                        Runnable action) {
-        Hit hit = new Hit(x, y, wide, BAR, action);
-        boolean hover = hit.contains(mouseX, mouseY);
-        canvas.fill(x, y, wide, BAR, active ? Theme.ACCENT : hover ? Theme.CONTROL_HOVER : Theme.CONTROL);
-        canvas.text(label, x + (wide - canvas.textWidth(label)) / 2, y + 5,
-                active ? Theme.ON_ACCENT : Theme.TEXT, false);
-        hits.add(hit);
+    private void label(Hud hud) {
+        String text = hud.isEnabled() ? hud.name() : hud.name() + " (OFF)";
+        int labelWidth = canvas.textWidth(text) + 6;
+        int x = Math.max(0, Math.min(hud.x(canvas, width), width - labelWidth));
+        int above = hud.y(canvas, height) - Canvas.FONT_HEIGHT - 4;
+        int y = above >= 0 ? above
+                : Math.min(height - Canvas.FONT_HEIGHT - 2, hud.y(canvas, height) + hud.height(canvas) + 2);
+        Shapes.rounded(canvas, x, y, labelWidth, Canvas.FONT_HEIGHT + 2, 3, 0xFF000000 | Theme.PANEL);
+        canvas.text(text, x + 3, y + 2, Theme.TEXT, false);
     }
 
-    private void outline(int x, int y, int wide, int tall, int argb) {
+    private int buttonWidth(String label) {
+        return canvas.textWidth(label) + 12;
+    }
+
+    private void button(int x, int y, int wide, String label, boolean active, int mouseX, int mouseY,
+                        Runnable action) {
+        boolean hover = inside(mouseX, mouseY, x, y, wide, CONTROL);
+        Shapes.rounded(canvas, x, y, wide, CONTROL, Theme.RADIUS,
+                active ? Theme.ACCENT : hover ? Theme.CONTROL_HOVER : Theme.CONTROL);
+        canvas.text(label, x + (wide - canvas.textWidth(label)) / 2, y + (CONTROL - 8) / 2 + 1,
+                active ? Theme.ON_ACCENT : Theme.TEXT, false);
+        hits.add(new Hit(x, y, wide, CONTROL, action));
+    }
+
+    /** Chave de liga e desliga, no mesmo desenho do menu. */
+    private void toggle(int x, int y, boolean on) {
+        int knob = CONTROL - 4;
+        Shapes.rounded(canvas, x, y, Theme.SWITCH_WIDTH, CONTROL, CONTROL / 2, on ? Theme.ACCENT : Theme.CONTROL);
+        Shapes.rounded(canvas, on ? x + Theme.SWITCH_WIDTH - knob - 2 : x + 2, y + 2, knob, knob, knob / 2,
+                Theme.TEXT);
+    }
+
+    private void border(int x, int y, int wide, int tall, int argb) {
         canvas.fill(x, y, wide, 1, argb);
         canvas.fill(x, y + tall - 1, wide, 1, argb);
         canvas.fill(x, y, 1, tall, argb);
         canvas.fill(x + wide - 1, y, 1, tall, argb);
     }
 
-    /** O elemento desenhado por último sob o ponteiro. */
-    private Hud at(int mouseX, int mouseY) {
-        if (canvas == null) {
-            return null;
-        }
-        Hud found = null;
-        for (YinModule module : core.modules()) {
-            if (module.isEnabled() && module instanceof Hud) {
-                Hud hud = (Hud) module;
-                int x = hud.x(canvas, width);
-                int y = hud.y(canvas, height);
-                if (mouseX >= x && mouseX < x + hud.width(canvas) && mouseY >= y && mouseY < y + hud.height(canvas)) {
-                    found = hud;
-                }
-            }
-        }
-        return found;
+    private static boolean inside(int mouseX, int mouseY, int x, int y, int wide, int tall) {
+        return mouseX >= x && mouseX < x + wide && mouseY >= y && mouseY < y + tall;
     }
 
     /** Empilha os elementos ligados no canto direito, um embaixo do outro. */
     private void organize() {
         int y = 8;
-        for (YinModule module : core.modules()) {
-            if (module.isEnabled() && module instanceof Hud) {
-                Hud hud = (Hud) module;
+        for (Hud hud : elements()) {
+            if (hud.isEnabled()) {
                 hud.moveTo(canvas, width - hud.width(canvas) - 8, y, width, height);
                 y += hud.height(canvas) + 4;
             }
         }
     }
 
-    /** Encaixa numa borda ou no centro da tela quando estiver perto, se o alinhamento estiver ligado. */
-    private int snapAxis(int position, int screen, int size) {
-        if (!snap) {
-            return position;
+    /** Move o elemento, encaixando nas bordas e no centro da tela e nas bordas dos outros elementos. */
+    private void move(int x, int y) {
+        guideX = Snap.NONE;
+        guideY = Snap.NONE;
+        if (snap) {
+            List<int[]> columns = new ArrayList<>();
+            List<int[]> lines = new ArrayList<>();
+            for (Hud other : shown()) {
+                if (other != dragged && other.width(canvas) > 0 && other.height(canvas) > 0) {
+                    columns.add(new int[]{other.x(canvas, width), other.width(canvas)});
+                    lines.add(new int[]{other.y(canvas, height), other.height(canvas)});
+                }
+            }
+            Snap.Result horizontal = Snap.axis(x, dragged.width(canvas), width, columns, REACH);
+            Snap.Result vertical = Snap.axis(y, dragged.height(canvas), height, lines, REACH);
+            x = horizontal.position;
+            y = vertical.position;
+            guideX = horizontal.line;
+            guideY = vertical.line;
         }
-        int[] targets = {0, (screen - size) / 2, screen - size};
-        for (int target : targets) {
-            if (Math.abs(position - target) <= SNAP) {
-                return target;
+        dragged.moveTo(canvas, x, y, width, height);
+    }
+
+    private Hit hitAt(int mouseX, int mouseY) {
+        int uiX = Math.round(mouseX / factor);
+        int uiY = Math.round(mouseY / factor);
+        // As últimas áreas desenhadas ficam por cima: a chave antes da linha, o botão antes da barra.
+        for (int i = hits.size() - 1; i >= 0; i--) {
+            if (hits.get(i).contains(uiX, uiY) && !hits.get(i).scrolls()) {
+                return hits.get(i);
             }
         }
-        return position;
+        for (Hit hit : hits) {
+            if (hit.contains(uiX, uiY)) {
+                return hit;
+            }
+        }
+        return null;
     }
 
     @Override
     public void click(int mouseX, int mouseY, int button) {
-        if (button == 0) {
-            for (Hit hit : hits) {
-                if (hit.contains(mouseX, mouseY)) {
-                    hit.action.run();
-                    return;
-                }
+        Hit hit = hitAt(mouseX, mouseY);
+        if (hit != null) {
+            if (button == 0) {
+                hit.action.run();
             }
+            return;
         }
-        dragged = button == 0 ? at(mouseX, mouseY) : null;
-        if (dragged != null) {
-            grabX = mouseX - dragged.x(canvas, width);
-            grabY = mouseY - dragged.y(canvas, height);
+        Hud hud = at(mouseX, mouseY);
+        if (button == 1) {
+            // Botão direito abre as opções do elemento, como no 1.8.9.
+            if (hud != null) {
+                core.platform().open(new MenuView(core, hud));
+            }
+            return;
+        }
+        selected = hud;
+        listing = false;
+        dragged = hud;
+        if (hud != null) {
+            grabX = mouseX - hud.x(canvas, width);
+            grabY = mouseY - hud.y(canvas, height);
         }
     }
 
     @Override
     public void drag(int mouseX, int mouseY) {
         if (dragged != null) {
-            int x = snapAxis(mouseX - grabX, width, dragged.width(canvas));
-            int y = snapAxis(mouseY - grabY, height, dragged.height(canvas));
-            dragged.moveTo(canvas, x, y, width, height);
+            move(mouseX - grabX, mouseY - grabY);
         }
     }
 
@@ -224,11 +430,14 @@ public final class HudEditorView implements View {
 
     @Override
     public void scroll(int mouseX, int mouseY, int direction) {
-        for (Hit hit : hits) {
-            if (hit.scrolls() && hit.contains(mouseX, mouseY)) {
-                hit.scroll(direction);
-                return;
+        Hit hit = hitAt(mouseX, mouseY);
+        if (hit != null) {
+            for (Hit each : hits) {
+                if (each.scrolls() && each.contains(Math.round(mouseX / factor), Math.round(mouseY / factor))) {
+                    each.scroll(direction);
+                }
             }
+            return;
         }
         Hud hud = at(mouseX, mouseY);
         if (hud != null) {
@@ -238,10 +447,8 @@ public final class HudEditorView implements View {
 
     @Override
     public void closed() {
-        for (YinModule module : core.modules()) {
-            if (module instanceof Hud) {
-                ((Hud) module).editing(false);
-            }
+        for (Hud hud : elements()) {
+            hud.editing(false);
         }
         core.flush();
     }
