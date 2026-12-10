@@ -64,7 +64,29 @@ public final class Pictures {
     static void draw(GuiGraphics graphics, Picture picture, int x, int y, int width, int height) {
         Loaded loaded = (Loaded) picture;
         if (!loaded.released) {
+            // Na 1.21.1 a imagem não liga a transparência sozinha: sem isso, brilhos e bordas saem opacos.
+            com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+            com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
             graphics.blit(loaded.id, x, y, width, height, 0.0F, 0.0F, loaded.width, loaded.height, loaded.width, loaded.height);
+            com.mojang.blaze3d.systems.RenderSystem.disableBlend();
         }
+    }
+
+    /** Ícone do efeito de poção, pelo nome de tradução dele ("effect.minecraft.speed"), em 18x18. */
+    static void effect(GuiGraphics graphics, String descriptionId, int x, int y) {
+        int dot = descriptionId.indexOf('.');
+        int second = dot < 0 ? -1 : descriptionId.indexOf('.', dot + 1);
+        if (second < 0) {
+            return;
+        }
+        String space = descriptionId.substring(dot + 1, second);
+        String path = descriptionId.substring(second + 1);
+        net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT.getHolder(ResourceLocation.fromNamespaceAndPath(space, path))
+                .ifPresent(effect -> {
+                    com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+                    com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
+                    graphics.blit(x, y, 0, 18, 18, Minecraft.getInstance().getMobEffectTextures().get(effect));
+                    com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+                });
     }
 }

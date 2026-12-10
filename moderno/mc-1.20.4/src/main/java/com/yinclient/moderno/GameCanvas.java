@@ -45,6 +45,11 @@ public final class GameCanvas implements Canvas {
     }
 
     @Override
+    public void effect(String descriptionId, int x, int y) {
+        Pictures.effect(graphics, descriptionId, x, y);
+    }
+
+    @Override
     public void picture(com.yinclient.moderno.core.Picture picture, int x, int y, int width, int height) {
         Pictures.draw(graphics, picture, x, y, width, height);
     }

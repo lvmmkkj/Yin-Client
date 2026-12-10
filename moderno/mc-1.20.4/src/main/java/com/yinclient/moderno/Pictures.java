@@ -71,4 +71,23 @@ public final class Pictures {
             com.mojang.blaze3d.systems.RenderSystem.disableBlend();
         }
     }
+
+    /** Ícone do efeito de poção, pelo nome de tradução dele ("effect.minecraft.speed"), em 18x18. */
+    static void effect(GuiGraphics graphics, String descriptionId, int x, int y) {
+        int dot = descriptionId.indexOf('.');
+        int second = dot < 0 ? -1 : descriptionId.indexOf('.', dot + 1);
+        if (second < 0) {
+            return;
+        }
+        String space = descriptionId.substring(dot + 1, second);
+        String path = descriptionId.substring(second + 1);
+        net.minecraft.world.effect.MobEffect effect =
+                net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT.get(new ResourceLocation(space, path));
+        if (effect != null) {
+            com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+            com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
+            graphics.blit(x, y, 0, 18, 18, Minecraft.getInstance().getMobEffectTextures().get(effect));
+            com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+        }
+    }
 }

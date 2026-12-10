@@ -581,7 +581,7 @@ public abstract class GameBase implements Platform {
         for (MobEffectInstance effect : player.getActiveEffects()) {
             int seconds = effect.getDuration() / 20;
             lines.add(new String[]{title(effect), effect.isInfiniteDuration() ? "Sem fim"
-                    : String.format("%d:%02d", seconds / 60, seconds % 60)});
+                    : String.format("%d:%02d", seconds / 60, seconds % 60), effect.getDescriptionId()});
         }
         // Ordem fixa para as linhas não trocarem de lugar.
         lines.sort(Comparator.comparing((String[] line) -> line[0]));
