@@ -22,6 +22,7 @@ public final class HudEditorView implements View {
     private static final int BAR_NAME = 96;
     private static final int SCROLL_STEP = 24;
     private static final int REACH = 4;
+    private static final int HANDLE = 4;
 
     private final YinCore core;
     /** Áreas clicáveis da barra e do painel, em unidades do menu. */
@@ -32,6 +33,10 @@ public final class HudEditorView implements View {
     private float factor = 1;
     private Hud selected;
     private Hud dragged;
+    /** Elemento cuja escala está sendo puxada pela alça do canto, como a caixa de escala do Lunar. */
+    private Hud resized;
+    private double resizeFrom;
+    private int resizeWidth;
     private int grabX;
     private int grabY;
     private boolean listing;
@@ -136,13 +141,23 @@ public final class HudEditorView implements View {
                 // Fora de um mundo a falha pode ser só da prévia: o elemento continua ligado.
             }
         }
+        if (selected != null && dragged == null) {
+            try {
+                int hx = handleX();
+                int hy = handleY();
+                canvas.fill(hx - 1, hy - 1, HANDLE + 2, HANDLE + 2, 0xFF000000 | Theme.PANEL);
+                canvas.fill(hx, hy, HANDLE, HANDLE, Theme.ACCENT);
+            } catch (RuntimeException e) {
+                // Sem medida, sem alça.
+            }
+        }
         // Um único rótulo por vez, para nomes não invadirem elementos vizinhos; a barra do escolhido já tem o nome.
         Hud labelled = dragged != null ? dragged : hovered != null ? hovered : selected;
         if (labelled != null && !(labelled == selected && dragged == null)) {
             label(labelled);
         }
 
-        if (dragged == null) {
+        if (dragged == null && resized == null) {
             canvas.push(0, 0, factor);
             int uiMouseX = Math.round(mouseX / factor);
             int uiMouseY = Math.round(mouseY / factor);
@@ -373,6 +388,26 @@ public final class HudEditorView implements View {
         dragged.moveTo(canvas, x, y, width, height);
     }
 
+    /** Alça no canto de baixo à direita do escolhido. */
+    private int handleX() {
+        return Math.min(width - HANDLE, selected.x(canvas, width) + selected.width(canvas) - HANDLE / 2);
+    }
+
+    private int handleY() {
+        return Math.min(height - HANDLE, selected.y(canvas, height) + selected.height(canvas) - HANDLE / 2);
+    }
+
+    private boolean onHandle(int mouseX, int mouseY) {
+        if (selected == null || canvas == null) {
+            return false;
+        }
+        try {
+            return inside(mouseX, mouseY, handleX() - 2, handleY() - 2, HANDLE + 4, HANDLE + 4);
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
     private Hit hitAt(int mouseX, int mouseY) {
         int uiX = Math.round(mouseX / factor);
         int uiY = Math.round(mouseY / factor);
@@ -399,6 +434,12 @@ public final class HudEditorView implements View {
             }
             return;
         }
+        if (button == 0 && onHandle(mouseX, mouseY)) {
+            resized = selected;
+            resizeFrom = selected.scale();
+            resizeWidth = Math.max(1, mouseX - selected.x(canvas, width));
+            return;
+        }
         Hud hud = at(mouseX, mouseY);
         if (button == 1) {
             // Botão direito abre as opções do elemento, como no 1.8.9.
@@ -418,6 +459,14 @@ public final class HudEditorView implements View {
 
     @Override
     public void drag(int mouseX, int mouseY) {
+        if (resized != null) {
+            // A escala segue a distância do ponteiro ao canto de cima à esquerda, que fica parado.
+            int x = resized.x(canvas, width);
+            int y = resized.y(canvas, height);
+            resized.scaleTo(resizeFrom * Math.max(1, mouseX - x) / resizeWidth);
+            resized.moveTo(canvas, x, y, width, height);
+            return;
+        }
         if (dragged != null) {
             move(mouseX - grabX, mouseY - grabY);
         }
@@ -426,6 +475,24 @@ public final class HudEditorView implements View {
     @Override
     public void release() {
         dragged = null;
+        resized = null;
+        guideX = Snap.NONE;
+        guideY = Snap.NONE;
+    }
+
+    /** As setas movem o escolhido um pixel por vez, para o ajuste fino. */
+    @Override
+    public boolean key(int code, Key kind) {
+        if (selected == null || canvas == null) {
+            return false;
+        }
+        int dx = kind == Key.LEFT ? -1 : kind == Key.RIGHT ? 1 : 0;
+        int dy = kind == Key.UP ? -1 : kind == Key.DOWN ? 1 : 0;
+        if (dx == 0 && dy == 0) {
+            return false;
+        }
+        selected.moveTo(canvas, selected.x(canvas, width) + dx, selected.y(canvas, height) + dy, width, height);
+        return true;
     }
 
     @Override

@@ -25,6 +25,18 @@ public final class Keys {
         if (code == InputConstants.KEY_DELETE) {
             return View.Key.DELETE;
         }
+        if (code == InputConstants.KEY_LEFT) {
+            return View.Key.LEFT;
+        }
+        if (code == InputConstants.KEY_RIGHT) {
+            return View.Key.RIGHT;
+        }
+        if (code == InputConstants.KEY_UP) {
+            return View.Key.UP;
+        }
+        if (code == InputConstants.KEY_DOWN) {
+            return View.Key.DOWN;
+        }
         return View.Key.OTHER;
     }
 }
