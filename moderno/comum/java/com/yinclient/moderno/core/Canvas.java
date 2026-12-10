@@ -22,6 +22,10 @@ public interface Canvas {
     /** Imagem carregada por {@link Social#picture}, esticada para o tamanho dado. */
     void picture(Picture picture, int x, int y, int width, int height);
 
+    /** Ícone de um efeito de poção do jogo, em 18x18, pelo nome de tradução ("effect.minecraft.speed"). */
+    default void effect(String descriptionId, int x, int y) {
+    }
+
     /** Degradê vertical, do alto para a base. */
     void gradient(int x, int y, int width, int height, int topArgb, int bottomArgb);
 

@@ -66,7 +66,7 @@ public interface Gameplay {
     /** Uma armadura de diamante, para posicionar o elemento sem estar equipado. */
     List<Equipment> sampleEquipment(boolean held);
 
-    /** Pares de nome e tempo restante dos efeitos ativos, em ordem de nome. */
+    /** Nome, tempo restante e nome de tradução (para o ícone) dos efeitos ativos, em ordem de nome. */
     List<String[]> effects();
 
     /** O jogador atual, ou {@code null}; serve para notar renascimento e troca de mundo. */

@@ -68,4 +68,17 @@ public final class Pictures {
             graphics.blit(RenderPipelines.GUI_TEXTURED, loaded.id, x, y, 0.0F, 0.0F, width, height, loaded.width, loaded.height, loaded.width, loaded.height);
         }
     }
+
+    /** Ícone do efeito de poção, pelo nome de tradução dele ("effect.minecraft.speed"), em 18x18. */
+    static void effect(GuiGraphics graphics, String descriptionId, int x, int y) {
+        int dot = descriptionId.indexOf('.');
+        int second = dot < 0 ? -1 : descriptionId.indexOf('.', dot + 1);
+        if (second < 0) {
+            return;
+        }
+        String space = descriptionId.substring(dot + 1, second);
+        String path = descriptionId.substring(second + 1);
+        graphics.blitSprite(RenderPipelines.GUI_TEXTURED,
+                ResourceLocation.fromNamespaceAndPath(space, "mob_effect/" + path), x, y, 18, 18);
+    }
 }
