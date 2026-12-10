@@ -61,10 +61,7 @@ Diferenças em relação ao client 1.8.9: o Clear Water não mexe na névoa deba
 O **launcher do Yin** faz tudo: escolha a versão, crie a instância e jogue. Os arquivos destas versões entram
 nas publicações junto com os do client 1.8.9.
 
-Junto, o launcher instala [Sodium](https://modrinth.com/mod/sodium), [Lithium](https://modrinth.com/mod/lithium),
-[FerriteCore](https://modrinth.com/mod/ferrite-core) e [ImmediatelyFast](https://modrinth.com/mod/immediatelyfast),
-projetos de terceiros que fazem a maior parte do ganho de FPS. Dá para desligar em **Configurações**; um mod que
-você já tenha na pasta fica como está.
+O launcher também deixa essas versões mais leves; dá para desligar em **Configurações**.
 
 Para instalar à mão:
 

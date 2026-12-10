@@ -23,7 +23,7 @@ const CLASSIC: Conflict[] = [
 ];
 
 const FABRIC: Conflict[] = [
-  { name: "OptiFine (OptiFabric)", match: /optifine|optifabric/, why: "Não funciona junto com o Sodium que o launcher instala." },
+  { name: "OptiFine (OptiFabric)", match: /optifine|optifabric/, why: "Não funciona junto com os mods de desempenho do launcher." },
   { name: "Mods de zoom (Zoomify, Ok Zoomer…)", match: /zoom/, why: "Disputa o zoom e a rolagem do mouse." },
   { name: "Mods de perspectiva livre", match: /perspective|freelook/, why: "Já existe Freelook no client." },
   { name: "FancyMenu e telas iniciais", match: /fancymenu|custommainmenu/, why: "O client troca a tela inicial." },

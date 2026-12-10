@@ -75,6 +75,7 @@ public final class CosmeticsView implements View {
     private float previewScale = Float.NaN;
     private float previewCy = Float.NaN;
     private long previewAt;
+    private long spinAt;
     private int previewWidth;
     private int previewHeight;
 
@@ -88,7 +89,7 @@ public final class CosmeticsView implements View {
         factor = Scale.factor(platform);
         // Fora de um mundo não há jogo por baixo: usa o fundo da tela inicial, em vez de um preto sólido.
         if (!platform.inWorld()) {
-            MenuBackground.draw(canvas, width, height, mouseX, mouseY);
+            MenuBackground.draw(platform, canvas, width, height, mouseX, mouseY);
         }
         canvas.push(0, 0, factor);
         draw(canvas, Math.round(width / factor), Math.round(height / factor), Math.round(mouseX / factor),
@@ -416,9 +417,12 @@ public final class CosmeticsView implements View {
     }
 
     private void drawPreview(Canvas canvas, int x, int y, int width, int height) {
-        if (!dragging && autoSpin) {
-            yaw = (yaw + 0.6F) % 360;
+        long tick = System.currentTimeMillis();
+        // O giro segue o tempo, não os quadros: a mesma velocidade a 60 ou a 300 FPS.
+        if (!dragging && autoSpin && spinAt > 0) {
+            yaw = (yaw + (tick - spinAt) * 0.036F) % 360;
         }
+        spinAt = tick;
         float age = (System.currentTimeMillis() - opened) / 50.0F;
         List<float[]> quads = new ArrayList<>();
         List<Integer> colors = new ArrayList<>();
@@ -434,8 +438,10 @@ public final class CosmeticsView implements View {
         float cy = headFocus ? height * 0.5F + 0.25F * scale : height * 0.5F - 0.45F * scale;
         // Refaz a imagem só quando gira, quando a animação avança ou a cada 50 ms, para não pesar no quadro.
         long now = System.currentTimeMillis();
-        if (preview == null || Math.abs(yaw - previewYaw) > 0.01F || now - previewAt >= 50
-                || width != previewWidth || height != previewHeight || scale != previewScale || cy != previewCy) {
+        // A imagem é feita no processador e enviada ao jogo: no máximo 25 vezes por segundo, ou ao mudar o palco.
+        boolean resized = width != previewWidth || height != previewHeight || scale != previewScale
+                || cy != previewCy;
+        if (preview == null || resized || now - previewAt >= 40) {
             try {
                 byte[] png = SoftFigure.render(quads, colors, yaw, width, height, scale, cx, cy);
                 Picture fresh = platform.picture(png);

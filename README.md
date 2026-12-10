@@ -1,17 +1,21 @@
+<div align="center">
+
 # Yin Client
 
-Client para **Minecraft Java Edition 1.8.9** (Forge), em português, com menu próprio, HUD editável, perfis e
-cosméticos.
+**Client de Minecraft em português**, com menu próprio, HUD editável, perfis e cosméticos.
 
-**Site:** [lvmmkkj.github.io/Yin-Client](https://lvmmkkj.github.io/Yin-Client/)
+**1.8.9** (Forge) · **26.1 · 1.21.11 · 1.21.10 · 1.21.8 · 1.21.4 · 1.21.1 · 1.20.4 · 1.20.1** (Fabric)
 
-> **English:** Yin Client is a client mod for Minecraft: Java Edition 1.8.9 (Forge) with HUD elements, visual and
-> performance options, settings profiles and cosmetics.
-
-> **Contas:** no Yin Launcher, entre em **Contas** com a sua **conta Microsoft** e jogue com o seu nick e a sua
-> skin em qualquer servidor, ou crie um **nome offline**.
+[**Baixar o Yin Launcher**](https://github.com/lvmmkkj/Yin-Client/releases/latest/download/YinLauncher-Instalador.exe) ·
+[Site](https://lvmmkkj.github.io/Yin-Client/) ·
+[Versões](https://github.com/lvmmkkj/Yin-Client/releases)
 
 ![Tela inicial](docs/inicio.png)
+
+</div>
+
+> **English:** Yin Client is a Minecraft: Java Edition client for 1.8.9 (Forge) and newer versions (Fabric), with
+> HUD elements, visual and performance options, settings profiles and cosmetics.
 
 | Menu de mods | Cosméticos |
 | --- | --- |
@@ -52,14 +56,16 @@ cosméticos.
 
 ## Instalação
 
-### Com o Yin Launcher
+### Com o Yin Launcher (recomendado)
 
 Baixe o [YinLauncher-Instalador.exe](https://github.com/lvmmkkj/Yin-Client/releases/latest/download/YinLauncher-Instalador.exe),
-instale e abra o **Yin Launcher**. Crie uma instância com a versão do Minecraft que quiser, com a chave
-**Yin Client** ligada, adicione a sua conta em **Contas** e clique em **Jogar**. Ele baixa o Minecraft, o Java,
-o Forge ou o Fabric e o client; não é preciso ter outro launcher.
+instale e abra o **Yin Launcher**. Crie uma instância com a versão que quiser e a chave **Yin Client** ligada,
+entre com a sua **conta Microsoft** (ou um nome offline) em **Contas** e clique em **Jogar**. Ele prepara tudo
+sozinho; não é preciso ter outro launcher.
 
-### Com o instalador
+<details>
+<summary><b>Com o instalador (só 1.8.9)</b></summary>
+
 
 1. Instale o **Forge 11.15.1.2318** para Minecraft 1.8.9.
 2. Baixe o [YinClient-Instalador.exe](https://github.com/lvmmkkj/Yin-Client/releases/latest/download/YinClient-Instalador.exe),
@@ -72,14 +78,15 @@ O instalador não é assinado, então o Windows pode mostrar o aviso do SmartScr
 Executar assim mesmo**. Para instalar à mão, coloque o `yinclient-<versão>.jar` da
 [página de versões](https://github.com/lvmmkkj/Yin-Client/releases) na pasta `mods`.
 
+</details>
+
 O client **se atualiza sozinho**: baixa a versão nova ao abrir e faz a troca quando o jogo fecha. Dá para
 desligar em **Aparência**.
 
 ## Versões novas do Minecraft
 
-Há uma edição em Fabric, ainda no começo, para a **26.1**, **1.21.11**, **1.21.10**, **1.21.8**, **1.21.4**,
-**1.21.1**, **1.20.4** e **1.20.1**, com módulos de desempenho próprios: veja
-[moderno/](moderno/README.md).
+A edição em Fabric roda na **26.1**, **1.21.11**, **1.21.10**, **1.21.8**, **1.21.4**, **1.21.1**, **1.20.4** e
+**1.20.1**, com o mesmo menu, HUD e cosméticos: veja [moderno/](moderno/README.md).
 
 ## Como usar
 
@@ -109,6 +116,9 @@ podem ser registrados.
 
 ## Privacidade
 
+<details>
+<summary>Ver detalhes</summary>
+
 - O Yin Launcher baixa o jogo, o Java e os loaders das fontes oficiais (Mojang, Adoptium, Forge, Fabric,
   NeoForge e Quilt), os mods escolhidos do [Modrinth](https://modrinth.com) e o client do GitHub.
 - No login Microsoft a senha é digitada só na página da Microsoft; os tokens ficam cifrados no seu computador.
@@ -134,7 +144,12 @@ podem ser registrados.
 - **Discord RPC** vem desligado; o endereço do servidor só aparece se você permitir.
 - **Spotify Integration** lê apenas o título da janela do Spotify no Windows, sem login.
 
+</details>
+
 ## Problemas comuns
+
+<details>
+<summary>Ver detalhes</summary>
 
 | Sintoma | O que fazer |
 | --- | --- |
@@ -148,7 +163,12 @@ podem ser registrados.
 | Um mapa baixado fecha o mundo ao abrir | Mapas de versões mais novas que a 1.8.9 não são compatíveis |
 | Um módulo desligou sozinho | Ele falhou e foi desativado; o motivo está em `logs/latest.log` |
 
+</details>
+
 ## Compilar
+
+<details>
+<summary>Ver detalhes</summary>
 
 Com o JDK 17 no `JAVA_HOME` e o JDK 8 instalado:
 
@@ -157,6 +177,8 @@ Com o JDK 17 no `JAVA_HOME` e o JDK 8 instalado:
 ```
 
 O arquivo fica em `build/libs/`.
+
+</details>
 
 ## Redes do desenvolvedor
 

@@ -165,7 +165,7 @@ public final class MainMenuView implements View {
         hits.clear();
 
         canvas.push(0, 0, factor);
-        MenuBackground.draw(canvas, menuWidth, menuHeight, mouseX, mouseY);
+        MenuBackground.draw(platform, canvas, menuWidth, menuHeight, mouseX, mouseY);
         MainMenuLayout layout = new MainMenuLayout(menuWidth, menuHeight);
         // Sombra à esquerda, para os botões se destacarem do fundo.
         int shade = Math.min(menuWidth, layout.left * 2 + layout.width + 40);
@@ -173,7 +173,7 @@ public final class MainMenuView implements View {
         if (layout.emblem > 0) {
             EmblemArt art = emblemArt(layout.emblem);
             if (art != null) {
-                MenuBackground.emblem(canvas, logo, art, layout.emblemX, layout.emblemY, layout.emblem);
+                MenuBackground.emblem(platform, canvas, logo, art, layout.emblemX, layout.emblemY, layout.emblem);
             }
         }
         column(canvas, layout, dt);
