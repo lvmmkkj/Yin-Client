@@ -29,7 +29,7 @@ final class ArmorStatus extends Hud {
     private final Platform platform;
 
     ArmorStatus(Platform platform) {
-        super("ArmorStatus", Category.PVP, 99, 70);
+        super("ArmorStatus", Category.PVP, 80, 99);
         this.platform = platform;
     }
 

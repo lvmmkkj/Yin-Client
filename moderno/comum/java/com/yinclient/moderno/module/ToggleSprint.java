@@ -1,6 +1,7 @@
 package com.yinclient.moderno.module;
 
 import com.yinclient.moderno.core.Canvas;
+import com.yinclient.moderno.core.Gameplay.Hotkey;
 import com.yinclient.moderno.core.Platform;
 import com.yinclient.moderno.core.Scene;
 import com.yinclient.module.Category;
@@ -18,6 +19,7 @@ final class ToggleSprint extends Hud {
 
     private static final String BRACKETS = "[Texto]";
     private static final String PLAIN = "Só texto";
+    private static final String NO_KEY = "Nenhuma";
     private static final int PADDING = 4;
     private static final int LINE = 10;
 
@@ -30,11 +32,15 @@ final class ToggleSprint extends Hud {
             new StringSetting("Texto correndo", "Correndo (alternado)", 40));
     private final StringSetting sneakText = register(
             new StringSetting("Texto agachado", "Agachado (alternado)", 40));
+    private final ModeSetting key = register(new ModeSetting("Tecla para pausar", Hotkey.V.label(), keys()));
     private final StringSetting flyText = register(new StringSetting("Texto voando", "Voando", 40));
 
     /** Usa o "Agachar: alternar" do próprio jogo, sem gravar a troca nas opções. */
     private final OptionOverride<Boolean> toggleSneak;
     private boolean sprintHeld;
+    /** A tecla pausa e retoma o correr e o agachar sem desligar o módulo, como o V do 1.8.9. */
+    private boolean paused;
+    private boolean keyWasDown;
 
     ToggleSprint(Platform platform) {
         super("Toggle Sprint", Category.PVP, 1, 99);
@@ -42,17 +48,39 @@ final class ToggleSprint extends Hud {
         this.toggleSneak = platform.toggleSneak(current -> true);
     }
 
+    private static String[] keys() {
+        String[] labels = Hotkey.labels();
+        String[] all = new String[labels.length + 1];
+        all[0] = NO_KEY;
+        System.arraycopy(labels, 0, all, 1, labels.length);
+        return all;
+    }
+
+    private boolean sprinting() {
+        return sprint.get() && !paused;
+    }
+
+    private boolean sneaking() {
+        return sneak.get() && !paused;
+    }
+
     @Override
     public void tick() {
-        if (sneak.get()) {
+        boolean down = !NO_KEY.equals(key.get()) && platform.inWorld() && !platform.screenOpen()
+                && platform.hotkeyDown(Hotkey.of(key.get()));
+        if (down && !keyWasDown) {
+            paused = !paused;
+        }
+        keyWasDown = down;
+        if (sneaking()) {
             toggleSneak.apply();
         } else {
             toggleSneak.release();
         }
-        if (sprint.get() && platform.inWorld() && !platform.screenOpen()) {
+        if (sprinting() && platform.inWorld() && !platform.screenOpen()) {
             platform.holdSprint(true);
             sprintHeld = true;
-        } else if (!sprint.get()) {
+        } else if (!sprinting()) {
             releaseSprint();
         }
     }
@@ -98,9 +126,9 @@ final class ToggleSprint extends Hud {
         }
         if (motion.flying) {
             add(lines, flyText);
-        } else if (sneak.get() && motion.sneaking) {
+        } else if (sneaking() && motion.sneaking) {
             add(lines, sneakText);
-        } else if (sprint.get()) {
+        } else if (sprinting()) {
             add(lines, sprintText);
         }
         return lines;

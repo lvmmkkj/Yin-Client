@@ -16,10 +16,14 @@ Edição em **Fabric** para as versões recentes do Minecraft, separada do clien
 ## Recursos
 
 - Menu de mods no `Shift` direito, dentro de um mundo ou servidor, no estilo do client 1.8.9: categorias na lateral, busca, filtro "Ativos", cartões com ícone, opções e chave de ligar, mais Cosméticos e Perfis.
-- Editor de HUD: arraste os elementos e use a roda do mouse para mudar o tamanho.
+- Editor de HUD: arraste os elementos (alinham sozinhos; com `Shift`, `Ctrl` ou `Alt` o movimento é livre), puxe a
+  alça do canto ou use a roda do mouse para mudar o tamanho, ajuste com as setas (`Shift` + setas anda 10 px) e
+  escolha vários de uma vez com `Ctrl` + clique ou arrastando uma caixa no vazio.
 - Desempenho: **FPS Boost** (ajustes gráficos desfeitos ao desligar, sem mexer no que você salvou nas opções),
   **Entity Culling**, **Particle Limiter** e **Render Distance**.
-- PvP: Keystrokes, CPS, Toggle Sprint, Ping, **ArmorStatus**, **PotionStatus**, **Combo Counter**,
+- PvP: Keystrokes, CPS, **ToggleSneak / Sprint** (corre e agacha sem segurar as teclas; `V` pausa), Ping,
+  **ArmorStatus**, **PotionStatus** (com os ícones dos efeitos), **Combo Counter**, **Health Tags** (corações ao lado
+  do nome sobre a cabeça e aviso de vida ao bater),
   **Reach Display** e **Crosshair** (cinco formatos, com cor, tamanho e contorno; também esconde o indicador de
   ataque do jogo), **Hitboxes** (escondidas pelo que estiver na frente), **Block Overlay**, **Hurt Cam**,
   **Scoreboard** e **Bossbar** (movem, redimensionam ou ocultam o placar e as barras de chefe).
@@ -38,7 +42,7 @@ Edição em **Fabric** para as versões recentes do Minecraft, separada do clien
 - Textos e teclas são trocados no próprio menu: clique na opção e digite (`Ctrl+V` cola) ou aperte a tecla.
 - **Tela inicial do Yin** (módulo Main Menu, ligado por padrão): fundo animado, Um jogador, Multijogador, Mods, Opções,
   Idioma, Sair e links das redes. Desligue o módulo para voltar à tela inicial do Minecraft.
-- **Tab Icons** (ligado por padrão; o cargo e o texto da equipe também aparecem escritos antes do nome sobre a cabeça): ícone ao lado do nick na lista do Tab com o cargo da equipe, o X de quem perdeu o
+- **Tab Icons** (ligado por padrão; o cargo e o texto da equipe também aparecem escritos antes do nome sobre a cabeça): ícone ao lado do nick na lista do Tab (e, se quiser, o ping em números) com o cargo da equipe, o X de quem perdeu o
   acesso aos cosméticos e o selo de quem usa o Yin Client (cor e exibição ajustáveis).
 - **Skins** para contas offline (módulo Skins): clique na conta na tela inicial, ou escolha uma tecla no módulo, e use um
   PNG da pasta `config/yinclient/skins`, copie a skin de um nick original ou troque o formato dos braços. Quem usa o

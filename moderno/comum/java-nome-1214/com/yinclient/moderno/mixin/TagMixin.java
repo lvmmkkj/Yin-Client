@@ -24,16 +24,21 @@ public class TagMixin {
             }
             String suffix = Hooks.nameSuffix(player.getId());
             if (suffix != null) {
-                info.setReturnValue(Component.empty().append(info.getReturnValue()).append(Component.literal(suffix)));
+                info.setReturnValue(Component.empty().append(info.getReturnValue()).append(yin$glyphs(suffix)));
             }
         }
     }
 
     private static net.minecraft.network.chat.MutableComponent yin$build(String prefix) {
+        return yin$glyphs(prefix).append(Component.literal(" §r"));
+    }
+
+    /** Texto com os ícones da fonte própria do client (cargos e corações) no lugar dos caracteres reservados. */
+    private static net.minecraft.network.chat.MutableComponent yin$glyphs(String prefix) {
         net.minecraft.network.chat.MutableComponent result = Component.literal("");
         StringBuilder text = new StringBuilder();
         for (char c : prefix.toCharArray()) {
-            if (c >= '' && c <= '') {
+            if (c >= '' && c <= '') {
                 if (text.length() > 0) {
                     result.append(Component.literal(text.toString()));
                     text.setLength(0);
@@ -43,6 +48,6 @@ public class TagMixin {
                 text.append(c);
             }
         }
-        return result.append(Component.literal(text + " §r"));
+        return result.append(Component.literal(text.toString()));
     }
 }

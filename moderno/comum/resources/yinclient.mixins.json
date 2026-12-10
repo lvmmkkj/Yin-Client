@@ -4,7 +4,7 @@
   "compatibilityLevel": "JAVA_17",
   "client": [
     "AnimationMixin", "AttackMixin", "BlockOutlineMixin", "ChatDepthMixin", "ChatFillMixin", "BobMixin", "BossOverlayAccess", "BossbarMixin", "CameraMixin", "ClickMixin", "CrosshairMixin",
-    "EffectsMixin", "EntityRenderMixin", "FontMixin", "GlassMixin", "FovMixin", "LayerAdder", "MenuBackgroundMixin", "NineSliceMixin", "OnboardingMixin", "NameMixin", "OptionAccess", "OptionsMixin", "ParticleEngineMixin", "PlayerFovMixin", "PlayerLayerMixin",
+    "EffectsMixin", "EntityRenderMixin", "FontMixin", "GlassMixin", "FovMixin", "LayerAdder", "FieldColorsMixin", "ListColorsMixin", "MenuBackgroundMixin", "NineSliceMixin", "OnboardingMixin", "NameMixin", "OptionAccess", "OptionsMixin", "ParticleEngineMixin", "PlayerFovMixin", "PlayerLayerMixin",
     "ScoreboardMixin", "ScrollMixin", "SkinMixin", "SplitterMixin", "TagMixin", "TabMixin", "TimeMixin", "TitleMixin", "TurnMixin", "WaterMixin", "WeatherMixin", "WorldMixin"
   ],
   "injectors": { "defaultRequire": 1 }
