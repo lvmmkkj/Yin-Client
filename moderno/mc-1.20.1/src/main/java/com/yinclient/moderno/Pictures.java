@@ -64,7 +64,11 @@ public final class Pictures {
     static void draw(GuiGraphics graphics, Picture picture, int x, int y, int width, int height) {
         Loaded loaded = (Loaded) picture;
         if (!loaded.released) {
+            // Na 1.20 a imagem não liga a transparência sozinha: sem isso, brilhos e bordas saem opacos.
+            com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+            com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
             graphics.blit(loaded.id, x, y, width, height, 0.0F, 0.0F, loaded.width, loaded.height, loaded.width, loaded.height);
+            com.mojang.blaze3d.systems.RenderSystem.disableBlend();
         }
     }
 }

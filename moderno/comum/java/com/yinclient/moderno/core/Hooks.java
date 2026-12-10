@@ -15,6 +15,22 @@ public final class Hooks {
         core = attached;
     }
 
+    /**
+     * Fundo animado do client no lugar do panorama (ou da terra) nas telas do jogo fora de um mundo, como a de
+     * mundos e a de servidores. Falso antes de o client iniciar: o jogo desenha o dele.
+     */
+    public static boolean menuBackground(Canvas canvas, int width, int height) {
+        if (core == null) {
+            return false;
+        }
+        com.yinclient.moderno.ui.MenuBackground.draw(core.platform(), canvas, width, height, -9999, -9999);
+        return true;
+    }
+
+    public static boolean menuBackgroundOn() {
+        return core != null;
+    }
+
     /** Verdadeiro enquanto o jogo grava as opções. */
     public static boolean saving() {
         return saving;

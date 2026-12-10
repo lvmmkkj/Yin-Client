@@ -520,7 +520,7 @@ namespace YinLauncher
             if (fabric)
             {
                 Interruptor(g, "desempenho", new RectangleF(Margem, 444, Util, 44),
-                    "Mods de desempenho (Sodium, Lithium e mais)", ajustes.Desempenho,
+                    "Mods de desempenho", ajustes.Desempenho,
                     delegate { AlternarDesempenho(); });
             }
             float botoes = fabric ? 498 : 464;

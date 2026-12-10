@@ -110,7 +110,7 @@ public final class HudEditorView implements View {
         factor = Scale.factor(core.platform());
         hits.clear();
         if (!core.platform().inWorld()) {
-            MenuBackground.draw(canvas, width, height, mouseX, mouseY);
+            MenuBackground.draw(core.platform(), canvas, width, height, mouseX, mouseY);
         } else {
             canvas.fill(0, 0, width, height, Theme.OVERLAY);
         }
