@@ -19,16 +19,26 @@ public class TabMixin {
 
     @Inject(method = "getNameForDisplay", at = @At("RETURN"), cancellable = true)
     private void yin$room(PlayerInfo info, CallbackInfoReturnable<Component> callback) {
+        Component name = callback.getReturnValue();
         if (Hooks.tabRoom(info)) {
-            callback.setReturnValue(Component.literal("   ").append(callback.getReturnValue()));
+            name = Component.literal("   ").append(name);
         }
+        if (Hooks.tabPingNumbers()) {
+            // O número ocupa mais que as barrinhas: alarga a coluna.
+            name = Component.empty().append(name).append("     ");
+        }
+        callback.setReturnValue(name);
     }
 
-    @Inject(method = "extractPingIcon", at = @At("HEAD"))
+    @Inject(method = "extractPingIcon", at = @At("HEAD"), cancellable = true)
     private void yin$icon(GuiGraphicsExtractor graphics, int width, int x, int y, PlayerInfo info, CallbackInfo callback) {
         Minecraft mc = Minecraft.getInstance();
         // O jogo desenha o rosto antes do nome nesses dois casos.
         boolean faces = mc.getConnection() != null && mc.getConnection().getConnection().isEncrypted();
-        Hooks.tabIcon(new GameCanvas(graphics, mc.font), info, x + (faces ? 9 : 0) + 1, y);
+        GameCanvas canvas = new GameCanvas(graphics, mc.font);
+        Hooks.tabIcon(canvas, info, x + (faces ? 9 : 0) + 1, y);
+        if (Hooks.tabPing(canvas, info.getLatency(), width, x, y)) {
+            callback.cancel();
+        }
     }
 }

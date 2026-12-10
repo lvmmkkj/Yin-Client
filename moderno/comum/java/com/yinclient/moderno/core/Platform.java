@@ -80,6 +80,13 @@ public interface Platform extends Performance, Gameplay, Scene, Social, Menus {
     /** Verdadeiro enquanto a tecla que abre o menu está pressionada. */
     boolean menuKeyDown();
 
+    /** Shift, Ctrl ou Alt pressionado, para o editor do HUD mover sem alinhar e escolher vários. */
+    boolean shiftDown();
+
+    boolean controlDown();
+
+    boolean altDown();
+
     /** Abre uma tela do client. */
     void open(View view);
 }

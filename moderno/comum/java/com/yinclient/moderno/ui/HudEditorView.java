@@ -32,6 +32,15 @@ public final class HudEditorView implements View {
     private int height;
     private float factor = 1;
     private Hud selected;
+    /** Os escolhidos juntos (Ctrl + clique ou caixa arrastada no vazio), que se movem como um só. */
+    private final java.util.Set<Hud> group = new java.util.LinkedHashSet<>();
+    /** Canto onde a caixa de seleção começou, ou -1 sem caixa. */
+    private int boxX = -1;
+    private int boxY;
+    private int boxToX;
+    private int boxToY;
+    private int lastX;
+    private int lastY;
     private Hud dragged;
     /** Elemento cuja escala está sendo puxada pela alça do canto, como a caixa de escala do Lunar. */
     private Hud resized;
@@ -136,12 +145,20 @@ public final class HudEditorView implements View {
                     canvas.fill(x, y, hud.width(canvas), hud.height(canvas), 0x90000000);
                 }
                 border(x - 1, y - 1, hud.width(canvas) + 2, hud.height(canvas) + 2,
-                        hud == selected ? Theme.ACCENT : hud == hovered ? Theme.TEXT_MUTED : Theme.BORDER);
+                        hud == selected || group.contains(hud) ? Theme.ACCENT : hud == hovered ? Theme.TEXT_MUTED : Theme.BORDER);
             } catch (RuntimeException e) {
                 // Fora de um mundo a falha pode ser só da prévia: o elemento continua ligado.
             }
         }
-        if (selected != null && dragged == null) {
+        if (boxX >= 0) {
+            int bx = Math.min(boxX, boxToX);
+            int by = Math.min(boxY, boxToY);
+            int bw = Math.abs(boxToX - boxX);
+            int bh = Math.abs(boxToY - boxY);
+            canvas.fill(bx, by, bw, bh, Shapes.alpha(Theme.ACCENT, 0.15F));
+            border(bx, by, bw, bh, Theme.ACCENT);
+        }
+        if (selected != null && dragged == null && group.size() < 2) {
             try {
                 int hx = handleX();
                 int hy = handleY();
@@ -157,14 +174,14 @@ public final class HudEditorView implements View {
             label(labelled);
         }
 
-        if (dragged == null && resized == null) {
+        if (dragged == null && resized == null && boxX < 0) {
             canvas.push(0, 0, factor);
             int uiMouseX = Math.round(mouseX / factor);
             int uiMouseY = Math.round(mouseY / factor);
             drawToolbar(uiMouseX, uiMouseY);
             if (listing) {
                 drawPanel(uiMouseX, uiMouseY);
-            } else if (selected != null) {
+            } else if (selected != null && group.size() < 2) {
                 drawQuickBar(selected, uiMouseX, uiMouseY);
             }
             canvas.pop();
@@ -193,6 +210,7 @@ public final class HudEditorView implements View {
         button(at, y + Theme.GAP, list, "Elementos", listing, mouseX, mouseY, () -> {
             listing = !listing;
             selected = null;
+            group.clear();
             scroll = 0;
         });
         at += list + Theme.GAP;
@@ -237,7 +255,10 @@ public final class HudEditorView implements View {
         at += Theme.SWITCH_WIDTH + Theme.GAP;
         button(at, top, more, "Opções", false, mouseX, mouseY, () -> core.platform().open(new MenuView(core, hud)));
         at += more + Theme.GAP;
-        button(at, top, step, "x", false, mouseX, mouseY, () -> selected = null);
+        button(at, top, step, "x", false, mouseX, mouseY, () -> {
+            selected = null;
+            group.clear();
+        });
     }
 
     private int panelWidth() {
@@ -289,6 +310,7 @@ public final class HudEditorView implements View {
                         hud.setEnabled(true);
                     }
                     selected = hud;
+                    group.clear();
                     listing = false;
                 }));
                 hits.add(new Hit(switchX, clipTop, Theme.SWITCH_WIDTH, clipBottom - clipTop,
@@ -369,11 +391,12 @@ public final class HudEditorView implements View {
     private void move(int x, int y) {
         guideX = Snap.NONE;
         guideY = Snap.NONE;
-        if (snap) {
+        boolean free = core.platform().shiftDown() || core.platform().controlDown() || core.platform().altDown();
+        if (snap && !free) {
             List<int[]> columns = new ArrayList<>();
             List<int[]> lines = new ArrayList<>();
             for (Hud other : shown()) {
-                if (other != dragged && other.width(canvas) > 0 && other.height(canvas) > 0) {
+                if (other != dragged && !group.contains(other) && other.width(canvas) > 0 && other.height(canvas) > 0) {
                     columns.add(new int[]{other.x(canvas, width), other.width(canvas)});
                     lines.add(new int[]{other.y(canvas, height), other.height(canvas)});
                 }
@@ -448,12 +471,65 @@ public final class HudEditorView implements View {
             }
             return;
         }
-        selected = hud;
         listing = false;
+        if (core.platform().controlDown()) {
+            // Ctrl + clique junta ou tira o elemento do grupo, como no Lunar.
+            if (hud != null) {
+                if (selected != null && group.isEmpty()) {
+                    group.add(selected);
+                }
+                if (!group.remove(hud)) {
+                    group.add(hud);
+                }
+                selected = group.isEmpty() ? null : group.iterator().next();
+            }
+            return;
+        }
+        if (hud == null || !group.contains(hud)) {
+            group.clear();
+        }
+        selected = hud;
         dragged = hud;
+        lastX = mouseX;
+        lastY = mouseY;
         if (hud != null) {
             grabX = mouseX - hud.x(canvas, width);
             grabY = mouseY - hud.y(canvas, height);
+        } else if (button == 0) {
+            // No vazio, arrastar abre uma caixa que escolhe todos os elementos dentro dela.
+            boxX = boxToX = mouseX;
+            boxY = boxToY = mouseY;
+        }
+    }
+
+    /** Escolhe os elementos que a caixa de seleção toca. */
+    private void pickBox() {
+        int x0 = Math.min(boxX, boxToX);
+        int y0 = Math.min(boxY, boxToY);
+        int x1 = Math.max(boxX, boxToX);
+        int y1 = Math.max(boxY, boxToY);
+        group.clear();
+        for (Hud hud : shown()) {
+            try {
+                int x = hud.x(canvas, width);
+                int y = hud.y(canvas, height);
+                if (x < x1 && x + hud.width(canvas) > x0 && y < y1 && y + hud.height(canvas) > y0) {
+                    group.add(hud);
+                }
+            } catch (RuntimeException e) {
+                // Sem medida, fora da caixa.
+            }
+        }
+        selected = group.isEmpty() ? null : group.iterator().next();
+        if (group.size() < 2) {
+            group.clear();
+        }
+    }
+
+    /** Move todos os do grupo pela mesma distância, sem alinhar. */
+    private void shiftGroup(int dx, int dy) {
+        for (Hud hud : group) {
+            hud.moveTo(canvas, hud.x(canvas, width) + dx, hud.y(canvas, height) + dy, width, height);
         }
     }
 
@@ -467,6 +543,17 @@ public final class HudEditorView implements View {
             resized.moveTo(canvas, x, y, width, height);
             return;
         }
+        if (boxX >= 0) {
+            boxToX = mouseX;
+            boxToY = mouseY;
+            return;
+        }
+        if (dragged != null && group.size() > 1) {
+            shiftGroup(mouseX - lastX, mouseY - lastY);
+            lastX = mouseX;
+            lastY = mouseY;
+            return;
+        }
         if (dragged != null) {
             move(mouseX - grabX, mouseY - grabY);
         }
@@ -474,6 +561,12 @@ public final class HudEditorView implements View {
 
     @Override
     public void release() {
+        if (boxX >= 0) {
+            if (Math.abs(boxToX - boxX) > 2 || Math.abs(boxToY - boxY) > 2) {
+                pickBox();
+            }
+            boxX = -1;
+        }
         dragged = null;
         resized = null;
         guideX = Snap.NONE;
@@ -486,10 +579,16 @@ public final class HudEditorView implements View {
         if (selected == null || canvas == null) {
             return false;
         }
-        int dx = kind == Key.LEFT ? -1 : kind == Key.RIGHT ? 1 : 0;
-        int dy = kind == Key.UP ? -1 : kind == Key.DOWN ? 1 : 0;
+        // Com Shift, dez pixels por vez, como no 1.8.9.
+        int step = core.platform().shiftDown() ? 10 : 1;
+        int dx = kind == Key.LEFT ? -step : kind == Key.RIGHT ? step : 0;
+        int dy = kind == Key.UP ? -step : kind == Key.DOWN ? step : 0;
         if (dx == 0 && dy == 0) {
             return false;
+        }
+        if (group.size() > 1) {
+            shiftGroup(dx, dy);
+            return true;
         }
         selected.moveTo(canvas, selected.x(canvas, width) + dx, selected.y(canvas, height) + dy, width, height);
         return true;

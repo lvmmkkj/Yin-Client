@@ -396,6 +396,7 @@ public abstract class GameBase implements Platform {
             case "Reach Display": return Items.FISHING_ROD;
             case "Combo Counter": return Items.IRON_SWORD;
             case "Hitboxes": return Items.GLASS;
+            case "Health Tags": return Items.GOLDEN_APPLE;
             case "Crosshair": return Items.ARROW;
             case "Bossbar": return Items.NETHER_STAR;
             case "Scoreboard": return Items.PAPER;
@@ -485,6 +486,21 @@ public abstract class GameBase implements Platform {
 
     /** A consulta de tecla muda de assinatura entre as versões. */
     protected abstract boolean rawKeyDown(int code);
+
+    @Override
+    public boolean shiftDown() {
+        return rawKeyDown(InputConstants.KEY_LSHIFT) || rawKeyDown(InputConstants.KEY_RSHIFT);
+    }
+
+    @Override
+    public boolean controlDown() {
+        return rawKeyDown(InputConstants.KEY_LCONTROL) || rawKeyDown(InputConstants.KEY_RCONTROL);
+    }
+
+    @Override
+    public boolean altDown() {
+        return rawKeyDown(InputConstants.KEY_LALT) || rawKeyDown(InputConstants.KEY_RALT);
+    }
 
     @Override
     public boolean menuKeyDown() {
@@ -616,6 +632,19 @@ public abstract class GameBase implements Platform {
     }
 
     @Override
+    public Health health(int id) {
+        Minecraft mc = Minecraft.getInstance();
+        Entity entity = mc.level == null || id < 0 ? null : mc.level.getEntity(id);
+        if (!(entity instanceof LivingEntity) || entity.isRemoved() || entity.isInvisible()
+                || entity instanceof net.minecraft.world.entity.decoration.ArmorStand) {
+            return null;
+        }
+        LivingEntity living = (LivingEntity) entity;
+        return new Health(living.getDisplayName().getString(), living instanceof net.minecraft.world.entity.player.Player,
+                living.getHealth(), living.getMaxHealth(), living.getAbsorptionAmount());
+    }
+
+    @Override
     public double reachTo(Object entity) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || !(mc.hitResult instanceof EntityHitResult)
@@ -743,6 +772,7 @@ public abstract class GameBase implements Platform {
         motion.speed = player.getAttributeValue(Attributes.MOVEMENT_SPEED);
         motion.walkSpeed = player.getAbilities().getWalkingSpeed();
         motion.sprinting = player.isSprinting();
+        motion.sneaking = player.isShiftKeyDown();
         motion.bowTicks = player.isUsingItem() && player.getUseItem().getItem() == Items.BOW
                 ? player.getTicksUsingItem() : -1;
         motion.scoping = options().getCameraType().isFirstPerson() && player.isScoping();
@@ -753,6 +783,11 @@ public abstract class GameBase implements Platform {
     @Override
     public OptionOverride<Integer> fieldOfView(UnaryOperator<Integer> target) {
         return raw(options().fov(), target);
+    }
+
+    @Override
+    public OptionOverride<Boolean> toggleSneak(UnaryOperator<Boolean> target) {
+        return override(options().toggleCrouch(), target);
     }
 
     @Override

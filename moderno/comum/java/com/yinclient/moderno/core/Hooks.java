@@ -13,6 +13,8 @@ public final class Hooks {
 
     static void attach(YinCore attached) {
         core = attached;
+        entityDeciders = null;
+        particleDeciders = null;
     }
 
     /**
@@ -36,9 +38,30 @@ public final class Hooks {
         return saving;
     }
 
+    /** Só os módulos que mudam essa escolha, para o laço por entidade e por partícula ficar curto. */
+    private static YinModule[] entityDeciders;
+    private static YinModule[] particleDeciders;
+
+    private static YinModule[] overriding(String method, Class<?>... parameters) {
+        java.util.List<YinModule> found = new java.util.ArrayList<>();
+        for (YinModule module : core.modules()) {
+            try {
+                if (module.getClass().getMethod(method, parameters).getDeclaringClass() != YinModule.class) {
+                    found.add(module);
+                }
+            } catch (NoSuchMethodException e) {
+                found.add(module);
+            }
+        }
+        return found.toArray(new YinModule[0]);
+    }
+
     public static boolean draws(Object entity, double cameraX, double cameraY, double cameraZ) {
         if (core != null) {
-            for (YinModule module : core.modules()) {
+            if (entityDeciders == null) {
+                entityDeciders = overriding("rendersEntity", Object.class, double.class, double.class, double.class);
+            }
+            for (YinModule module : entityDeciders) {
                 if (module.isEnabled() && !module.rendersEntity(entity, cameraX, cameraY, cameraZ)) {
                     return false;
                 }
@@ -59,6 +82,29 @@ public final class Hooks {
             }
         }
         return false;
+    }
+
+    /** Verdadeiro quando o Tab mostra o ping em números no lugar das barrinhas. */
+    public static boolean tabPingNumbers() {
+        if (core != null) {
+            for (YinModule module : core.modules()) {
+                if (module.isEnabled() && module.tabPingNumbers()) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Desenha o ping em números alinhado à direita da coluna; verdadeiro se desenhou. */
+    public static boolean tabPing(Canvas canvas, int latency, int width, int x, int y) {
+        if (!tabPingNumbers()) {
+            return false;
+        }
+        String text = latency < 0 || latency > 9999 ? "?" : Integer.toString(latency);
+        int color = latency < 0 ? 0xFFA0A0B0 : latency < 100 ? 0xFF5CE08A : latency < 200 ? 0xFFF5C84C : 0xFFE5484D;
+        canvas.text(text, x + width - 1 - canvas.textWidth(text), y, color, true);
+        return true;
     }
 
     public static void tabIcon(Canvas canvas, Object info, int x, int y) {
@@ -126,7 +172,10 @@ public final class Hooks {
 
     public static boolean allowsParticle() {
         if (core != null) {
-            for (YinModule module : core.modules()) {
+            if (particleDeciders == null) {
+                particleDeciders = overriding("allowsParticle");
+            }
+            for (YinModule module : particleDeciders) {
                 if (module.isEnabled() && !module.allowsParticle()) {
                     return false;
                 }
@@ -200,6 +249,21 @@ public final class Hooks {
             for (YinModule module : core.modules()) {
                 if (module.isEnabled()) {
                     String text = module.nameTag(name, id);
+                    if (text != null) {
+                        return text;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    /** O texto depois do nome sobre a cabeça, como a vida do Health Tags, ou {@code null}. */
+    public static String nameSuffix(int id) {
+        if (core != null) {
+            for (YinModule module : core.modules()) {
+                if (module.isEnabled()) {
+                    String text = module.nameSuffix(id);
                     if (text != null) {
                         return text;
                     }

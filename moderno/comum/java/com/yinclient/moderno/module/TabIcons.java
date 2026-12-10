@@ -30,6 +30,7 @@ final class TabIcons extends YinModule {
     private final BooleanSetting icon = register(new BooleanSetting("Ícone do Yin Client", true));
     private final BooleanSetting share = register(new BooleanSetting("Mostrar meu ícone aos outros", true));
     private final ColorSetting tint = register(new ColorSetting("Cor do ícone", 0xFF8B7BFF));
+    private final BooleanSetting pingNumbers = register(new BooleanSetting("Ping em números", false));
 
     private final Platform platform;
     private final StaffService staff;
@@ -55,6 +56,11 @@ final class TabIcons extends YinModule {
                 platform.prove(proofId);
             }
         }, line -> platform.runLater(() -> platform.tell(platform.line(line))), share.get());
+    }
+
+    @Override
+    public boolean tabPingNumbers() {
+        return pingNumbers.get();
     }
 
     StaffService staff() {
