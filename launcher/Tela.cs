@@ -707,6 +707,10 @@ namespace YinLauncher
         {
             // Sem isto o Windows ampliaria a janela como uma imagem, borrada.
             SetProcessDPIAware();
+            if (AutoAtualizacao.Tentar())
+            {
+                return;
+            }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new Tela(new Ambiente()));
