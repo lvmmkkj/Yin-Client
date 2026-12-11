@@ -567,6 +567,9 @@ input:focus, select:focus { outline: none; border-color: var(--accent); box-shad
 .stat { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); }
 .stat strong { display: block; font-size: 1.15rem; line-height: 1.2; }
 .stat small { color: var(--muted); }
+.stat-pix { font: inherit; color: inherit; text-align: left; cursor: pointer; border-color: rgba(46, 212, 122, .35); }
+.stat-pix:hover { background: rgba(46, 212, 122, .1); }
+.stat-pix .stat-icon { background: rgba(46, 212, 122, .15); color: #2ed47a; font-size: 1.1rem; }
 .stat-icon, .server-art, .action > svg { display: grid; place-items: center; flex: none; border-radius: var(--r-sm); background: var(--accent-soft); color: var(--accent); }
 .stat-icon { width: 40px; height: 40px; }
 .stat-icon svg { width: 20px; height: 20px; }

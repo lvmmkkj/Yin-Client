@@ -4,7 +4,7 @@ import { ago, change, highlights, longDate } from "../release";
 import { errorText, formatLastPlayed, formatPlaytime, LOADER_LABEL, versionHue } from "../util";
 import type { Page } from "../App";
 import { SceneArt } from "../components/Art";
-import { IconClock, IconDownload, IconLayers, IconPlay, IconPlus, IconServer, IconShirt, IconSliders, IconTrash } from "../components/Icons";
+import { IconClock, IconDownload, IconLayers, IconPlay, IconPlus, IconServer, IconShirt, IconSliders, IconTrash, IconUser } from "../components/Icons";
 import { SkinViewer, useSkin } from "../skin/SkinViewer";
 import shotMenu from "../assets/menu.jpg";
 
@@ -21,6 +21,7 @@ export function HomePage({ onNavigate, onConfigure }: { onNavigate: (p: Page) =>
   const [accounts, setAccounts] = useState<AccountView[] | null>(null);
   const [servers, setServers] = useState<ServerView[]>([]);
   const [release, setRelease] = useState<ReleaseItem | null>(null);
+  const [online, setOnline] = useState<{ online: number; recorde: number } | null>(null);
   const [instanceId, setInstanceId] = useState("");
   const [accountUuid, setAccountUuid] = useState("");
   const [busy, setBusy] = useState(false);
@@ -86,6 +87,10 @@ export function HomePage({ onNavigate, onConfigure }: { onNavigate: (p: Page) =>
     }).catch((e: unknown) => setError(errorText(e)));
     void api.listServers().then(setServers).catch((e: unknown) => setError(errorText(e)));
     void api.releases().then((r) => setRelease(r.items[0] ?? null)).catch(() => undefined);
+    const countOnline = () => void api.yinOnline().then(setOnline).catch(() => setOnline(null));
+    countOnline();
+    const timer = window.setInterval(countOnline, 60_000);
+    return () => window.clearInterval(timer);
   }, []);
 
   async function play(id = instanceId, serverId?: string): Promise<void> {
@@ -117,6 +122,14 @@ export function HomePage({ onNavigate, onConfigure }: { onNavigate: (p: Page) =>
         <Stat icon={<IconLayers />} value={String(instances?.length ?? "—")} label="instâncias" />
         <Stat icon={<IconServer />} value={String(servers.length)} label="servidores salvos" />
         <Stat icon={<IconDownload />} value={clientVersion} label={selected ? `client para ${selected.minecraftVersion}` : "versão do client"} />
+        {online && (
+          <Stat icon={<IconUser />} value={String(online.online)}
+            label={online.online === 1 ? "jogando Yin agora" : `jogando Yin agora · recorde ${online.recorde}`} />
+        )}
+        <button type="button" className="stat stat-pix" onClick={() => void api.openSupport()}>
+          <span className="stat-icon">♥</span>
+          <div><strong>Apoie o Yin</strong><small>qualquer Pix ajuda 💚</small></div>
+        </button>
       </div>
     ),
     news: (

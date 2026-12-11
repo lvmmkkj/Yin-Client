@@ -230,6 +230,8 @@ export interface LauncherApi {
   addServer(name: string, address: string): Promise<ServerView>;
   removeServer(id: string): Promise<void>;
   news(): Promise<NewsResult>;
+  yinOnline(): Promise<{ online: number; recorde: number } | null>;
+  openSupport(): Promise<void>;
   listLoaderVersions(loader: LoaderId, minecraftVersion: string): Promise<LoaderVersionsView>;
   installFabric(instanceId: string, version?: string): Promise<InstanceView>;
   installForge(instanceId: string, version?: string): Promise<InstanceView>;
@@ -295,6 +297,8 @@ class TauriApi implements LauncherApi {
   addServer(name: string, address: string) { return rpc<ServerView>("add_server", { name, address }); }
   removeServer(id: string) { return rpc<null>("remove_server", { id }).then(() => undefined); }
   news() { return rpc<NewsResult>("news"); }
+  yinOnline() { return rpc<{ online: number; recorde: number } | null>("yin_online"); }
+  openSupport() { return rpc<null>("open_support").then(() => undefined); }
   listLoaderVersions(loader: LoaderId, minecraftVersion: string) {
     return rpc<LoaderVersionsView>("list_loader_versions", { loader, minecraftVersion });
   }
@@ -464,6 +468,8 @@ class PreviewApi implements LauncherApi {
     return server;
   }
   async removeServer(id: string) { this.servers = this.servers.filter((s) => s.id !== id); }
+  async yinOnline() { return { online: 12, recorde: 30 }; }
+  async openSupport() { window.open("https://livepix.gg/lvmmkkj", "_blank"); }
   async news(): Promise<NewsResult> {
     return { items: [], error: "Prévia no navegador: as novidades vêm do GitHub dentro do launcher." };
   }
