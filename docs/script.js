@@ -176,7 +176,7 @@
   };
   fetch("https://yinclient.discloud.dev/status")
     .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-    .then((s) => { if (typeof s.online === "number") mostrar("contador-online", s.online); })
+    .then((s) => { if (typeof s.online === "number" && s.online > 0) mostrar("contador-online", s.online); })
     .catch(() => {});
   fetch(`https://api.github.com/repos/${REPO}/releases?per_page=100`)
     .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
