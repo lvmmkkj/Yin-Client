@@ -135,6 +135,7 @@ namespace YinLauncher
     /// </summary>
     public static class Nucleo
     {
+        public const string Apoio = "https://livepix.gg/lvmmkkj";
         public const string SiteDoPrism = "https://prismlauncher.org/download/windows/";
         public const string Versoes = "https://api.github.com/repos/lvmmkkj/Yin-Client/releases?per_page=8";
         public const string Forge = "11.15.1.2318";

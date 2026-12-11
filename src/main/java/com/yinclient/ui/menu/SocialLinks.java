@@ -26,6 +26,7 @@ public final class SocialLinks {
     }
 
     private static final String[][] NETWORKS = {
+            {"apoie", "Apoie via Pix", "2ED47A", "livepix.gg"},
             {"github", "GitHub", "E6E8F0", "github.com"},
             {"discord", "Discord", "5865F2", "discord.gg", "discord.com"},
             {"youtube", "YouTube", "FF4343", "youtube.com", "youtu.be"},

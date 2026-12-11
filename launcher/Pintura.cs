@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
@@ -150,6 +151,14 @@ namespace YinLauncher
                 Sinal(g, i, r.X + 26, r.Y + 20, ativa ? Desenho.Destaque : Desenho.Apagado);
                 Desenho.Escrever(g, nomes[i], 14.5F, ativa, cor, r.X + 48, r.Y + 11);
             }
+
+            // Apoio ao desenvolvedor, discreto, logo acima da versão do jogo.
+            RectangleF apoio = new RectangleF(14, Alta - 120, Lado - 28, 36);
+            Color pix = Color.FromArgb(46, 212, 122);
+            bool apoioAceso = Registrar("apoio", apoio, delegate { Abrir(new ProcessStartInfo(Nucleo.Apoio)); });
+            Desenho.Caixa(g, apoio, 9, Color.FromArgb(apoioAceso ? 70 : 34, pix));
+            Desenho.Bloco(g, "\u2665  Apoie o Yin via Pix", 12, true, apoioAceso ? Desenho.Texto : pix, apoio,
+                StringAlignment.Center, StringAlignment.Center);
 
             RectangleF rodape = new RectangleF(14, Alta - 76, Lado - 28, 60);
             Desenho.Cartao(g, rodape);
