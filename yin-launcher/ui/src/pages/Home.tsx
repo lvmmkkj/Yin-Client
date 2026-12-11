@@ -122,7 +122,7 @@ export function HomePage({ onNavigate, onConfigure }: { onNavigate: (p: Page) =>
         <Stat icon={<IconLayers />} value={String(instances?.length ?? "—")} label="instâncias" />
         <Stat icon={<IconServer />} value={String(servers.length)} label="servidores salvos" />
         <Stat icon={<IconDownload />} value={clientVersion} label={selected ? `client para ${selected.minecraftVersion}` : "versão do client"} />
-        {online && (
+        {online && online.online > 0 && (
           <Stat icon={<IconUser />} value={String(online.online)}
             label={online.online === 1 ? "jogando Yin agora" : `jogando Yin agora · recorde ${online.recorde}`} />
         )}
