@@ -180,6 +180,13 @@ O arquivo fica em `build/libs/`.
 
 </details>
 
+## Apoie o projeto
+
+O Yin Client é de graça e sem anúncios. Se ele te ajudou e você quiser dar uma força
+(servidor, café e madrugadas), qualquer valor via Pix já ajuda muito 💚
+
+[![Apoiar via Pix](https://img.shields.io/badge/Apoiar_via_Pix-LivePix-2ED47A?style=for-the-badge)](https://livepix.gg/lvmmkkj)
+
 ## Redes do desenvolvedor
 
 [GitHub](https://github.com/lvmmkkj) · [Instagram](https://www.instagram.com/l.vmmkkj) ·

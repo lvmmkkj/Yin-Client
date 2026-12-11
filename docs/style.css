@@ -262,6 +262,17 @@ h3 { margin: 0 0 .4em; font-size: 1.08rem; }
 /* Rodapé */
 .footer { border-top: 1px solid var(--line); padding: 32px 0 40px; }
 .footer-inner { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 32px; }
+.apoio { padding-top: 24px; }
+.apoio-inner { position: relative; display: flex; align-items: center; gap: 24px; padding: 32px; border-color: rgba(46, 212, 122, .35); }
+.apoio-inner h2 { margin: 0; font-size: 1.5rem; }
+.apoio-inner p { margin: .4em 0 0; color: var(--muted); max-width: 560px; }
+.apoio-emoji { font-size: 2.6rem; }
+.btn-pix { margin-left: auto; white-space: nowrap; background: #2ed47a; }
+.btn-pix:hover { background: #5be39a; }
+@media (max-width: 760px) {
+  .apoio-inner { flex-direction: column; text-align: center; }
+  .btn-pix { margin-left: 0; }
+}
 .socials { display: flex; gap: 18px; }
 .socials a { color: var(--muted); }
 .socials a:hover { color: var(--text); }
