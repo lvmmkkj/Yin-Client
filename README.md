@@ -10,7 +10,6 @@
 [Site](https://lvmmkkj.github.io/Yin-Client/) ·
 [Versões](https://github.com/lvmmkkj/Yin-Client/releases)
 
-[![Jogando agora](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fyinclient.discloud.dev%2Fstatus&query=%24.online&label=jogando%20agora&color=2ED47A&cacheSeconds=300)](https://lvmmkkj.github.io/Yin-Client/)
 [![Downloads](https://img.shields.io/github/downloads/lvmmkkj/Yin-Client/total?label=downloads&color=6C8CFF)](https://github.com/lvmmkkj/Yin-Client/releases)
 
 ![Tela inicial](docs/inicio.png)

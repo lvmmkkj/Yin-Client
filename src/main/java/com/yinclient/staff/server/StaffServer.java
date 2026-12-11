@@ -303,13 +303,27 @@ public final class StaffServer {
         }
     }
 
-    /** Jogadores do Yin online agora e o maior número visto desde que o servidor ligou. */
+    /**
+     * Clients do Yin abertos agora (cada um assina a lista de usuários ao conectar, com conta
+     * original ou offline) e o maior número visto desde que o servidor ligou.
+     */
     private String statusJson() {
         int online;
         synchronized (users) {
-            online = users.size();
+            online = openClients();
+            record = Math.max(record, online);
         }
         return "{\"online\":" + online + ",\"recorde\":" + record + "}";
+    }
+
+    private int openClients() {
+        int count = 0;
+        for (Connection connection : connections) {
+            if (connection.watchingUsers && !connection.closed) {
+                count++;
+            }
+        }
+        return count;
     }
 
     private int connectionsFrom(String address) {
@@ -718,6 +732,7 @@ public final class StaffServer {
                 packet.add("list", list);
                 send(packet);
                 watchingUsers = true;
+                record = Math.max(record, openClients());
             }
         }
 
@@ -730,7 +745,6 @@ public final class StaffServer {
                 listed = user.toLowerCase(Locale.ROOT);
                 Integer count = users.get(listed);
                 users.put(listed, count == null ? 1 : count + 1);
-                record = Math.max(record, users.size());
                 if (count == null) {
                     tellUsers("user_add", listed);
                 }
