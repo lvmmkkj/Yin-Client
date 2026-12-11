@@ -66,6 +66,8 @@ public final class StaffServer {
     private volatile boolean described;
     /** Usuários anunciados, com quantas conexões cada um tem. Também serve de trava. */
     private final Map<String, Integer> users = new HashMap<String, Integer>();
+    /** Maior número de jogadores ao mesmo tempo; protegido por {@code users}. */
+    private int record;
     /** Protege contas e arquivos. Consultas à internet ficam fora dela. */
     private final Object lock = new Object();
     private ServerSocket server;
@@ -301,6 +303,15 @@ public final class StaffServer {
         }
     }
 
+    /** Jogadores do Yin online agora e o maior número visto desde que o servidor ligou. */
+    private String statusJson() {
+        int online;
+        synchronized (users) {
+            online = users.size();
+        }
+        return "{\"online\":" + online + ",\"recorde\":" + record + "}";
+    }
+
     private int connectionsFrom(String address) {
         int count = 0;
         for (Connection connection : connections) {
@@ -450,6 +461,10 @@ public final class StaffServer {
                 socket.setSoTimeout(HANDSHAKE_MILLIS);
                 address = "";
                 WebSocket.Request request = WebSocket.receive(socket);
+                if (request.isStatus()) {
+                    request.answerJson(statusJson());
+                    return false;
+                }
                 if (!request.isUpgrade()) {
                     request.answerPage();
                     return false;
@@ -715,6 +730,7 @@ public final class StaffServer {
                 listed = user.toLowerCase(Locale.ROOT);
                 Integer count = users.get(listed);
                 users.put(listed, count == null ? 1 : count + 1);
+                record = Math.max(record, users.size());
                 if (count == null) {
                     tellUsers("user_add", listed);
                 }

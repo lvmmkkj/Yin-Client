@@ -89,6 +89,22 @@ public final class WebSocket implements Channel {
             out.flush();
         }
 
+        /** Verdadeiro quando o pedido é {@code GET /status}, a contagem pública de jogadores. */
+        public boolean isStatus() {
+            String line = headers.get("");
+            return line != null && (line.startsWith("GET /status ") || line.startsWith("GET /status?"));
+        }
+
+        /** Responde com JSON que qualquer site pode ler (só números, nada de nomes). */
+        public void answerJson(String json) throws IOException {
+            byte[] body = json.getBytes(Wire.UTF_8);
+            out.write(("HTTP/1.1 200 OK\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: "
+                    + body.length + "\r\nAccess-Control-Allow-Origin: *\r\nCache-Control: public, max-age=30\r\n"
+                    + "Connection: close\r\n\r\n").getBytes(Wire.UTF_8));
+            out.write(body);
+            out.flush();
+        }
+
         public WebSocket upgrade() throws IOException {
             out.write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
                     + "Sec-WebSocket-Accept: " + accept(headers.get("sec-websocket-key")) + "\r\n\r\n")

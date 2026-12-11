@@ -97,6 +97,11 @@ h1 { font-size: clamp(2.2rem, 4.6vw, 3.6rem); line-height: 1.08; margin: .5em 0 
 .lead { font-size: 1.15rem; color: var(--muted); max-width: 34em; margin: 0 0 1.6em; }
 .hero-cta { display: flex; flex-wrap: wrap; gap: 12px; }
 .hero-note { color: var(--muted); font-size: .9rem; margin-top: 1.2em; }
+.contador { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.contador[hidden], .contador-item[hidden] { display: none; }
+.contador-item { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px;
+  background: var(--accent-soft); color: var(--muted); font-size: .9rem; }
+.contador-item b { color: var(--text); }
 .hero-shot { position: relative; }
 .frame { position: relative; transition: transform .3s; }
 .frame:hover { transform: translateY(-3px); }

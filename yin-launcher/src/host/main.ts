@@ -294,6 +294,28 @@ function updateServers<T>(change: (list: StoredServer[]) => T | Promise<T>): Pro
   });
 }
 
+/** Jogadores do Yin online agora, contados pelo servidor do client; guardado por 1 minuto. */
+const ONLINE_URL = "https://yinclient.discloud.dev/status";
+const ONLINE_TTL_MS = 60 * 1000;
+let onlineCache: { at: number; value: { online: number; recorde: number } } | null = null;
+
+async function loadOnline(): Promise<{ online: number; recorde: number }> {
+  if (onlineCache && Date.now() - onlineCache.at < ONLINE_TTL_MS) {
+    return onlineCache.value;
+  }
+  const response = await fetch(ONLINE_URL, { headers: { "User-Agent": "YinLauncher" }, signal: AbortSignal.timeout(6000) });
+  if (!response.ok) {
+    throw new Error(`O servidor respondeu ${response.status}.`);
+  }
+  const data = (await response.json()) as { online?: unknown; recorde?: unknown };
+  const value = { online: Number(data.online) || 0, recorde: Number(data.recorde) || 0 };
+  onlineCache = { at: Date.now(), value };
+  return value;
+}
+
+/** Página de apoio ao desenvolvedor; endereço fixo, a interface não escolhe outro. */
+const SUPPORT_URL = "https://livepix.gg/lvmmkkj";
+
 /** Novidades: commits recentes da pasta yin-launcher no GitHub, guardados por 10 minutos. */
 const NEWS_URL = "https://api.github.com/repos/lvmmkkj/Yin-Client/commits?path=yin-launcher&per_page=15";
 const NEWS_TTL_MS = 10 * 60 * 1000;
@@ -777,6 +799,19 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
 
   async remove_offline_skin(params) {
     await removeSkin(DATA_DIR, requireString(params, "uuid"));
+    return null;
+  },
+
+  async yin_online() {
+    try {
+      return await loadOnline();
+    } catch {
+      return null;
+    }
+  },
+
+  async open_support() {
+    openFolder(SUPPORT_URL);
     return null;
   },
 

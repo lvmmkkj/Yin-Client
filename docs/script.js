@@ -167,6 +167,27 @@
     return html;
   }
 
+  // ---------- Contador: jogadores online e downloads ----------
+  const mostrar = (id, valor) => {
+    const item = document.getElementById(id);
+    item.querySelector("b").textContent = valor.toLocaleString("pt-BR");
+    item.hidden = false;
+    document.getElementById("contador").hidden = false;
+  };
+  fetch("https://yinclient.discloud.dev/status")
+    .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+    .then((s) => { if (typeof s.online === "number") mostrar("contador-online", s.online); })
+    .catch(() => {});
+  fetch(`https://api.github.com/repos/${REPO}/releases?per_page=100`)
+    .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+    .then((todas) => {
+      const total = todas.reduce((soma, r) => soma + (r.assets || [])
+        .filter((a) => /\.(exe|jar)$/i.test(a.name))
+        .reduce((s, a) => s + a.download_count, 0), 0);
+      if (total > 0) mostrar("contador-downloads", total);
+    })
+    .catch(() => {});
+
   const timeline = document.getElementById("timeline");
   fetch(`https://api.github.com/repos/${REPO}/releases?per_page=8`)
     .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
