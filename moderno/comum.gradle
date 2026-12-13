@@ -16,11 +16,16 @@ sourceSets.main {
             srcDir rootProject.file('comum/java-gizmo')
         } else {
             srcDir rootProject.file('comum/java-121')
+<<<<<<< HEAD
             if (minecraft_version != '1.21.10') {
+=======
+            if (!(minecraft_version in ['1.21.9', '1.21.10'])) {
+>>>>>>> 1f79848 (Novas versões adicionadas ao launcher)
                 srcDir rootProject.file('comum/java-121-mundo')
             }
         }
         // Os cosméticos entram como uma camada do modelo do jogador, e a camada mudou com a versão.
+<<<<<<< HEAD
         if (minecraft_version == '1.21.1') {
             srcDir rootProject.file('comum/java-camada-1211')
         } else if (minecraft_version in ['1.21.4', '1.21.8']) {
@@ -28,6 +33,15 @@ sourceSets.main {
         }
         // O nome sobre o personagem recebe a distância como parâmetro a partir da 1.21.4.
         if (minecraft_version in ['1.20.1', '1.20.4', '1.21.1']) {
+=======
+        if (minecraft_version in ['1.21', '1.21.1']) {
+            srcDir rootProject.file('comum/java-camada-1211')
+        } else if (minecraft_version in ['1.21.4', '1.21.6', '1.21.7', '1.21.8']) {
+            srcDir rootProject.file('comum/java-camada-estado')
+        }
+        // O nome sobre o personagem recebe a distância como parâmetro a partir da 1.21.4.
+        if (minecraft_version in ['1.20.1', '1.20.4', '1.21', '1.21.1']) {
+>>>>>>> 1f79848 (Novas versões adicionadas ao launcher)
             srcDir rootProject.file('comum/java-nome-1211')
         } else {
             srcDir rootProject.file('comum/java-nome-1214')
@@ -40,13 +54,21 @@ sourceSets.main {
             }
         }
         // O desenho de texto e o clique no chat mudaram depois da 1.21.4.
+<<<<<<< HEAD
         if (minecraft_version in ['1.20.1', '1.20.4', '1.21.1', '1.21.4']) {
+=======
+        if (minecraft_version in ['1.20.1', '1.20.4', '1.21', '1.21.1', '1.21.4']) {
+>>>>>>> 1f79848 (Novas versões adicionadas ao launcher)
             srcDir rootProject.file('comum/java-ate-1214')
         } else {
             srcDir rootProject.file('comum/java-desde-1218')
         }
         // A 1.21.4 divide as fontes com a 1.21.1, menos o desenho de imagens, que é outro.
+<<<<<<< HEAD
         if (minecraft_version == '1.21.1') {
+=======
+        if (minecraft_version in ['1.21', '1.21.1']) {
+>>>>>>> 1f79848 (Novas versões adicionadas ao launcher)
             srcDir rootProject.file('comum/java-imagem-1211')
         }
         // Versões com a mesma ligação com o jogo usam os arquivos de outra pasta.

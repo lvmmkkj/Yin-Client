@@ -25,6 +25,22 @@ export interface MsLoginStart {
 
 export type LoaderId = "fabric" | "forge" | "neoforge" | "quilt";
 
+<<<<<<< HEAD
+=======
+export interface VersionCatalogEntry {
+  id: string;
+  type: "release" | "snapshot" | "old_alpha" | "old_beta";
+  releaseTime: string;
+  popular: boolean;
+}
+
+export interface VersionCatalogView {
+  versions: VersionCatalogEntry[];
+  latest: { release: string; snapshot: string };
+  source: "remote" | "cache" | "fallback";
+}
+
+>>>>>>> 1f79848 (Novas versões adicionadas ao launcher)
 export interface LoaderVersionsView {
   /** Da mais nova para a mais antiga. */
   versions: string[];
@@ -226,6 +242,10 @@ export interface LauncherApi {
   removeAccount(uuid: string): Promise<void>;
   play(instanceId: string, accountUuid: string, serverId?: string): Promise<{ notes: string[] }>;
   availableVersions(): Promise<string[]>;
+<<<<<<< HEAD
+=======
+  versionCatalog(): Promise<VersionCatalogView>;
+>>>>>>> 1f79848 (Novas versões adicionadas ao launcher)
   listServers(): Promise<ServerView[]>;
   addServer(name: string, address: string): Promise<ServerView>;
   removeServer(id: string): Promise<void>;
@@ -261,7 +281,11 @@ declare global {
   }
 }
 
+<<<<<<< HEAD
 const POPULAR = ["1.8.9", "1.16.5", "1.18.2", "1.19.4", "1.20.1", "1.20.4", "1.21", "1.21.1", "1.21.4"];
+=======
+const POPULAR = ["1.8.9", "1.16.5", "1.18.2", "1.19.4", "1.20.1", "1.20.4", "1.21", "1.21.1", "1.21.4", "1.21.6", "1.21.7", "1.21.8", "1.21.9", "1.21.10", "1.21.11", "26.1"];
+>>>>>>> 1f79848 (Novas versões adicionadas ao launcher)
 
 /** Chama o núcleo pelo comando Rust `rpc`, que repassa para o processo Node. */
 function rpc<T>(method: string, params: Record<string, unknown> = {}): Promise<T> {
@@ -293,6 +317,10 @@ class TauriApi implements LauncherApi {
     return rpc<{ notes: string[] }>("play", { instanceId, accountUuid, serverId });
   }
   availableVersions() { return rpc<string[]>("available_versions"); }
+<<<<<<< HEAD
+=======
+  versionCatalog() { return rpc<VersionCatalogView>("version_catalog"); }
+>>>>>>> 1f79848 (Novas versões adicionadas ao launcher)
   listServers() { return rpc<ServerView[]>("list_servers"); }
   addServer(name: string, address: string) { return rpc<ServerView>("add_server", { name, address }); }
   removeServer(id: string) { return rpc<null>("remove_server", { id }).then(() => undefined); }
@@ -460,6 +488,16 @@ class PreviewApi implements LauncherApi {
     return { notes: ["Prévia no navegador: nada foi iniciado."] };
   }
   async availableVersions() { return POPULAR; }
+<<<<<<< HEAD
+=======
+  async versionCatalog(): Promise<VersionCatalogView> {
+    return {
+      versions: POPULAR.map((id) => ({ id, type: "release", releaseTime: "", popular: true })),
+      latest: { release: "26.1", snapshot: "" },
+      source: "fallback",
+    };
+  }
+>>>>>>> 1f79848 (Novas versões adicionadas ao launcher)
   private servers: ServerView[] = [{ id: "previa-1", name: "Servidor PvP", host: "pvp.exemplo.com", port: 25565 }];
   async listServers() { return [...this.servers]; }
   async addServer(name: string, address: string): Promise<ServerView> {

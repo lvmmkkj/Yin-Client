@@ -1,7 +1,11 @@
 import path from "node:path";
 import { Downloader, type DownloaderOptions } from "./downloader.js";
 import { evaluateRules, currentContext, type RuleContext } from "./rules.js";
+<<<<<<< HEAD
 import type { ArgumentValue, AssetIndex, Library, VersionJson, VersionManifest, VersionManifestEntry } from "./types.js";
+=======
+import type { ArgumentValue, AssetIndex, Library, VersionCatalog, VersionJson, VersionManifest, VersionManifestEntry } from "./types.js";
+>>>>>>> 1f79848 (Novas versões adicionadas ao launcher)
 import { promises as fs } from "node:fs";
 
 export const MOJANG_MANIFEST_URL = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
@@ -9,7 +13,11 @@ export const ASSET_BASE_URL = "https://resources.download.minecraft.net";
 export const LIBRARIES_DEFAULT_URL = "https://libraries.minecraft.net/";
 
 /** Atalhos das versões mais jogadas. Os ids reais vêm do manifesto oficial. */
+<<<<<<< HEAD
 export const POPULAR_VERSIONS = ["1.8.9", "1.16.5", "1.18.2", "1.19.4", "1.20.1", "1.20.4", "1.21", "1.21.1", "1.21.4", "1.21.8", "1.21.10", "1.21.11", "26.1"] as const;
+=======
+export const POPULAR_VERSIONS = ["1.8.9", "1.16.5", "1.18.2", "1.19.4", "1.20.1", "1.20.4", "1.21", "1.21.1", "1.21.4", "1.21.6", "1.21.7", "1.21.8", "1.21.9", "1.21.10", "1.21.11", "26.1"] as const;
+>>>>>>> 1f79848 (Novas versões adicionadas ao launcher)
 
 export async function fetchVersionManifest(fetcher: typeof fetch = fetch): Promise<VersionManifest> {
   const res = await fetcher(MOJANG_MANIFEST_URL);
@@ -158,3 +166,65 @@ export function expandArguments(values: ArgumentValue[] | undefined, ctx: RuleCo
   }
   return out;
 }
+<<<<<<< HEAD
+=======
+
+const POPULAR_SET = new Set<string>(POPULAR_VERSIONS);
+
+function catalogFromManifest(manifest: VersionManifest, source: "remote" | "cache"): VersionCatalog {
+  return {
+    versions: manifest.versions.map((entry) => ({
+      id: entry.id,
+      type: entry.type,
+      releaseTime: entry.releaseTime,
+      popular: POPULAR_SET.has(entry.id),
+    })),
+    latest: manifest.latest,
+    source,
+  };
+}
+
+/**
+ * Carrega o catálogo completo de versões da Mojang com cache em disco e fallback
+ * para as versões populares caso o launcher esteja offline sem cache prévio.
+ */
+export async function loadVersionCatalog(cacheDir: string, fetcher: typeof fetch = fetch): Promise<VersionCatalog> {
+  const cacheFile = path.join(cacheDir, "version_manifest_v2.json");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await fetcher(MOJANG_MANIFEST_URL, { signal: controller.signal });
+    if (!res.ok) {
+      throw new Error(`Manifesto de versões respondeu ${res.status}`);
+    }
+    const manifest = (await res.json()) as VersionManifest;
+    if (!Array.isArray(manifest.versions) || manifest.versions.length === 0) {
+      throw new Error("Manifesto de versões vazio.");
+    }
+    await fs.mkdir(path.dirname(cacheFile), { recursive: true });
+    await fs.writeFile(cacheFile, JSON.stringify(manifest), "utf8").catch(() => undefined);
+    return catalogFromManifest(manifest, "remote");
+  } catch {
+    try {
+      const cached = JSON.parse(await fs.readFile(cacheFile, "utf8")) as VersionManifest;
+      if (Array.isArray(cached.versions) && cached.versions.length > 0) {
+        return catalogFromManifest(cached, "cache");
+      }
+    } catch {
+      // Sem cache válido: cai para a lista embutida.
+    }
+    return {
+      versions: POPULAR_VERSIONS.map((id) => ({
+        id,
+        type: "release" as const,
+        releaseTime: "",
+        popular: true,
+      })),
+      latest: { release: POPULAR_VERSIONS[POPULAR_VERSIONS.length - 1]!, snapshot: "" },
+      source: "fallback",
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+>>>>>>> 1f79848 (Novas versões adicionadas ao launcher)

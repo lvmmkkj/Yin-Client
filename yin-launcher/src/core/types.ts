@@ -99,7 +99,11 @@ export interface YinBuild {
   jar: string;
   sha256: string;
   /** Arquivos extras (mods, configs) copiados para a pasta mods/ da instância. */
+<<<<<<< HEAD
   extras?: { path: string; sha256: string }[];
+=======
+  extras?: { path: string; sha256?: string }[];
+>>>>>>> 1f79848 (Novas versões adicionadas ao launcher)
   loader: "vanilla" | "forge" | "fabric";
 }
 
@@ -144,3 +148,19 @@ export interface ProgressEvent {
   done: number;
   total: number;
 }
+<<<<<<< HEAD
+=======
+
+export interface VersionCatalogEntry {
+  id: string;
+  type: VersionManifestEntry["type"];
+  releaseTime: string;
+  popular: boolean;
+}
+
+export interface VersionCatalog {
+  versions: VersionCatalogEntry[];
+  latest: { release: string; snapshot: string };
+  source: "remote" | "cache" | "fallback";
+}
+>>>>>>> 1f79848 (Novas versões adicionadas ao launcher)
