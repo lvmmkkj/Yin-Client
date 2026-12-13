@@ -87,11 +87,7 @@ desligar em **Aparência**.
 
 ## Versões novas do Minecraft
 
-<<<<<<< HEAD
 A edição em Fabric roda na **26.1**, **1.21.11**, **1.21.10**, **1.21.8**, **1.21.4**, **1.21.1**, **1.20.4** e
-=======
-A edição em Fabric roda na **26.1**, **1.21.11**, **1.21.10**, **1.21.9**, **1.21.8**, **1.21.7**, **1.21.6**, **1.21.4**, **1.21.1**, **1.21**, **1.20.4** e
->>>>>>> 1f79848 (Novas versões adicionadas ao launcher)
 **1.20.1**, com o mesmo menu, HUD e cosméticos: veja [moderno/](moderno/README.md).
 
 ## Como usar
