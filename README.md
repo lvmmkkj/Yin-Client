@@ -4,11 +4,7 @@
 
 **Client de Minecraft em português**, com menu próprio, HUD editável, perfis e cosméticos.
 
-<<<<<<< HEAD
 **1.8.9** (Forge) · **26.1 · 1.21.11 · 1.21.10 · 1.21.8 · 1.21.4 · 1.21.1 · 1.20.4 · 1.20.1** (Fabric)
-=======
-**1.8.9** (Forge) · **26.1 · 1.21.11 · 1.21.10 · 1.21.9 · 1.21.8 · 1.21.7 · 1.21.6 · 1.21.4 · 1.21.1 · 1.21 · 1.20.4 · 1.20.1** (Fabric)
->>>>>>> 1f79848 (Novas versões adicionadas ao launcher)
 
 [**Baixar o Yin Launcher**](https://github.com/lvmmkkj/Yin-Client/releases/latest/download/YinLauncher-Instalador.exe) ·
 [Site](https://lvmmkkj.github.io/Yin-Client/) ·
