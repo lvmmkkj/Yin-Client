@@ -12,7 +12,11 @@ import { offlineUuid, validateOfflineUsername, createOfflineAccount } from "../c
 import { evaluateRules } from "../core/rules.js";
 import { safeTarget } from "../core/zip.js";
 import { parseJavaMajor, requiredJavaMajor, pickJava } from "../core/java.js";
+<<<<<<< HEAD
 import { mavenPath, selectLibraries } from "../core/versions.js";
+=======
+import { loadVersionCatalog, mavenPath, POPULAR_VERSIONS, selectLibraries } from "../core/versions.js";
+>>>>>>> 1f79848 (Novas versões adicionadas ao launcher)
 import { expandArguments } from "../core/versions.js";
 import { isYinManifest, manifestFromRelease, YinClientConnector } from "../core/yinClient.js";
 import { requiredJavaMajor as javaFor } from "../core/java.js";
@@ -380,3 +384,43 @@ test("versão do launcher é a mesma no pacote e no Tauri", async () => {
   const cargo = /^version = "([^"]+)"/m.exec(await readFile(new URL("src-tauri/Cargo.toml", root), "utf8"))?.[1];
   assert.deepEqual([tauri.version, cargo], [pkg.version, pkg.version]);
 });
+<<<<<<< HEAD
+=======
+
+test("loadVersionCatalog usa remoto, salva cache e cai para fallback offline", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "yin-catalog-"));
+  try {
+    const manifest = {
+      latest: { release: "1.21.11", snapshot: "25w02a" },
+      versions: [
+        { id: "25w02a", type: "snapshot", url: "https://x/25w02a.json", sha1: "a", releaseTime: "2026-01-01T00:00:00Z" },
+        { id: "1.21.11", type: "release", url: "https://x/1.21.11.json", sha1: "b", releaseTime: "2025-12-01T00:00:00Z" },
+      ],
+    };
+    const remote = await loadVersionCatalog(dir, (async () => new Response(JSON.stringify(manifest), { status: 200 })) as typeof fetch);
+    assert.equal(remote.source, "remote");
+    assert.equal(remote.versions.length, 2);
+    assert.equal(remote.versions[1]!.popular, true);
+
+    const cached = await loadVersionCatalog(dir, (async () => { throw new Error("offline"); }) as typeof fetch);
+    assert.equal(cached.source, "cache");
+    assert.equal(cached.versions.length, 2);
+
+    const emptyDir = await mkdtemp(path.join(os.tmpdir(), "yin-catalog-empty-"));
+    try {
+      const fallback = await loadVersionCatalog(emptyDir, (async () => { throw new Error("offline"); }) as typeof fetch);
+      assert.equal(fallback.source, "fallback");
+      assert.equal(fallback.versions.length, POPULAR_VERSIONS.length);
+    } finally {
+      await rm(emptyDir, { recursive: true, force: true });
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("Java exigido para snapshots", () => {
+  assert.equal(requiredJavaMajor("24w14a"), 21);
+  assert.equal(requiredJavaMajor("26w01a"), 25);
+});
+>>>>>>> 1f79848 (Novas versões adicionadas ao launcher)

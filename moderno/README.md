@@ -7,9 +7,19 @@ Edição em **Fabric** para as versões recentes do Minecraft, separada do clien
 | 26.1 | 25 | `mc-26.1` |
 | 1.21.11 | 21 | `mc-1.21.11` |
 | 1.21.10 | 21 | `mc-1.21.10` |
+<<<<<<< HEAD
 | 1.21.8 | 21 | `mc-1.21.8` |
 | 1.21.4 | 21 | `mc-1.21.4` (mesmos arquivos da 1.21.1) |
 | 1.21.1 | 21 | `mc-1.21.1` |
+=======
+| 1.21.9 | 21 | `mc-1.21.9` (mesmos arquivos da 1.21.10) |
+| 1.21.8 | 21 | `mc-1.21.8` |
+| 1.21.7 | 21 | `mc-1.21.7` (mesmos arquivos da 1.21.8) |
+| 1.21.6 | 21 | `mc-1.21.6` (mesmos arquivos da 1.21.8) |
+| 1.21.4 | 21 | `mc-1.21.4` (mesmos arquivos da 1.21.1) |
+| 1.21.1 | 21 | `mc-1.21.1` |
+| 1.21 | 21 | `mc-1.21` (mesmos arquivos da 1.21.1) |
+>>>>>>> 1f79848 (Novas versões adicionadas ao launcher)
 | 1.20.4 | 17 | `mc-1.20.4` |
 | 1.20.1 | 17 | `mc-1.20.1` |
 

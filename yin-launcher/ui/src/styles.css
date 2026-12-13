@@ -865,3 +865,12 @@ input:focus, select:focus { outline: none; border-color: var(--accent); box-shad
 }
 :root[data-bg="image"] .reset-line { width: fit-content; margin-left: auto; padding: 4px 6px 4px 14px; border-radius: var(--r-md); background: var(--surface); }
 :root[data-bg="image"] .server-add { background: color-mix(in srgb, var(--surface) 85%, transparent); }
+<<<<<<< HEAD
+=======
+
+.version-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: -6px 0 18px; }
+.version-search { width: 230px; max-width: 100%; }
+.chip-btn { border: 1px solid transparent; cursor: pointer; font-family: inherit; transition: background 0.15s, color 0.15s, border-color 0.15s; }
+.chip-btn:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
+.chip-btn.active { background: var(--accent-soft, rgba(108, 140, 255, 0.16)); color: var(--accent, #6c8cff); border-color: var(--accent, #6c8cff); }
+>>>>>>> 1f79848 (Novas versões adicionadas ao launcher)

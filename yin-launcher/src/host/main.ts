@@ -45,7 +45,11 @@ import { playInstance } from "../core/session.js";
 import { readCosmetics, writeCosmetics } from "../core/cosmetics.js";
 import { defaultSkin, fetchMojangSkin } from "../core/mojangSkin.js";
 import { withSmoothFlags } from "../core/jvm.js";
+<<<<<<< HEAD
 import { POPULAR_VERSIONS } from "../core/versions.js";
+=======
+import { loadVersionCatalog, POPULAR_VERSIONS } from "../core/versions.js";
+>>>>>>> 1f79848 (Novas versões adicionadas ao launcher)
 import {
   AUTH_MESSAGES,
   AuthError,
@@ -67,7 +71,11 @@ const DATA_DIR = process.env.YIN_DATA_DIR ?? path.join(process.env.APPDATA ?? os
 const INSTANCES_FILE = path.join(DATA_DIR, "instances.json");
 const ACCOUNTS_FILE = path.join(DATA_DIR, "accounts.json");
 const SETTINGS_FILE = path.join(DATA_DIR, "settings.json");
+<<<<<<< HEAD
 const VERSION_RE = /^\d+\.\d+(\.\d+)?$/;
+=======
+const VERSION_RE = /^(?!.*\.\.)[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/;
+>>>>>>> 1f79848 (Novas versões adicionadas ao launcher)
 
 /** Abre a pasta no gerenciador de arquivos do sistema. */
 function openFolder(folder: string): void {
@@ -622,7 +630,17 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
   },
 
   async available_versions() {
+<<<<<<< HEAD
     return [...POPULAR_VERSIONS];
+=======
+    const catalog = await loadVersionCatalog(path.join(DATA_DIR, "cache"));
+    const releases = catalog.versions.filter((v) => v.type === "release").map((v) => v.id);
+    return releases.length > 0 ? releases : [...POPULAR_VERSIONS];
+  },
+
+  async version_catalog() {
+    return loadVersionCatalog(path.join(DATA_DIR, "cache"));
+>>>>>>> 1f79848 (Novas versões adicionadas ao launcher)
   },
 
   /** Volta todos os ajustes do launcher ao padrão. Contas e instâncias não mudam. */

@@ -85,7 +85,11 @@ export function manifestFromRelease(release: unknown): YinManifest | null {
       jar: url,
       sha256,
       loader: edition.loader,
+<<<<<<< HEAD
       extras: edition.fabricApi ? [{ path: fabricApiUrl(edition.fabricApi.version), sha256: edition.fabricApi.sha256 }] : [],
+=======
+      extras: edition.fabricApi ? [{ path: fabricApiUrl(edition.fabricApi.version), ...(edition.fabricApi.sha256 ? { sha256: edition.fabricApi.sha256 } : {}) }] : [],
+>>>>>>> 1f79848 (Novas versões adicionadas ao launcher)
     };
   }
   if (Object.keys(minecraft).length === 0) {
