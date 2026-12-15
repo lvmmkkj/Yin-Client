@@ -223,6 +223,17 @@ public abstract class YinModule {
         return text;
     }
 
+    /**
+     * O jogador digitou no chat; chamado mesmo com o módulo desligado.
+     *
+     * @param message o texto, com a barra quando é um comando
+     * @param own     verdadeiro quando foi o próprio client que enviou (AutoGG, AutoText)
+     * @return verdadeiro para o texto não ir ao servidor de jogo
+     */
+    public boolean typed(String message, boolean own) {
+        return false;
+    }
+
     /** @return verdadeiro para um comando do próprio client, que não vai ao servidor. */
     public boolean command(String command) {
         return false;

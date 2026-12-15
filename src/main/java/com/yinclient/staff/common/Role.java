@@ -18,6 +18,16 @@ public enum Role {
         this.color = color;
     }
 
+    /** Nome curto do cargo, como aparece na etiqueta. */
+    public String label() {
+        return label;
+    }
+
+    /** Código de cor do jogo (0-9, a-f). */
+    public char color() {
+        return color;
+    }
+
     public boolean isStaff() {
         return this != MEMBRO;
     }

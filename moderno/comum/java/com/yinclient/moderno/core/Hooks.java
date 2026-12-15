@@ -494,6 +494,21 @@ public final class Hooks {
         return result;
     }
 
+    /** Verdadeiro enquanto o próprio client envia uma mensagem (AutoGG, AutoText). */
+    public static volatile boolean ownMessage;
+
+    /** O que foi digitado no chat; verdadeiro se um módulo ficou com ele e nada vai ao servidor. */
+    public static boolean typed(String message) {
+        if (core != null && message != null) {
+            for (YinModule module : core.modules()) {
+                if (module.typed(message, ownMessage)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     public static boolean command(String command) {
         if (core != null && command != null) {
             for (YinModule module : core.modules()) {

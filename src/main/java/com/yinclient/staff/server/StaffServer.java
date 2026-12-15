@@ -50,14 +50,18 @@ public final class StaffServer {
     private final IdentityCheck identity;
     private final RoleSource roles;
     private final SkinRegistry skins;
+    private final NickCheck nicks;
+    /** Respostas da Mojang sobre nicks, por uma hora, para não esbarrar no limite dela. */
+    private final Map<String, long[]> originals = new HashMap<String, long[]>();
+    private final ChatHub chat;
     private final Throttle skinsByAddress = new Throttle(10, 600000);
     private final Throttle skinsUnknown = new Throttle(200, 600000);
     private final Throttle reportsByAddress = new Throttle(10, 600000);
     private final Throttle reportsUnknown = new Throttle(100, 600000);
     private final List<Connection> connections = new CopyOnWriteArrayList<Connection>();
-    private final Throttle attemptsByAddress = new Throttle(8, 60000);
+    private Throttle attemptsByAddress = new Throttle(8, 60000);
     private final Throttle attemptsByAccount = new Throttle(6, 600000);
-    private final Throttle joinsByAddress = new Throttle(12, 60000);
+    private Throttle joinsByAddress = new Throttle(12, 60000);
     /** Limites do conjunto, para quando a hospedagem não informa o endereço de cada um. */
     private final Throttle attemptsUnknown = new Throttle(60, 60000);
     private final Throttle joinsUnknown = new Throttle(300, 60000);
@@ -71,6 +75,15 @@ public final class StaffServer {
     /** Protege contas e arquivos. Consultas à internet ficam fora dela. */
     private final Object lock = new Object();
     private ServerSocket server;
+    /** Conexões por endereço; os testes, todos do mesmo computador, usam mais. */
+    int perAddress = MAX_PER_ADDRESS;
+
+    /** Para os testes, em que todos os clients saem do mesmo endereço. */
+    void relaxLimitsForTests() {
+        perAddress = 100;
+        attemptsByAddress = new Throttle(1000, 60000);
+        joinsByAddress = new Throttle(1000, 60000);
+    }
 
     StaffServer(File directory, IdentityCheck identity, RoleSource roles) throws IOException {
         this(directory, identity, roles, NickCheck.NONE);
@@ -78,9 +91,16 @@ public final class StaffServer {
 
     StaffServer(File directory, IdentityCheck identity, RoleSource roles, NickCheck nicks) throws IOException {
         this.skins = new SkinRegistry(directory, nicks);
+        this.nicks = nicks;
         this.store = new AccountStore(directory);
         this.identity = identity;
         this.roles = roles;
+        this.chat = new ChatHub(directory, connections, user -> {
+            synchronized (lock) {
+                Account account = store.find(user);
+                return account == null ? Role.MEMBRO : account.role;
+            }
+        });
     }
 
     /**
@@ -256,6 +276,59 @@ public final class StaffServer {
         }
     }
 
+    // ---------- Console: moderação do chat global (age como dono) ----------
+
+    String chatModerate(String action, String target, String time, String reason, String channel) throws IOException {
+        return chat.moderate(Role.DONO, "console", null, action, target, time, reason, channel);
+    }
+
+    String chatPenalties() {
+        return chat.describe();
+    }
+
+    String chatLog() {
+        List<String> lines = chat.recentLog();
+        return lines.isEmpty() ? "Registro vazio." : String.join("\n", lines.subList(Math.max(0, lines.size() - 30), lines.size()));
+    }
+
+    /** @throws IOException se a Mojang não respondeu */
+    private boolean isOriginal(String name) throws IOException {
+        String key = name.toLowerCase(Locale.ROOT);
+        long now = System.currentTimeMillis();
+        synchronized (originals) {
+            long[] cached = originals.get(key);
+            if (cached != null && now - cached[1] < 3600000L) {
+                return cached[0] == 1;
+            }
+            if (originals.size() > 20000) {
+                originals.clear();
+            }
+        }
+        boolean original = nicks.isOriginal(name);
+        synchronized (originals) {
+            originals.put(key, new long[]{original ? 1 : 0, now});
+        }
+        return original;
+    }
+
+    /** Resumo do endereço, para punir contas piratas sem gravar o IP. */
+    private static String digestAddress(String address) {
+        if (address == null || address.isEmpty()) {
+            return "";
+        }
+        try {
+            byte[] hash = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(("yin-chat|" + address).getBytes(Wire.UTF_8));
+            StringBuilder result = new StringBuilder();
+            for (int i = 0; i < 12; i++) {
+                result.append(String.format("%02x", hash[i] & 0xFF));
+            }
+            return result.toString();
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     private Account require(String name) {
         Account account = store.find(name);
         if (account == null) {
@@ -288,7 +361,7 @@ public final class StaffServer {
                 String address = socket.getInetAddress().getHostAddress();
                 // Atrás de um intermediário, o endereço real só aparece no cabeçalho, lido depois.
                 if (connections.size() >= MAX_CONNECTIONS
-                        || addressHeader == null && connectionsFrom(address) >= MAX_PER_ADDRESS) {
+                        || addressHeader == null && connectionsFrom(address) >= perAddress) {
                     socket.close();
                     continue;
                 }
@@ -434,7 +507,7 @@ public final class StaffServer {
         }
     }
 
-    private final class Connection {
+    private final class Connection implements ChatHub.Member {
 
         private final Socket socket;
         /** Vazio enquanto a hospedagem não informa quem se conectou. */
@@ -453,6 +526,11 @@ public final class StaffServer {
         /** Nome anunciado e número sorteado do desafio pendente; valem uma única tentativa. */
         private String claimed;
         private String nonce;
+        /** Nick confirmado na Mojang nesta conexão, para o chat global; {@code null} sem prova. */
+        private volatile String verified;
+        /** Conta pirata aceita no chat global (nick sem prova na Mojang). */
+        private volatile boolean offline;
+        private volatile String chatChannel;
         private volatile boolean closed;
         private volatile Thread writer;
         private Channel channel;
@@ -484,7 +562,7 @@ public final class StaffServer {
                     return false;
                 }
                 String real = forwarded(request.headers);
-                if (!real.isEmpty() && connectionsFrom(real) >= MAX_PER_ADDRESS) {
+                if (!real.isEmpty() && connectionsFrom(real) >= perAddress) {
                     return false;
                 }
                 address = real;
@@ -513,7 +591,49 @@ public final class StaffServer {
             return packet;
         }
 
-        private void send(JsonObject packet) {
+        @Override
+        public boolean chatOffline() {
+            return offline;
+        }
+
+        @Override
+        public String chatAddress() {
+            return digestAddress(address);
+        }
+
+        @Override
+        public void chatAdmit(String name) {
+            offline = true;
+            verified = name;
+        }
+
+        @Override
+        public String chatName() {
+            return verified;
+        }
+
+        @Override
+        public Role chatRole() {
+            return name != null ? role : Role.MEMBRO;
+        }
+
+        @Override
+        public String chatTag() {
+            return tag;
+        }
+
+        @Override
+        public String chatChannel() {
+            return chatChannel;
+        }
+
+        @Override
+        public void chatChannel(String channel) {
+            chatChannel = channel;
+        }
+
+        @Override
+        public void send(JsonObject packet) {
             if (!closed && !outgoing.offer(packet.toString())) {
                 close();
             }
@@ -614,6 +734,8 @@ public final class StaffServer {
                 logout();
             } else if (type.startsWith("skin_")) {
                 skin(type, packet);
+            } else if (type.startsWith("chat_")) {
+                chat.handle(this, type, packet);
             }
         }
 
@@ -781,13 +903,41 @@ public final class StaffServer {
             }
             try {
                 if (identity.confirms(user, Wire.proofId(serverNonce, clientNonce))) {
-                    list(user);
+                    offline = false;
+                    verified = user;
+                    // Clients antigos sempre pediam para aparecer; os novos podem querer só o chat.
+                    if ("1".equals(Wire.text(packet, "listed"))) {
+                        list(user);
+                    }
+                    chat.ready(this);
                     return;
                 }
             } catch (IOException e) {
                 System.err.println("A Mojang não respondeu: " + e.getMessage());
             }
+            if ("1".equals(Wire.text(packet, "chat"))) {
+                admitOffline(user);
+            }
             send(Wire.packet("unlisted"));
+        }
+
+        /** Conta pirata pedindo o chat global: entra com o nick marcado, se ele não for de ninguém. */
+        private void admitOffline(String user) {
+            String refusal;
+            try {
+                refusal = isOriginal(user) ? "O nick " + user + " é de uma conta original. Para usar o chat global"
+                        + " com ele, entre com essa conta; com conta pirata, use um nick que não seja de ninguém." : null;
+            } catch (IOException e) {
+                refusal = "Não foi possível conferir seu nick na Mojang. Tente de novo em instantes.";
+            }
+            if (refusal == null) {
+                refusal = chat.admitOffline(this, user);
+            }
+            if (refusal != null) {
+                send(Wire.packet("chat_note", "text", refusal));
+            } else {
+                chat.ready(this);
+            }
         }
 
         private void authenticate(boolean resume, JsonObject packet) throws IOException {
@@ -815,9 +965,12 @@ public final class StaffServer {
                 error("A Mojang não respondeu. Tente de novo.");
                 return;
             }
+            offline = false;
+            verified = user;
             if ("1".equals(Wire.text(packet, "listed"))) {
                 list(user);
             }
+            chat.ready(this);
             Account account;
             synchronized (lock) {
                 account = store.find(user);

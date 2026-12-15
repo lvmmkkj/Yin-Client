@@ -102,6 +102,16 @@ tasks.register<JavaExec>("runStaffServer") {
     doFirst { workingDir.mkdirs() }
 }
 
+// Testes de integração do chat global: sobe o servidor neste computador e conversa com ele.
+tasks.register<JavaExec>("testeChat") {
+    group = "yin"
+    description = "Testa autenticação, mensagens e moderação do chat global."
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("com.yinclient.staff.server.ChatServerTest")
+    javaLauncher.set(javaToolchains.launcherFor(java.toolchain))
+    jvmArgs("-Dfile.encoding=UTF-8")
+}
+
 // Pacote do servidor para uma hospedagem de sites (Discloud): só o servidor e o Gson.
 val servidorJar = tasks.register<org.gradle.jvm.tasks.Jar>("servidorJar") {
     group = "yin"

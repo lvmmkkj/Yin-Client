@@ -59,6 +59,7 @@
       ["Screenshot Uploader", "Copiar, abrir e gerar link das suas capturas."],
       ["Discord RPC", "Mostra no Discord o que você está fazendo."],
       ["Spotify Integration", "Mostra a música tocando no Spotify."],
+      ["Global Chat", "Chat entre servidores com quem usa o Yin."],
     ],
   };
 

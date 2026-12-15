@@ -47,6 +47,11 @@ public abstract class Hud extends YinModule {
     }
 
     /** Largura do conteúdo sem a escala. */
+    /** Falso para o elemento não aparecer no jogo, mesmo com o módulo ligado. */
+    public boolean visibleInGame() {
+        return true;
+    }
+
     protected abstract int contentWidth(Canvas canvas);
 
     /** Altura do conteúdo sem a escala. */

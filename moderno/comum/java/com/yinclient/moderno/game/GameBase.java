@@ -148,11 +148,68 @@ public abstract class GameBase implements Platform {
         if (player == null) {
             return;
         }
-        if (message.startsWith("/")) {
-            player.connection.sendCommand(message.substring(1));
-        } else {
-            player.connection.sendChat(message);
+        Hooks.ownMessage = true;
+        try {
+            if (message.startsWith("/")) {
+                player.connection.sendCommand(message.substring(1));
+            } else {
+                player.connection.sendChat(message);
+            }
+        } finally {
+            Hooks.ownMessage = false;
         }
+    }
+
+    @Override
+    public Object rich(String text) {
+        MutableComponent line = Component.empty();
+        Style style = Style.EMPTY;
+        StringBuilder piece = new StringBuilder();
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c != '\u00a7' || i + 1 >= text.length()) {
+                piece.append(c);
+                continue;
+            }
+            char code = Character.toLowerCase(text.charAt(i + 1));
+            Style next = style;
+            int skip = 1;
+            if (code == '#' && i + 8 <= text.length()) {
+                try {
+                    next = Style.EMPTY.withColor(Integer.parseInt(text.substring(i + 2, i + 8), 16));
+                    skip = 7;
+                } catch (NumberFormatException e) {
+                    next = style;
+                }
+            } else if (code == 'r') {
+                next = Style.EMPTY;
+            } else if (code == 'l') {
+                next = style.withBold(true);
+            } else if (code == 'o') {
+                next = style.withItalic(true);
+            } else if (code == 'n') {
+                next = style.withUnderlined(true);
+            } else if (code == 'm') {
+                next = style.withStrikethrough(true);
+            } else if ("0123456789abcdef".indexOf(code) >= 0) {
+                next = Style.EMPTY.withColor(net.minecraft.ChatFormatting.getByCode(code));
+            }
+            if (piece.length() > 0) {
+                line.append(Component.literal(piece.toString()).setStyle(style));
+                piece.setLength(0);
+            }
+            style = next;
+            i += skip;
+        }
+        if (piece.length() > 0) {
+            line.append(Component.literal(piece.toString()).setStyle(style));
+        }
+        return line;
+    }
+
+    @Override
+    public void ping(float volume) {
+        UiSound.ping(volume);
     }
 
     @Override
