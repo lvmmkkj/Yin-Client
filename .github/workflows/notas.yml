@@ -4,7 +4,7 @@ name: Notas das versões
 on:
   push:
     branches: [main]
-    paths: ["versoes/**", ".github/workflows/notas.yml"]
+    paths: ["versoes/**", ".github/workflows/notas.yml", ".github/release-cabecalho.md"]
 
 permissions:
   contents: write
@@ -22,11 +22,17 @@ jobs:
           for arquivo in $(ls versoes/*.md | sort -V); do
             versao=$(basename "$arquivo" .md)
             etiqueta="v$versao"
+            # A versão atual leva o guia de qual arquivo baixar em cima das novidades.
+            if [ "$versao" = "$atual" ]; then
+              cat .github/release-cabecalho.md "$arquivo" > notas.md
+            else
+              cp "$arquivo" notas.md
+            fi
             if gh release view "$etiqueta" > /dev/null 2>&1; then
-              gh release edit "$etiqueta" --title "Yin Client $versao" --notes-file "$arquivo"
+              gh release edit "$etiqueta" --title "Yin Client $versao" --notes-file notas.md
             elif [ "$versao" != "$atual" ] && git ls-remote --exit-code --tags origin "$etiqueta" > /dev/null; then
               # A versão atual é publicada com os arquivos pela outra tarefa; aqui entram só as antigas.
-              gh release create "$etiqueta" --verify-tag --latest=false --title "Yin Client $versao" --notes-file "$arquivo"
+              gh release create "$etiqueta" --verify-tag --latest=false --title "Yin Client $versao" --notes-file notas.md
             fi
           done
           if gh release view "v$atual" > /dev/null 2>&1; then
