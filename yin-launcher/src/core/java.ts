@@ -12,8 +12,6 @@ const EXE = process.platform === "win32" ? "java.exe" : "java";
  * `javaVersion` (o valor oficial do Mojang sempre tem prioridade).
  */
 export function requiredJavaMajor(minecraftVersion: string): number {
-<<<<<<< HEAD
-=======
   const snap = /^(\d{2})w\d{2}[a-z]$/i.exec(minecraftVersion.trim());
   if (snap) {
     const year = Number.parseInt(snap[1]!, 10);
@@ -23,7 +21,6 @@ export function requiredJavaMajor(minecraftVersion: string): number {
     if (year >= 20) return 16;
     return 8;
   }
->>>>>>> 1f79848 (Novas versões adicionadas ao launcher)
   const [, minor = 0, patch = 0] = minecraftVersion.split(".").map((n) => Number.parseInt(n, 10));
   // Numeração nova do Minecraft (26.1 em diante) pede Java 25.
   if (Number.parseInt(minecraftVersion, 10) >= 26) {

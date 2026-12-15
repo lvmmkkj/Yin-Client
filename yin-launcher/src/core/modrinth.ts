@@ -228,6 +228,28 @@ export async function downloadModFile(gameDir: string, file: ModFile, retries: n
   return file.fileName;
 }
 
+/**
+ * Começo do nome do jar até a versão ("fabric-api-0.102.0+1.21.jar" → "fabric-api-"), para reconhecer
+ * o mesmo mod em outra versão. Vazio quando o nome não tem versão.
+ */
+export function modPrefix(fileName: string): string {
+  return fileName.slice(0, fileName.search(/-\d/) + 1).toLowerCase();
+}
+
+/**
+ * Jar ativo na pasta mods/ que é o mesmo mod de `fileName` (mesmo nome ou mesmo começo), colocado
+ * pelo Yin, pelos mods de desempenho ou pela pessoa. Dois jars do mesmo mod impedem o jogo de abrir.
+ */
+export async function findSameModFile(gameDir: string, fileName: string): Promise<string | null> {
+  const name = fileName.toLowerCase();
+  const prefix = modPrefix(fileName);
+  const files = await fs.readdir(path.join(gameDir, "mods")).catch(() => [] as string[]);
+  return files.find((f) => {
+    const lower = f.toLowerCase();
+    return lower.endsWith(".jar") && (lower === name || (prefix !== "" && modPrefix(lower) === prefix));
+  }) ?? null;
+}
+
 /** Remove o jar de um mod da pasta mods/, ativo ou desativado (ignora se já não existir). */
 export async function removeModFile(gameDir: string, fileName: string): Promise<void> {
   await fs.rm(path.join(gameDir, "mods", fileName), { force: true });

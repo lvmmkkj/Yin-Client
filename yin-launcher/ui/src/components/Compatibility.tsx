@@ -1,3 +1,4 @@
+import { YIN_VERSIONS } from "./YinToggle";
 import type { InstalledModView, InstanceView, LoaderId } from "../bridge";
 
 /**
@@ -32,8 +33,8 @@ const FABRIC: Conflict[] = [
   { name: "AutoGG", match: /autogg/, why: "O GG sai duas vezes." },
 ];
 
-/** Versões com edição Fabric do client (pasta moderno/). */
-const FABRIC_VERSIONS = ["1.20.1", "1.20.4", "1.21.1", "1.21.4", "1.21.8", "1.21.10", "1.21.11", "26.1"];
+/** Versões com edição Fabric do client (pasta moderno/), da mesma lista do botão do Yin. */
+const FABRIC_VERSIONS = Object.keys(YIN_VERSIONS).filter((v) => YIN_VERSIONS[v] === "fabric");
 
 function listFor(instance: InstanceView, loader: LoaderId): Conflict[] | null {
   if (instance.minecraftVersion === "1.8.9" && loader === "forge") return CLASSIC;

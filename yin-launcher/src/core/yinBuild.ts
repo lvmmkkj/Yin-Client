@@ -1,6 +1,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { Downloader, type DownloaderOptions } from "./downloader.js";
+import { modPrefix } from "./modrinth.js";
 import type { YinBuild } from "./types.js";
 
 const CLIENT_JAR = /^yinclient-.*\.jar$/i;
@@ -32,8 +33,8 @@ export async function installYinBuild(gameDir: string, build: YinBuild, options:
   const jarName = fileName(build.jar);
   const extras = (build.extras ?? []).filter((extra) => {
     const name = fileName(extra.path);
-    const prefix = name.slice(0, name.search(/-\d/) + 1).toLowerCase();
-    return prefix === "" || !present.some((f) => f.startsWith(prefix) && f.endsWith(".jar") && f !== name.toLowerCase());
+    const prefix = modPrefix(name);
+    return prefix === "" || !present.some((f) => modPrefix(f) === prefix && f.endsWith(".jar") && f !== name.toLowerCase());
   });
   await new Downloader(options).run("Yin-Client", [
     { url: build.jar, dest: path.join(modsDir, jarName), sha256: build.sha256 },

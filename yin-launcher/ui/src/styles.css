@@ -189,7 +189,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 }
 .card { padding: 20px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin: 18px 0 24px; }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 18px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 18px; }
 
 /* Barra de jogar: instância, conta e botão em uma linha */
 .play-dock {
@@ -270,7 +270,6 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .settings-row input, .settings-row select { width: 180px; }
 
 /* Mods (Modrinth) */
-.tile-actions { display: flex; gap: 6px; }
 .mod-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-top: 14px; }
 .mod-card {
   display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: var(--r-lg);
@@ -599,7 +598,9 @@ input:focus, select:focus { outline: none; border-color: var(--accent); box-shad
 .tile-body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
 .tile-body h2 { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .meta { display: flex; align-items: center; gap: 6px; }
-.tile-actions { display: grid; grid-template-columns: 1.3fr 1fr; gap: 8px; margin-top: auto; }
+/* Os dois botões dividem a linha e descem um embaixo do outro quando o card fica estreito (escala ou fonte grandes). */
+.tile-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr)); gap: 8px; margin-top: auto; }
+.tile-actions .btn { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .segmented { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; width: fit-content; max-width: 100%; margin-bottom: 16px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--border); }
 .segmented button { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-2); font-weight: 700; }
@@ -865,12 +866,9 @@ input:focus, select:focus { outline: none; border-color: var(--accent); box-shad
 }
 :root[data-bg="image"] .reset-line { width: fit-content; margin-left: auto; padding: 4px 6px 4px 14px; border-radius: var(--r-md); background: var(--surface); }
 :root[data-bg="image"] .server-add { background: color-mix(in srgb, var(--surface) 85%, transparent); }
-<<<<<<< HEAD
-=======
 
 .version-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: -6px 0 18px; }
 .version-search { width: 230px; max-width: 100%; }
 .chip-btn { border: 1px solid transparent; cursor: pointer; font-family: inherit; transition: background 0.15s, color 0.15s, border-color 0.15s; }
 .chip-btn:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
 .chip-btn.active { background: var(--accent-soft, rgba(108, 140, 255, 0.16)); color: var(--accent, #6c8cff); border-color: var(--accent, #6c8cff); }
->>>>>>> 1f79848 (Novas versões adicionadas ao launcher)

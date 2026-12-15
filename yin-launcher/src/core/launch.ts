@@ -19,6 +19,8 @@ export interface LaunchInput {
   libraries: ResolvedLibrary[];
   libRoot: string;
   assetsDir: string;
+  /** Pasta com os assets pelo nome (versões antigas). Sem ela, usa `assetsDir`. */
+  gameAssetsDir?: string;
   account: Account;
   javaPath: string;
   /** Diretório de natives dentro do cache da versão. */
@@ -84,7 +86,7 @@ export function buildArgs(input: LaunchInput): string[] {
     // Usadas pelos argumentos do Forge 1.13+.
     library_directory: input.libRoot,
     classpath_separator: process.platform === "win32" ? ";" : ":",
-    game_assets: input.assetsDir,
+    game_assets: input.gameAssetsDir ?? input.assetsDir,
     user_properties: "{}",
     resolution_width: "854",
     resolution_height: "480",

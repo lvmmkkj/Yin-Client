@@ -1,3 +1,4 @@
+import { useRunning } from "../running";
 import { useEffect, useState } from "react";
 import { api, type InstanceView } from "../bridge";
 import { errorText, LOADER_LABEL, playWithDefaultAccount, versionHue } from "../util";
@@ -40,6 +41,7 @@ export function InstancePage({ instanceId, onNavigate, onCosmetics, onOpen }: {
   const [memory, setMemory] = useState(2048);
   const [jvm, setJvm] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
+  const running = useRunning();
   const [dialog, setDialog] = useState<"clone" | "delete" | null>(null);
   const [text, setText] = useState("");
   const [yinDefault, setYinDefault] = useState(true);
@@ -111,12 +113,12 @@ export function InstancePage({ instanceId, onNavigate, onCosmetics, onOpen }: {
     <section className="page">
       {back}
       <Banner title={instance.name} text={`Minecraft ${instance.minecraftVersion} · ${LOADER_LABEL[instance.loader]}`} hue={versionHue(instance.minecraftVersion)} seed={versionHue(instance.minecraftVersion) + 3}>
-        <button className="btn btn-primary btn-lg" disabled={busy !== null} onClick={() => void run("play", async () => {
+        <button className="btn btn-primary btn-lg" disabled={busy !== null || running.has(instance.id)} onClick={() => void run("play", async () => {
           const message = await playWithDefaultAccount(instance);
           if (message === null) onNavigate("accounts");
           else setNotice(message);
         })}>
-          <IconPlay /> {busy === "play" ? "Abrindo…" : "Jogar"}
+          <IconPlay /> {busy === "play" ? "Abrindo…" : running.has(instance.id) ? "Em jogo" : "Jogar"}
         </button>
       </Banner>
 

@@ -1,3 +1,4 @@
+import { launch } from "./running";
 import { api, type InstanceView } from "./bridge";
 
 /** Texto legível para qualquer erro lançado pelo núcleo ou pela ponte. */
@@ -54,6 +55,6 @@ export function versionHue(version: string): number {
 export async function playWithDefaultAccount(instance: InstanceView): Promise<string | null> {
   const account = (await api.listAccounts()).find((a) => a.ownsGame !== false);
   if (!account) return null;
-  const result = await api.play(instance.id, account.uuid);
+  const result = await launch(instance.id, () => api.play(instance.id, account.uuid));
   return result.notes.join(" ") || `${instance.name} iniciada com ${account.username}.`;
 }

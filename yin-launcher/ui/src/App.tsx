@@ -3,6 +3,7 @@ import { api, applyLauncherUpdate, launcherUpdate, setMinimized, subscribeLaunch
 import { HomePage } from "./pages/Home";
 import { applyAppearance } from "./appearance";
 import { startLogs } from "./logs";
+import { startRunning } from "./running";
 import { IconGear, IconHome, IconLayers, IconNews, IconShirt, IconTerminal, IconUser } from "./components/Icons";
 import logo from "./assets/logo.svg";
 
@@ -36,6 +37,7 @@ export function App() {
 
   useEffect(() => {
     startLogs();
+    startRunning();
     void api.getSettings().then(applyAppearance).catch(() => undefined);
   }, []);
 

@@ -34,6 +34,7 @@ import {
   listModVersions,
   pickModFile,
   readInstalledMods,
+  findSameModFile,
   removeModFile,
   searchMods,
   writeInstalledMods,
@@ -45,11 +46,7 @@ import { playInstance } from "../core/session.js";
 import { readCosmetics, writeCosmetics } from "../core/cosmetics.js";
 import { defaultSkin, fetchMojangSkin } from "../core/mojangSkin.js";
 import { withSmoothFlags } from "../core/jvm.js";
-<<<<<<< HEAD
-import { POPULAR_VERSIONS } from "../core/versions.js";
-=======
 import { loadVersionCatalog, POPULAR_VERSIONS } from "../core/versions.js";
->>>>>>> 1f79848 (Novas versões adicionadas ao launcher)
 import {
   AUTH_MESSAGES,
   AuthError,
@@ -71,11 +68,7 @@ const DATA_DIR = process.env.YIN_DATA_DIR ?? path.join(process.env.APPDATA ?? os
 const INSTANCES_FILE = path.join(DATA_DIR, "instances.json");
 const ACCOUNTS_FILE = path.join(DATA_DIR, "accounts.json");
 const SETTINGS_FILE = path.join(DATA_DIR, "settings.json");
-<<<<<<< HEAD
-const VERSION_RE = /^\d+\.\d+(\.\d+)?$/;
-=======
 const VERSION_RE = /^(?!.*\.\.)[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/;
->>>>>>> 1f79848 (Novas versões adicionadas ao launcher)
 
 /** Abre a pasta no gerenciador de arquivos do sistema. */
 function openFolder(folder: string): void {
@@ -390,6 +383,8 @@ async function loadReleases(): Promise<ReleaseItem[]> {
 
 /** Instâncias com o jogo aberto agora: não podem ser apagadas nem ter o perfil trocado por fora. */
 const running = new Set<string>();
+/** Instâncias baixando arquivos para abrir: um segundo clique em Jogar não abre outra janela. */
+const starting = new Set<string>();
 
 function requireClosed(instanceId: string): void {
   if (running.has(instanceId)) {
@@ -595,6 +590,108 @@ async function launcherVersion(): Promise<string> {
   return pkg.version ?? "0.0.0";
 }
 
+/** Prepara os arquivos e abre o jogo; `play` cuida de não abrir duas vezes a mesma instância. */
+async function startGame(params: Record<string, unknown>, instanceId: string): Promise<{ notes: string[] }> {
+  const accountUuid = requireString(params, "accountUuid");
+  const instance = (await readInstances()).find((i) => i.id === instanceId);
+  if (!instance) {
+    throw new Error("Instância não encontrada.");
+  }
+  let server: { host: string; port: number } | undefined;
+  if (typeof params.serverId === "string" && params.serverId !== "") {
+    const saved = (await readServers()).find((s) => s.id === params.serverId);
+    if (!saved) {
+      throw new Error("Servidor não encontrado.");
+    }
+    server = { host: saved.host, port: saved.port };
+    // Conta a entrada no servidor para montar a lista dos mais jogados.
+    await updateServers((list) => {
+      const target = list.find((s) => s.id === saved.id);
+      if (target) {
+        target.playCount = (target.playCount ?? 0) + 1;
+        target.lastPlayedAt = Date.now();
+      }
+    });
+  }
+  const account: Account | undefined =
+    (await readMsAccounts()).find((a) => a.uuid === accountUuid) ??
+    (await readAccounts()).find((a) => a.uuid === accountUuid);
+  if (!account) {
+    throw new Error("Conta não encontrada.");
+  }
+  if (account.kind === "microsoft" && !account.ownsGame) {
+    throw new Error("Esta conta Microsoft não possui o Minecraft Java Edition.");
+  }
+
+  const settings = await readSettings();
+  const startedAt = Date.now();
+  const session = await playInstance({
+    dataDir: DATA_DIR,
+    account,
+    instance,
+    yin: new YinClientConnector(),
+    installYin: instance.useYin ?? settings.installYin,
+    removeYin: instance.useYin === false,
+    performanceMods: settings.performanceMods,
+    window: { width: settings.gameWidth, height: settings.gameHeight, fullscreen: settings.fullscreen },
+    downloads: {
+      concurrency: settings.downloadConcurrency,
+      retries: settings.retries,
+      timeoutMs: settings.networkTimeoutSec * 1000,
+    },
+    defaultJvmArgs: withSmoothFlags(
+      [...(settings.advancedMode ? settings.defaultJvmArgs.split(/\s+/).filter(Boolean) : []), ...instance.jvmArgs],
+      settings.smoothJava,
+    ).filter((arg) => !instance.jvmArgs.includes(arg)),
+    server,
+    advanced: settings.advancedMode
+      ? {
+          javaPath: settings.javaPath,
+          minMemoryMb: settings.minMemoryMb,
+          priority: settings.processPriority,
+          gameArgs: settings.gameArgs.split(/\s+/).filter(Boolean),
+        }
+      : undefined,
+    onLog: (line: LogLine) => send({ event: "log", data: line }),
+    onProgress: (p: ProgressEvent) => send({ event: "progress", data: p }),
+  });
+
+  // Se o token Microsoft foi renovado para jogar, guarda o novo (o refresh token gira a cada uso).
+  if (session.account.kind === "microsoft") {
+    const renewed = session.account;
+    await updateMsAccounts((list) => {
+      const index = list.findIndex((a) => a.uuid === renewed.uuid);
+      if (index >= 0) {
+        list[index] = renewed;
+      }
+    });
+  }
+
+  await updateInstances((list) => {
+    const stored = list.find((i) => i.id === instanceId);
+    if (stored) {
+      stored.lastPlayed = startedAt;
+    }
+  });
+
+  running.add(instanceId);
+  send({ event: "started", data: { instanceId } });
+  session.handle.exited.then(async (code) => {
+    running.delete(instanceId);
+    const minutes = Math.max(0, Math.round((Date.now() - startedAt) / 60_000));
+    await updateInstances((list) => {
+      const done = list.find((i) => i.id === instanceId);
+      if (done) {
+        done.playtimeMinutes += minutes;
+      }
+    });
+    send({ event: "log", data: { source: "launcher", text: `Jogo encerrado (código ${code}).`, at: Date.now() } });
+    send({ event: "exited", data: { instanceId, code } });
+  });
+
+  return { notes: session.notes };
+}
+
 const methods: Record<string, (params: Record<string, unknown>) => Promise<unknown>> = {
   /** Há instalador mais novo publicado? `auto` é falso se esta versão já foi tentada e não ficou. */
   async launcher_update() {
@@ -630,9 +727,6 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
   },
 
   async available_versions() {
-<<<<<<< HEAD
-    return [...POPULAR_VERSIONS];
-=======
     const catalog = await loadVersionCatalog(path.join(DATA_DIR, "cache"));
     const releases = catalog.versions.filter((v) => v.type === "release").map((v) => v.id);
     return releases.length > 0 ? releases : [...POPULAR_VERSIONS];
@@ -640,7 +734,6 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
 
   async version_catalog() {
     return loadVersionCatalog(path.join(DATA_DIR, "cache"));
->>>>>>> 1f79848 (Novas versões adicionadas ao launcher)
   },
 
   /** Volta todos os ajustes do launcher ao padrão. Contas e instâncias não mudam. */
@@ -1047,6 +1140,8 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
       if (installed.some((m) => m.projectId === projectId)) {
         throw new Error("Este mod já está instalado.");
       }
+      // Arquivos baixados nesta instalação: se algo falhar no meio, saem da pasta em vez de ficarem órfãos.
+      const downloaded: string[] = [];
       const add = async (id: string, dependency: boolean, depth: number): Promise<void> => {
         if (depth > 3 || installed.some((m) => m.projectId === id)) {
           return;
@@ -1061,7 +1156,14 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
         if (!version || !file) {
           throw new Error(`Não há versão de ${id} para o Minecraft ${instance.minecraftVersion} com ${loader === "fabric" ? "Fabric" : "Forge"}.`);
         }
+        const same = await findSameModFile(instance.gameDir, file.fileName);
+        if (same) {
+          // Dependência que já está na pasta (ex.: Fabric API do Yin, Sodium dos mods de desempenho): usa a que existe.
+          if (dependency) return;
+          throw new Error(`Este mod já está na pasta mods (${same}). Remova o arquivo antigo antes de instalar outra versão.`);
+        }
         await downloadModFile(instance.gameDir, file, settings.retries, settings.networkTimeoutSec * 1000);
+        downloaded.push(file.fileName);
         const info = await fetchProjectInfo(id);
         const record: InstalledMod = {
           projectId: id,
@@ -1079,7 +1181,12 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
           }
         }
       };
-      await add(projectId, false, 0);
+      try {
+        await add(projectId, false, 0);
+      } catch (error) {
+        await Promise.all(downloaded.map((name) => removeModFile(instance.gameDir, name)));
+        throw error;
+      }
       await writeInstalledMods(instance.gameDir, installed);
       return installed;
     });
@@ -1239,106 +1346,24 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
     return copy;
   },
 
+  async running_instances() {
+    return [...running, ...starting];
+  },
+
   async play(params) {
     const instanceId = requireString(params, "instanceId");
-    const accountUuid = requireString(params, "accountUuid");
-    const instance = (await readInstances()).find((i) => i.id === instanceId);
-    if (!instance) {
-      throw new Error("Instância não encontrada.");
+    if (running.has(instanceId)) {
+      throw new Error("Esta instância já está aberta. Feche o Minecraft dela antes de jogar de novo.");
     }
-    let server: { host: string; port: number } | undefined;
-    if (typeof params.serverId === "string" && params.serverId !== "") {
-      const saved = (await readServers()).find((s) => s.id === params.serverId);
-      if (!saved) {
-        throw new Error("Servidor não encontrado.");
-      }
-      server = { host: saved.host, port: saved.port };
-      // Conta a entrada no servidor para montar a lista dos mais jogados.
-      await updateServers((list) => {
-        const target = list.find((s) => s.id === saved.id);
-        if (target) {
-          target.playCount = (target.playCount ?? 0) + 1;
-          target.lastPlayedAt = Date.now();
-        }
-      });
+    if (starting.has(instanceId)) {
+      throw new Error("Esta instância já está abrindo. Aguarde a janela do jogo.");
     }
-    const account: Account | undefined =
-      (await readMsAccounts()).find((a) => a.uuid === accountUuid) ??
-      (await readAccounts()).find((a) => a.uuid === accountUuid);
-    if (!account) {
-      throw new Error("Conta não encontrada.");
+    starting.add(instanceId);
+    try {
+      return await startGame(params, instanceId);
+    } finally {
+      starting.delete(instanceId);
     }
-    if (account.kind === "microsoft" && !account.ownsGame) {
-      throw new Error("Esta conta Microsoft não possui o Minecraft Java Edition.");
-    }
-
-    const settings = await readSettings();
-    const startedAt = Date.now();
-    const session = await playInstance({
-      dataDir: DATA_DIR,
-      account,
-      instance,
-      yin: new YinClientConnector(),
-      installYin: instance.useYin ?? settings.installYin,
-      removeYin: instance.useYin === false,
-      performanceMods: settings.performanceMods,
-      window: { width: settings.gameWidth, height: settings.gameHeight, fullscreen: settings.fullscreen },
-      downloads: {
-        concurrency: settings.downloadConcurrency,
-        retries: settings.retries,
-        timeoutMs: settings.networkTimeoutSec * 1000,
-      },
-      defaultJvmArgs: withSmoothFlags(
-        [...(settings.advancedMode ? settings.defaultJvmArgs.split(/\s+/).filter(Boolean) : []), ...instance.jvmArgs],
-        settings.smoothJava,
-      ).filter((arg) => !instance.jvmArgs.includes(arg)),
-      server,
-      advanced: settings.advancedMode
-        ? {
-            javaPath: settings.javaPath,
-            minMemoryMb: settings.minMemoryMb,
-            priority: settings.processPriority,
-            gameArgs: settings.gameArgs.split(/\s+/).filter(Boolean),
-          }
-        : undefined,
-      onLog: (line: LogLine) => send({ event: "log", data: line }),
-      onProgress: (p: ProgressEvent) => send({ event: "progress", data: p }),
-    });
-
-    // Se o token Microsoft foi renovado para jogar, guarda o novo (o refresh token gira a cada uso).
-    if (session.account.kind === "microsoft") {
-      const renewed = session.account;
-      await updateMsAccounts((list) => {
-        const index = list.findIndex((a) => a.uuid === renewed.uuid);
-        if (index >= 0) {
-          list[index] = renewed;
-        }
-      });
-    }
-
-    await updateInstances((list) => {
-      const stored = list.find((i) => i.id === instanceId);
-      if (stored) {
-        stored.lastPlayed = startedAt;
-      }
-    });
-
-    running.add(instanceId);
-    send({ event: "started", data: { instanceId } });
-    session.handle.exited.then(async (code) => {
-      running.delete(instanceId);
-      const minutes = Math.max(0, Math.round((Date.now() - startedAt) / 60_000));
-      await updateInstances((list) => {
-        const done = list.find((i) => i.id === instanceId);
-        if (done) {
-          done.playtimeMinutes += minutes;
-        }
-      });
-      send({ event: "log", data: { source: "launcher", text: `Jogo encerrado (código ${code}).`, at: Date.now() } });
-      send({ event: "exited", data: { instanceId, code } });
-    });
-
-    return { notes: session.notes };
   },
 };
 
