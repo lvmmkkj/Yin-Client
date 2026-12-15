@@ -273,7 +273,8 @@ namespace YinLauncher
                 StringAlignment.Near);
         }
 
-        private const int VersoesPorLinha = 5;
+        /// <summary>Sempre duas linhas, para a grade caber no espaço dela com qualquer número de versões.</summary>
+        private static readonly int VersoesPorLinha = (Edicao.Todas.Length + 1) / 2;
 
         /// <summary>A escolha da versão do jogo, em uma grade.</summary>
         private void PintarVersoes(Graphics g, RectangleF r)
@@ -298,7 +299,8 @@ namespace YinLauncher
                 {
                     Desenho.Caixa(g, dentro, 7, Desenho.ControleAceso);
                 }
-                Desenho.Bloco(g, jogo, 13, ativa, Desenho.Texto, parte, StringAlignment.Center, StringAlignment.Center);
+                Desenho.Bloco(g, jogo, VersoesPorLinha > 5 ? 11.5F : 13, ativa, Desenho.Texto, parte,
+                    StringAlignment.Center, StringAlignment.Center);
             }
         }
 
