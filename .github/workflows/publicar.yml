@@ -3,6 +3,9 @@ name: Publicar versão
 on:
   push:
     tags: ["v*"]
+  # Pelo botão "Run workflow" (dá para usar pelo celular): publica a versão do gradle.properties
+  # com o código do ramo escolhido. A etiqueta é criada na publicação e não pode existir antes.
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -10,6 +13,8 @@ permissions:
 jobs:
   publicar:
     runs-on: windows-latest
+    outputs:
+      etiqueta: ${{ steps.versao.outputs.etiqueta }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -20,12 +25,21 @@ jobs:
             8
             17
       - name: Conferir a versão
+        id: versao
         shell: pwsh
         run: |
           $version = (Select-String -Path gradle.properties -Pattern '^version=(.+)$').Matches[0].Groups[1].Value.Trim()
-          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "A etiqueta $env:GITHUB_REF_NAME não bate com a versão $version" }
+          $etiqueta = "v$version"
+          if ($env:GITHUB_EVENT_NAME -eq "push" -and $etiqueta -ne $env:GITHUB_REF_NAME) { throw "A etiqueta $env:GITHUB_REF_NAME não bate com a versão $version" }
+          if ($env:GITHUB_EVENT_NAME -eq "workflow_dispatch") {
+            git ls-remote --exit-code --tags origin "refs/tags/$etiqueta" | Out-Null
+            if ($LASTEXITCODE -eq 0) { throw "A etiqueta $etiqueta já existe: suba a versão no gradle.properties" }
+            $global:LASTEXITCODE = 0
+          }
           if (-not (Test-Path "versoes/$version.md")) { throw "Falta escrever versoes/$version.md" }
           "VERSAO=$version" >> $env:GITHUB_ENV
+          "ETIQUETA=$etiqueta" >> $env:GITHUB_ENV
+          "etiqueta=$etiqueta" >> $env:GITHUB_OUTPUT
       - name: Compilar o client
         shell: pwsh
         run: ./gradlew.bat build --console=plain --no-daemon "-Porg.gradle.java.installations.fromEnv=JAVA_HOME_8_X64"
@@ -47,7 +61,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $novas = (Get-ChildItem moderno/mc-*/build/libs/yinclient-fabric-*.jar).FullName
-          gh release create $env:GITHUB_REF_NAME `
+          # Pelo botão, a etiqueta nasce aqui, no commit que foi compilado.
+          gh release create $env:ETIQUETA --target $env:GITHUB_SHA `
             "build/libs/yinclient-$env:VERSAO.jar" `
             $novas `
             "instalador/saida/YinClient-Instalador.exe" `
@@ -60,4 +75,4 @@ jobs:
     needs: publicar
     uses: ./.github/workflows/yin-launcher.yml
     with:
-      etiqueta: ${{ github.ref_name }}
+      etiqueta: ${{ needs.publicar.outputs.etiqueta }}
