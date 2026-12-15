@@ -10,6 +10,12 @@ on:
 permissions:
   contents: write
 
+# Dois toques no "Run workflow" não publicam ao mesmo tempo: o segundo espera o primeiro
+# e para logo em "Conferir a versão", porque a etiqueta já existe.
+concurrency:
+  group: publicar
+  cancel-in-progress: false
+
 jobs:
   publicar:
     runs-on: windows-latest
