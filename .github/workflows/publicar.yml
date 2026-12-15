@@ -66,15 +66,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $novas = (Get-ChildItem moderno/mc-*/build/libs/yinclient-fabric-*.jar).FullName
+          # Nome de exibição de cada arquivo; o nome real não muda, porque os launchers baixam por ele.
+          $novas = Get-ChildItem moderno/mc-*/build/libs/yinclient-fabric-*.jar | ForEach-Object {
+            $jogo = $_.Name -replace '^yinclient-fabric-(.+)-[^-]+\.jar$', '$1'
+            "$($_.FullName)#Mod Fabric $jogo (só para instalar à mão)"
+          }
+          Get-Content .github/release-cabecalho.md, "versoes/$env:VERSAO.md" | Set-Content notas.md -Encoding utf8
           # Pelo botão, a etiqueta nasce aqui, no commit que foi compilado.
           gh release create $env:ETIQUETA --target $env:GITHUB_SHA `
-            "build/libs/yinclient-$env:VERSAO.jar" `
+            "build/libs/yinclient-$env:VERSAO.jar#Mod 1.8.9 Forge (só para instalar à mão)" `
             $novas `
-            "instalador/saida/YinClient-Instalador.exe" `
-            "launcher/saida/YinClient-Launcher.exe" `
+            "instalador/saida/YinClient-Instalador.exe#Instalador do Yin 1.8.9 para o Minecraft Launcher" `
+            "launcher/saida/YinClient-Launcher.exe#Launcher clássico (sem instalar)" `
             --title "Yin Client $env:VERSAO" `
-            --notes-file "versoes/$env:VERSAO.md"
+            --notes-file notas.md
 
   # Depois da versão no ar, para uma falha aqui não segurar o client.
   yin-launcher:
