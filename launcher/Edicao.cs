@@ -61,6 +61,11 @@ namespace YinLauncher
             {
                 Jogo = "26.1", FabricApi = "0.155.4+26.1.2",
                 FabricApiSha256 = "f040cd5cc5c0f8f904eb0129157006f7fc260c5b64a44965bcd2c72ae7b624a6"
+            },
+            new Edicao
+            {
+                Jogo = "26.4", FabricApi = "0.169.4+26.4",
+                FabricApiSha256 = "789eaeb483dc47eb26946550e3df675c44051d92f7c5d1658a585e9c5fcc29a7"
             }
         };
 
