@@ -34,6 +34,11 @@ namespace YinLauncher
             },
             new Edicao
             {
+                Jogo = "1.21", FabricApi = "0.102.0+1.21",
+                FabricApiSha256 = "7ec0e5a11e77957fe1ed0328487921a8211bb7eace14298cd74635bec61a3f26"
+            },
+            new Edicao
+            {
                 Jogo = "1.21.1", FabricApi = "0.116.19+1.21.1",
                 FabricApiSha256 = "45eaea339da225d036151f1781566fd57359679f565e4677e040e448617db86d"
             },
@@ -44,8 +49,23 @@ namespace YinLauncher
             },
             new Edicao
             {
+                Jogo = "1.21.6", FabricApi = "0.128.1+1.21.6",
+                FabricApiSha256 = "6611f591b1f5eabc7246404ae2b73eb9370acf12a5c1c95ae02e93543071cbe3"
+            },
+            new Edicao
+            {
+                Jogo = "1.21.7", FabricApi = "0.129.0+1.21.7",
+                FabricApiSha256 = "db5f16fe1aa577f46d363bf8d7a97054249f0962d82d0ef18d19ca4d5e162768"
+            },
+            new Edicao
+            {
                 Jogo = "1.21.8", FabricApi = "0.136.1+1.21.8",
                 FabricApiSha256 = "24c2c9c7fa1f969982ddf142a5f17b356b88a5eb1cb1ece9c287a588f3451233"
+            },
+            new Edicao
+            {
+                Jogo = "1.21.9", FabricApi = "0.133.14+1.21.9",
+                FabricApiSha256 = "cb76e917c48e82e2d63255104629399622334ff3a34878dc53bc91ae8c608abd"
             },
             new Edicao
             {
