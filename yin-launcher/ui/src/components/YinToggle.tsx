@@ -15,6 +15,7 @@ export const YIN_VERSIONS: Record<string, "forge" | "fabric"> = {
   "1.21.10": "fabric",
   "1.21.11": "fabric",
   "26.1": "fabric",
+  "26.4": "fabric",
 };
 
 /** Chave do Yin Client numa instância. `loader` é o da instância; "vanilla" quando não tem. */

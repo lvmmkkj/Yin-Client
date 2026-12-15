@@ -277,7 +277,7 @@ declare global {
   }
 }
 
-const POPULAR = ["1.8.9", "1.16.5", "1.18.2", "1.19.4", "1.20.1", "1.20.4", "1.21", "1.21.1", "1.21.4", "1.21.6", "1.21.7", "1.21.8", "1.21.9", "1.21.10", "1.21.11", "26.1"];
+const POPULAR = ["1.8.9", "1.16.5", "1.18.2", "1.19.4", "1.20.1", "1.20.4", "1.21", "1.21.1", "1.21.4", "1.21.6", "1.21.7", "1.21.8", "1.21.9", "1.21.10", "1.21.11", "26.1", "26.4"];
 
 /** Chama o núcleo pelo comando Rust `rpc`, que repassa para o processo Node. */
 function rpc<T>(method: string, params: Record<string, unknown> = {}): Promise<T> {
@@ -482,7 +482,7 @@ class PreviewApi implements LauncherApi {
   async versionCatalog(): Promise<VersionCatalogView> {
     return {
       versions: POPULAR.map((id) => ({ id, type: "release", releaseTime: "", popular: true })),
-      latest: { release: "26.1", snapshot: "" },
+      latest: { release: "26.4", snapshot: "" },
       source: "fallback",
     };
   }

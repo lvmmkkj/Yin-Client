@@ -15,6 +15,7 @@ pluginManagement {
 
 rootProject.name = 'yinclient-moderno'
 
+include 'mc-26.4'
 include 'mc-26.1'
 include 'mc-1.21.11'
 include 'mc-1.21.10'
