@@ -209,6 +209,18 @@ public final class MenuView implements View {
         offset = 0;
     }
 
+    /** O item do módulo; sem ele (na 26.4 os itens só existem dentro de um mundo), a inicial num quadrado. */
+    private void drawIcon(Canvas canvas, String name, int x, int y) {
+        Object icon = core.platform().moduleIcon(name);
+        if (icon != null) {
+            canvas.item(icon, x, y);
+            return;
+        }
+        Shapes.rounded(canvas, x + 1, y + 1, ICON - 2, ICON - 2, 3, Theme.ACCENT_SOFT);
+        String letter = name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase(java.util.Locale.ROOT);
+        canvas.text(letter, x + (ICON - canvas.textWidth(letter)) / 2, y + 4, Theme.ACCENT, false);
+    }
+
     private static SidebarIcon icon(Category category) {
         switch (category) {
             case PERFORMANCE:
@@ -426,10 +438,7 @@ public final class MenuView implements View {
             Shapes.rounded(canvas, x + 1, y + 6, 2, height - 12, 1, Shapes.mix(base, Theme.ACCENT, now));
         }
         int textX = x + PAD + 4 + ICON + PAD;
-        Object icon = core.platform().moduleIcon(module.name());
-        if (icon != null) {
-            canvas.item(icon, x + PAD + 4, y + (height - ICON) / 2);
-        }
+        drawIcon(canvas, module.name(), x + PAD + 4, y + (height - ICON) / 2);
         // Sem configurações, o texto usa o espaço da seta.
         int textWidth = (has ? arrowX : switchX - GAP) - textX - PAD;
         canvas.text(fit(canvas, module.name(), textWidth), textX, y + 5,
@@ -479,10 +488,7 @@ public final class MenuView implements View {
         } else {
             Shapes.rounded(canvas, x, y, width, CARD, Theme.RADIUS, base);
         }
-        Object icon = core.platform().moduleIcon(module.name());
-        if (icon != null) {
-            canvas.item(icon, x + PAD, y + PAD);
-        }
+        drawIcon(canvas, module.name(), x + PAD, y + PAD);
         canvas.text(fit(canvas, module.name(), width - 3 * PAD - ICON), x + PAD + ICON + PAD, y + PAD + 4,
                 Theme.TEXT, false);
         boolean overOptions = has && mouseX >= x + PAD && mouseX < x + PAD + optionsWidth && mouseY >= controlY

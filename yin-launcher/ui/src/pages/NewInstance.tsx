@@ -110,7 +110,7 @@ export function NewInstancePage({ onCreated, onBack }: { onCreated: () => void; 
                 ? <option value="">Nenhuma versão encontrada</option>
                 : filteredVersions.map((v) => (
                     <option key={v.id} value={v.id}>
-                      {v.id}{v.id in YIN_VERSIONS ? " · Yin Client" : v.type === "snapshot" ? " (snapshot)" : v.type === "old_beta" ? " (beta)" : v.type === "old_alpha" ? " (alpha)" : ""}
+                      {v.id}{v.type === "snapshot" ? " (snapshot)" : v.type === "old_beta" ? " (beta)" : v.type === "old_alpha" ? " (alpha)" : ""}
                     </option>
                   ))}
             </select>
