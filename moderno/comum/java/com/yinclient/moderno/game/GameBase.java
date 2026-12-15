@@ -415,8 +415,9 @@ public abstract class GameBase implements Platform {
             icons.put(module, stack);
             return stack;
         } catch (RuntimeException e) {
-            // Os componentes do item podem não estar prontos neste instante; tenta de novo no próximo quadro.
-            return ItemStack.EMPTY;
+            // Os componentes do item podem não estar prontos neste instante (na 26.4, fora de um
+            // mundo); a tela desenha outro ícone e tenta de novo no próximo quadro.
+            return null;
         }
     }
 

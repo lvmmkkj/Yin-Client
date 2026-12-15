@@ -127,7 +127,7 @@ export function HomePage({ onNavigate, onConfigure }: { onNavigate: (p: Page) =>
         <Stat icon={<IconDownload />} value={clientVersion} label={selected ? `client para ${selected.minecraftVersion}` : "versão do client"} />
         {online && online.online > 0 && (
           <Stat icon={<IconUser />} value={String(online.online)}
-            label={online.online === 1 ? "jogando Yin agora" : `jogando Yin agora · recorde ${online.recorde}`} />
+            label={`online agora · recorde ${online.recorde}`} />
         )}
         <button type="button" className="stat stat-pix" onClick={() => void api.openSupport()}>
           <span className="stat-icon">♥</span>
@@ -141,7 +141,7 @@ export function HomePage({ onNavigate, onConfigure }: { onNavigate: (p: Page) =>
           <h2>Novidades</h2>
           <button className="link small" onClick={() => onNavigate("news")}>Ver tudo →</button>
         </div>
-        <div className="home-news">
+        <div className={changes.length === 0 ? "home-news single" : "home-news"}>
           <button className="home-release" onClick={() => onNavigate("news")}>
             <img src={shotMenu} alt="" />
             <span className="home-release-body">
@@ -153,9 +153,8 @@ export function HomePage({ onNavigate, onConfigure }: { onNavigate: (p: Page) =>
               {notable.length > 3 && <em>e mais {notable.length - 3} mudanças</em>}
             </span>
           </button>
-          <div className="card home-changes">
+          {changes.length > 0 && <div className="card home-changes">
             <h3>No launcher</h3>
-            {changes.length === 0 && <p className="muted small">Sem mudanças para mostrar agora.</p>}
             <ul>
               {changes.map((c) => (
                 <li key={c.sha}>
@@ -164,7 +163,7 @@ export function HomePage({ onNavigate, onConfigure }: { onNavigate: (p: Page) =>
                 </li>
               ))}
             </ul>
-          </div>
+          </div>}
         </div>
       </>
     ),

@@ -126,17 +126,51 @@ function fixLayers(g: CanvasRenderingContext2D, legacy: boolean): void {
 }
 
 /** Manequim liso, para quando não há como obter a skin padrão (sem internet). */
+/** Personagem padrão do Yin (contas sem skin): moletom roxo, cabelo escuro e rosto simples. */
 function paintDefault(g: CanvasRenderingContext2D): void {
   const fill = (color: string, x: number, y: number, w: number, h: number) => {
     g.fillStyle = color;
     g.fillRect(x, y, w, h);
   };
-  fill("#b9bccb", 0, 0, 32, 16);
-  fill("#9a9db0", 16, 16, 24, 16);
-  fill("#b9bccb", 40, 16, 16, 16);
-  fill("#b9bccb", 32, 48, 16, 16);
-  fill("#7d8095", 0, 16, 16, 16);
-  fill("#7d8095", 16, 48, 16, 16);
+  const skin = "#d6a585", shade = "#c08f70", hair = "#2a2033", hood = "#3b2d66", hoodDark = "#2c2150";
+  const accent = "#9b6bff", pants = "#262638", shoes = "#15151f";
+  // Cabeça: pele, cabelo em cima, atrás e na franja.
+  fill(skin, 0, 0, 32, 16);
+  fill(hair, 8, 0, 8, 8);
+  fill(hair, 24, 8, 8, 8);
+  fill(hair, 0, 8, 8, 3);
+  fill(hair, 16, 8, 8, 3);
+  fill(hair, 8, 8, 8, 2);
+  fill(hair, 8, 10, 1, 1);
+  fill(hair, 15, 10, 1, 2);
+  fill(shade, 16, 0, 8, 8);
+  // Olhos e boca.
+  fill("#ffffff", 9, 12, 1, 1);
+  fill("#5a3fd1", 10, 12, 1, 1);
+  fill("#5a3fd1", 13, 12, 1, 1);
+  fill("#ffffff", 14, 12, 1, 1);
+  fill("#a8705a", 11, 14, 2, 1);
+  // Tronco: moletom com zíper e barra.
+  fill(hood, 16, 16, 24, 16);
+  fill(hoodDark, 28, 16, 8, 4);
+  fill(accent, 23, 21, 2, 10);
+  fill(hoodDark, 20, 31, 8, 1);
+  fill(hoodDark, 32, 31, 8, 1);
+  fill(hoodDark, 22, 20, 4, 1);
+  // Braços: mangas e mãos.
+  for (const [x, y] of [[40, 16], [32, 48]] as const) {
+    fill(hood, x, y, 16, 16);
+    fill(hoodDark, x, y + 12, 16, 1);
+    fill(skin, x, y + 13, 16, 3);
+    fill(skin, x + 8, y, 4, 4);
+  }
+  // Pernas: calça e tênis.
+  for (const [x, y] of [[0, 16], [16, 48]] as const) {
+    fill(pants, x, y, 16, 16);
+    fill(shoes, x, y + 13, 16, 3);
+    fill("#e8e8f0", x, y + 15, 16, 1);
+    fill(shoes, x + 8, y, 4, 4);
+  }
 }
 
 class Renderer {
