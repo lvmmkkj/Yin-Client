@@ -8,23 +8,21 @@ import com.yinclient.staff.common.Role;
 import com.yinclient.staff.common.Wire;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Chat global do Yin, igual nas duas edições: comandos {@code /yc...}, canais e o desenho das
- * mensagens com o cargo de quem é da equipe. As mensagens passam pelo servidor do client
- * ({@link StaffService}), nunca pelo servidor de jogo. Tudo roda na thread do jogo.
+ * Chat do Yin, igual nas duas edições: as abas Global e Staff, separadas do chat do servidor de
+ * jogo. As mensagens passam pelo servidor do client ({@link StaffService}); a tela de cada edição
+ * só desenha {@link #lines} e manda o que foi digitado em {@link #submit}. Tudo roda na thread do jogo.
  */
 public final class GlobalChat {
 
     /** O que depende de cada edição do jogo. */
     public interface View {
-        /** Mostra uma linha no chat; usa {@code §} e a marca {@code §#RRGGBB}. */
-        void show(String text);
-
         /** Alguém escreveu o nick do jogador. */
         void mentioned();
 
@@ -34,26 +32,49 @@ public final class GlobalChat {
         String icon(Role role);
     }
 
-    private static final String PREFIX = "§8[§dYin Chat§8] §r";
-    private static final String[] COMMANDS = {"/yc", "/yccanal", "/yconline", "/ycver", "/ycstaff", "/ycsair",
-            "/ycmute", "/ycunmute", "/ycban", "/ycunban", "/ycwarn", "/ycclear", "/ycreport", "/yclogs", "/ycajuda"};
+    public static final String GLOBAL = "global";
+    public static final String STAFF = ChatText.STAFF;
+
+    /** Uma linha de uma aba. {@code user} é o nick verdadeiro de quem falou, para os botões. */
+    public static final class Line {
+        public final String text;
+        public final String user;
+
+        Line(String text, String user) {
+            this.text = text;
+            this.user = user;
+        }
+    }
+
+    /** Botão de moderação. Com {@code fill}, o comando vai para a caixa de texto em vez de rodar. */
+    public static final class Action {
+        public final String label;
+        public final String command;
+        public final boolean fill;
+
+        Action(String label, String command, boolean fill) {
+            this.label = label;
+            this.command = command;
+            this.fill = fill;
+        }
+    }
+
+    private static final int MAX_LINES = 200;
 
     private final StaffService staff;
     private final View view;
+    private final List<Line> global = new ArrayList<Line>();
+    private final List<Line> staffLines = new ArrayList<Line>();
     private boolean enabled;
     private boolean ready;
-    /** Dentro de um canal (recebeu o histórico dele). */
     private boolean joined;
-    /** Sessão com o servidor em que a conta foi confirmada. */
+    private boolean staffJoined;
     private int readySession;
-    /** Mensagens sem barra vão para o chat global. */
-    private boolean routing;
-    private String channel = "global";
-    private String defaultChannel = "global";
-    /** Canal anterior ao {@code /ycstaff on}. */
-    private String beforeStaff;
     private int online;
-    /** Entrou como conta pirata: o nick aparece com {@code ~} para os outros. */
+    private int unreadGlobal;
+    private int unreadStaff;
+    /** Aba aberta agora, ou {@code null} com as abas fechadas. */
+    private String viewing;
     private boolean offline;
 
     public GlobalChat(StaffService staff, View view) {
@@ -63,22 +84,12 @@ public final class GlobalChat {
     }
 
     /** Aplica as opções do módulo; chamado todo tick. */
-    public void configure(boolean on, String defaultName) {
-        String wanted = ChatText.channel(defaultName);
-        if (wanted != null && !wanted.equals(defaultChannel)) {
-            defaultChannel = wanted;
-            if (!ready) {
-                channel = wanted;
-            }
-        }
+    public void configure(boolean on) {
         if (on != enabled) {
             enabled = on;
             ready = false;
-            if (!on) {
-                routing = false;
-            } else {
-                channel = defaultChannel;
-            }
+            joined = false;
+            staffJoined = false;
             staff.setChat(on);
         }
     }
@@ -88,6 +99,14 @@ public final class GlobalChat {
         if (ready && staff.session() != readySession) {
             ready = false;
             joined = false;
+            staffJoined = false;
+        }
+        if (staffJoined && !isStaff()) {
+            staffJoined = false;
+        }
+        if (ready && STAFF.equals(viewing) && isStaff() && !staffJoined) {
+            staffJoined = true;
+            staff.send(Wire.packet("chat_join", "ch", STAFF));
         }
     }
 
@@ -95,7 +114,16 @@ public final class GlobalChat {
         return enabled;
     }
 
-    /** Texto curto para o HUD: canal e quantos estão nele. */
+    public boolean isStaff() {
+        return role().isStaff();
+    }
+
+    public Role role() {
+        StaffService.Member self = staff.getSelf();
+        return self == null ? Role.MEMBRO : self.role;
+    }
+
+    /** Texto curto para o HUD. */
     public String status() {
         if (!enabled) {
             return "desligado";
@@ -103,245 +131,276 @@ public final class GlobalChat {
         if (!ready) {
             return "conectando...";
         }
-        if (!joined) {
-            return "fora dos canais";
+        String text = online + " online";
+        if (unreadGlobal > 0) {
+            text += " · " + unreadGlobal + " nova" + (unreadGlobal == 1 ? "" : "s");
         }
-        return "#" + ChatText.label(channel) + " · " + online + " online" + (routing ? " · ativo" : "");
+        if (unreadStaff > 0) {
+            text += " · staff " + unreadStaff;
+        }
+        return text;
     }
 
-    /** Verdadeiro para qualquer comando do chat global; não vão ao histórico nem ao servidor de jogo. */
-    public static boolean isCommand(String message) {
-        return command(message) != null;
+    public List<Line> lines(String tab) {
+        return Collections.unmodifiableList(STAFF.equals(tab) ? staffLines : global);
     }
 
-    private static String command(String message) {
-        if (message == null) {
-            return null;
+    public int unread(String tab) {
+        return STAFF.equals(tab) ? unreadStaff : unreadGlobal;
+    }
+
+    /** A tela avisa qual aba está aberta ({@code null} ao fechar), para zerar as não lidas. */
+    public void viewing(String tab) {
+        viewing = tab;
+        if (GLOBAL.equals(tab)) {
+            unreadGlobal = 0;
+        } else if (STAFF.equals(tab)) {
+            unreadStaff = 0;
         }
-        String text = message.trim();
-        int space = text.indexOf(' ');
-        String first = (space < 0 ? text : text.substring(0, space)).toLowerCase(Locale.ROOT);
-        for (String command : COMMANDS) {
-            if (command.equals(first)) {
-                return command;
+    }
+
+    /** Botões para quem falou, conforme o cargo de quem vê. */
+    public List<Action> actions(String target) {
+        List<Action> list = new ArrayList<Action>();
+        String me = view.playerName();
+        if (target == null || target.equalsIgnoreCase(me)) {
+            return list;
+        }
+        Role role = role();
+        if (role.compareTo(Role.AJUDANTE) >= 0) {
+            list.add(new Action("Avisar", "/warn " + target, false));
+        }
+        if (role.compareTo(Role.MODERADOR) >= 0) {
+            list.add(new Action("Silenciar 10m", "/mute " + target + " 10m", false));
+            list.add(new Action("Silenciar 1h", "/mute " + target + " 1h", false));
+            list.add(new Action("Liberar voz", "/unmute " + target, false));
+            list.add(new Action("Banir", "/ban " + target + " ", true));
+            list.add(new Action("Mudar nick", "/nick " + target + " ", true));
+        }
+        if (role == Role.DONO) {
+            list.add(new Action("Promover", "/promover " + target + " ", true));
+        }
+        list.add(new Action("Denunciar", "/report " + target + " ", true));
+        return list;
+    }
+
+    // ---------- O que foi digitado numa aba ----------
+
+    public void submit(String tab, String message) {
+        String text = message == null ? "" : message.trim();
+        if (text.isEmpty()) {
+            return;
+        }
+        if (!enabled) {
+            note(tab, "Ligue o módulo Global Chat para usar o chat do Yin.");
+            return;
+        }
+        if (!text.startsWith("/")) {
+            send(tab, text);
+            return;
+        }
+        String[] words = text.split("\\s+");
+        String command = words[0].substring(1).toLowerCase(Locale.ROOT);
+        String first = words.length > 1 ? words[1] : "";
+        if (command.equals("ajuda") || command.equals("help") || command.equals("?")) {
+            help(tab);
+        } else if (!ready) {
+            note(tab, "Ainda conectando ao chat do Yin...");
+        } else if (command.equals("online")) {
+            staff.send(Wire.packet("chat_online"));
+        } else if (command.equals("ver")) {
+            preview(tab, join(words, 1));
+        } else if (command.equals("report") || command.equals("denunciar")) {
+            if (words.length < 3) {
+                note(tab, "Uso: /report <nick> <motivo>");
+            } else {
+                JsonObject packet = Wire.packet("chat_report", "user", first);
+                packet.addProperty("reason", join(words, 2));
+                staff.send(packet);
             }
+        } else if (command.equals("logs")) {
+            staff.send(Wire.packet("chat_logs"));
+        } else if (command.equals("nick")) {
+            JsonObject packet = Wire.packet("chat_nick", "user", words.length > 2 ? first : "");
+            packet.addProperty("nick", words.length > 2 ? words[2] : first);
+            staff.send(packet);
+        } else if (command.equals("promover") || command.equals("rebaixar")) {
+            JsonObject packet = Wire.packet(command.equals("promover") ? "chat_promote" : "chat_demote", "user", first);
+            packet.addProperty("role", words.length > 2 ? words[2] : "");
+            staff.send(packet);
+        } else {
+            String action = action(command);
+            if (action == null) {
+                note(tab, "Comando desconhecido. §f/ajuda§7 mostra os comandos.");
+            } else {
+                moderate(tab, action, words);
+            }
+        }
+    }
+
+    private static String action(String command) {
+        if (command.equals("mute") || command.equals("silenciar")) {
+            return "mute";
+        } else if (command.equals("unmute") || command.equals("dessilenciar")) {
+            return "unmute";
+        } else if (command.equals("ban") || command.equals("banir")) {
+            return "ban";
+        } else if (command.equals("unban") || command.equals("desbanir")) {
+            return "unban";
+        } else if (command.equals("warn") || command.equals("avisar")) {
+            return "warn";
+        } else if (command.equals("clear") || command.equals("limpar")) {
+            return "clear";
         }
         return null;
     }
 
-    /**
-     * Trata o que o jogador digitou.
-     *
-     * @return verdadeiro se a mensagem era do chat global e não deve ir ao servidor de jogo
-     */
-    public boolean handle(String message) {
-        String command = command(message);
-        if (command == null) {
-            if (routing && enabled && message != null && !message.trim().startsWith("/")) {
-                send(message.trim());
-                return true;
-            }
-            return false;
-        }
-        String argument = message.trim().substring(command.length()).trim();
-        String[] words = argument.isEmpty() ? new String[0] : argument.split("\\s+");
-        if (command.equals("/ycajuda")) {
-            help();
-            return true;
-        }
-        if (!enabled) {
-            if (command.equals("/yc")) {
-                say("O chat global está desligado. Ligue o módulo §fGlobal Chat§7 no menu.");
-            } else {
-                say("Ligue o módulo §fGlobal Chat§7 no menu para usar o chat global.");
-            }
-            return true;
-        }
-        if (command.equals("/yc")) {
-            if (argument.isEmpty()) {
-                routing = !routing;
-                say(routing ? "Suas mensagens agora vão para §d#" + ChatText.label(channel)
-                        + "§7. Digite §f/yc§7 de novo para voltar ao chat do servidor."
-                        : "Suas mensagens voltaram para o chat do servidor.");
-            } else {
-                send(argument);
-            }
-        } else if (command.equals("/yccanal")) {
-            if (words.length == 0) {
-                say("Canal atual: §d#" + ChatText.label(channel) + "§7. Canais: " + ChatText.publicChannels());
-            } else {
-                join(words[0]);
-            }
-        } else if (command.equals("/yconline")) {
-            staff.send(Wire.packet("chat_online"));
-        } else if (command.equals("/ycver")) {
-            preview(argument);
-        } else if (command.equals("/ycstaff")) {
-            staffChat(words.length == 0 ? "" : words[0]);
-        } else if (command.equals("/ycsair")) {
-            routing = false;
-            staff.send(Wire.packet("chat_leave"));
-            joined = false;
-            say("Você saiu do chat global. Use §f/yccanal global§7 para voltar.");
-        } else if (command.equals("/yclogs")) {
-            staff.send(Wire.packet("chat_logs"));
-        } else if (command.equals("/ycreport")) {
-            if (words.length < 1) {
-                say("Uso: /ycreport <nick> <motivo>");
-            } else {
-                JsonObject packet = Wire.packet("chat_report", "user", words[0]);
-                packet.addProperty("reason", join(words, 1));
-                staff.send(packet);
-            }
-        } else {
-            moderate(command.substring(3), words);
-        }
-        return true;
-    }
-
-    private void moderate(String action, String[] words) {
-        boolean clear = action.equals("clear");
-        boolean mute = action.equals("mute");
-        if (words.length < (mute ? 2 : 1)) {
-            say("Uso: " + usage(action));
-            return;
-        }
+    private void moderate(String tab, String action, String[] words) {
         JsonObject packet = Wire.packet("chat_mod", "action", action);
-        packet.addProperty("user", clear ? "" : words[0]);
-        packet.addProperty("ch", clear ? words[0] : "");
-        packet.addProperty("time", mute ? words[1] : "");
-        packet.addProperty("reason", join(words, mute ? 2 : 1));
+        if ("clear".equals(action)) {
+            packet.addProperty("ch", words.length > 1 ? words[1] : tab);
+        } else if (words.length < 2 || "mute".equals(action) && words.length < 3) {
+            note(tab, "Uso: " + usage(action));
+            return;
+        } else {
+            packet.addProperty("user", words[1]);
+            int reasonFrom = 2;
+            if ("mute".equals(action)) {
+                packet.addProperty("time", words[2]);
+                reasonFrom = 3;
+            }
+            packet.addProperty("reason", join(words, reasonFrom));
+        }
         staff.send(packet);
     }
 
     private static String usage(String action) {
-        if (action.equals("mute")) {
-            return "/ycmute <nick> <tempo: 30s, 10m, 2h, 1d> [motivo]";
+        if ("mute".equals(action)) {
+            return "/mute <nick> <tempo: 30s, 10m, 2h, 1d> [motivo]";
         }
-        if (action.equals("clear")) {
-            return "/ycclear <canal>";
-        }
-        return "/yc" + action + " <nick>" + (action.startsWith("un") ? "" : " [motivo]");
+        return "/" + action + " <nick>" + (action.startsWith("un") ? "" : " [motivo]");
     }
 
-    private void staffChat(String option) {
-        boolean on = option.equalsIgnoreCase("on") || option.isEmpty() && !ChatText.STAFF.equals(channel);
-        if (on) {
-            if (!ChatText.STAFF.equals(channel)) {
-                beforeStaff = channel;
-            }
-            join(ChatText.STAFF);
-        } else {
-            join(beforeStaff == null ? defaultChannel : beforeStaff);
-        }
-    }
-
-    private void join(String name) {
-        String wanted = ChatText.channel(name);
-        if (wanted == null) {
-            say("Canal desconhecido. Canais: " + ChatText.publicChannels());
+    private void send(String tab, String text) {
+        if (!ready || !joined) {
+            note(tab, "Ainda conectando ao chat do Yin...");
             return;
         }
-        channel = wanted;
-        if (ready) {
-            staff.send(Wire.packet("chat_join", "ch", wanted));
-        } else {
-            say("Conectando ao chat global...");
-        }
-    }
-
-    private void send(String text) {
-        if (!ready) {
-            say("Ainda conectando ao chat global...");
-            return;
-        }
-        if (!joined) {
-            say("Você não está em nenhum canal. Use §f/yccanal global§7.");
+        if (STAFF.equals(tab) && !isStaff()) {
+            note(tab, "A aba Staff é só da equipe.");
             return;
         }
         String clean = ChatText.sanitize(text);
         if (ChatText.visible(clean).length() > ChatText.MAX_VISIBLE) {
-            say("Mensagem longa demais (máximo " + ChatText.MAX_VISIBLE + " caracteres, sem contar as cores).");
+            note(tab, "Mensagem longa demais (máximo " + ChatText.MAX_VISIBLE + " caracteres, sem contar as cores).");
             return;
         }
         if (!clean.isEmpty()) {
-            staff.send(Wire.packet("chat_send", "text", clean));
+            JsonObject packet = Wire.packet("chat_send", "text", clean);
+            packet.addProperty("ch", STAFF.equals(tab) ? STAFF : GLOBAL);
+            staff.send(packet);
         }
     }
 
-    private void preview(String text) {
+    private void preview(String tab, String text) {
         if (text.isEmpty()) {
-            say("Uso: /ycver <texto com &a, &l ou #FF5733>");
+            note(tab, "Uso: /ver <texto com &a, &l ou #FF5733>");
             return;
         }
         StaffService.Member self = staff.getSelf();
-        Role role = self == null ? Role.MEMBRO : self.role;
         String clean = ChatText.sanitize(text);
-        int length = ChatText.visible(clean).length();
-        view.show("§8(prévia, " + length + "/" + ChatText.MAX_VISIBLE + ") §r"
-                + format(channel, view.playerName(), role, self == null ? "" : self.tag, clean, offline));
+        add(tab, new Line("§8(prévia, " + ChatText.visible(clean).length() + "/" + ChatText.MAX_VISIBLE + ") §r"
+                + format(view.playerName(), "", role(), self == null ? "" : self.tag, clean, offline), null), false);
     }
 
     // ---------- Pacotes do servidor ----------
 
     private void receive(JsonObject packet) {
         String type = Wire.text(packet, "t");
+        String tab = STAFF.equals(Wire.text(packet, "ch")) ? STAFF : GLOBAL;
         if ("chat_ready".equals(type)) {
             boolean first = !ready;
             ready = true;
+            staffJoined = false;
             offline = "1".equals(Wire.text(packet, "off"));
             readySession = staff.session();
-            staff.send(Wire.packet("chat_join", "ch", channel));
-            if (first) {
-                say("Conectado. §f/yc <mensagem>§7 fala no canal, §f/ycajuda§7 mostra os comandos.");
-                if (offline) {
-                    say("Conta pirata: seu nick aparece como §8~§7" + view.playerName() + " para os outros.");
-                }
+            staff.send(Wire.packet("chat_join", "ch", GLOBAL));
+            if (first && offline) {
+                note(GLOBAL, "Conta pirata: seu nick aparece como §8~§7" + view.playerName() + " para os outros.");
             }
         } else if ("chat_history".equals(type)) {
-            String from = ChatText.channel(Wire.text(packet, "ch"));
-            if (from != null) {
-                channel = from;
+            List<Line> target = STAFF.equals(tab) ? staffLines : global;
+            target.clear();
+            if (GLOBAL.equals(tab)) {
                 joined = true;
-                JsonArray list = array(packet);
-                view.show("§8§m          §r §d#" + ChatText.label(from) + " §8§m          ");
-                for (JsonElement element : list) {
-                    if (element.isJsonObject()) {
-                        message(element.getAsJsonObject(), false);
+            }
+            for (JsonElement element : array(packet)) {
+                if (element.isJsonObject()) {
+                    JsonObject old = element.getAsJsonObject();
+                    if ("chat_announce".equals(Wire.text(old, "t"))) {
+                        announce(old, false);
+                    } else {
+                        message(old, false);
                     }
                 }
             }
         } else if ("chat_msg".equals(type)) {
             message(packet, true);
+        } else if ("chat_announce".equals(type)) {
+            announce(packet, true);
         } else if ("chat_online".equals(type)) {
             online(packet);
         } else if ("chat_note".equals(type)) {
             // Avisos vêm do próprio servidor do client e podem ter cores.
             String note = Wire.text(packet, "text").replaceAll("\\p{Cntrl}", "");
-            say(note.length() > 300 ? note.substring(0, 300) : note);
+            note(packet.has("ch") ? tab : current(), note.length() > 300 ? note.substring(0, 300) : note);
         } else if ("chat_clear".equals(type)) {
-            view.show(PREFIX + "§7#" + ChatText.label(Wire.text(packet, "ch")) + " foi limpo por "
-                    + Wire.clean(Wire.text(packet, "by"), 16) + ".");
+            List<Line> target = STAFF.equals(tab) ? staffLines : global;
+            target.clear();
+            note(tab, "O chat foi limpo por " + Wire.clean(Wire.text(packet, "by"), 16) + ".");
         } else if ("chat_logs".equals(type)) {
-            view.show(PREFIX + "§7Últimas ações de moderação:");
+            note(current(), "Últimas ações de moderação:");
             for (JsonElement element : array(packet)) {
-                view.show("§8- §7" + Wire.clean(element.getAsString(), 300));
+                add(current(), new Line("§8- §7" + Wire.clean(element.getAsString(), 300), null), false);
             }
         }
     }
 
+    private String current() {
+        return viewing == null ? GLOBAL : viewing;
+    }
+
     private void message(JsonObject packet, boolean live) {
-        String from = ChatText.channel(Wire.text(packet, "ch"));
         String user = Wire.text(packet, "user");
-        if (from == null || !Wire.validName(user)) {
+        if (!Wire.validName(user)) {
             return;
         }
+        String tab = STAFF.equals(Wire.text(packet, "ch")) ? STAFF : GLOBAL;
+        String real = Wire.text(packet, "real");
         Role role = Role.parse(Wire.text(packet, "role"));
         String text = ChatText.sanitize(Wire.text(packet, "text"));
-        view.show(format(from, user, role, Wire.clean(Wire.text(packet, "tag"), Wire.TAG_LENGTH), text,
-                "1".equals(Wire.text(packet, "off"))));
+        add(tab, new Line(format(user, Wire.validName(real) ? real : "", role,
+                Wire.clean(Wire.text(packet, "tag"), Wire.TAG_LENGTH), text, "1".equals(Wire.text(packet, "off"))),
+                Wire.validName(real) ? real : user), live);
         String me = view.playerName();
-        if (live && me != null && !me.equalsIgnoreCase(user) && mentions(text, me)) {
+        if (live && me != null && !me.equalsIgnoreCase(user) && !me.equalsIgnoreCase(real) && mentions(text, me)) {
+            view.mentioned();
+        }
+    }
+
+    /** Promoção: três linhas no Global, como o anúncio de VIP dos servidores, sem título na tela. */
+    private void announce(JsonObject packet, boolean live) {
+        String user = Wire.text(packet, "user");
+        Role role = Role.parse(Wire.text(packet, "role"));
+        if (!Wire.validName(user) || !role.isStaff()) {
+            return;
+        }
+        String icon = view.icon(role);
+        add(GLOBAL, new Line("§6§m                    §r §e§l✦ PROMOÇÃO ✦ §6§m                    ", null), live);
+        add(GLOBAL, new Line("  §f§l" + user + " §7agora é " + (icon.isEmpty() ? "" : "§" + role.color() + icon + " ")
+                + role.tag("") + " §7da equipe do Yin!", user), false);
+        add(GLOBAL, new Line("  §7Parabéns, §" + role.color() + user + "§7! §e✦", null), false);
+        if (live) {
             view.mentioned();
         }
     }
@@ -350,37 +409,52 @@ public final class GlobalChat {
         List<String> names = new ArrayList<String>();
         for (JsonElement element : array(packet)) {
             String name = element.isJsonPrimitive() ? element.getAsString() : "";
-            boolean pirate = name.startsWith("~");
-            if (Wire.validName(pirate ? name.substring(1) : name)) {
-                names.add(pirate ? "§8~§f" + name.substring(1) : name);
-            }
+            names.add(name.startsWith("~") ? "§8~§f" + name.substring(1) : name);
         }
         try {
             online = Integer.parseInt(Wire.text(packet, "total"));
         } catch (NumberFormatException e) {
             online = names.size();
         }
-        StringBuilder line = new StringBuilder(PREFIX + "§7Online em §d#"
-                + ChatText.label(Wire.text(packet, "ch")) + " §7(" + online + "): §f");
+        StringBuilder line = new StringBuilder("§7Online (" + online + "): §f");
         for (int i = 0; i < names.size(); i++) {
-            line.append(i == 0 ? "" : "§7, §f").append(names.get(i));
+            line.append(i == 0 ? "" : "§7, §f").append(Wire.clean(names.get(i), 40));
         }
         if (online > names.size()) {
             line.append("§7 e mais ").append(online - names.size());
         }
-        view.show(line.toString());
+        if (joined) {
+            add(current(), new Line(line.toString(), null), false);
+        }
+    }
+
+    private void note(String tab, String text) {
+        add(tab, new Line("§d✦ §7" + text, null), false);
+    }
+
+    private void add(String tab, Line line, boolean live) {
+        List<Line> target = STAFF.equals(tab) ? staffLines : global;
+        target.add(line);
+        while (target.size() > MAX_LINES) {
+            target.remove(0);
+        }
+        if (live && !tab.equals(viewing)) {
+            if (STAFF.equals(tab)) {
+                unreadStaff++;
+            } else {
+                unreadGlobal++;
+            }
+        }
     }
 
     // ---------- Desenho ----------
 
     /**
-     * {@code [#canal] <ícone> [CARGO] nick: mensagem}, com o cargo na cor dele e os nicks da
-     * equipe citados na mensagem destacados do mesmo jeito. Conta pirata aparece como {@code ~nick}.
+     * {@code <ícone> [CARGO] nick: mensagem}, com o cargo na cor dele. Conta pirata aparece como
+     * {@code ~nick}; quem está com outro nick mostra o verdadeiro entre parênteses para a equipe.
      */
-    String format(String from, String user, Role role, String tag, String text, boolean pirate) {
+    String format(String user, String real, Role role, String tag, String text, boolean pirate) {
         StringBuilder line = new StringBuilder();
-        char channelColor = ChatText.STAFF.equals(from) ? 'c' : 'd';
-        line.append("§8[§").append(channelColor).append('#').append(ChatText.label(from)).append("§8] ");
         if (role.isStaff()) {
             String icon = view.icon(role);
             if (!icon.isEmpty()) {
@@ -390,6 +464,9 @@ public final class GlobalChat {
             line.append('§').append(role.color()).append("§l").append(user);
         } else {
             line.append(pirate ? "§8~§7" : "§7").append(user);
+        }
+        if (!real.isEmpty() && !real.equalsIgnoreCase(user)) {
+            line.append(" §8(").append(real).append(')');
         }
         line.append("§8: §r§f").append(highlight(text));
         return line.toString();
@@ -424,41 +501,36 @@ public final class GlobalChat {
                 .matcher(ChatText.visible(text)).find();
     }
 
-    private void help() {
-        view.show("§d§lYin Chat§r §7- chat global entre servidores");
-        view.show(line("/yc <mensagem>", "fala no canal atual"));
-        view.show(line("/yc", "liga ou desliga o modo em que todo o chat vai para o global"));
-        view.show(line("/yccanal <canal>", ChatText.publicChannels()));
-        view.show(line("/yconline", "quem está no canal"));
-        view.show(line("/ycver <texto>", "prévia das cores (&a, &l, #FF5733)"));
-        view.show(line("/ycreport <nick> <motivo>", "denuncia à equipe"));
-        view.show(line("/ycsair", "sai do chat global"));
-        StaffService.Member self = staff.getSelf();
-        Role role = self == null ? Role.MEMBRO : self.role;
+    private void help(String tab) {
+        note(tab, "§d§lChat do Yin§r §7- clique numa mensagem para ver as ações");
+        help(tab, "/online", "quem está no Global");
+        help(tab, "/ver <texto>", "prévia das cores (&a, &l, #FF5733)");
+        help(tab, "/report <nick> <motivo>", "denuncia à equipe");
+        Role role = role();
         if (!role.isStaff()) {
             return;
         }
-        view.show("§7Equipe " + role.tag("") + "§7:");
-        view.show(line("/ycwarn <nick> [motivo]", "aviso; 3 avisos silenciam por 1h"));
+        help(tab, "/warn <nick> [motivo]", "aviso; 3 avisos silenciam por 1h");
+        help(tab, "/nick <novo>", "disfarce no Global, sem cargo (/nick off desfaz)");
         if (role.compareTo(Role.MODERADOR) >= 0) {
-            view.show(line("/ycmute <nick> <tempo> [motivo]", "silencia (30s, 10m, 2h, 1d)"));
-            view.show(line("/ycunmute <nick>", "devolve a voz"));
-            view.show(line("/ycban <nick> [motivo]", "bane do chat global"));
-            view.show(line("/ycunban <nick>", "retira o banimento"));
-            view.show(line("/ycstaff on|off", "fala no canal privado da equipe"));
-            view.show(line("/yclogs", "últimas ações de moderação"));
+            help(tab, "/nick <jogador> <novo|off>", "troca o nick de alguém");
+            help(tab, "/mute <nick> <tempo> [motivo]", "silencia (30s, 10m, 2h, 1d)");
+            help(tab, "/unmute <nick>", "devolve a voz");
+            help(tab, "/ban <nick> [motivo]", "bane do chat do Yin");
+            help(tab, "/unban <nick>", "retira o banimento");
+            help(tab, "/logs", "últimas ações de moderação");
         }
         if (role.compareTo(Role.DESENVOLVEDOR) >= 0) {
-            view.show(line("/ycclear <canal>", "apaga o histórico do canal"));
+            help(tab, "/clear [global|staff]", "apaga o histórico");
+        }
+        if (role == Role.DONO) {
+            help(tab, "/promover <nick> <cargo>", "ajudante, moderador ou desenvolvedor");
+            help(tab, "/rebaixar <nick> [cargo]", "sem cargo tira da equipe");
         }
     }
 
-    private static String line(String command, String text) {
-        return "§e" + command + " §7- " + text;
-    }
-
-    private void say(String text) {
-        view.show(PREFIX + "§7" + text);
+    private void help(String tab, String command, String text) {
+        add(tab, new Line("  §e" + command + " §7- " + text, null), false);
     }
 
     private static JsonArray array(JsonObject packet) {

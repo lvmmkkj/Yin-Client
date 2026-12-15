@@ -73,7 +73,7 @@ public final class StaffCommands {
         lines.add(line("/skinver", "liga ou desliga as skins dos outros"));
         lines.add(line("/skinocultar <nick>", "esconde ou mostra a skin de alguém"));
         lines.add(line("/skindenunciar <nick>", "esconde a skin e avisa a equipe"));
-        lines.add(line("/ycajuda", "comandos do chat global entre servidores"));
+        lines.add(line("Abas do chat", "Yin Global e Staff, em cima do chat; /ajuda dentro delas"));
         if (!active.isStaff()) {
             return lines;
         }

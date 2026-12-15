@@ -336,6 +336,12 @@ public final class StaffService implements SkinShare.Server {
             if (self != null) {
                 notice.accept("Equipe ativada: " + self.label());
             }
+        } else if ("staff_auto".equals(type)) {
+            Member before = self;
+            self = member(packet);
+            if (self != null && (before == null || before.role != self.role)) {
+                notice.accept("Equipe ativada pela conta original: " + self.label());
+            }
         } else if ("role".equals(type)) {
             self = member(packet);
             if (self != null) {

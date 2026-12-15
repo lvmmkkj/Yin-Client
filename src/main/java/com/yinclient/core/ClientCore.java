@@ -23,7 +23,6 @@ import com.yinclient.staff.client.MinecraftGame;
 import com.yinclient.staff.client.SkinShare;
 import com.yinclient.staff.client.GlobalChat;
 import com.yinclient.staff.client.StaffCommands;
-import com.yinclient.staff.common.ChatText;
 import com.yinclient.module.impl.utility.GlobalChatModule;
 import com.yinclient.staff.client.StaffService;
 import com.yinclient.staff.client.StaffTags;
@@ -112,7 +111,6 @@ public final class ClientCore {
     private StaffService staff;
     private GlobalChat globalChat;
     /** Linhas do chat global esperando o jogador entrar em um mundo. */
-    private final List<String> chatLines = new ArrayList<String>();
     private TeamList team;
     private CosmeticAccess access;
     private AccountList accounts;
@@ -293,13 +291,6 @@ public final class ClientCore {
         staff.onSkinPackets(skinShare::receive);
         globalChat = new GlobalChat(staff, new GlobalChat.View() {
             @Override
-            public void show(String text) {
-                if (chatLines.size() < 100) {
-                    chatLines.add(ChatText.legacyOnly(text));
-                }
-            }
-
-            @Override
             public void mentioned() {
                 float volume = chatModule.mentionVolume();
                 Minecraft mc = Minecraft.getMinecraft();
@@ -393,7 +384,7 @@ public final class ClientCore {
     public void onClientTick() {
         staff.setListed(tabEditor.sharesPresence());
         staff.tick();
-        globalChat.configure(chatModule.isEnabled(), chatModule.defaultChannel());
+        globalChat.configure(chatModule.isEnabled());
         globalChat.tick();
         // Duas vezes por segundo, para ficar longe do limite de pedidos do servidor.
         if (++skinTicks >= 10) {
@@ -417,10 +408,6 @@ public final class ClientCore {
             mc.thePlayer.addChatMessage(new ChatComponentText("\u00a79[Yin]\u00a7r " + notice));
         }
         notices.clear();
-        for (String line : chatLines) {
-            mc.thePlayer.addChatMessage(new ChatComponentText(line));
-        }
-        chatLines.clear();
         // Aberta no tick seguinte porque o chat fecha a tela logo depois do comando.
         if (askPassword && mc.currentScreen == null) {
             askPassword = false;
@@ -431,9 +418,6 @@ public final class ClientCore {
     /** @return verdadeiro se a mensagem era um comando do client e não deve ser enviada. */
     public boolean onChatCommand(String message) {
         if (screenshots.handleCommand(message)) {
-            return true;
-        }
-        if (globalChat.handle(message)) {
             return true;
         }
         return StaffCommands.handle(message, new StaffCommands.Actions() {

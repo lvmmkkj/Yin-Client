@@ -33,7 +33,7 @@ public final class ChatServerTest {
     private static int port;
     /** Nicks cuja prova na Mojang falha: contas piratas. */
     private static final java.util.Set<String> PIRATES = new java.util.HashSet<String>(
-            java.util.Arrays.asList("pirata1", "pirata2", "notch", "ausente1"));
+            java.util.Arrays.asList("pirata1", "pirata2", "pirata9", "notch", "fakestaff"));
 
     public static void main(String[] args) throws Exception {
         data = Files.createTempDirectory("yin-chat-teste").toFile();
@@ -42,7 +42,8 @@ public final class ChatServerTest {
         String helper = server.add("Ajudante1", Role.AJUDANTE, "");
         String dev = server.add("Dev1", Role.DESENVOLVEDOR, "");
         String owner = server.add("Dono1", Role.DONO, "");
-        server.add("Ausente1", Role.MODERADOR, "");
+        server.add("FakeStaff", Role.MODERADOR, "");
+        server.add("Ajudante2", Role.AJUDANTE, "");
 
         // ---------- Autenticação ----------
         Client anonymous = new Client();
@@ -79,7 +80,6 @@ public final class ChatServerTest {
         check("mensagem chega com cores e sem HTML");
 
         Client carol = Client.member("Carol");
-        carol.join("brasil");
         alice.send(packet("chat_send", "text", "só no global"));
         bob.expect("chat_msg", p -> Wire.text(p, "text").equals("só no global"));
         carol.expectNothing("chat_msg");
@@ -210,13 +210,72 @@ public final class ChatServerTest {
         check("/clear só para ADMIN ou acima");
 
         bob.send(packet("chat_join", "ch", "staff"));
-        bob.expectNote("só para moderadores");
+        bob.expectNote("só da equipe");
         moderator.join("staff");
         bob.drain();
-        moderator.send(packet("chat_send", "text", "reunião"));
+        JsonObject staffSay = packet("chat_send", "text", "reunião");
+        staffSay.addProperty("ch", "staff");
+        moderator.send(staffSay);
         ownerClient.expect("chat_msg", p -> "staff".equals(Wire.text(p, "ch")));
+        helperClient.expect("chat_msg", p -> "staff".equals(Wire.text(p, "ch")));
         bob.expectNothing("chat_msg");
-        check("canal #staff só para moderador ou acima");
+        check("aba Staff para toda a equipe e só para ela");
+
+        // ---------- Equipe sem senha, promoção e /nick ----------
+        Client autoHelper = Client.member("Ajudante2");
+        autoHelper.expect("staff_auto", p -> "AJUDANTE".equals(Wire.text(p, "role")));
+        check("conta original da equipe entra sem senha");
+
+        moderator.send(promote("Novato", "moderador", true));
+        moderator.expectNote("Só o Dono");
+        ownerClient.send(promote("Pirata9", "moderador", true));
+        ownerClient.expectNote("não é uma conta original");
+        bob.drain();
+        ownerClient.send(promote("Novato", "moderador", true));
+        ownerClient.expectNote("Novato promovido a MODERADOR");
+        bob.expect("chat_announce", p -> "Novato".equals(Wire.text(p, "user")) && "MODERADOR".equals(Wire.text(p, "role")));
+        Client novato = Client.member("Novato");
+        novato.expect("staff_auto", p -> "MODERADOR".equals(Wire.text(p, "role")));
+        check("/promover só do Dono, anúncio no Global e cargo na hora");
+
+        ownerClient.send(promote("Novato", "", false));
+        novato.expect("expired", p -> true);
+        moderator.expectNote("Novato foi rebaixado");
+        check("/rebaixar tira o cargo e avisa a equipe");
+
+        bob.send(nick("", "FakeBob"));
+        bob.expectNote("Só a equipe");
+        moderator.send(nick("", "Notch"));
+        moderator.expectNote("conta original");
+        moderator.send(nick("", "FakeNick"));
+        moderator.expectNote("Disfarçado como");
+        ownerClient.join("global");
+        bob.drain();
+        ownerClient.drain();
+        moderator.send(packet("chat_send", "text", "ninguém me reconhece"));
+        JsonObject hidden = bob.expect("chat_msg", p -> Wire.text(p, "text").equals("ninguém me reconhece"));
+        assertTrue("FakeNick".equals(Wire.text(hidden, "user")) && "MEMBRO".equals(Wire.text(hidden, "role"))
+                && !hidden.has("real"), "disfarce para membro: " + hidden);
+        JsonObject seen = ownerClient.expect("chat_msg", p -> Wire.text(p, "text").equals("ninguém me reconhece"));
+        assertTrue("Moderador1".equals(Wire.text(seen, "real")), "equipe vê o nick verdadeiro: " + seen);
+        moderator.send(nick("", "off"));
+        moderator.expectNote("voltou a aparecer");
+        check("/nick disfarça a staff, que segue reconhecida pela equipe");
+
+        moderator.send(nick("Alice", "FakeAlice"));
+        moderator.expectNote("Alice agora aparece como FakeAlice");
+        alice.expectNote("mudou seu nick");
+        bob.drain();
+        alice.send(packet("chat_send", "text", "nick novo"));
+        bob.expect("chat_msg", p -> "FakeAlice".equals(Wire.text(p, "user")));
+        moderator.expect("chat_msg", p -> "Alice".equals(Wire.text(p, "real")));
+        moderator.send(mod("mute", "FakeAlice", "5m", "teste"));
+        moderator.expectNote("Alice silenciado");
+        moderator.send(mod("unmute", "Alice", "", ""));
+        moderator.expectNote("pode falar de novo");
+        moderator.send(nick("Alice", "off"));
+        moderator.expectNote("voltou ao nick verdadeiro");
+        check("/nick troca o nick de outro e a moderação acha pelo apelido");
 
         alice.send(packet("chat_report", "user", "Erin"));
         alice.expectNote("Denúncia registrada");
@@ -252,7 +311,7 @@ public final class ChatServerTest {
         notch.expectNothing("chat_ready");
         check("pirata não usa nick de conta original");
 
-        Client fakeOwner = Client.pirate("Ausente1");
+        Client fakeOwner = Client.pirate("FakeStaff");
         fakeOwner.expectNote("da equipe");
         check("pirata não usa nick da equipe");
 
@@ -297,7 +356,8 @@ public final class ChatServerTest {
     private static void start() throws IOException {
         server = new StaffServer(data,
                 (name, proof) -> !PIRATES.contains(name.toLowerCase(java.util.Locale.ROOT)),
-                RoleSource.CONSOLE, name -> name.equalsIgnoreCase("Notch"));
+                RoleSource.CONSOLE, name -> !name.toLowerCase(java.util.Locale.ROOT).startsWith("pirata")
+                        && !name.toLowerCase(java.util.Locale.ROOT).startsWith("fake"));
         server.relaxLimitsForTests();
         port = server.start(ServerSocketFactory.getDefault(), InetAddress.getLoopbackAddress(), 0);
     }
@@ -339,6 +399,18 @@ public final class ChatServerTest {
         return packet;
     }
 
+    private static JsonObject promote(String user, String role, boolean up) {
+        JsonObject packet = Wire.packet(up ? "chat_promote" : "chat_demote", "user", user);
+        packet.addProperty("role", role);
+        return packet;
+    }
+
+    private static JsonObject nick(String user, String nick) {
+        JsonObject packet = Wire.packet("chat_nick", "user", user);
+        packet.addProperty("nick", nick);
+        return packet;
+    }
+
     private static String nonce() {
         StringBuilder result = new StringBuilder();
         for (int i = 0; i < 32; i++) {
@@ -352,7 +424,7 @@ public final class ChatServerTest {
 
         private final Socket socket;
         private final Writer out;
-        private final BlockingQueue<JsonObject> inbox = new LinkedBlockingQueue<JsonObject>();
+        final BlockingQueue<JsonObject> inbox = new LinkedBlockingQueue<JsonObject>();
 
         Client() throws IOException {
             socket = new Socket(InetAddress.getLoopbackAddress(), port);
