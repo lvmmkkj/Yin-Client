@@ -1,3 +1,4 @@
+import { launch, useRunning } from "../running";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, type AccountView, type HomeSection, type InstanceView, type NewsItem, type ReleaseItem, type ServerStatusView, type ServerView, type SettingsView, type YinStatusView } from "../bridge";
 import { ago, change, highlights, longDate } from "../release";
@@ -98,7 +99,7 @@ export function HomePage({ onNavigate, onConfigure }: { onNavigate: (p: Page) =>
     setError(null);
     setNotes([]);
     try {
-      setNotes((await api.play(id, accountUuid, serverId)).notes);
+      setNotes((await launch(id, () => api.play(id, accountUuid, serverId))).notes);
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -108,7 +109,9 @@ export function HomePage({ onNavigate, onConfigure }: { onNavigate: (p: Page) =>
 
   const noInstances = instances !== null && instances.length === 0;
   const noAccounts = accounts !== null && accounts.length === 0;
-  const canPlay = Boolean(instanceId && accountUuid) && !busy;
+  const running = useRunning();
+  const inGame = running.has(instanceId);
+  const canPlay = Boolean(instanceId && accountUuid) && !busy && !inGame;
   const selected = instances?.find((i) => i.id === instanceId);
   const account = accounts?.find((a) => a.uuid === accountUuid);
   const minutes = instances?.reduce((sum, i) => sum + i.playtimeMinutes, 0) ?? 0;
@@ -179,7 +182,7 @@ export function HomePage({ onNavigate, onConfigure }: { onNavigate: (p: Page) =>
                 <strong>{i.name}</strong>
                 <small>{i.minecraftVersion} · {LOADER_LABEL[i.loader]} · {formatLastPlayed(i.lastPlayed)}</small>
               </button>
-              <button className="btn btn-primary" onClick={() => void play(i.id)} disabled={busy || !accountUuid} aria-label={`Jogar ${i.name}`}><IconPlay /></button>
+              <button className="btn btn-primary" onClick={() => void play(i.id)} disabled={busy || !accountUuid || running.has(i.id)} aria-label={running.has(i.id) ? `${i.name} em jogo` : `Jogar ${i.name}`}><IconPlay /></button>
             </article>
           ))}
         </div>
@@ -253,7 +256,7 @@ export function HomePage({ onNavigate, onConfigure }: { onNavigate: (p: Page) =>
                 </select>
               </label>
               <button className="btn-play" onClick={() => void play()} disabled={!canPlay}>
-                <IconPlay /> {busy ? "PREPARANDO…" : "JOGAR"}
+                <IconPlay /> {busy ? "PREPARANDO…" : inGame ? "EM JOGO" : "JOGAR"}
               </button>
             </div>
           )}

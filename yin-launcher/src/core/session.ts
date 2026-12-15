@@ -144,6 +144,9 @@ export async function playInstance(options: SessionOptions): Promise<SessionResu
   const javaPath = custom || (await resolveJava(instance, json, dataDir, log));
   const minimum = options.advanced?.minMemoryMb ?? 0;
   await fs.mkdir(instance.gameDir, { recursive: true });
+  if (files.legacyAssets?.mapToResources) {
+    await fs.cp(files.legacyAssets.dir, path.join(instance.gameDir, "resources"), { recursive: true, force: false });
+  }
   const args = buildArgs({
     config: {
       ...instance,
@@ -155,6 +158,7 @@ export async function playInstance(options: SessionOptions): Promise<SessionResu
     libraries: files.libraries,
     libRoot: path.join(dataDir, "libraries"),
     assetsDir: files.assetsDir,
+    gameAssetsDir: files.legacyAssets?.dir,
     account,
     javaPath,
     nativesDir,

@@ -1,11 +1,7 @@
 import path from "node:path";
 import { Downloader, type DownloaderOptions } from "./downloader.js";
 import { evaluateRules, currentContext, type RuleContext } from "./rules.js";
-<<<<<<< HEAD
-import type { ArgumentValue, AssetIndex, Library, VersionJson, VersionManifest, VersionManifestEntry } from "./types.js";
-=======
 import type { ArgumentValue, AssetIndex, Library, VersionCatalog, VersionJson, VersionManifest, VersionManifestEntry } from "./types.js";
->>>>>>> 1f79848 (Novas versões adicionadas ao launcher)
 import { promises as fs } from "node:fs";
 
 export const MOJANG_MANIFEST_URL = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
@@ -13,11 +9,7 @@ export const ASSET_BASE_URL = "https://resources.download.minecraft.net";
 export const LIBRARIES_DEFAULT_URL = "https://libraries.minecraft.net/";
 
 /** Atalhos das versões mais jogadas. Os ids reais vêm do manifesto oficial. */
-<<<<<<< HEAD
-export const POPULAR_VERSIONS = ["1.8.9", "1.16.5", "1.18.2", "1.19.4", "1.20.1", "1.20.4", "1.21", "1.21.1", "1.21.4", "1.21.8", "1.21.10", "1.21.11", "26.1"] as const;
-=======
 export const POPULAR_VERSIONS = ["1.8.9", "1.16.5", "1.18.2", "1.19.4", "1.20.1", "1.20.4", "1.21", "1.21.1", "1.21.4", "1.21.6", "1.21.7", "1.21.8", "1.21.9", "1.21.10", "1.21.11", "26.1"] as const;
->>>>>>> 1f79848 (Novas versões adicionadas ao launcher)
 
 export async function fetchVersionManifest(fetcher: typeof fetch = fetch): Promise<VersionManifest> {
   const res = await fetcher(MOJANG_MANIFEST_URL);
@@ -118,7 +110,7 @@ export function selectLibraries(libs: Library[], ctx: RuleContext = currentConte
 export async function downloadGameFiles(
   json: VersionJson,
   opts: { cacheDir: string; fetcher?: typeof fetch; concurrency?: number; retries?: number; timeoutMs?: number; onProgress?: DownloaderOptions["onProgress"] },
-): Promise<{ clientJar: string; libraries: ResolvedLibrary[]; assetsDir: string }> {
+): Promise<{ clientJar: string; libraries: ResolvedLibrary[]; assetsDir: string; legacyAssets?: LegacyAssets }> {
   const fetcher = opts.fetcher ?? fetch;
   const downloader = new Downloader({
     fetcher,
@@ -148,7 +140,32 @@ export async function downloadGameFiles(
     size: o.size,
   }));
   await downloader.run("Assets", objects);
-  return { clientJar, libraries, assetsDir };
+  if (!index.virtual && !index.map_to_resources) {
+    return { clientJar, libraries, assetsDir };
+  }
+  const virtualDir = path.join(assetsDir, "virtual", json.assetIndex.id);
+  await copyByName(index, assetsDir, virtualDir);
+  return { clientJar, libraries, assetsDir, legacyAssets: { dir: virtualDir, mapToResources: index.map_to_resources === true } };
+}
+
+/** Assets das versões antigas, que o jogo lê pelo nome do arquivo e não pelo hash. */
+export interface LegacyAssets {
+  dir: string;
+  /** Antes da 1.6 o jogo procura os arquivos em <instância>/resources. */
+  mapToResources: boolean;
+}
+
+/** Copia cada asset de objects/ para `target` com o nome original; pula o que já existe com o mesmo tamanho. */
+export async function copyByName(index: AssetIndex, assetsDir: string, target: string): Promise<void> {
+  const root = path.resolve(target);
+  for (const [name, o] of Object.entries(index.objects)) {
+    const dest = path.resolve(root, name);
+    if (!dest.startsWith(root + path.sep)) continue;
+    const current = await fs.stat(dest).catch(() => null);
+    if (current?.size === o.size) continue;
+    await fs.mkdir(path.dirname(dest), { recursive: true });
+    await fs.copyFile(path.join(assetsDir, "objects", o.hash.slice(0, 2), o.hash), dest);
+  }
 }
 
 /** Argumentos do jogo/JVM em texto, a partir do formato novo (arguments) ou do antigo (minecraftArguments). */
@@ -166,8 +183,6 @@ export function expandArguments(values: ArgumentValue[] | undefined, ctx: RuleCo
   }
   return out;
 }
-<<<<<<< HEAD
-=======
 
 const POPULAR_SET = new Set<string>(POPULAR_VERSIONS);
 
@@ -227,4 +242,3 @@ export async function loadVersionCatalog(cacheDir: string, fetcher: typeof fetch
     clearTimeout(timer);
   }
 }
->>>>>>> 1f79848 (Novas versões adicionadas ao launcher)

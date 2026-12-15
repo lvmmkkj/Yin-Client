@@ -1,3 +1,4 @@
+import { findSameModFile, modPrefix } from "../core/modrinth.js";
 import { createServer } from "node:net";
 import { parseStatus, pingServer, varInt } from "../core/serverPing.js";
 import { createHash } from "node:crypto";
@@ -12,11 +13,7 @@ import { offlineUuid, validateOfflineUsername, createOfflineAccount } from "../c
 import { evaluateRules } from "../core/rules.js";
 import { safeTarget } from "../core/zip.js";
 import { parseJavaMajor, requiredJavaMajor, pickJava } from "../core/java.js";
-<<<<<<< HEAD
-import { mavenPath, selectLibraries } from "../core/versions.js";
-=======
-import { loadVersionCatalog, mavenPath, POPULAR_VERSIONS, selectLibraries } from "../core/versions.js";
->>>>>>> 1f79848 (Novas versões adicionadas ao launcher)
+import { copyByName, loadVersionCatalog, mavenPath, POPULAR_VERSIONS, selectLibraries } from "../core/versions.js";
 import { expandArguments } from "../core/versions.js";
 import { isYinManifest, manifestFromRelease, YinClientConnector } from "../core/yinClient.js";
 import { requiredJavaMajor as javaFor } from "../core/java.js";
@@ -384,8 +381,6 @@ test("versão do launcher é a mesma no pacote e no Tauri", async () => {
   const cargo = /^version = "([^"]+)"/m.exec(await readFile(new URL("src-tauri/Cargo.toml", root), "utf8"))?.[1];
   assert.deepEqual([tauri.version, cargo], [pkg.version, pkg.version]);
 });
-<<<<<<< HEAD
-=======
 
 test("loadVersionCatalog usa remoto, salva cache e cai para fallback offline", async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), "yin-catalog-"));
@@ -423,4 +418,36 @@ test("Java exigido para snapshots", () => {
   assert.equal(requiredJavaMajor("24w14a"), 21);
   assert.equal(requiredJavaMajor("26w01a"), 25);
 });
->>>>>>> 1f79848 (Novas versões adicionadas ao launcher)
+
+test("assets antigos: copia pelo nome e recusa caminho que escape da pasta", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "yin-legacy-"));
+  try {
+    const hash = "ab" + "0".repeat(38);
+    await mkdir(path.join(dir, "objects", "ab"), { recursive: true });
+    await writeFile(path.join(dir, "objects", "ab", hash), "som");
+    const index = { virtual: true, objects: { "sound/step.ogg": { hash, size: 3 }, "../fora.txt": { hash, size: 3 } } };
+    const target = path.join(dir, "virtual", "legacy");
+    await copyByName(index, dir, target);
+    assert.equal(await readFile(path.join(target, "sound", "step.ogg"), "utf8"), "som");
+    assert.deepEqual((await readdir(path.join(dir, "virtual"))).sort(), ["legacy"]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("mods: reconhece o mesmo mod em outra versão já na pasta", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "yin-mods-"));
+  try {
+    await mkdir(path.join(dir, "mods"), { recursive: true });
+    await writeFile(path.join(dir, "mods", "fabric-api-0.102.0+1.21.jar"), "");
+    await writeFile(path.join(dir, "mods", "sodium-fabric-0.5.13+mc1.20.1.jar.yin-desligado"), "");
+    assert.equal(modPrefix("fabric-api-0.110.0+1.21.jar"), "fabric-api-");
+    assert.equal(await findSameModFile(dir, "fabric-api-0.110.0+1.21.jar"), "fabric-api-0.102.0+1.21.jar");
+    assert.equal(await findSameModFile(dir, "fabric-language-kotlin-1.12.0.jar"), null);
+    await writeFile(path.join(dir, "mods", "fabric-api-extras-2.0.jar"), "");
+    assert.equal(await findSameModFile(dir, "fabric-api-extras-2.1.jar"), "fabric-api-extras-2.0.jar");
+    assert.equal(await findSameModFile(dir, "sodium-fabric-0.6.0+mc1.21.jar"), null);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

@@ -83,6 +83,10 @@ export interface VersionJson {
 
 export interface AssetIndex {
   objects: Record<string, { hash: string; size: number }>;
+  /** Versões até a 1.7.2 leem os arquivos pelo nome, numa pasta "virtual". */
+  virtual?: boolean;
+  /** Versões anteriores à 1.6 leem os arquivos da pasta resources/ da instância. */
+  map_to_resources?: boolean;
 }
 
 export interface YinManifest {
@@ -99,11 +103,7 @@ export interface YinBuild {
   jar: string;
   sha256: string;
   /** Arquivos extras (mods, configs) copiados para a pasta mods/ da instância. */
-<<<<<<< HEAD
   extras?: { path: string; sha256: string }[];
-=======
-  extras?: { path: string; sha256?: string }[];
->>>>>>> 1f79848 (Novas versões adicionadas ao launcher)
   loader: "vanilla" | "forge" | "fabric";
 }
 
@@ -148,8 +148,6 @@ export interface ProgressEvent {
   done: number;
   total: number;
 }
-<<<<<<< HEAD
-=======
 
 export interface VersionCatalogEntry {
   id: string;
@@ -163,4 +161,3 @@ export interface VersionCatalog {
   latest: { release: string; snapshot: string };
   source: "remote" | "cache" | "fallback";
 }
->>>>>>> 1f79848 (Novas versões adicionadas ao launcher)

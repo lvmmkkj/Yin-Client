@@ -5,12 +5,14 @@ import type { Page } from "../App";
 import { Banner, SceneArt } from "../components/Art";
 import { LoaderIcon } from "../components/LoaderIcon";
 import { IconBox, IconClock, IconPlay, IconPlus, IconSliders } from "../components/Icons";
+import { useRunning } from "../running";
 
 export function InstancesPage({ onNavigate, onConfigure }: { onNavigate: (p: Page) => void; onConfigure: (instanceId: string) => void }) {
   const [instances, setInstances] = useState<InstanceView[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [launching, setLaunching] = useState<string | null>(null);
+  const running = useRunning();
 
   useEffect(() => {
     api.listInstances().then(setInstances).catch((e: unknown) => setError(errorText(e)));
@@ -66,8 +68,8 @@ export function InstancesPage({ onNavigate, onConfigure }: { onNavigate: (p: Pag
               <h2>{inst.name}</h2>
               <p className="small muted meta"><IconClock /> {formatPlaytime(inst.playtimeMinutes)} · {formatLastPlayed(inst.lastPlayed)}</p>
               <div className="tile-actions">
-                <button className="btn btn-primary" onClick={() => void launch(inst)} disabled={launching !== null}>
-                  <IconPlay /> {launching === inst.id ? "Abrindo…" : "Jogar"}
+                <button className="btn btn-primary" onClick={() => void launch(inst)} disabled={launching !== null || running.has(inst.id)}>
+                  <IconPlay /> {launching === inst.id ? "Abrindo…" : running.has(inst.id) ? "Em jogo" : "Jogar"}
                 </button>
                 <button className="btn" onClick={() => onConfigure(inst.id)}><IconSliders /> Configurar</button>
               </div>
