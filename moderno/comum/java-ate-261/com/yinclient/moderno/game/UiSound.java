@@ -13,4 +13,9 @@ final class UiSound {
     static void click() {
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
     }
+
+    /** Aviso curto, como o de ser mencionado no chat. */
+    static void ping(float volume) {
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.4F, volume));
+    }
 }

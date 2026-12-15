@@ -81,6 +81,7 @@ sourceSets.main {
         include 'com/yinclient/staff/client/SkinShare.java'
         include 'com/yinclient/staff/client/TeamList.java'
         include 'com/yinclient/staff/client/HostPort.java'
+        include 'com/yinclient/staff/client/GlobalChat.java'
         include 'com/yinclient/module/impl/visual/cosmetics/Slot.java'
         include 'com/yinclient/module/impl/visual/cosmetics/CosmeticAccess.java'
         include 'com/yinclient/module/impl/visual/cosmetics/Outfit.java'

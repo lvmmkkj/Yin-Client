@@ -21,7 +21,10 @@ import com.yinclient.module.impl.visual.HealthTags;
 import com.yinclient.module.impl.visual.NickDisplay;
 import com.yinclient.staff.client.MinecraftGame;
 import com.yinclient.staff.client.SkinShare;
+import com.yinclient.staff.client.GlobalChat;
 import com.yinclient.staff.client.StaffCommands;
+import com.yinclient.staff.common.ChatText;
+import com.yinclient.module.impl.utility.GlobalChatModule;
 import com.yinclient.staff.client.StaffService;
 import com.yinclient.staff.client.StaffTags;
 import com.yinclient.staff.client.TeamList;
@@ -105,7 +108,11 @@ public final class ClientCore {
     private final ScreenshotUploader screenshots = new ScreenshotUploader();
     private final DiscordRpc discord = new DiscordRpc();
     private final TabEditor tabEditor = new TabEditor(this::isClientUser);
+    private final GlobalChatModule chatModule = new GlobalChatModule();
     private StaffService staff;
+    private GlobalChat globalChat;
+    /** Linhas do chat global esperando o jogador entrar em um mundo. */
+    private final List<String> chatLines = new ArrayList<String>();
     private TeamList team;
     private CosmeticAccess access;
     private AccountList accounts;
@@ -134,6 +141,10 @@ public final class ClientCore {
 
     public StaffService getStaff() {
         return staff;
+    }
+
+    public GlobalChat getGlobalChat() {
+        return globalChat;
     }
 
     public AccountList getAccounts() {
@@ -280,6 +291,36 @@ public final class ClientCore {
                 new MinecraftGame(), notices::add, tabEditor.sharesPresence());
         skinShare = new SkinShare(new File(Minecraft.getMinecraft().mcDataDir, "yinclient"), staff, notices::add);
         staff.onSkinPackets(skinShare::receive);
+        globalChat = new GlobalChat(staff, new GlobalChat.View() {
+            @Override
+            public void show(String text) {
+                if (chatLines.size() < 100) {
+                    chatLines.add(ChatText.legacyOnly(text));
+                }
+            }
+
+            @Override
+            public void mentioned() {
+                float volume = chatModule.mentionVolume();
+                Minecraft mc = Minecraft.getMinecraft();
+                if (volume > 0 && mc.thePlayer != null) {
+                    mc.getSoundHandler().playSound(new net.minecraft.client.audio.PositionedSoundRecord(
+                            new net.minecraft.util.ResourceLocation("random.orb"), volume, 1.4F,
+                            (float) mc.thePlayer.posX, (float) mc.thePlayer.posY, (float) mc.thePlayer.posZ));
+                }
+            }
+
+            @Override
+            public String playerName() {
+                return Minecraft.getMinecraft().getSession().getUsername();
+            }
+
+            @Override
+            public String icon(Role role) {
+                return role == Role.DONO ? "\u265B" : role == Role.DESENVOLVEDOR ? "\u2692"
+                        : role == Role.MODERADOR ? "\u2694" : role == Role.AJUDANTE ? "\u271A" : "";
+            }
+        });
         skins.connect(skinShare);
         // Chamado durante o carregamento do próprio mod: o recipiente ativo é o do client.
         update = new AutoUpdate(new File(Minecraft.getMinecraft().mcDataDir, "yinclient/atualizacao"),
@@ -343,6 +384,7 @@ public final class ClientCore {
         modules.register(discord);
         modules.register(new SpotifyIntegration());
         modules.register(tabEditor);
+        modules.register(chatModule);
         // Fora do catálogo: guarda no perfil a aparência dos menus.
         modules.register(appearance);
     }
@@ -351,6 +393,8 @@ public final class ClientCore {
     public void onClientTick() {
         staff.setListed(tabEditor.sharesPresence());
         staff.tick();
+        globalChat.configure(chatModule.isEnabled(), chatModule.defaultChannel());
+        globalChat.tick();
         // Duas vezes por segundo, para ficar longe do limite de pedidos do servidor.
         if (++skinTicks >= 10) {
             skinTicks = 0;
@@ -373,6 +417,10 @@ public final class ClientCore {
             mc.thePlayer.addChatMessage(new ChatComponentText("\u00a79[Yin]\u00a7r " + notice));
         }
         notices.clear();
+        for (String line : chatLines) {
+            mc.thePlayer.addChatMessage(new ChatComponentText(line));
+        }
+        chatLines.clear();
         // Aberta no tick seguinte porque o chat fecha a tela logo depois do comando.
         if (askPassword && mc.currentScreen == null) {
             askPassword = false;
@@ -383,6 +431,9 @@ public final class ClientCore {
     /** @return verdadeiro se a mensagem era um comando do client e não deve ser enviada. */
     public boolean onChatCommand(String message) {
         if (screenshots.handleCommand(message)) {
+            return true;
+        }
+        if (globalChat.handle(message)) {
             return true;
         }
         return StaffCommands.handle(message, new StaffCommands.Actions() {

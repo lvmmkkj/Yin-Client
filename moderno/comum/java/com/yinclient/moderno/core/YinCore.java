@@ -223,7 +223,7 @@ public final class YinCore {
                 if (visible) {
                     module.overlay(canvas, width, height);
                 }
-                if (visible && module instanceof Hud) {
+                if (visible && module instanceof Hud && ((Hud) module).visibleInGame()) {
                     ((Hud) module).draw(canvas, width, height);
                 }
             }

@@ -31,6 +31,8 @@ public final class ServerMain {
 
     private static final String HELP = "Comandos: adicionar <nick> <cargo> [idDiscord] | cargo <nick> <cargo> | "
             + "discord <nick> <id> | senha <nick> | remover <nick> | lista | sair\n"
+            + "Chat global: chat-silenciar <nick> <tempo> [motivo] | chat-banir <nick> [motivo] | "
+            + "chat-liberar <nick> | chat-desbanir <nick> | chat-limpar <canal> | chat-punicoes | chat-log\n"
             + "Cargos: ajudante, moderador, desenvolvedor, dono";
 
     private static final int WEB_PORT = 8080;
@@ -133,11 +135,42 @@ public final class ServerMain {
         } else if ("remover".equals(command) && parts.length == 2) {
             server.remove(parts[1]);
             System.out.println("Removido.");
+        } else if (command.startsWith("chat-")) {
+            chat(server, command, parts);
         } else if ("lista".equals(command)) {
             System.out.println(server.describe());
         } else if (!command.isEmpty()) {
             System.out.println(HELP);
         }
+    }
+
+    private static void chat(StaffServer server, String command, String[] parts) throws IOException {
+        String target = parts.length > 1 ? parts[1] : "";
+        if ("chat-silenciar".equals(command) && parts.length >= 3) {
+            System.out.println(server.chatModerate("mute", target, parts[2], rest(parts, 3), ""));
+        } else if ("chat-banir".equals(command) && parts.length >= 2) {
+            System.out.println(server.chatModerate("ban", target, "", rest(parts, 2), ""));
+        } else if ("chat-liberar".equals(command) && parts.length == 2) {
+            System.out.println(server.chatModerate("unmute", target, "", "", ""));
+        } else if ("chat-desbanir".equals(command) && parts.length == 2) {
+            System.out.println(server.chatModerate("unban", target, "", "", ""));
+        } else if ("chat-limpar".equals(command) && parts.length == 2) {
+            System.out.println(server.chatModerate("clear", "", "", "", target));
+        } else if ("chat-punicoes".equals(command)) {
+            System.out.println(server.chatPenalties());
+        } else if ("chat-log".equals(command)) {
+            System.out.println(server.chatLog());
+        } else {
+            System.out.println(HELP);
+        }
+    }
+
+    private static String rest(String[] parts, int from) {
+        StringBuilder result = new StringBuilder();
+        for (int i = from; i < parts.length; i++) {
+            result.append(i == from ? "" : " ").append(parts[i]);
+        }
+        return result.toString();
     }
 
     private static Role staffRole(String text) {

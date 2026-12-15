@@ -31,6 +31,15 @@ public interface Social {
     /** Uma linha do client, com os botões dados. */
     Object line(String text, ChatButton... buttons);
 
+    /** Linha com cores do jogo ({@code §a}, {@code §l}) e a marca hexadecimal {@code §#RRGGBB}, sem prefixo. */
+    default Object rich(String text) {
+        return line(text);
+    }
+
+    /** Som curto de aviso, com o volume de 0 a 1. */
+    default void ping(float volume) {
+    }
+
     /** Mostra a linha no chat, só para o jogador. */
     void tell(Object line);
 

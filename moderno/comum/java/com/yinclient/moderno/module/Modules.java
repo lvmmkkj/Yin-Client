@@ -55,6 +55,7 @@ public final class Modules {
         TabIcons team = new TabIcons(platform);
         modules.add(team);
         modules.add(new Skins(platform, team));
+        modules.add(new GlobalChatHud(platform, team.staff()));
         modules.add(new com.yinclient.module.impl.visual.cosmetics.YinCosmetics(
                 platform.gameDirectory().resolve("config").resolve("yinclient").toFile()));
         modules.add(new Coordinates(platform));

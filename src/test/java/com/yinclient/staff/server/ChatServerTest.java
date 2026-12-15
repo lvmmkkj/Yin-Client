@@ -1,0 +1,459 @@
+package com.yinclient.staff.server;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.yinclient.staff.common.Role;
+import com.yinclient.staff.common.Wire;
+
+import javax.net.ServerSocketFactory;
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
+import java.io.Writer;
+import java.net.InetAddress;
+import java.net.Socket;
+import java.nio.file.Files;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
+
+/**
+ * Testes de integração do chat global: sobe o servidor de verdade neste computador (sem
+ * consultar a Mojang) e conversa com ele como os clients fazem. Rode com {@code gradlew testeChat}.
+ */
+public final class ChatServerTest {
+
+    private static int passed;
+    private static File data;
+    private static StaffServer server;
+    private static int port;
+    /** Nicks cuja prova na Mojang falha: contas piratas. */
+    private static final java.util.Set<String> PIRATES = new java.util.HashSet<String>(
+            java.util.Arrays.asList("pirata1", "pirata2", "notch", "ausente1"));
+
+    public static void main(String[] args) throws Exception {
+        data = Files.createTempDirectory("yin-chat-teste").toFile();
+        start();
+        String mod = server.add("Moderador1", Role.MODERADOR, "");
+        String helper = server.add("Ajudante1", Role.AJUDANTE, "");
+        String dev = server.add("Dev1", Role.DESENVOLVEDOR, "");
+        String owner = server.add("Dono1", Role.DONO, "");
+        server.add("Ausente1", Role.MODERADOR, "");
+
+        // ---------- Autenticação ----------
+        Client anonymous = new Client();
+        anonymous.send(packet("chat_send", "text", "oi"));
+        anonymous.expectNote("confirmar sua conta");
+        check("sem prova da Mojang não fala");
+
+        Client alice = Client.member("Alice");
+        Client bob = Client.member("Bob");
+        alice.join("global");
+        bob.join("global");
+        check("membro comprovado entra no canal");
+
+        Client legacy = new Client();
+        legacy.send(packet("users"));
+        legacy.expect("users", p -> true);
+        Client old = new Client();
+        old.hello("Antigo");
+        JsonObject join = packet("join", "nonce", nonce());
+        join.addProperty("listed", "1");
+        old.send(join);
+        legacy.expect("user_add", p -> "antigo".equals(Wire.text(p, "user")));
+        check("client antigo continua aparecendo no Tab");
+
+        Client staffLogin = Client.staff("Moderador1", "senha-errada-123");
+        staffLogin.expect("error", p -> Wire.text(p, "text").contains("recusado"));
+        check("senha de equipe errada é recusada");
+
+        // ---------- Mensagens ----------
+        alice.send(packet("chat_send", "text", "&aolá #FF5733mundo <b>x</b>"));
+        JsonObject got = bob.expect("chat_msg", p -> "Alice".equals(Wire.text(p, "user")));
+        assertTrue(Wire.text(got, "text").equals("&aolá #FF5733mundo x"), "cores mantidas e HTML removido: " + got);
+        assertTrue("MEMBRO".equals(Wire.text(got, "role")), "cargo de membro");
+        check("mensagem chega com cores e sem HTML");
+
+        Client carol = Client.member("Carol");
+        carol.join("brasil");
+        alice.send(packet("chat_send", "text", "só no global"));
+        bob.expect("chat_msg", p -> Wire.text(p, "text").equals("só no global"));
+        carol.expectNothing("chat_msg");
+        check("canais separados");
+
+        Client dave = Client.member("Dave");
+        JsonObject history = dave.join("global");
+        assertTrue(history.get("list").getAsJsonArray().size() == 2, "histórico com 2 mensagens: " + history);
+        check("histórico ao entrar");
+
+        dave.send(packet("chat_online"));
+        JsonObject online = dave.expect("chat_online", p -> true);
+        assertTrue("3".equals(Wire.text(online, "total")), "3 no global: " + online);
+        check("presença por canal");
+
+        StringBuilder longText = new StringBuilder();
+        for (int i = 0; i < 101; i++) {
+            longText.append((char) ('a' + i % 10));
+        }
+        alice.send(packet("chat_send", "text", longText.toString()));
+        alice.expectNote("longa demais");
+        alice.send(packet("chat_send", "text", "&a&b&c" + longText.substring(0, 100)));
+        bob.expect("chat_msg", p -> Wire.text(p, "text").startsWith("&a&b&c"));
+        check("limite de 100 caracteres sem contar cores");
+
+        alice.send(packet("chat_send", "text", "&a&b&c" + longText.substring(0, 100)));
+        alice.expectNote("Não repita");
+        check("anti-spam de mensagem repetida");
+
+        Client erin = Client.member("Erin");
+        erin.join("global");
+        for (int i = 0; i < 10; i++) {
+            erin.send(packet("chat_send", "text", "mensagem " + i));
+            dave.expect("chat_msg", p -> "Erin".equals(Wire.text(p, "user")));
+        }
+        erin.send(packet("chat_send", "text", "mensagem 11"));
+        erin.expectNote("10 mensagens por minuto");
+        check("limite de 10 mensagens por minuto");
+
+        alice.send(packet("chat_send", "text", "entra em promo.xyz/gratis"));
+        alice.expectNote("Link não permitido");
+        alice.send(packet("chat_send", "text", "olha youtube.com/watch?v=1"));
+        bob.expect("chat_msg", p -> Wire.text(p, "text").contains("youtube.com"));
+        check("links fora da lista liberada são bloqueados");
+
+        Client frank = Client.member("Frank");
+        frank.join("global");
+        frank.send(packet("chat_send", "text", "seu fdp"));
+        frank.expectNote("filtro (1/3)");
+        frank.send(packet("chat_send", "text", "p u t a"));
+        frank.expectNote("filtro (2/3)");
+        frank.send(packet("chat_send", "text", "c4r4lh0"));
+        frank.expectNote("silenciado por 10min");
+        frank.send(packet("chat_send", "text", "oi gente"));
+        frank.expectNote("silenciado por mais");
+        check("filtro ofensivo e silêncio automático na 3ª vez");
+
+        // ---------- Moderação ----------
+        bob.send(mod("mute", "Alice", "10m", "teste"));
+        bob.expectNote("Seu cargo não permite");
+        check("membro não modera");
+
+        Client moderator = Client.staff("Moderador1", mod);
+        moderator.expect("auth_ok", p -> true);
+        moderator.join("global");
+        moderator.send(mod("mute", "Alice", "10m", "flood"));
+        moderator.expectNote("Alice silenciado por 10min");
+        alice.expectNote("Você foi silenciado");
+        alice.send(packet("chat_send", "text", "posso falar?"));
+        alice.expectNote("silenciado por mais");
+        moderator.send(mod("unmute", "Alice", "", ""));
+        moderator.expectNote("pode falar de novo");
+        alice.send(packet("chat_send", "text", "voltei"));
+        bob.expect("chat_msg", p -> Wire.text(p, "text").equals("voltei"));
+        check("mute e unmute por moderador");
+
+        Client helperClient = Client.staff("Ajudante1", helper);
+        helperClient.expect("auth_ok", p -> true);
+        helperClient.send(mod("mute", "Bob", "5m", ""));
+        helperClient.expectNote("Seu cargo não permite");
+        for (int i = 1; i <= 2; i++) {
+            helperClient.send(mod("warn", "Bob", "", "aviso " + i));
+            helperClient.expectNote("Aviso " + i + "/3");
+            bob.expectNote("Aviso da equipe (" + i + "/3)");
+        }
+        helperClient.send(mod("warn", "Bob", "", "aviso 3"));
+        helperClient.expectNote("silenciado por 1h");
+        bob.expectNote("silenciado por 1h");
+        bob.send(packet("chat_send", "text", "e agora"));
+        bob.expectNote("silenciado por mais");
+        check("3 avisos silenciam por 1h");
+
+        Client ownerClient = Client.staff("Dono1", owner);
+        ownerClient.expect("auth_ok", p -> true);
+        moderator.send(mod("mute", "Dono1", "5m", ""));
+        moderator.expectNote("cargo igual ou maior");
+        check("moderador não pune cargo igual ou maior");
+
+        ownerClient.send(mod("unmute", "Bob", "", ""));
+        ownerClient.expectNote("pode falar de novo");
+        ownerClient.send(mod("mute", "Dave", "1h", "dono"));
+        ownerClient.expectNote("silenciado");
+        moderator.send(mod("unmute", "Dave", "", ""));
+        moderator.expectNote("cargo maior");
+        ownerClient.send(mod("unmute", "Dave", "", ""));
+        ownerClient.expectNote("pode falar de novo");
+        check("só o dono (ou quem aplicou) desfaz punição de cargo maior");
+
+        moderator.send(mod("ban", "Carol", "", "spam"));
+        moderator.expectNote("Carol banido");
+        carol.expectNote("banido do chat global");
+        carol.send(packet("chat_join", "ch", "global"));
+        carol.expectNote("banido");
+        moderator.send(mod("unban", "Carol", "", ""));
+        moderator.expectNote("Carol desbanido");
+        carol.join("global");
+        check("ban e unban");
+
+        moderator.send(mod("clear", "", "", "", "global"));
+        moderator.expectNote("Seu cargo não permite");
+        Client devClient = Client.staff("Dev1", dev);
+        devClient.expect("auth_ok", p -> true);
+        devClient.send(mod("clear", "", "", "", "global"));
+        devClient.expectNote("limpo");
+        bob.expect("chat_clear", p -> "global".equals(Wire.text(p, "ch")));
+        JsonObject empty = Client.member("Gina").join("global");
+        assertTrue(empty.get("list").getAsJsonArray().size() == 0, "histórico vazio após limpar");
+        check("/clear só para ADMIN ou acima");
+
+        bob.send(packet("chat_join", "ch", "staff"));
+        bob.expectNote("só para moderadores");
+        moderator.join("staff");
+        bob.drain();
+        moderator.send(packet("chat_send", "text", "reunião"));
+        ownerClient.expect("chat_msg", p -> "staff".equals(Wire.text(p, "ch")));
+        bob.expectNothing("chat_msg");
+        check("canal #staff só para moderador ou acima");
+
+        alice.send(packet("chat_report", "user", "Erin"));
+        alice.expectNote("Denúncia registrada");
+        moderator.expectNote("Denúncia: ");
+        check("denúncia avisa a equipe online");
+
+        moderator.send(packet("chat_logs"));
+        JsonObject logs = moderator.expect("chat_logs", p -> true);
+        JsonArray lines = logs.get("list").getAsJsonArray();
+        assertTrue(lines.size() >= 8, "registro com as ações: " + lines);
+        bob.send(packet("chat_logs"));
+        bob.expectNote("Só moderadores");
+        assertTrue(new String(Files.readAllBytes(new File(data, "chat.log").toPath()), "UTF-8").contains("baniu Carol"),
+                "chat.log em disco");
+        check("registro de moderação");
+
+        // ---------- Contas piratas ----------
+        Client pirate = Client.pirate("Pirata1");
+        JsonObject ready = pirate.expect("chat_ready", p -> "1".equals(Wire.text(p, "off")));
+        assertTrue(ready != null, "pronto como pirata");
+        pirate.join("global");
+        bob.join("global");
+        bob.drain();
+        pirate.send(packet("chat_send", "text", "sou pirata"));
+        JsonObject marked = bob.expect("chat_msg", p -> "Pirata1".equals(Wire.text(p, "user")));
+        assertTrue("1".equals(Wire.text(marked, "off")), "mensagem marcada como pirata: " + marked);
+        bob.send(packet("chat_online"));
+        bob.expect("chat_online", p -> p.toString().contains("~Pirata1"));
+        check("conta pirata fala, marcada com ~");
+
+        Client notch = Client.pirate("Notch");
+        notch.expectNote("conta original");
+        notch.expectNothing("chat_ready");
+        check("pirata não usa nick de conta original");
+
+        Client fakeOwner = Client.pirate("Ausente1");
+        fakeOwner.expectNote("da equipe");
+        check("pirata não usa nick da equipe");
+
+        Client twin = Client.pirate("pirata1");
+        twin.expectNote("Já tem alguém");
+        check("pirata não usa nick de quem já está no chat");
+
+        Client silent = new Client();
+        silent.hello("Pirata2");
+        silent.send(packet("join", "nonce", nonce()));
+        silent.expect("unlisted", p -> true);
+        silent.expectNothing("chat_ready");
+        check("client sem o chat ligado não entra como pirata");
+
+        moderator.send(mod("ban", "Pirata1", "", "evasão"));
+        moderator.expectNote("Pirata1 banido");
+        Client evader = Client.pirate("Pirata2");
+        evader.expectNote("banido do chat global: evasão");
+        moderator.send(mod("unban", "Pirata1", "", ""));
+        moderator.expectNote("desbanido");
+        Client.pirate("Pirata2").expect("chat_ready", p -> true);
+        check("ban de pirata vale para o computador, não só o nick");
+
+        // ---------- Persistência ----------
+        ownerClient.send(mod("ban", "Hank", "", "persistente"));
+        ownerClient.expectNote("Hank banido");
+        server.stop();
+        start();
+        Client hank = Client.member("Hank");
+        hank.send(packet("chat_join", "ch", "global"));
+        hank.expectNote("banido do chat global: persistente");
+        check("banimento continua depois de reiniciar");
+
+        assertTrue(server.chatModerate("unban", "Hank", "", "", "").contains("desbanido"), "console desbane");
+        check("console modera como dono");
+
+        server.stop();
+        System.out.println("\nTODOS OS " + passed + " TESTES PASSARAM");
+        System.exit(0);
+    }
+
+    private static void start() throws IOException {
+        server = new StaffServer(data,
+                (name, proof) -> !PIRATES.contains(name.toLowerCase(java.util.Locale.ROOT)),
+                RoleSource.CONSOLE, name -> name.equalsIgnoreCase("Notch"));
+        server.relaxLimitsForTests();
+        port = server.start(ServerSocketFactory.getDefault(), InetAddress.getLoopbackAddress(), 0);
+    }
+
+    private static void check(String name) {
+        passed++;
+        System.out.println("ok - " + name);
+    }
+
+    private static void assertTrue(boolean condition, String message) {
+        if (!condition) {
+            fail(message);
+        }
+    }
+
+    private static void fail(String message) {
+        System.out.println("FALHOU: " + message);
+        System.exit(1);
+    }
+
+    private static JsonObject packet(String type) {
+        return Wire.packet(type);
+    }
+
+    private static JsonObject packet(String type, String key, String value) {
+        return Wire.packet(type, key, value);
+    }
+
+    private static JsonObject mod(String action, String user, String time, String reason) {
+        return mod(action, user, time, reason, "");
+    }
+
+    private static JsonObject mod(String action, String user, String time, String reason, String channel) {
+        JsonObject packet = Wire.packet("chat_mod", "action", action);
+        packet.addProperty("user", user);
+        packet.addProperty("time", time);
+        packet.addProperty("reason", reason);
+        packet.addProperty("ch", channel);
+        return packet;
+    }
+
+    private static String nonce() {
+        StringBuilder result = new StringBuilder();
+        for (int i = 0; i < 32; i++) {
+            result.append("0123456789abcdef".charAt((int) (Math.random() * 16)));
+        }
+        return result.toString();
+    }
+
+    /** Um client falando o protocolo de linhas. */
+    private static final class Client {
+
+        private final Socket socket;
+        private final Writer out;
+        private final BlockingQueue<JsonObject> inbox = new LinkedBlockingQueue<JsonObject>();
+
+        Client() throws IOException {
+            socket = new Socket(InetAddress.getLoopbackAddress(), port);
+            out = new OutputStreamWriter(socket.getOutputStream(), Wire.UTF_8);
+            final BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream(), Wire.UTF_8));
+            Thread reader = new Thread(() -> {
+                try {
+                    String line;
+                    while ((line = in.readLine()) != null) {
+                        JsonObject packet = Wire.parse(line);
+                        if (packet != null) {
+                            inbox.add(packet);
+                        }
+                    }
+                } catch (IOException ignored) {
+                    // Fim do teste.
+                }
+            });
+            reader.setDaemon(true);
+            reader.start();
+        }
+
+        static Client member(String name) throws IOException {
+            Client client = new Client();
+            client.hello(name);
+            client.send(packet("join", "nonce", nonce()));
+            client.expect("chat_ready", p -> name.equals(Wire.text(p, "user")));
+            return client;
+        }
+
+        /** Sem prova da Mojang, pedindo o chat global. */
+        static Client pirate(String name) throws IOException {
+            Client client = new Client();
+            client.hello(name);
+            JsonObject join = packet("join", "nonce", nonce());
+            join.addProperty("chat", "1");
+            client.send(join);
+            return client;
+        }
+
+        static Client staff(String name, String password) throws IOException {
+            Client client = new Client();
+            client.hello(name);
+            JsonObject login = packet("login", "pass", password);
+            login.addProperty("nonce", nonce());
+            client.send(login);
+            return client;
+        }
+
+        void hello(String name) throws IOException {
+            send(packet("hello", "user", name));
+            expect("challenge", p -> true);
+        }
+
+        JsonObject join(String channel) throws IOException {
+            send(packet("chat_join", "ch", channel));
+            return expect("chat_history", p -> channel.equals(Wire.text(p, "ch")));
+        }
+
+        void send(JsonObject packet) throws IOException {
+            out.write(packet.toString() + "\n");
+            out.flush();
+        }
+
+        JsonObject expectNote(String text) {
+            return expect("chat_note", p -> Wire.text(p, "text").contains(text));
+        }
+
+        JsonObject expect(String type, Predicate<JsonObject> test) {
+            long end = System.currentTimeMillis() + 5000;
+            StringBuilder seen = new StringBuilder();
+            try {
+                while (System.currentTimeMillis() < end) {
+                    JsonObject packet = inbox.poll(end - System.currentTimeMillis(), TimeUnit.MILLISECONDS);
+                    if (packet == null) {
+                        break;
+                    }
+                    if (type.equals(Wire.text(packet, "t")) && test.test(packet)) {
+                        return packet;
+                    }
+                    seen.append("\n  ").append(packet);
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            fail("esperava " + type + "; recebeu:" + seen);
+            return null;
+        }
+
+        void drain() {
+            inbox.clear();
+        }
+
+        void expectNothing(String type) throws InterruptedException {
+            Thread.sleep(300);
+            for (JsonElement element : inbox.toArray(new JsonElement[0])) {
+                if (type.equals(Wire.text(element.getAsJsonObject(), "t"))) {
+                    fail("não esperava " + type + ": " + element);
+                }
+            }
+            inbox.clear();
+        }
+    }
+}

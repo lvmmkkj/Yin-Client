@@ -88,6 +88,10 @@ public final class StaffService implements SkinShare.Server {
     private final Set<String> users = new HashSet<String>();
     /** Verdadeiro para este jogador aparecer para os outros. */
     private boolean listed;
+    /** Verdadeiro com o chat global ligado: exige provar a conta mesmo sem aparecer. */
+    private boolean chat;
+    private Consumer<JsonObject> chatPackets = packet -> {
+    };
 
     private volatile Link link;
     /** A ligação que já respondeu, e quantas foram até agora. */
@@ -124,6 +128,33 @@ public final class StaffService implements SkinShare.Server {
     /** Quem recebe os pacotes de skin; chamado na thread do jogo. */
     public void onSkinPackets(Consumer<JsonObject> listener) {
         skinPackets = listener;
+    }
+
+    /** Quem recebe os pacotes do chat global; chamado na thread do jogo. */
+    public void onChatPackets(Consumer<JsonObject> listener) {
+        chatPackets = listener;
+    }
+
+    /** Liga ou desliga o chat global; ligar exige uma nova comprovação de identidade. */
+    public void setChat(boolean value) {
+        if (chat == value) {
+            return;
+        }
+        chat = value;
+        if (value) {
+            connect(null);
+        } else {
+            send(Wire.packet("chat_leave"));
+        }
+    }
+
+    public boolean isChatOn() {
+        return chat;
+    }
+
+    /** Membros da equipe online agora. */
+    public java.util.Collection<Member> onlineStaff() {
+        return members.values();
     }
 
     @Override
@@ -245,10 +276,10 @@ public final class StaffService implements SkinShare.Server {
         }
         String player = game.playerName();
         boolean resume = password == null && !token.isEmpty() && account.equalsIgnoreCase(player);
-        Link next = new Link(server, player, password, resume ? token : null, listed);
+        Link next = new Link(server, player, password, resume ? token : null, listed, chat);
         next.outgoing.add(Wire.packet("watch").toString());
         next.outgoing.add(Wire.packet("users").toString());
-        if (password != null || resume || listed) {
+        if (password != null || resume || listed || chat) {
             next.outgoing.add(Wire.packet("hello", "user", player).toString());
         }
         link = next;
@@ -279,6 +310,8 @@ public final class StaffService implements SkinShare.Server {
         }
         if (type.startsWith("skin")) {
             skinPackets.accept(packet);
+        } else if (type.startsWith("chat_")) {
+            chatPackets.accept(packet);
         } else if ("staff".equals(type)) {
             members(packet);
         } else if ("users".equals(type)) {
@@ -294,6 +327,7 @@ public final class StaffService implements SkinShare.Server {
             }
         } else if ("unlisted".equals(type)) {
             LOGGER.info("O servidor do client não confirmou a conta; o ícone não aparece para os outros.");
+            chatPackets.accept(packet);
         } else if ("auth_ok".equals(type)) {
             self = member(packet);
             account = Wire.text(packet, "user");
@@ -404,11 +438,14 @@ public final class StaffService implements SkinShare.Server {
         private final String password;
         private final String session;
         private final boolean announce;
+        private final boolean chatting;
         private final BlockingQueue<String> outgoing = new LinkedBlockingQueue<String>();
         private volatile Socket socket;
         private volatile boolean closed;
 
-        private Link(String target, String player, String password, String session, boolean announce) {
+        private Link(String target, String player, String password, String session, boolean announce,
+                     boolean chatting) {
+            this.chatting = chatting;
             this.target = target;
             this.player = player;
             this.password = password;
@@ -483,7 +520,7 @@ public final class StaffService implements SkinShare.Server {
         }
 
         private void answer(String serverNonce) {
-            if (!Wire.validNonce(serverNonce) || password == null && session == null && !announce) {
+            if (!Wire.validNonce(serverNonce) || password == null && session == null && !announce && !chatting) {
                 return;
             }
             byte[] bytes = new byte[16];
@@ -500,6 +537,10 @@ public final class StaffService implements SkinShare.Server {
             }
             JsonObject reply = password != null ? Wire.packet("login", "pass", password)
                     : session != null ? Wire.packet("resume", "token", session) : Wire.packet("join");
+            if (chatting) {
+                // Sem prova da Mojang, o servidor ainda aceita o nick no chat global, marcado como pirata.
+                reply.addProperty("chat", "1");
+            }
             if (announce) {
                 reply.addProperty("listed", "1");
             }
