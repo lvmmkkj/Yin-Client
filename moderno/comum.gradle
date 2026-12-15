@@ -9,10 +9,14 @@ sourceSets.main {
         if (!minecraft_version.startsWith('26')) {
             srcDir rootProject.file('comum/java-1x')
         }
+        // A 26.4 mudou o som dos botões e a leitura de textos; as anteriores usam estes.
+        if (minecraft_version != '26.4') {
+            srcDir rootProject.file('comum/java-ate-261')
+        }
         // O desenho dentro do mundo: vértices da 1.20, vértices da 1.21 ou os "gizmos" a partir da 1.21.11.
         if (minecraft_version.startsWith('1.20')) {
             srcDir rootProject.file('comum/java-120')
-        } else if (minecraft_version in ['1.21.11', '26.1']) {
+        } else if (minecraft_version in ['1.21.11', '26.1', '26.4']) {
             srcDir rootProject.file('comum/java-gizmo')
         } else {
             srcDir rootProject.file('comum/java-121')

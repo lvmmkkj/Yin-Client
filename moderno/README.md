@@ -4,6 +4,7 @@ Edição em **Fabric** para as versões recentes do Minecraft, separada do clien
 
 | Minecraft | Java | Pasta |
 | --- | --- | --- |
+| 26.4 | 25 | `mc-26.4` |
 | 26.1 | 25 | `mc-26.1` |
 | 1.21.11 | 21 | `mc-1.21.11` |
 | 1.21.10 | 21 | `mc-1.21.10` |
