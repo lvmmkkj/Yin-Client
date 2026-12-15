@@ -3,7 +3,8 @@
   "package": "com.yinclient.moderno.mixin",
   "compatibilityLevel": "JAVA_17",
   "client": [
-    "AnimationMixin", "AttackMixin", "BlockOutlineMixin", "ChatDepthMixin", "ChatFillMixin", "ChatSendMixin", "BobMixin", "BossOverlayAccess", "BossbarMixin", "CameraMixin", "ClickMixin", "CrosshairMixin",
+    "AnimationMixin", "AttackMixin", "BlockOutlineMixin", "ChatDepthMixin", "ChatFillMixin", "ChatTabsMixin",
+    "BobMixin", "BossOverlayAccess", "BossbarMixin", "CameraMixin", "ClickMixin", "CrosshairMixin",
     "EffectsMixin", "EntityRenderMixin", "FontMixin", "GlassMixin", "FovMixin", "LayerAdder", "FieldColorsMixin", "ListColorsMixin", "MenuBackgroundMixin", "NineSliceMixin", "OnboardingMixin", "NameMixin", "OptionAccess", "OptionsMixin", "ParticleEngineMixin", "PlayerFovMixin", "PlayerLayerMixin",
     "ScoreboardMixin", "ScrollMixin", "SkinMixin", "SplitterMixin", "TagMixin", "TabMixin", "TimeMixin", "TitleMixin", "TurnMixin", "WaterMixin", "WeatherMixin", "WorldMixin"
   ],

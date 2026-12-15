@@ -232,6 +232,11 @@ final class GamePlatform extends GameBase {
     }
 
     @Override
+    public void show(Object screen) {
+        game().setScreen((net.minecraft.client.gui.screens.Screen) screen);
+    }
+
+    @Override
     protected float partialTick() {
         return Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
     }

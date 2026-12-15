@@ -13,7 +13,7 @@ public final class ChatText {
 
     public static final String STAFF = "staff";
     /** Canais na ordem da lista; o de equipe é o último. */
-    public static final String[] CHANNELS = {"global", "brasil", "ingles", "portugues", STAFF};
+    public static final String[] CHANNELS = {"global", STAFF};
     /** Caracteres visíveis por mensagem, sem contar os códigos de cor. */
     public static final int MAX_VISIBLE = 100;
     /** Tamanho com os códigos, para ninguém mandar uma parede de cores. */

@@ -105,7 +105,7 @@ final class ChatHub {
         if ("chat_join".equals(type)) {
             join(from, user, Wire.text(packet, "ch"));
         } else if ("chat_send".equals(type)) {
-            say(from, user, Wire.text(packet, "text"));
+            say(from, user, Wire.text(packet, "ch"), Wire.text(packet, "text"));
         } else if ("chat_online".equals(type)) {
             online(from);
         } else if ("chat_report".equals(type)) {
@@ -163,26 +163,32 @@ final class ChatHub {
             note(from, "Você está banido do chat global: " + ban.reason);
             return;
         }
-        if (ChatText.STAFF.equals(channel) && !atLeast(from.chatRole(), Role.MODERADOR)) {
-            note(from, "O canal #staff é só para moderadores autenticados.");
+        boolean staff = ChatText.STAFF.equals(channel);
+        if (staff && !from.chatRole().isStaff()) {
+            note(from, "A aba Staff é só da equipe.");
             return;
         }
-        from.chatChannel(channel);
+        // A aba Staff não tira ninguém do Global: as duas ficam abertas.
+        if (!staff) {
+            from.chatChannel(channel);
+        }
         JsonArray list = new JsonArray();
         for (JsonObject message : history.get(channel)) {
-            list.add(message);
+            list.add(forViewer(from, message));
         }
         JsonObject packet = Wire.packet("chat_history", "ch", channel);
         packet.add("list", list);
         from.send(packet);
-        online(from);
+        if (!staff) {
+            online(from);
+        }
     }
 
-    private void say(Member from, String user, String raw) throws IOException {
+    private void say(Member from, String user, String wanted, String raw) throws IOException {
         long now = now();
-        String channel = from.chatChannel();
+        String channel = ChatText.STAFF.equals(ChatText.channel(wanted)) ? ChatText.STAFF : from.chatChannel();
         if (channel == null) {
-            note(from, "Entre num canal primeiro: /yccanal global");
+            note(from, "Você não está no chat global.");
             return;
         }
         ChatStore.Penalty ban = store.ban(user, addressOf(from), now);
@@ -196,9 +202,8 @@ final class ChatHub {
             note(from, "Você está silenciado por mais " + ChatText.duration(mute.until - now) + ": " + mute.reason);
             return;
         }
-        if (ChatText.STAFF.equals(channel) && !atLeast(from.chatRole(), Role.MODERADOR)) {
-            from.chatChannel(null);
-            note(from, "Você não tem mais acesso ao #staff.");
+        if (ChatText.STAFF.equals(channel) && !from.chatRole().isStaff()) {
+            note(from, "Você não tem acesso à aba Staff.");
             return;
         }
         String text = ChatText.sanitize(raw);
@@ -234,9 +239,13 @@ final class ChatHub {
         lastAt.put(key, now);
         JsonObject message = Wire.packet("chat_msg", "ch", channel);
         message.addProperty("id", Long.toString(nextId++));
-        message.addProperty("user", user);
-        message.addProperty("role", from.chatRole().name());
-        message.addProperty("tag", from.chatRole().isStaff() ? from.chatTag() : "");
+        ChatStore.Alias alias = store.alias(user);
+        boolean disguised = alias != null && alias.disguise && !ChatText.STAFF.equals(channel);
+        message.addProperty("user", alias != null && !ChatText.STAFF.equals(channel) ? alias.alias : user);
+        message.addProperty("real", alias != null ? user : "");
+        Role shown = disguised ? Role.MEMBRO : from.chatRole();
+        message.addProperty("role", shown.name());
+        message.addProperty("tag", shown.isStaff() ? from.chatTag() : "");
         message.addProperty("off", from.chatOffline() ? "1" : "");
         message.addProperty("text", text);
         message.addProperty("at", Long.toString(now));
@@ -279,7 +288,9 @@ final class ChatHub {
         Set<String> names = new TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
         for (Member member : members) {
             if (channel.equals(member.chatChannel()) && member.chatName() != null) {
-                names.add((member.chatOffline() ? "~" : "") + member.chatName());
+                ChatStore.Alias alias = store.alias(member.chatName());
+                String shown = (member.chatOffline() ? "~" : "") + (alias == null ? member.chatName() : alias.alias);
+                names.add(alias != null && from.chatRole().isStaff() ? shown + " (" + member.chatName() + ")" : shown);
             }
         }
         JsonArray list = new JsonArray();
@@ -339,6 +350,12 @@ final class ChatHub {
         long now = now();
         String why = ChatText.plain(reason, 100);
         String answer;
+        if (Wire.validName(target)) {
+            String real = store.realOf(target);
+            if (real != null) {
+                target = real;
+            }
+        }
         Role needed = "clear".equals(action) ? Role.DESENVOLVEDOR
                 : "warn".equals(action) ? Role.AJUDANTE : Role.MODERADOR;
         if (!atLeast(actor, needed)) {
@@ -447,10 +464,94 @@ final class ChatHub {
             if (member.chatName() == null) {
                 continue;
             }
-            if (staff ? atLeast(member.chatRole(), Role.MODERADOR) : channel.equals(member.chatChannel())) {
-                member.send(packet);
+            if (staff ? member.chatRole().isStaff() : channel.equals(member.chatChannel())) {
+                member.send(forViewer(member, packet));
             }
         }
+    }
+
+    /** Só a equipe vê o nick verdadeiro de quem está com outro nome. */
+    private static JsonObject forViewer(Member viewer, JsonObject message) {
+        if (viewer.chatRole().isStaff() || Wire.text(message, "real").isEmpty()) {
+            return message;
+        }
+        JsonObject copy = new JsonObject();
+        for (Map.Entry<String, com.google.gson.JsonElement> entry : message.entrySet()) {
+            if (!"real".equals(entry.getKey())) {
+                copy.add(entry.getKey(), entry.getValue());
+            }
+        }
+        return copy;
+    }
+
+    // ---------- Nick e anúncios ----------
+
+    /**
+     * Troca o nick mostrado. O servidor já conferiu que {@code alias} não é de conta original.
+     *
+     * @param target {@code null} para o próprio membro (disfarce, sem cargo)
+     * @param alias  {@code null} para voltar ao nick verdadeiro
+     */
+    synchronized void nick(Member from, String target, String alias) throws IOException {
+        String by = from.chatName();
+        Role actor = from.chatRole();
+        boolean self = target == null || target.equalsIgnoreCase(by);
+        if (!actor.isStaff() || !self && !atLeast(actor, Role.MODERADOR)) {
+            note(from, self ? "Só a equipe pode usar /nick." : "Trocar o nick de outra pessoa é para moderador ou acima.");
+            return;
+        }
+        String who = self ? by : target;
+        String real = store.realOf(who);
+        if (real != null && !self) {
+            who = real;
+        }
+        if (!self && outranks(who, actor)) {
+            note(from, who + " tem cargo igual ou maior que o seu.");
+            return;
+        }
+        if (alias != null) {
+            for (Member member : members) {
+                if (alias.equalsIgnoreCase(member.chatName()) && !alias.equalsIgnoreCase(who)) {
+                    note(from, "Esse nick é de alguém no chat.");
+                    return;
+                }
+            }
+            String owner = store.realOf(alias);
+            if (staffRoles.apply(alias).isStaff() && !alias.equalsIgnoreCase(who)
+                    || owner != null && !owner.equalsIgnoreCase(who)) {
+                note(from, "Esse nick já está em uso.");
+                return;
+            }
+        }
+        store.alias(who, alias, by, self);
+        log(by + (alias == null ? " devolveu o nick de " + who : " mudou o nick de " + who + " para " + alias)
+                + (self ? " (disfarce)" : ""));
+        if (self) {
+            note(from, alias == null ? "Você voltou a aparecer como " + who + "."
+                    : "Disfarçado como §f" + alias + "§7 no Global, sem cargo. §f/nick off§7 desfaz.");
+        } else {
+            note(from, alias == null ? who + " voltou ao nick verdadeiro." : who + " agora aparece como " + alias + ".");
+            tell(who, alias == null ? "§aSeu nick no chat do Yin voltou ao normal."
+                    : "§eA equipe mudou seu nick no chat do Yin para §f" + alias + "§e.");
+        }
+    }
+
+    /** Anúncio bonito no Global, como os de VIP dos servidores, só que sem título na tela. */
+    synchronized void announcePromotion(String user, Role role) {
+        JsonObject packet = Wire.packet("chat_announce", "kind", "promote");
+        packet.addProperty("user", user);
+        packet.addProperty("role", role.name());
+        packet.addProperty("ch", "global");
+        Deque<JsonObject> kept = history.get("global");
+        kept.addLast(packet);
+        while (kept.size() > HISTORY) {
+            kept.removeFirst();
+        }
+        deliver("global", packet);
+    }
+
+    synchronized void tellStaffPublic(String text) {
+        tellStaff(text);
     }
 
     private void tell(String user, String text) {
@@ -463,8 +564,10 @@ final class ChatHub {
 
     private void tellStaff(String text) {
         for (Member member : members) {
-            if (member.chatName() != null && atLeast(member.chatRole(), Role.MODERADOR)) {
-                note(member, text);
+            if (member.chatName() != null && member.chatRole().isStaff()) {
+                JsonObject packet = Wire.packet("chat_note", "text", text);
+                packet.addProperty("ch", ChatText.STAFF);
+                member.send(packet);
             }
         }
     }

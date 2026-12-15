@@ -13,6 +13,8 @@ final class Account {
     String tag = "";
     String tokenDigest = "";
     long tokenExpires;
+    /** Promovido pelo Dono no jogo: o cargo vale como está, sem senha e fora da YIN_EQUIPE. */
+    boolean promoted;
 
     Account() {
     }

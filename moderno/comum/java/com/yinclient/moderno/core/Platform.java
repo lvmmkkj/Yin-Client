@@ -89,4 +89,7 @@ public interface Platform extends Performance, Gameplay, Scene, Social, Menus {
 
     /** Abre uma tela do client. */
     void open(View view);
+
+    /** Volta a mostrar uma tela do próprio jogo, guardada antes. */
+    void show(Object screen);
 }

@@ -51,6 +51,8 @@ public final class StaffServer {
     private final RoleSource roles;
     private final SkinRegistry skins;
     private final NickCheck nicks;
+    /** Nicks da YIN_EQUIPE, em minúsculas: o cargo deles só muda pela variável. */
+    private final java.util.Set<String> fixed = new java.util.HashSet<String>();
     /** Respostas da Mojang sobre nicks, por uma hora, para não esbarrar no limite dela. */
     private final Map<String, long[]> originals = new HashMap<String, long[]>();
     private final ChatHub chat;
@@ -190,7 +192,7 @@ public final class StaffServer {
         }
         synchronized (lock) {
             for (Account account : new ArrayList<Account>(store.all())) {
-                if (!wanted.containsKey(account.name.toLowerCase(Locale.ROOT))) {
+                if (!wanted.containsKey(account.name.toLowerCase(Locale.ROOT)) && !account.promoted) {
                     store.remove(account.name);
                     store.audit("variável: removido " + account.name);
                 }
@@ -202,6 +204,7 @@ public final class StaffServer {
                     account = new Account(parts[0], Role.MEMBRO, "");
                 }
                 account.role = Role.parse(parts[1]);
+                account.promoted = false;
                 account.discordId = parts.length == 4 ? parts[3] : "";
                 if (created || !Secrets.verifyPassword(parts[2], account.password)) {
                     account.password = Secrets.hashPassword(parts[2]);
@@ -213,6 +216,8 @@ public final class StaffServer {
                 }
             }
             store.save();
+            fixed.clear();
+            fixed.addAll(wanted.keySet());
         }
         return wanted.size();
     }
@@ -289,6 +294,11 @@ public final class StaffServer {
     String chatLog() {
         List<String> lines = chat.recentLog();
         return lines.isEmpty() ? "Registro vazio." : String.join("\n", lines.subList(Math.max(0, lines.size() - 30), lines.size()));
+    }
+
+    /** Cargo em vigor: o dado pelo Dono no jogo, ou o da origem configurada (console ou Discord). */
+    private Role effectiveRole(Account account) throws IOException {
+        return account.promoted ? account.role : roles.roleOf(account);
     }
 
     /** @throws IOException se a Mojang não respondeu */
@@ -442,7 +452,7 @@ public final class StaffServer {
                 account = name == null ? null : store.find(name);
             }
             if (account != null) {
-                Role role = roles.roleOf(account);
+                Role role = effectiveRole(account);
                 if (role.isStaff()) {
                     connection.assume(role, account.tag);
                 } else {
@@ -734,6 +744,10 @@ public final class StaffServer {
                 logout();
             } else if (type.startsWith("skin_")) {
                 skin(type, packet);
+            } else if ("chat_promote".equals(type) || "chat_demote".equals(type)) {
+                promote(Wire.text(packet, "user"), Wire.text(packet, "role"), "chat_promote".equals(type));
+            } else if ("chat_nick".equals(type)) {
+                nick(Wire.text(packet, "user"), Wire.text(packet, "nick"));
             } else if (type.startsWith("chat_")) {
                 chat.handle(this, type, packet);
             }
@@ -910,6 +924,7 @@ public final class StaffServer {
                         list(user);
                     }
                     chat.ready(this);
+                    autoStaff(user);
                     return;
                 }
             } catch (IOException e) {
@@ -919,6 +934,154 @@ public final class StaffServer {
                 admitOffline(user);
             }
             send(Wire.packet("unlisted"));
+        }
+
+        private void chatNote(String text) {
+            send(Wire.packet("chat_note", "text", text));
+        }
+
+        /** Conta original da equipe entra como equipe sem senha: a Mojang já provou quem é. */
+        private void autoStaff(String user) {
+            Account account;
+            synchronized (lock) {
+                account = store.find(user);
+            }
+            if (account == null) {
+                return;
+            }
+            Role current;
+            try {
+                current = effectiveRole(account);
+            } catch (IOException e) {
+                System.err.println("Falha ao consultar o cargo: " + e.getMessage());
+                return;
+            }
+            if (!current.isStaff()) {
+                return;
+            }
+            Connection previous = online(account.name);
+            if (previous != null && previous != this) {
+                previous.name = null;
+            }
+            role = current;
+            tag = account.tag;
+            name = account.name;
+            send(self("staff_auto"));
+            broadcastStaff();
+        }
+
+        /** Só o Dono promove e rebaixa, e o anúncio da promoção sai no Global. */
+        private void promote(String target, String roleText, boolean up) throws IOException {
+            if (name == null || role != Role.DONO) {
+                chatNote("Só o Dono do client pode promover ou rebaixar.");
+                return;
+            }
+            if (!Wire.validName(target)) {
+                chatNote(up ? "Uso: /promover <nick> <ajudante|moderador|desenvolvedor>" : "Uso: /rebaixar <nick> [cargo]");
+                return;
+            }
+            Role wanted = roleText.trim().isEmpty() && !up ? Role.MEMBRO : Role.parse(roleText);
+            if (up && (!wanted.isStaff() || wanted == Role.DONO)) {
+                chatNote("Cargos para promover: ajudante, moderador, desenvolvedor.");
+                return;
+            }
+            if (wanted == Role.DONO) {
+                chatNote("O cargo de Dono só muda pela variável YIN_EQUIPE.");
+                return;
+            }
+            if (target.equalsIgnoreCase(name)) {
+                chatNote("Você não pode mudar o próprio cargo.");
+                return;
+            }
+            if (fixed.contains(target.toLowerCase(Locale.ROOT))) {
+                chatNote(target + " está na variável YIN_EQUIPE da Discloud; mude o cargo por lá.");
+                return;
+            }
+            if (up) {
+                try {
+                    if (!isOriginal(target)) {
+                        chatNote(target + " não é uma conta original; conta pirata não pode ser da equipe.");
+                        return;
+                    }
+                } catch (IOException e) {
+                    chatNote("A Mojang não respondeu. Tente de novo.");
+                    return;
+                }
+            }
+            String shown = target;
+            for (Connection connection : connections) {
+                if (target.equalsIgnoreCase(connection.verified) && !connection.offline) {
+                    shown = connection.verified;
+                }
+            }
+            Account account;
+            synchronized (lock) {
+                account = store.find(target);
+                Role before = account == null ? Role.MEMBRO : account.role;
+                if (account != null && account.role == Role.DONO) {
+                    chatNote(target + " é Dono.");
+                    return;
+                }
+                if (up ? before.compareTo(wanted) >= 0 : before.compareTo(wanted) <= 0) {
+                    chatNote(target + " já é " + before.name() + (up ? "; use /rebaixar para diminuir." : "."));
+                    return;
+                }
+                if (wanted == Role.MEMBRO) {
+                    store.remove(account.name);
+                } else if (account == null) {
+                    account = new Account(shown, wanted, "");
+                    account.password = "";
+                    account.promoted = true;
+                    store.add(account);
+                } else {
+                    account.role = wanted;
+                    account.promoted = true;
+                    store.save();
+                }
+                store.audit(name + (up ? " promoveu " : " rebaixou ") + shown + " para " + wanted);
+            }
+            for (Connection connection : connections) {
+                if (shown.equalsIgnoreCase(connection.verified) && !connection.offline) {
+                    if (wanted.isStaff()) {
+                        connection.role = wanted;
+                        connection.tag = account.tag;
+                        connection.name = account.name;
+                        connection.send(connection.self("staff_auto"));
+                    } else if (connection.name != null) {
+                        connection.name = null;
+                        connection.role = Role.MEMBRO;
+                        connection.send(Wire.packet("expired", "text", "Você não faz mais parte da equipe do Yin."));
+                    }
+                }
+            }
+            broadcastStaff();
+            if (up) {
+                chat.announcePromotion(shown, wanted);
+                chatNote(shown + " promovido a " + wanted.name() + ".");
+            } else {
+                chat.tellStaffPublic("§7" + shown + " foi rebaixado para " + (wanted.isStaff() ? wanted.name() : "membro")
+                        + " por " + name + ".");
+            }
+        }
+
+        private void nick(String target, String wanted) throws IOException {
+            String alias = wanted.trim().isEmpty() || "off".equalsIgnoreCase(wanted.trim()) ? null : wanted.trim();
+            if (alias != null) {
+                if (!Wire.validName(alias) || alias.length() < 3) {
+                    chatNote("Nick inválido: 3 a 16 letras, números ou _.");
+                    return;
+                }
+                try {
+                    if (isOriginal(alias)) {
+                        chatNote("Esse nick é de uma conta original; escolha um que não seja de ninguém.");
+                        return;
+                    }
+                } catch (IOException e) {
+                    chatNote("A Mojang não respondeu. Tente de novo.");
+                    return;
+                }
+            }
+            chat.nick(this, target.trim().isEmpty() ? null : target.trim(), alias);
         }
 
         /** Conta pirata pedindo o chat global: entra com o nick marcado, se ele não for de ninguém. */
@@ -1001,7 +1164,7 @@ public final class StaffServer {
             }
             Role current;
             try {
-                current = roles.roleOf(account);
+                current = effectiveRole(account);
             } catch (IOException e) {
                 System.err.println("Falha ao consultar o cargo: " + e.getMessage());
                 error("Não foi possível consultar seu cargo. Tente de novo.");

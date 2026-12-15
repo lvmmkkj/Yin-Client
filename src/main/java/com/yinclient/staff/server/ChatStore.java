@@ -48,7 +48,17 @@ final class ChatStore {
         }
     }
 
+    /** Nick mostrado no chat no lugar do verdadeiro. */
+    static final class Alias {
+        String user;
+        String alias;
+        String by;
+        /** Disfarce do próprio membro da equipe: o cargo também some. */
+        boolean disguise;
+    }
+
     private static final class State {
+        Map<String, Alias> nicks = new HashMap<String, Alias>();
         Map<String, Penalty> mutes = new HashMap<String, Penalty>();
         Map<String, Penalty> bans = new HashMap<String, Penalty>();
         Map<String, List<Long>> warns = new HashMap<String, List<Long>>();
@@ -75,6 +85,9 @@ final class ChatStore {
                     }
                     if (state.bans == null) {
                         state.bans = new HashMap<String, Penalty>();
+                    }
+                    if (state.nicks == null) {
+                        state.nicks = new HashMap<String, Alias>();
                     }
                     if (state.warns == null) {
                         state.warns = new HashMap<String, List<Long>>();
@@ -152,6 +165,34 @@ final class ChatStore {
 
     void clearWarns(String user) throws IOException {
         state.warns.remove(key(user));
+        save();
+    }
+
+    Alias alias(String user) {
+        return user == null ? null : state.nicks.get(key(user));
+    }
+
+    /** O nick verdadeiro de quem aparece com esse apelido, ou {@code null}. */
+    String realOf(String alias) {
+        for (Map.Entry<String, Alias> entry : state.nicks.entrySet()) {
+            if (entry.getValue().alias.equalsIgnoreCase(alias)) {
+                return entry.getValue().user == null ? entry.getKey() : entry.getValue().user;
+            }
+        }
+        return null;
+    }
+
+    void alias(String user, String alias, String by, boolean disguise) throws IOException {
+        if (alias == null) {
+            state.nicks.remove(key(user));
+        } else {
+            Alias entry = new Alias();
+            entry.user = user;
+            entry.alias = alias;
+            entry.by = by;
+            entry.disguise = disguise;
+            state.nicks.put(key(user), entry);
+        }
         save();
     }
 
