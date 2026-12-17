@@ -89,6 +89,12 @@
    "chars": [
     "\ue014"
    ]
+  },
+  {
+   "type": "space",
+   "advances": {
+    "\ue020": 11
+   }
   }
  ]
 }

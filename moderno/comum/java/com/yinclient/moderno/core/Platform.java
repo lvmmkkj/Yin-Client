@@ -57,6 +57,11 @@ public interface Platform extends Performance, Gameplay, Scene, Social, Menus {
     /** Item do jogo que ilustra o módulo no menu; um papel quando não há escolha. */
     Object moduleIcon(String module);
 
+    /** A imagem do item do módulo, para quando o item ainda não pode ser criado (fora de um mundo). */
+    default Picture moduleIconPicture(String module) {
+        return null;
+    }
+
     /** Uma pérola do Ender, para desenhar o ícone. */
     Object pearlStack();
 

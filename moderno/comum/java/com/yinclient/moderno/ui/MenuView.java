@@ -216,6 +216,11 @@ public final class MenuView implements View {
             canvas.item(icon, x, y);
             return;
         }
+        com.yinclient.moderno.core.Picture picture = core.platform().moduleIconPicture(name);
+        if (picture != null) {
+            canvas.picture(picture, x, y, 16, 16);
+            return;
+        }
         Shapes.rounded(canvas, x + 1, y + 1, ICON - 2, ICON - 2, 3, Theme.ACCENT_SOFT);
         String letter = name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase(java.util.Locale.ROOT);
         canvas.text(letter, x + (ICON - canvas.textWidth(letter)) / 2, y + 4, Theme.ACCENT, false);

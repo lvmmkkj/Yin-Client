@@ -454,6 +454,33 @@ public abstract class GameBase implements Platform {
         }
     }
 
+    private final java.util.Map<String, com.yinclient.moderno.core.Picture> iconPictures = new java.util.HashMap<>();
+
+    @Override
+    public com.yinclient.moderno.core.Picture moduleIconPicture(String module) {
+        if (iconPictures.containsKey(module)) {
+            return iconPictures.get(module);
+        }
+        com.yinclient.moderno.core.Picture picture = null;
+        try {
+            var key = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(iconItem(module));
+            for (String folder : new String[]{"textures/item/", "textures/block/"}) {
+                var file = key.withPath(folder + key.getPath() + ".png");
+                var resource = Minecraft.getInstance().getResourceManager().getResource(file);
+                if (resource.isPresent()) {
+                    try (java.io.InputStream in = resource.get().open()) {
+                        picture = picture(in.readAllBytes());
+                    }
+                    break;
+                }
+            }
+        } catch (Exception e) {
+            picture = null;
+        }
+        iconPictures.put(module, picture);
+        return picture;
+    }
+
     private static net.minecraft.world.item.Item iconItem(String name) {
         switch (name) {
             case "Toggle Sprint": return Items.IRON_BOOTS;
