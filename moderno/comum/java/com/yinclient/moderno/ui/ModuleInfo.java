@@ -41,6 +41,7 @@ final class ModuleInfo {
         TEXTS.put("Chat Background", "Dá fundo ao chat.");
         TEXTS.put("Clear Glass", "Deixa o vidro mais transparente.");
         TEXTS.put("Main Menu", "Tela inicial no estilo do Yin.");
+        TEXTS.put("Global Chat", "Chat do Yin e do Discord; abra pela aba ou tecla Y.");
         TEXTS.put("Tab Icons", "Mostra ícones de equipe na lista do Tab.");
         TEXTS.put("Skins", "Troca a sua skin.");
         TEXTS.put("Coordinates", "Mostra as suas coordenadas.");

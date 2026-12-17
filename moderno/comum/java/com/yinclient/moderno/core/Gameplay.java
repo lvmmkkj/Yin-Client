@@ -10,7 +10,7 @@ public interface Gameplay {
 
     /** Teclas oferecidas para os atalhos dos módulos. */
     enum Hotkey {
-        C("C"), Z("Z"), X("X"), V("V"), R("R"), G("G"), LEFT_ALT("Alt esquerdo");
+        C("C"), Z("Z"), X("X"), V("V"), R("R"), G("G"), LEFT_ALT("Alt esquerdo"), Y("Y"), U("U"), J("J");
 
         private final String label;
 

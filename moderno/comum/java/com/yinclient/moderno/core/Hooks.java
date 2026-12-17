@@ -286,6 +286,8 @@ public final class Hooks {
 
     /** Quantas vezes o desenho do chat está aberto neste momento. */
     public static volatile int chatDepth;
+    /** Aba do Yin aberta: o chat do servidor não é desenhado, para as conversas não se sobreporem. */
+    public static volatile boolean yinChatOpen;
 
     /** A cor do fundo de uma linha do chat, no lugar da do jogo. */
     public static int chatBackground(int original) {

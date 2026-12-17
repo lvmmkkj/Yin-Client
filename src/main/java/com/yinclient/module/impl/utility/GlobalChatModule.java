@@ -1,25 +1,32 @@
 package com.yinclient.module.impl.utility;
 
-import com.yinclient.core.ClientCore;
 import com.yinclient.module.Category;
-import com.yinclient.module.hud.TextHudModule;
+import com.yinclient.module.Module;
 import com.yinclient.setting.BooleanSetting;
+import com.yinclient.setting.ColorSetting;
+import com.yinclient.setting.KeybindSetting;
 import com.yinclient.setting.NumberSetting;
-import com.yinclient.staff.client.GlobalChat;
+import org.lwjgl.input.Keyboard;
 
 /**
- * Opções do chat global do Yin e o indicador de canal no HUD. O chat em si mora no
+ * Opções do chat global do Yin; só liga e desliga, nada aparece na tela fora do chat. O chat em si mora no
  * {@link GlobalChat}, junto da ligação com o servidor do client.
  */
-public class GlobalChatModule extends TextHudModule {
+public class GlobalChatModule extends Module {
 
-    private final BooleanSetting hud = register(new BooleanSetting("Mostrar no HUD", true));
+    private final KeybindSetting openKey = register(new KeybindSetting("Tecla do Yin Chat", Keyboard.KEY_Y));
+    private final BooleanSetting closeOnSend = register(new BooleanSetting("Fechar ao enviar", true));
+    private final BooleanSetting discord = register(new BooleanSetting("Mensagens do Discord", true));
+    private final BooleanSetting time = register(new BooleanSetting("Mostrar horário", false));
+    private final NumberSetting chatWidth = register(new NumberSetting("Largura do chat", 330, 200, 500, 10));
+    private final NumberSetting opacity = register(new NumberSetting("Opacidade do fundo (%)", 50, 0, 100, 5));
+    private final ColorSetting accent = register(new ColorSetting("Cor da aba ativa", 0xFF8E44AD));
     private final BooleanSetting sound = register(new BooleanSetting("Som ao ser mencionado", true));
     private final NumberSetting volume = register(new NumberSetting("Volume da menção (%)", 70, 0, 100, 5));
 
     public GlobalChatModule() {
-        super("Global Chat", "Abas Global e Staff no chat: conversa com quem usa o Yin em qualquer servidor.",
-                Category.UTILITY, 2, 60, "Chat");
+        super("Global Chat", "Chat do Yin em qualquer servidor, ligado ao Discord. Abre pela aba Yin Global ou pela tecla Y.",
+                Category.UTILITY);
     }
 
     @Override
@@ -27,26 +34,38 @@ public class GlobalChatModule extends TextHudModule {
         return true;
     }
 
+    /** Tecla que abre a aba Yin Global; {@link KeybindSetting#NONE} sem atalho. */
+    public int openKey() {
+        return openKey.get();
+    }
+
+    public boolean closeOnSend() {
+        return closeOnSend.get();
+    }
+
+    public boolean showDiscord() {
+        return discord.get();
+    }
+
+    public boolean showTime() {
+        return time.get();
+    }
+
+    public int chatWidth() {
+        return chatWidth.get().intValue();
+    }
+
+    /** Cor do fundo das mensagens, preta com a opacidade escolhida. */
+    public int background() {
+        return (int) Math.round(opacity.get() * 2.55) << 24;
+    }
+
+    public int accent() {
+        return accent.get();
+    }
+
     /** Volume de 0 a 1, ou zero com o som desligado. */
     public float mentionVolume() {
         return sound.get() ? (float) (volume.get() / 100.0) : 0;
-    }
-
-    @Override
-    protected void onRender2D(float partialTicks) {
-        if (hud.get()) {
-            super.onRender2D(partialTicks);
-        }
-    }
-
-    @Override
-    protected String value() {
-        GlobalChat chat = ClientCore.getInstance().getGlobalChat();
-        return chat == null ? "-" : chat.status();
-    }
-
-    @Override
-    protected String widestValue() {
-        return "200 online · 99 novas · staff 99";
     }
 }

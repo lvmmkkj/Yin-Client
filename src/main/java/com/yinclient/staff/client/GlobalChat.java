@@ -39,23 +39,45 @@ public final class GlobalChat {
     public static final class Line {
         public final String text;
         public final String user;
+        /** Quando chegou, em milissegundos; zero para avisos do próprio client. */
+        public final long at;
+        /** Escrita no canal do Discord da comunidade. */
+        public final boolean discord;
 
         Line(String text, String user) {
+            this(text, user, 0, false);
+        }
+
+        Line(String text, String user, long at, boolean discord) {
             this.text = text;
             this.user = user;
+            this.at = at;
+            this.discord = discord;
         }
     }
 
-    /** Botão de moderação. Com {@code fill}, o comando vai para a caixa de texto em vez de rodar. */
+    /**
+     * Item do menu de uma mensagem. Com {@code fill}, o comando vai para a caixa de texto em vez de
+     * rodar; com {@code copy}, {@code command} é o texto a copiar.
+     */
     public static final class Action {
         public final String label;
         public final String command;
         public final boolean fill;
+        public final boolean copy;
+        /** Punições aparecem em vermelho. */
+        public final boolean danger;
 
         Action(String label, String command, boolean fill) {
+            this(label, command, fill, false, false);
+        }
+
+        Action(String label, String command, boolean fill, boolean copy, boolean danger) {
             this.label = label;
             this.command = command;
             this.fill = fill;
+            this.copy = copy;
+            this.danger = danger;
         }
     }
 
@@ -76,6 +98,10 @@ public final class GlobalChat {
     /** Aba aberta agora, ou {@code null} com as abas fechadas. */
     private String viewing;
     private boolean offline;
+    private boolean showDiscord = true;
+    /** Nomes dos cargos vindos do servidor; os que faltam usam o padrão. */
+    private final java.util.Map<Role, String> roleNames = new java.util.EnumMap<Role, String>(Role.class);
+    private boolean showTime;
 
     public GlobalChat(StaffService staff, View view) {
         this.staff = staff;
@@ -108,6 +134,30 @@ public final class GlobalChat {
             staffJoined = true;
             staff.send(Wire.packet("chat_join", "ch", STAFF));
         }
+    }
+
+    /** Opções de exibição do módulo; chamado todo tick. */
+    public void style(boolean discordMessages, boolean time) {
+        showDiscord = discordMessages;
+        showTime = time;
+    }
+
+    /**
+     * As linhas como cada tela deve desenhar: com o horário, se pedido, e sem as do Discord, se
+     * escondidas.
+     */
+    public List<Line> shown(String tab) {
+        List<Line> result = new ArrayList<Line>();
+        java.text.SimpleDateFormat clock = showTime ? new java.text.SimpleDateFormat("HH:mm") : null;
+        for (Line line : lines(tab)) {
+            if (line.discord && !showDiscord) {
+                continue;
+            }
+            result.add(clock == null || line.at <= 0 ? line
+                    : new Line("§8" + clock.format(new java.util.Date(line.at)) + " §r" + line.text, line.user,
+                    line.at, line.discord));
+        }
+        return result;
     }
 
     public boolean isEnabled() {
@@ -159,28 +209,38 @@ public final class GlobalChat {
         }
     }
 
-    /** Botões para quem falou, conforme o cargo de quem vê. */
-    public List<Action> actions(String target) {
+    /**
+     * Menu de uma mensagem, conforme o cargo de quem vê. Toda linha pode ser copiada; as ações sobre
+     * o autor só aparecem para mensagens de outra pessoa.
+     */
+    public List<Action> actions(Line line) {
         List<Action> list = new ArrayList<Action>();
-        String me = view.playerName();
-        if (target == null || target.equalsIgnoreCase(me)) {
+        if (line == null) {
             return list;
         }
-        Role role = role();
-        if (role.compareTo(Role.AJUDANTE) >= 0) {
-            list.add(new Action("Avisar", "/warn " + target, false));
+        String target = line.user;
+        String me = view.playerName();
+        if (target != null && !target.equalsIgnoreCase(me)) {
+            list.add(new Action("Mencionar", "@" + target + " ", true));
+            Role role = role();
+            if (role.compareTo(Role.AJUDANTE) >= 0) {
+                list.add(new Action("Avisar", "/warn " + target, false, false, true));
+            }
+            if (role.compareTo(Role.MODERADOR) >= 0) {
+                list.add(new Action("Silenciar 10 min", "/mute " + target + " 10m", false, false, true));
+                list.add(new Action("Silenciar 1 h", "/mute " + target + " 1h", false, false, true));
+                list.add(new Action("Liberar voz", "/unmute " + target, false));
+                list.add(new Action("Banir...", "/ban " + target + " ", true, false, true));
+                list.add(new Action("Desbanir", "/unban " + target, false));
+                list.add(new Action("Mudar nick...", "/nick " + target + " ", true));
+            }
+            if (role == Role.DONO) {
+                list.add(new Action("Promover...", "/promover " + target + " ", true));
+            }
+            list.add(new Action("Denunciar...", "/report " + target + " ", true));
         }
-        if (role.compareTo(Role.MODERADOR) >= 0) {
-            list.add(new Action("Silenciar 10m", "/mute " + target + " 10m", false));
-            list.add(new Action("Silenciar 1h", "/mute " + target + " 1h", false));
-            list.add(new Action("Liberar voz", "/unmute " + target, false));
-            list.add(new Action("Banir", "/ban " + target + " ", true));
-            list.add(new Action("Mudar nick", "/nick " + target + " ", true));
-        }
-        if (role == Role.DONO) {
-            list.add(new Action("Promover", "/promover " + target + " ", true));
-        }
-        list.add(new Action("Denunciar", "/report " + target + " ", true));
+        String plain = line.text.replaceAll("§#[0-9a-fA-F]{6}", "").replaceAll("§.", "");
+        list.add(new Action("Copiar mensagem", plain, false, true, false));
         return list;
     }
 
@@ -218,6 +278,14 @@ public final class GlobalChat {
                 packet.addProperty("reason", join(words, 2));
                 staff.send(packet);
             }
+        } else if (command.equals("cargonome")) {
+            JsonObject packet = Wire.packet("chat_rolename", "role", first);
+            packet.addProperty("name", join(words, 2));
+            staff.send(packet);
+        } else if (command.equals("vincular") || command.equals("link")) {
+            staff.send(Wire.packet("chat_link"));
+        } else if (command.equals("desvincular") || command.equals("unlink")) {
+            staff.send(Wire.packet("chat_unlink"));
         } else if (command.equals("logs")) {
             staff.send(Wire.packet("chat_logs"));
         } else if (command.equals("nick")) {
@@ -323,6 +391,7 @@ public final class GlobalChat {
             ready = true;
             staffJoined = false;
             offline = "1".equals(Wire.text(packet, "off"));
+            names(packet);
             readySession = staff.session();
             staff.send(Wire.packet("chat_join", "ch", GLOBAL));
             if (first && offline) {
@@ -339,6 +408,8 @@ public final class GlobalChat {
                     JsonObject old = element.getAsJsonObject();
                     if ("chat_announce".equals(Wire.text(old, "t"))) {
                         announce(old, false);
+                    } else if ("chat_discord".equals(Wire.text(old, "t"))) {
+                        discord(old, false);
                     } else {
                         message(old, false);
                     }
@@ -348,6 +419,10 @@ public final class GlobalChat {
             message(packet, true);
         } else if ("chat_announce".equals(type)) {
             announce(packet, true);
+        } else if ("chat_discord".equals(type)) {
+            discord(packet, true);
+        } else if ("chat_names".equals(type)) {
+            names(packet);
         } else if ("chat_online".equals(type)) {
             online(packet);
         } else if ("chat_note".equals(type)) {
@@ -381,24 +456,59 @@ public final class GlobalChat {
         String text = ChatText.sanitize(Wire.text(packet, "text"));
         add(tab, new Line(format(user, Wire.validName(real) ? real : "", role,
                 Wire.clean(Wire.text(packet, "tag"), Wire.TAG_LENGTH), text, "1".equals(Wire.text(packet, "off"))),
-                Wire.validName(real) ? real : user), live);
+                Wire.validName(real) ? real : user, time(packet), false), live);
         String me = view.playerName();
         if (live && me != null && !me.equalsIgnoreCase(user) && !me.equalsIgnoreCase(real) && mentions(text, me)) {
             view.mentioned();
         }
     }
 
+    /** Mensagem do canal do Discord da comunidade, trazida pelo servidor do client. */
+    private void discord(JsonObject packet, boolean live) {
+        String user = Wire.clean(Wire.text(packet, "user"), 32);
+        String nick = Wire.text(packet, "nick");
+        String text = Wire.clean(Wire.text(packet, "text"), ChatText.MAX_RAW);
+        if (user.isEmpty() || text.isEmpty()) {
+            return;
+        }
+        String shown = Wire.validName(nick) && !nick.equalsIgnoreCase(user) ? user + " §8(" + nick + ")" : user;
+        add(GLOBAL, new Line("§9Discord §b" + shown + " §8» §f" + text, null, time(packet), true), live && showDiscord);
+        String me = view.playerName();
+        if (live && showDiscord && me != null && mentions(text, me)) {
+            view.mentioned();
+        }
+    }
+
+    private static long time(JsonObject packet) {
+        try {
+            return Long.parseLong(Wire.text(packet, "at"));
+        } catch (NumberFormatException e) {
+            return System.currentTimeMillis();
+        }
+    }
+
     /** Promoção: três linhas no Global, como o anúncio de VIP dos servidores, sem título na tela. */
     private void announce(JsonObject packet, boolean live) {
         String user = Wire.text(packet, "user");
+        if ("welcome".equals(Wire.text(packet, "kind"))) {
+            if (!Wire.validName(user.startsWith("~") ? user.substring(1) : user)) {
+                return;
+            }
+            boolean me = user.equalsIgnoreCase(view.playerName());
+            add(GLOBAL, new Line(me ? "§a✦ §fBem-vindo ao Yin Global! §7Seja gentil e divirta-se. §f/ajuda§7 mostra os comandos."
+                    : "§a✦ §f" + user + " §7chegou ao Yin Global pela primeira vez." + (isStaff() ? " §aDê as boas-vindas!" : ""),
+                    me ? null : user, time(packet), false), live);
+            if (live && !me && isStaff()) {
+                view.mentioned();
+            }
+            return;
+        }
         Role role = Role.parse(Wire.text(packet, "role"));
         if (!Wire.validName(user) || !role.isStaff()) {
             return;
         }
-        String icon = view.icon(role);
         add(GLOBAL, new Line("§6§m                    §r §e§l✦ PROMOÇÃO ✦ §6§m                    ", null), live);
-        add(GLOBAL, new Line("  §f§l" + user + " §7agora é " + (icon.isEmpty() ? "" : "§" + role.color() + icon + " ")
-                + role.tag("") + " §7da equipe do Yin!", user), false);
+        add(GLOBAL, new Line("  §f§l" + user + " §7agora é " + badge(role) + " §7da equipe do Yin!", user), false);
         add(GLOBAL, new Line("  §7Parabéns, §" + role.color() + user + "§7! §e✦", null), false);
         if (live) {
             view.mentioned();
@@ -409,7 +519,8 @@ public final class GlobalChat {
         List<String> names = new ArrayList<String>();
         for (JsonElement element : array(packet)) {
             String name = element.isJsonPrimitive() ? element.getAsString() : "";
-            names.add(name.startsWith("~") ? "§8~§f" + name.substring(1) : name);
+            String clean = Wire.clean(name, 40);
+            names.add(clean.startsWith("~") ? "§8~§f" + clean.substring(1) : clean);
         }
         try {
             online = Integer.parseInt(Wire.text(packet, "total"));
@@ -418,7 +529,7 @@ public final class GlobalChat {
         }
         StringBuilder line = new StringBuilder("§7Online (" + online + "): §f");
         for (int i = 0; i < names.size(); i++) {
-            line.append(i == 0 ? "" : "§7, §f").append(Wire.clean(names.get(i), 40));
+            line.append(i == 0 ? "" : "§7, §f").append(names.get(i));
         }
         if (online > names.size()) {
             line.append("§7 e mais ").append(online - names.size());
@@ -456,20 +567,62 @@ public final class GlobalChat {
     String format(String user, String real, Role role, String tag, String text, boolean pirate) {
         StringBuilder line = new StringBuilder();
         if (role.isStaff()) {
-            String icon = view.icon(role);
-            if (!icon.isEmpty()) {
-                line.append('§').append(role.color()).append(icon).append(' ');
+            line.append(badge(role)).append(' ');
+            String custom = role.custom(tag);
+            if (!custom.isEmpty()) {
+                line.append(custom).append("§r ");
             }
-            line.append(role.tag(tag)).append(' ');
-            line.append('§').append(role.color()).append("§l").append(user);
+            line.append('§').append(role.color()).append("§l").append(user).append("§r");
         } else {
             line.append(pirate ? "§8~§7" : "§7").append(user);
         }
         if (!real.isEmpty() && !real.equalsIgnoreCase(user)) {
             line.append(" §8(").append(real).append(')');
         }
-        line.append("§8: §r§f").append(highlight(text));
+        line.append(" §8» §r§f").append(highlight(text));
         return line.toString();
+    }
+
+    /** Selo do cargo: ícone e nome por extenso na cor do cargo, sem colchetes. */
+    String badge(Role role) {
+        String icon = view.icon(role);
+        return (icon.isEmpty() ? "" : "§" + role.color() + icon + " ") + "§" + role.color() + roleName(role);
+    }
+
+    private void names(JsonObject packet) {
+        JsonElement element = packet.get("names");
+        if (element == null || !element.isJsonObject()) {
+            return;
+        }
+        roleNames.clear();
+        for (java.util.Map.Entry<String, JsonElement> entry : element.getAsJsonObject().entrySet()) {
+            Role role = Role.parse(entry.getKey());
+            String name = entry.getValue().isJsonPrimitive() ? ChatText.plain(entry.getValue().getAsString(), 16) : "";
+            if (role.isStaff() && !name.isEmpty()) {
+                roleNames.put(role, name);
+            }
+        }
+    }
+
+    /** Nome do cargo como o dono escolheu, ou o padrão. */
+    public String roleName(Role role) {
+        String chosen = roleNames.get(role);
+        return chosen != null ? chosen : defaultRoleName(role);
+    }
+
+    public static String defaultRoleName(Role role) {
+        switch (role) {
+            case AJUDANTE:
+                return "Ajudante";
+            case MODERADOR:
+                return "Moderador";
+            case DESENVOLVEDOR:
+                return "Dev";
+            case DONO:
+                return "Fundador";
+            default:
+                return "";
+        }
     }
 
     /** Nicks de membros da equipe online e o do próprio jogador, destacados na mensagem. */
@@ -506,6 +659,7 @@ public final class GlobalChat {
         help(tab, "/online", "quem está no Global");
         help(tab, "/ver <texto>", "prévia das cores (&a, &l, #FF5733)");
         help(tab, "/report <nick> <motivo>", "denuncia à equipe");
+        help(tab, "/vincular", "liga seu nick ao Discord da comunidade");
         Role role = role();
         if (!role.isStaff()) {
             return;
@@ -526,6 +680,7 @@ public final class GlobalChat {
         if (role == Role.DONO) {
             help(tab, "/promover <nick> <cargo>", "ajudante, moderador ou desenvolvedor");
             help(tab, "/rebaixar <nick> [cargo]", "sem cargo tira da equipe");
+            help(tab, "/cargonome <cargo> <nome|padrão>", "muda o nome de um cargo para todos");
         }
     }
 

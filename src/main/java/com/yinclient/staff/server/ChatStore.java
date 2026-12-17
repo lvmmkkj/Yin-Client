@@ -62,6 +62,12 @@ final class ChatStore {
         Map<String, Penalty> mutes = new HashMap<String, Penalty>();
         Map<String, Penalty> bans = new HashMap<String, Penalty>();
         Map<String, List<Long>> warns = new HashMap<String, List<Long>>();
+        /** Nick (minúsculo) → ID da conta do Discord vinculada pelo {@code /vincular}. */
+        Map<String, String> discord = new HashMap<String, String>();
+        /** Nome mostrado de cada cargo (AJUDANTE, MODERADOR...), escolhido pelo dono. */
+        Map<String, String> roleNames = new HashMap<String, String>();
+        /** Nicks (minúsculos) que já entraram no Global, para o aviso de primeira vez. */
+        java.util.Set<String> seen = new java.util.HashSet<String>();
     }
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -91,6 +97,15 @@ final class ChatStore {
                     }
                     if (state.warns == null) {
                         state.warns = new HashMap<String, List<Long>>();
+                    }
+                    if (state.discord == null) {
+                        state.discord = new HashMap<String, String>();
+                    }
+                    if (state.seen == null) {
+                        state.seen = new java.util.HashSet<String>();
+                    }
+                    if (state.roleNames == null) {
+                        state.roleNames = new HashMap<String, String>();
                     }
                 }
             } catch (RuntimeException e) {
@@ -166,6 +181,53 @@ final class ChatStore {
     void clearWarns(String user) throws IOException {
         state.warns.remove(key(user));
         save();
+    }
+
+    /** @return verdadeiro na primeira vez que o nick entra no Global */
+    boolean firstVisit(String user) throws IOException {
+        if (!state.seen.add(key(user))) {
+            return false;
+        }
+        save();
+        return true;
+    }
+
+    Map<String, String> roleNames() {
+        return state.roleNames;
+    }
+
+    void roleName(Role role, String name) throws IOException {
+        if (name == null) {
+            state.roleNames.remove(role.name());
+        } else {
+            state.roleNames.put(role.name(), name);
+        }
+        save();
+    }
+
+    /** Vincula o nick a uma conta do Discord; a conta deixa qualquer vínculo anterior. */
+    void linkDiscord(String user, String discordId) throws IOException {
+        state.discord.values().remove(discordId);
+        if (discordId == null) {
+            state.discord.remove(key(user));
+        } else {
+            state.discord.put(key(user), discordId);
+        }
+        save();
+    }
+
+    String discordOf(String user) {
+        return user == null ? null : state.discord.get(key(user));
+    }
+
+    /** O nick vinculado à conta do Discord, em minúsculas, ou {@code null}. */
+    String nickOfDiscord(String discordId) {
+        for (Map.Entry<String, String> entry : state.discord.entrySet()) {
+            if (entry.getValue().equals(discordId)) {
+                return entry.getKey();
+            }
+        }
+        return null;
     }
 
     Alias alias(String user) {

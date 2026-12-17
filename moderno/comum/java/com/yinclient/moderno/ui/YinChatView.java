@@ -1,7 +1,9 @@
 package com.yinclient.moderno.ui;
 
 import com.yinclient.moderno.core.Canvas;
+import com.yinclient.moderno.core.Hooks;
 import com.yinclient.moderno.core.Platform;
+import com.yinclient.moderno.module.GlobalChatHud;
 import com.yinclient.staff.client.GlobalChat;
 import com.yinclient.staff.common.ChatText;
 
@@ -16,21 +18,24 @@ public final class YinChatView implements View {
 
     public static final String SERVER = "servidor";
     private static final int TAB_HEIGHT = 14;
-    private static final int CHAT_WIDTH = 330;
     private static final int TAB_KEY = 258;
 
     private static Platform platform;
     private static GlobalChat chat;
+    private static GlobalChatHud options;
     /** Volta para o chat do servidor que abriu as abas do Yin. */
     private static Object serverChat;
 
     private final String tab;
     private final StringBuilder input;
     private int scroll;
-    private String selected;
+    /** Mensagem com o menu aberto e onde o menu foi aberto. */
+    private GlobalChat.Line selected;
+    private int menuX;
+    private int menuY;
     private List<GlobalChat.Action> actions = new ArrayList<>();
     private final List<int[]> rows = new ArrayList<>();
-    private final List<String> rowUsers = new ArrayList<>();
+    private final List<GlobalChat.Line> rowLines = new ArrayList<>();
     private final List<int[]> buttons = new ArrayList<>();
     private final List<int[]> tabBoxes = new ArrayList<>();
     private final List<String> tabIds = new ArrayList<>();
@@ -42,9 +47,15 @@ public final class YinChatView implements View {
         this.input = new StringBuilder(text == null ? "" : text);
     }
 
-    public static void attach(Platform game, GlobalChat global) {
+    /** Topo das abas: logo acima da caixa de texto, longe do HUD e das linhas do chat. */
+    public static int tabTop(int screenHeight) {
+        return screenHeight - 16 - TAB_HEIGHT - 1;
+    }
+
+    public static void attach(Platform game, GlobalChat global, GlobalChatHud module) {
         platform = game;
         chat = global;
+        options = module;
     }
 
     /** As abas para os botões em cima do chat do servidor: {id, nome}. Vazio com o módulo desligado. */
@@ -95,6 +106,7 @@ public final class YinChatView implements View {
 
     @Override
     public void render(Canvas canvas, int width, int height, int mouseX, int mouseY) {
+        Hooks.yinChatOpen = true;
         chat.viewing(tab);
         if (GlobalChat.STAFF.equals(tab) && !chat.isStaff()) {
             switchTo(GlobalChat.GLOBAL);
@@ -119,23 +131,25 @@ public final class YinChatView implements View {
             canvas.fill(4 + canvas.textWidth(visible), height - 13, 1, 10, 0xFFFFFFFF);
         }
         // Mensagens, de baixo para cima.
-        int chatWidth = Math.min(CHAT_WIDTH, width - 8);
-        int bottom = height - (selected == null ? 16 : 32);
-        int maxRows = Math.max(1, (bottom - TAB_HEIGHT - 8) / 9);
+        int chatWidth = Math.min(options.chatWidth(), width - 8);
+        int background = options.background();
+        int top = tabTop(height);
+        int bottom = top - 2;
+        int maxRows = Math.max(1, (bottom - 4) / 9);
         List<String> wrapped = new ArrayList<>();
-        List<String> owners = new ArrayList<>();
-        for (GlobalChat.Line line : chat.lines(tab)) {
+        List<GlobalChat.Line> owners = new ArrayList<>();
+        for (GlobalChat.Line line : chat.shown(tab)) {
             for (String part : wrap(canvas, line.text, chatWidth)) {
                 wrapped.add(part);
-                owners.add(line.user);
+                owners.add(line);
             }
         }
         scroll = Math.max(0, Math.min(scroll, wrapped.size() - maxRows));
         rows.clear();
-        rowUsers.clear();
+        rowLines.clear();
         int shown = Math.min(maxRows, wrapped.size());
-        if (shown > 0) {
-            canvas.fill(2, bottom - shown * 9 - 2, chatWidth + 4, shown * 9 + 2, 0x80000000);
+        if (shown > 0 && background >>> 24 != 0) {
+            canvas.fill(2, bottom - shown * 9 - 2, chatWidth + 4, shown * 9 + 2, background);
         }
         for (int i = 0; i < shown; i++) {
             int index = wrapped.size() - 1 - scroll - i;
@@ -143,37 +157,21 @@ public final class YinChatView implements View {
                 break;
             }
             int y = bottom - (i + 1) * 9;
-            String user = owners.get(index);
+            GlobalChat.Line line = owners.get(index);
             boolean inside = mouseX >= 2 && mouseX < 6 + chatWidth && mouseY >= y && mouseY < y + 9;
-            if (user != null && user.equals(selected)) {
+            if (selected != null && line.at == selected.at && line.text.endsWith(
+                    selected.text.substring(Math.max(0, selected.text.length() - 20)))) {
                 canvas.fill(2, y, chatWidth + 4, 9, 0x40FFFFFF);
-            } else if (user != null && inside) {
+            } else if (selected == null && inside) {
                 canvas.fill(2, y, chatWidth + 4, 9, 0x20FFFFFF);
             }
             canvas.rich(platform.rich(wrapped.get(index)), 4, y + 1, 0xFFFFFFFF, true);
             rows.add(new int[]{y, y + 9});
-            rowUsers.add(user);
+            rowLines.add(line);
         }
         if (wrapped.isEmpty()) {
             canvas.text(chat.isEnabled() ? "Nenhuma mensagem ainda." : "Ligue o módulo Global Chat para usar o chat do Yin.",
                     4, bottom - 10, 0xFFAAAAAA, true);
-        }
-        // Ações para quem falou.
-        buttons.clear();
-        if (selected != null) {
-            int x = 4;
-            int y = height - 30;
-            canvas.text(selected + ":", x, y + 3, 0xFFFFFFFF, true);
-            x += canvas.textWidth(selected + ":") + 6;
-            for (int i = 0; i < actions.size(); i++) {
-                String text = actions.get(i).label;
-                int w = canvas.textWidth(text) + 8;
-                boolean hover = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + 13;
-                canvas.fill(x, y, w, 13, hover ? 0xE08E44AD : 0xC0202020);
-                canvas.text(text, x + 4, y + 3, 0xFFFFFFFF, true);
-                buttons.add(new int[]{x, y, x + w, y + 13, i});
-                x += w + 3;
-            }
         }
         // Abas.
         tabBoxes.clear();
@@ -183,16 +181,47 @@ public final class YinChatView implements View {
             String id = entry[0];
             int w = canvas.textWidth(ChatText.plain(entry[1], 40)) + 12;
             boolean on = id.equals(tab);
-            boolean hover = mouseX >= x && mouseX < x + w && mouseY >= 2 && mouseY < 2 + TAB_HEIGHT;
-            int color = on ? (GlobalChat.STAFF.equals(id) ? 0xE0B03030 : 0xE08E44AD) : hover ? 0xC0303030 : 0x90000000;
-            canvas.fill(x, 2, w, TAB_HEIGHT, color);
-            if (on) {
-                canvas.fill(x, 1 + TAB_HEIGHT, w, 1, 0xFFFFFFFF);
+            boolean hover = mouseX >= x && mouseX < x + w && mouseY >= top && mouseY < top + TAB_HEIGHT;
+            int accent = GlobalChat.STAFF.equals(id) ? 0xFFD04545 : SERVER.equals(id) ? 0xFFBBBBBB : options.accent();
+            canvas.fill(x, top, w, TAB_HEIGHT, on ? 0xD0101014 : hover ? 0xB0202026 : 0x90000000);
+            if (on || hover) {
+                canvas.fill(x, top + TAB_HEIGHT - 1, w, 1, on ? accent : 0x60FFFFFF);
             }
-            canvas.rich(platform.rich(entry[1]), x + 6, 5, on ? 0xFFFFFFFF : 0xFFAAAAAA, true);
-            tabBoxes.add(new int[]{x, 2, x + w, 2 + TAB_HEIGHT});
+            canvas.rich(platform.rich(entry[1]), x + 6, top + 3, on ? 0xFFFFFFFF : 0xFFAAAAAA, true);
+            tabBoxes.add(new int[]{x, top, x + w, top + TAB_HEIGHT});
             tabIds.add(id);
             x += w + 2;
+        }
+        drawMenu(canvas, width, height, mouseX, mouseY);
+    }
+
+    /** Menu suspenso ao lado do cursor, sempre dentro da tela. */
+    private void drawMenu(Canvas canvas, int width, int height, int mouseX, int mouseY) {
+        buttons.clear();
+        if (selected == null || actions.isEmpty()) {
+            return;
+        }
+        String title = selected.user == null ? "Mensagem" : selected.user;
+        int w = canvas.textWidth(title) + 12;
+        for (GlobalChat.Action action : actions) {
+            w = Math.max(w, canvas.textWidth(action.label) + 16);
+        }
+        int h = 14 + actions.size() * 12 + 2;
+        int x = Math.max(2, Math.min(menuX, width - w - 2));
+        int y = Math.max(2, Math.min(menuY - h, tabTop(height) - 2 - h));
+        canvas.fill(x, y, w, h, 0xFF141418);
+        canvas.fill(x, y, w, 1, options.accent());
+        canvas.text(title, x + 6, y + 4, 0xFFFFFFFF, true);
+        for (int i = 0; i < actions.size(); i++) {
+            GlobalChat.Action action = actions.get(i);
+            int top = y + 14 + i * 12;
+            boolean hover = mouseX >= x && mouseX < x + w && mouseY >= top && mouseY < top + 12;
+            if (hover) {
+                canvas.fill(x + 1, top, w - 2, 12, 0x30FFFFFF);
+            }
+            canvas.text(action.label, x + 8, top + 2,
+                    action.danger ? 0xFFFF6B6B : action.copy ? 0xFFAAAAAA : 0xFFFFFFFF, true);
+            buttons.add(new int[]{x, top, x + w, top + 12, i});
         }
     }
 
@@ -269,7 +298,9 @@ public final class YinChatView implements View {
         for (int[] b : buttons) {
             if (mouseX >= b[0] && mouseX < b[2] && mouseY >= b[1] && mouseY < b[3]) {
                 GlobalChat.Action action = actions.get(b[4]);
-                if (action.fill) {
+                if (action.copy) {
+                    platform.clipboard(action.command);
+                } else if (action.fill) {
                     input.setLength(0);
                     input.append(action.command);
                 } else {
@@ -279,13 +310,19 @@ public final class YinChatView implements View {
                 return;
             }
         }
+        if (selected != null) {
+            // Clique fora do menu só o fecha.
+            selected = null;
+            return;
+        }
         for (int i = 0; i < rows.size(); i++) {
             int[] row = rows.get(i);
-            if (mouseY >= row[0] && mouseY < row[1]) {
-                String user = rowUsers.get(i);
-                List<GlobalChat.Action> list = chat.actions(user);
-                selected = list.isEmpty() || user.equals(selected) ? null : user;
-                actions = list;
+            if (mouseY >= row[0] && mouseY < row[1] && mouseX <= 6 + options.chatWidth()) {
+                GlobalChat.Line line = rowLines.get(i);
+                actions = chat.actions(line);
+                selected = actions.isEmpty() ? null : line;
+                menuX = mouseX;
+                menuY = mouseY;
                 return;
             }
         }
@@ -301,7 +338,11 @@ public final class YinChatView implements View {
     public boolean key(int code, Key kind) {
         switch (kind) {
             case ESCAPE:
-                platform.open(null);
+                if (selected != null) {
+                    selected = null;
+                } else {
+                    platform.open(null);
+                }
                 return true;
             case ENTER:
                 String text = input.toString().trim();
@@ -311,6 +352,10 @@ public final class YinChatView implements View {
                 }
                 input.setLength(0);
                 scroll = 0;
+                // Como o chat normal: mensagem enviada fecha a tela; comandos ficam para ver a resposta.
+                if (!text.isEmpty() && !text.startsWith("/") && options.closeOnSend()) {
+                    platform.open(null);
+                }
                 return true;
             case BACKSPACE:
                 if (input.length() > 0) {
@@ -350,6 +395,7 @@ public final class YinChatView implements View {
 
     @Override
     public void closed() {
+        Hooks.yinChatOpen = false;
         chat.viewing(null);
     }
 }

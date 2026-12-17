@@ -335,6 +335,80 @@ public final class ChatServerTest {
         Client.pirate("Pirata2").expect("chat_ready", p -> true);
         check("ban de pirata vale para o computador, não só o nick");
 
+        // ---------- Discord ----------
+        final java.util.List<String> discord = java.util.Collections.synchronizedList(new java.util.ArrayList<String>());
+        server.chat().discord(new ChatHub.DiscordSide() {
+            @Override
+            public void message(JsonObject message) {
+                discord.add("msg:" + Wire.text(message, "text"));
+            }
+
+            @Override
+            public void punished(String action, String user, long until, String reason, String by) {
+                discord.add(action + ":" + user);
+            }
+        });
+        Client ivan = Client.member("Ivan");
+        ivan.join("global");
+        ivan.send(packet("chat_send", "text", "oi discord"));
+        ivan.expect("chat_msg", p -> "oi discord".equals(Wire.text(p, "text")));
+        assertTrue(discord.contains("msg:oi discord"), "Global vai para o Discord: " + discord);
+        check("mensagem do Global vai para o Discord");
+
+        assertTrue(server.chat().fromDiscord("Fulano", "111111111111111111", "olá do discord"), "aceita");
+        ivan.expect("chat_discord", p -> "olá do discord".equals(Wire.text(p, "text"))
+                && "Fulano".equals(Wire.text(p, "user")));
+        check("mensagem do Discord chega ao Global");
+
+        ivan.send(packet("chat_link"));
+        String linkNote = Wire.text(ivan.expectNote("!vincular"), "text");
+        java.util.regex.Matcher code = java.util.regex.Pattern.compile("(\\d{6})").matcher(linkNote);
+        assertTrue(code.find(), "código de vínculo: " + linkNote);
+        assertTrue(server.chat().confirmLink("000000".equals(code.group(1)) ? "999999" : "000000",
+                "222", "x") == null, "código errado recusado");
+        assertTrue("Ivan".equals(server.chat().confirmLink(code.group(1), "222222222222222222", "IvanDC")),
+                "código certo vincula");
+        ivan.expectNote("Discord vinculado");
+        check("vínculo do nick com o Discord por código");
+
+        moderator.send(mod("mute", "Ivan", "10m", "teste"));
+        moderator.expectNote("silenciado");
+        assertTrue(discord.contains("mute:Ivan"), "silêncio vai para o Discord: " + discord);
+        assertTrue(!server.chat().fromDiscord("IvanDC", "222222222222222222", "fugindo"), "silenciado não fala pelo Discord");
+        check("silêncio no Yin vale no Discord");
+
+        moderator.send(mod("unmute", "Ivan", "", ""));
+        moderator.expectNote("pode falar");
+        server.chat().moderateFromDiscord("mute", "Ivan", 600000, "castigo", "ModDC");
+        ivan.expectNote("silenciado no chat global");
+        assertTrue(java.util.Collections.frequency(discord, "mute:Ivan") == 1, "não volta ao Discord: " + discord);
+        check("castigo no Discord silencia no Yin sem eco");
+
+        server.chat().moderateFromDiscord("unmute", "Ivan", 0, "", "ModDC");
+        assertTrue(server.chat().commandFromDiscord("222222222222222222", "!ban Bob x") == null,
+                "membro comum não modera pelo Discord");
+        server.chat().discord(null);
+        check("comandos do Discord só para a equipe vinculada");
+
+        Client newbie = Client.member("Novato");
+        newbie.join("global");
+        ownerClient.expect("chat_announce", p -> "welcome".equals(Wire.text(p, "kind"))
+                && "Novato".equals(Wire.text(p, "user")));
+        newbie.send(packet("chat_leave"));
+        Client again = Client.member("Novato");
+        again.join("global");
+        ownerClient.expectNothing("chat_announce");
+        check("aviso de primeira vez no Global, uma vez só");
+
+        JsonObject rename = packet("chat_rolename", "role", "dono");
+        rename.addProperty("name", "Fundador");
+        moderator.send(rename);
+        moderator.expectNote("Só o dono");
+        ownerClient.send(rename);
+        ownerClient.expect("chat_names", p -> "Fundador".equals(Wire.text(p.getAsJsonObject("names"), "DONO")));
+        ownerClient.expectNote("renomeado");
+        check("só o dono renomeia cargos e todos recebem o nome");
+
         // ---------- Persistência ----------
         ownerClient.send(mod("ban", "Hank", "", "persistente"));
         ownerClient.expectNote("Hank banido");

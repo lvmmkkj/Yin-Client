@@ -578,6 +578,12 @@ public abstract class GameBase implements Platform {
                 return rawKeyDown(InputConstants.KEY_G);
             case LEFT_ALT:
                 return rawKeyDown(InputConstants.KEY_LALT);
+            case Y:
+                return rawKeyDown(InputConstants.KEY_Y);
+            case U:
+                return rawKeyDown(InputConstants.KEY_U);
+            case J:
+                return rawKeyDown(InputConstants.KEY_J);
             default:
                 return rawKeyDown(InputConstants.KEY_C);
         }

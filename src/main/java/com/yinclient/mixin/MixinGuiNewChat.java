@@ -5,11 +5,21 @@ import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiNewChat;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** Só a primeira chamada de desenho é o fundo das linhas; as outras são a barra de rolagem. */
 @Mixin(GuiNewChat.class)
 public class MixinGuiNewChat {
+
+    /** Com a aba do Yin aberta, o chat do servidor some, para as duas conversas não se sobreporem. */
+    @Inject(method = "drawChat", at = @At("HEAD"), cancellable = true, require = 1)
+    private void yinclient$hideUnderYinChat(int updateCounter, CallbackInfo ci) {
+        if (net.minecraft.client.Minecraft.getMinecraft().currentScreen instanceof com.yinclient.ui.staff.YinChatScreen) {
+            ci.cancel();
+        }
+    }
 
     @Redirect(method = "drawChat", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/gui/GuiNewChat;drawRect(IIIII)V", ordinal = 0))
