@@ -1,11 +1,66 @@
 package com.yinclient.moderno.ui;
 
 import com.yinclient.moderno.core.Canvas;
+import com.yinclient.moderno.core.Picture;
+import com.yinclient.moderno.core.Platform;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /** Formas feitas só de retângulos, para valerem em todas as versões do jogo. */
 public final class Shapes {
 
     private Shapes() {
+    }
+
+    /**
+     * Cantos, círculos e anéis já pintados, por tamanho e cor. Desenhá-los com um retângulo por pixel criava
+     * milhares de elementos por quadro, e nas versões novas o jogo compara cada elemento com os outros: os
+     * menus travavam. Assim cada forma vira poucas imagens.
+     */
+    private static volatile Platform platform;
+    private static boolean picturesFailed;
+    private static final int CACHE = 384;
+    private static final Map<Long, Picture[]> PICTURES = new LinkedHashMap<Long, Picture[]>(64, 0.75F, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Long, Picture[]> eldest) {
+            if (size() > CACHE) {
+                for (Picture picture : eldest.getValue()) {
+                    picture.release();
+                }
+                return true;
+            }
+            return false;
+        }
+    };
+
+    /** Liga as formas prontas; sem isso (ou se falhar) tudo continua feito de retângulos. */
+    public static void use(Platform game) {
+        platform = game;
+    }
+
+    private static Picture[] cached(long key, java.util.function.Supplier<int[][]> paint, int width, int height) {
+        Platform game = platform;
+        if (game == null || picturesFailed) {
+            return null;
+        }
+        Picture[] pictures = PICTURES.get(key);
+        if (pictures != null) {
+            return pictures;
+        }
+        try {
+            int[][] images = paint.get();
+            pictures = new Picture[images.length];
+            for (int i = 0; i < images.length; i++) {
+                pictures[i] = game.picture(SoftFigure.encode(images[i], width, height));
+            }
+            PICTURES.put(key, pictures);
+            return pictures;
+        } catch (java.io.IOException | RuntimeException e) {
+            picturesFailed = true;
+            System.err.println("[Yin Client] Formas sem imagens prontas: " + e.getMessage());
+            return null;
+        }
     }
 
     public static int alpha(int argb, float factor) {
@@ -32,6 +87,20 @@ public final class Shapes {
         int r = Math.max(0, Math.min(radius, Math.min(width, height) / 2));
         if (r == 0) {
             canvas.fill(x, y, width, height, argb);
+            return;
+        }
+        Picture[] corners = r < 2 ? null : cached(1L << 56 | (long) r << 32 | (argb & 0xFFFFFFFFL),
+                () -> corners(r, argb), r, r);
+        if (corners != null) {
+            canvas.picture(corners[0], x, y, r, r);
+            canvas.picture(corners[1], x + width - r, y, r, r);
+            canvas.picture(corners[2], x, y + height - r, r, r);
+            canvas.picture(corners[3], x + width - r, y + height - r, r, r);
+            if (width > 2 * r) {
+                canvas.fill(x + r, y, width - 2 * r, r, argb);
+                canvas.fill(x + r, y + height - r, width - 2 * r, r, argb);
+            }
+            canvas.fill(x, y + r, width, height - 2 * r, argb);
             return;
         }
         float[] cover = new float[r];
@@ -74,6 +143,12 @@ public final class Shapes {
         int r = Math.max(1, Math.round(radius));
         int x = Math.round(cx);
         int y = Math.round(cy);
+        Picture[] disc = r < 2 ? null : cached(2L << 56 | (long) r << 32 | (argb & 0xFFFFFFFFL),
+                () -> new int[][]{circleImage(r, argb)}, 2 * r, 2 * r);
+        if (disc != null) {
+            canvas.picture(disc[0], x - r, y - r, 2 * r, 2 * r);
+            return;
+        }
         float[] cover = new float[r];
         for (int j = -r; j < r; j++) {
             for (int c = 0; c < r; c++) {
@@ -146,6 +221,19 @@ public final class Shapes {
     }
 
     public static void ring(Canvas canvas, float cx, float cy, float radius, float thickness, int argb) {
+        int quarterRadius = Math.round(radius * 4);
+        int quarterThick = Math.round(thickness * 4);
+        int half = (int) Math.ceil(radius + thickness / 2) + 1;
+        Picture[] ring = quarterRadius > 0 && quarterRadius < 4096 && quarterThick < 256
+                ? cached(3L << 56 | (long) quarterRadius << 44 | (long) quarterThick << 36
+                        | (argb & 0xFFFFFFFFL), () -> new int[][]{ringImage(half, radius, thickness, argb)},
+                2 * half, 2 * half) : null;
+        if (ring != null) {
+            int x = Math.round(cx);
+            int y = Math.round(cy);
+            canvas.picture(ring[0], x - half, y - half, 2 * half, 2 * half);
+            return;
+        }
         arc(canvas, cx, cy, radius - thickness / 2, radius + thickness / 2, 0, 360, argb);
     }
 
@@ -156,5 +244,72 @@ public final class Shapes {
             float size = radius * (steps - i) / steps;
             disc(canvas, cx, cy, size, alpha(argb, 1.0F / steps));
         }
+    }
+
+    /** Os quatro cantos (cima-esquerda, cima-direita, baixo-esquerda, baixo-direita), com a mesma borda de antes. */
+    private static int[][] corners(int r, int argb) {
+        int[][] out = new int[4][r * r];
+        for (int i = 0; i < r; i++) {
+            for (int c = 0; c < r; c++) {
+                float sum = 0;
+                for (int s = 0; s < SAMPLES; s++) {
+                    double yy = i + (s + 0.5) / SAMPLES;
+                    double dy = r - yy;
+                    double inset = r - Math.sqrt(Math.max(0, r * (double) r - dy * dy));
+                    sum += (float) Math.max(0, Math.min(1, c + 1 - inset));
+                }
+                int color = alpha(argb, sum / SAMPLES);
+                out[0][i * r + c] = color;
+                out[1][i * r + (r - 1 - c)] = color;
+                out[2][(r - 1 - i) * r + c] = color;
+                out[3][(r - 1 - i) * r + (r - 1 - c)] = color;
+            }
+        }
+        return out;
+    }
+
+    private static int[] circleImage(int r, int argb) {
+        int side = 2 * r;
+        int[] out = new int[side * side];
+        for (int j = -r; j < r; j++) {
+            for (int c = 0; c < r; c++) {
+                float sum = 0;
+                for (int s = 0; s < SAMPLES; s++) {
+                    double yy = j + (s + 0.5) / SAMPLES;
+                    double half = Math.sqrt(Math.max(0, r * (double) r - yy * yy));
+                    sum += (float) Math.max(0, Math.min(c + 1, half) - c);
+                }
+                int color = alpha(argb, sum / SAMPLES);
+                out[(j + r) * side + r + c] = color;
+                out[(j + r) * side + r - 1 - c] = color;
+            }
+        }
+        return out;
+    }
+
+    private static int[] ringImage(int half, float radius, float thickness, int argb) {
+        int side = 2 * half;
+        int[] out = new int[side * side];
+        float inner = radius - thickness / 2;
+        float outer = radius + thickness / 2;
+        for (int py = 0; py < side; py++) {
+            for (int px = 0; px < side; px++) {
+                int hits = 0;
+                for (int sy = 0; sy < SAMPLES; sy++) {
+                    for (int sx = 0; sx < SAMPLES; sx++) {
+                        double dx = px + (sx + 0.5) / SAMPLES - half;
+                        double dy = py + (sy + 0.5) / SAMPLES - half;
+                        double d = Math.sqrt(dx * dx + dy * dy);
+                        if (d >= inner && d <= outer) {
+                            hits++;
+                        }
+                    }
+                }
+                if (hits > 0) {
+                    out[py * side + px] = alpha(argb, hits / (float) (SAMPLES * SAMPLES));
+                }
+            }
+        }
+        return out;
     }
 }

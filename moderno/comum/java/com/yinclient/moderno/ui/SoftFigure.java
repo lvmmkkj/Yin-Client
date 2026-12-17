@@ -1,59 +1,68 @@
 package com.yinclient.moderno.ui;
 
-import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.List;
+import java.util.zip.CRC32;
+import java.util.zip.Deflater;
+import java.util.zip.DeflaterOutputStream;
 
 /**
  * Desenha uma figura 3D (faces em quadrilátero) com z-buffer, sombreamento e supersample, e devolve um PNG.
- * Funciona igual em todas as versões, porque não depende do renderizador do jogo.
+ * Funciona igual em todas as versões, porque não depende do renderizador do jogo. As medidas são em pixels
+ * reais da janela, para a imagem não ser ampliada (e serrilhada) na tela.
  */
 final class SoftFigure {
-
-    /** Amostras por pixel de tela, em cada eixo; a borda sai suave ao reduzir. */
-    private static final int SS = 3;
 
     private SoftFigure() {
     }
 
     /**
-     * @param quads    quadrilátero por face: quatro vértices (x, y, z) em espaço do modelo, y para baixo
-     * @param colors   cor ARGB de cada face
-     * @param yaw      rotação em graus em volta do eixo vertical
-     * @param width    largura da imagem em unidades da interface
-     * @param height   altura da imagem em unidades da interface
-     * @param scale    unidades da interface por unidade do modelo
-     * @param cx       centro horizontal do modelo na imagem
-     * @param cy       centro vertical do modelo na imagem
+     * @param quads  quadrilátero por face: quatro vértices (x, y, z) em blocos, y para baixo
+     * @param colors cor ARGB de cada face
+     * @param yaw    giro em graus em volta do eixo vertical
+     * @param pitch  inclinação em graus: positivo olha de cima
+     * @param width  largura da imagem em pixels
+     * @param height altura da imagem em pixels
+     * @param scale  pixels por bloco
+     * @param cx     centro horizontal do modelo na imagem, em pixels
+     * @param cy     centro vertical do modelo na imagem, em pixels
+     * @param ss     amostras por pixel em cada eixo (borda suave)
      */
-    static byte[] render(List<float[]> quads, List<Integer> colors, float yaw, int width, int height, float scale,
-                         float cx, float cy) throws IOException {
-        int w = width * SS;
-        int h = height * SS;
+    static byte[] render(List<float[]> quads, List<Integer> colors, float yaw, float pitch, int width, int height,
+                         float scale, float cx, float cy, int ss) throws IOException {
+        width = Math.max(1, width);
+        height = Math.max(1, height);
+        int w = width * ss;
+        int h = height * ss;
         float[] depth = new float[w * h];
-        java.util.Arrays.fill(depth, Float.MAX_VALUE);
+        Arrays.fill(depth, Float.MAX_VALUE);
         int[] pixels = new int[w * h];
-        double radians = Math.toRadians(yaw);
-        float cos = (float) Math.cos(radians);
-        float sin = (float) Math.sin(radians);
+        float cos = (float) Math.cos(Math.toRadians(yaw));
+        float sin = (float) Math.sin(Math.toRadians(yaw));
+        float pc = (float) Math.cos(Math.toRadians(pitch));
+        float ps = (float) Math.sin(Math.toRadians(pitch));
         float[] sx = new float[4];
         float[] sy = new float[4];
         float[] sz = new float[4];
+        float[] r = new float[12];
         for (int q = 0; q < quads.size(); q++) {
             float[] p = quads.get(q);
             int argb = colors.get(q);
             if (argb >>> 24 == 0) {
                 continue;
             }
-            float[] r = new float[12];
             for (int v = 0; v < 4; v++) {
                 float px = p[v * 3];
+                float py = p[v * 3 + 1];
                 float pz = p[v * 3 + 2];
-                r[v * 3] = px * cos + pz * sin;
-                r[v * 3 + 1] = p[v * 3 + 1];
-                r[v * 3 + 2] = -px * sin + pz * cos;
+                float x1 = px * cos + pz * sin;
+                float z1 = -px * sin + pz * cos;
+                r[v * 3] = x1;
+                r[v * 3 + 1] = py * pc - z1 * ps;
+                r[v * 3 + 2] = py * ps + z1 * pc;
             }
             // Normal da face no espaço girado, para a luz.
             float ux = r[3] - r[0];
@@ -75,14 +84,14 @@ final class SoftFigure {
                     | Math.min(255, Math.round((argb >> 8 & 255) * light)) << 8
                     | Math.min(255, Math.round((argb & 255) * light));
             for (int v = 0; v < 4; v++) {
-                sx[v] = (cx + r[v * 3] * scale) * SS;
-                sy[v] = (cy + r[v * 3 + 1] * scale) * SS;
+                sx[v] = (cx + r[v * 3] * scale) * ss;
+                sy[v] = (cy + r[v * 3 + 1] * scale) * ss;
                 sz[v] = r[v * 3 + 2];
             }
             triangle(depth, pixels, w, h, sx[0], sy[0], sz[0], sx[1], sy[1], sz[1], sx[2], sy[2], sz[2], shaded);
             triangle(depth, pixels, w, h, sx[0], sy[0], sz[0], sx[2], sy[2], sz[2], sx[3], sy[3], sz[3], shaded);
         }
-        return encode(pixels, w, h, width, height);
+        return encode(reduce(pixels, w, ss, width, height), width, height);
     }
 
     /** Preenche um triângulo, guardando a face mais próxima de quem olha (menor z). */
@@ -96,12 +105,13 @@ final class SoftFigure {
         int maxX = Math.min(w - 1, (int) Math.ceil(Math.max(x0, Math.max(x1, x2))));
         int minY = Math.max(0, (int) Math.floor(Math.min(y0, Math.min(y1, y2))));
         int maxY = Math.min(h - 1, (int) Math.ceil(Math.max(y0, Math.max(y1, y2))));
+        float inv = 1 / area;
         for (int py = minY; py <= maxY; py++) {
             float y = py + 0.5F;
             for (int px = minX; px <= maxX; px++) {
                 float x = px + 0.5F;
-                float w0 = ((x1 - x) * (y2 - y) - (x2 - x) * (y1 - y)) / area;
-                float w1 = ((x2 - x) * (y0 - y) - (x0 - x) * (y2 - y)) / area;
+                float w0 = ((x1 - x) * (y2 - y) - (x2 - x) * (y1 - y)) * inv;
+                float w1 = ((x2 - x) * (y0 - y) - (x0 - x) * (y2 - y)) * inv;
                 float w2 = 1 - w0 - w1;
                 if (w0 < 0 || w1 < 0 || w2 < 0) {
                     continue;
@@ -117,17 +127,22 @@ final class SoftFigure {
     }
 
     /** Reduz a imagem supersamplada, fazendo a média só dos pixels cobertos. */
-    private static byte[] encode(int[] pixels, int w, int h, int width, int height) throws IOException {
-        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+    private static int[] reduce(int[] pixels, int w, int ss, int width, int height) {
+        if (ss == 1) {
+            return pixels;
+        }
+        int[] out = new int[width * height];
+        int samples = ss * ss;
         for (int y = 0; y < height; y++) {
             for (int x = 0; x < width; x++) {
                 long a = 0;
                 long r = 0;
                 long g = 0;
                 long b = 0;
-                for (int dy = 0; dy < SS; dy++) {
-                    for (int dx = 0; dx < SS; dx++) {
-                        int c = pixels[(y * SS + dy) * w + x * SS + dx];
+                for (int dy = 0; dy < ss; dy++) {
+                    int row = (y * ss + dy) * w + x * ss;
+                    for (int dx = 0; dx < ss; dx++) {
+                        int c = pixels[row + dx];
                         int alpha = c >>> 24;
                         if (alpha > 0) {
                             a += alpha;
@@ -138,13 +153,57 @@ final class SoftFigure {
                     }
                 }
                 if (a > 0) {
-                    int out = (int) (a / (SS * SS)) << 24 | (int) (r / a) << 16 | (int) (g / a) << 8 | (int) (b / a);
-                    image.setRGB(x, y, out);
+                    out[y * width + x] = (int) (a / samples) << 24 | (int) (r / a) << 16 | (int) (g / a) << 8
+                            | (int) (b / a);
                 }
             }
         }
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        ImageIO.write(image, "png", out);
+        return out;
+    }
+
+    /** PNG com compressão rápida: a imagem é refeita muitas vezes por segundo. */
+    static byte[] encode(int[] argb, int width, int height) throws IOException {
+        ByteArrayOutputStream raw = new ByteArrayOutputStream(width * height + 1024);
+        Deflater deflater = new Deflater(Deflater.BEST_SPEED);
+        try (DeflaterOutputStream zip = new DeflaterOutputStream(raw, deflater, 1 << 16)) {
+            byte[] row = new byte[1 + width * 4];
+            for (int y = 0; y < height; y++) {
+                row[0] = 0;
+                for (int x = 0; x < width; x++) {
+                    int c = argb[y * width + x];
+                    int i = 1 + x * 4;
+                    row[i] = (byte) (c >> 16);
+                    row[i + 1] = (byte) (c >> 8);
+                    row[i + 2] = (byte) c;
+                    row[i + 3] = (byte) (c >>> 24);
+                }
+                zip.write(row);
+            }
+        } finally {
+            deflater.end();
+        }
+        ByteArrayOutputStream out = new ByteArrayOutputStream(raw.size() + 64);
+        DataOutputStream data = new DataOutputStream(out);
+        data.write(new byte[]{(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'});
+        ByteArrayOutputStream header = new ByteArrayOutputStream();
+        DataOutputStream ih = new DataOutputStream(header);
+        ih.writeInt(width);
+        ih.writeInt(height);
+        ih.write(new byte[]{8, 6, 0, 0, 0});
+        chunk(data, "IHDR", header.toByteArray());
+        chunk(data, "IDAT", raw.toByteArray());
+        chunk(data, "IEND", new byte[0]);
         return out.toByteArray();
+    }
+
+    private static void chunk(DataOutputStream out, String type, byte[] body) throws IOException {
+        byte[] name = type.getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        out.writeInt(body.length);
+        out.write(name);
+        out.write(body);
+        CRC32 crc = new CRC32();
+        crc.update(name);
+        crc.update(body);
+        out.writeInt((int) crc.getValue());
     }
 }

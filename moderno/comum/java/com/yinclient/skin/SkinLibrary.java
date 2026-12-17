@@ -279,6 +279,22 @@ public final class SkinLibrary {
     }
 
     /** As skins antigas, de 64x32, ganham a metade de baixo como o jogo faz. */
+    /**
+     * A skin da conta original com esse nick, direto da Mojang; {@code null} se não houver. Faz pedidos
+     * de rede: só fora da thread do jogo. {@code thin[0]} recebe se o modelo é de braço fino.
+     */
+    public static byte[] mojangSkin(String nick, boolean[] thin) {
+        try {
+            MojangSkins.Skin skin = MojangSkins.fetch(nick, MojangSkins.HTTP);
+            if (thin != null && thin.length > 0) {
+                thin[0] = skin.thin;
+            }
+            return skin.png;
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+    }
+
     public static byte[] square(byte[] png) throws IOException {
         BufferedImage image = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png));
         if (image == null || image.getHeight() == 64) {

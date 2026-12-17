@@ -36,6 +36,7 @@ public final class YinCore {
 
     public YinCore(Platform platform) {
         this.platform = platform;
+        com.yinclient.moderno.ui.Shapes.use(platform);
         directory = platform.configDirectory().resolve("yinclient");
         profile = activeProfile();
         config = configOf(profile);

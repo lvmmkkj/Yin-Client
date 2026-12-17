@@ -13,9 +13,6 @@ import com.yinclient.setting.ColorSetting;
 import com.yinclient.setting.ModeSetting;
 import com.yinclient.setting.NumberSetting;
 
-import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -35,8 +32,6 @@ public final class CosmeticsView implements View {
     private static final int LINE = 9;
     private static final int MIN_CARD = 58;
     private static final int THUMB = 40;
-    /** Lado da miniatura renderizada; é reduzido ao tamanho do cartão. */
-    private static final int RENDER = 64;
     private static final int SCROLL_STEP = 12;
     private static final int STAGE_PERCENT = 46;
     private static final int[] SWATCHES = {0xFFECEEF4, 0xFF23252E, 0xFF8B7BFF, 0xFF4F8BFF, 0xFF4CD3F0, 0xFFF272B6,
@@ -70,14 +65,20 @@ public final class CosmeticsView implements View {
     private Picture preview;
     /** Os pixels da skin do jogador (64 x 64, ARGB), ou {@code null} enquanto não dá para ler. */
     private int[] skin;
+    private boolean skinThin;
+    private int skinVersion;
     private long skinAt;
-    private float previewYaw = Float.NaN;
-    private float previewScale = Float.NaN;
-    private float previewCy = Float.NaN;
-    private long previewAt;
+    private boolean skinRechecked;
     private long spinAt;
-    private int previewWidth;
-    private int previewHeight;
+    /** A prévia é feita fora da thread do jogo; o quadro pronto espera aqui. */
+    private final java.util.concurrent.ExecutorService worker = java.util.concurrent.Executors.newSingleThreadExecutor(
+            task -> {
+                Thread thread = new Thread(task, "Yin Client - cosméticos");
+                thread.setDaemon(true);
+                return thread;
+            });
+    private final java.util.concurrent.atomic.AtomicBoolean busy = new java.util.concurrent.atomic.AtomicBoolean();
+    private volatile byte[] readyFrame;
 
     public CosmeticsView(Platform platform, YinCosmetics cosmetics) {
         this.platform = platform;
@@ -328,7 +329,7 @@ public final class CosmeticsView implements View {
             Shapes.ring(canvas, centerX, centerY, 8, 1, Theme.TEXT_MUTED);
             Shapes.line(canvas, centerX - 5, centerY + 5, centerX + 5, centerY - 5, Theme.TEXT_MUTED);
         } else {
-            Picture picture = thumbnail(slot, index);
+            Picture picture = thumbnail(slot, index, side);
             if (picture != null) {
                 canvas.picture(picture, centerX - side / 2, y + 2, side, side);
             }
@@ -366,15 +367,16 @@ public final class CosmeticsView implements View {
         return lines;
     }
 
-    /** A miniatura de um item com o personagem; gerada uma vez e refeita só quando a cor muda. */
-    private Picture thumbnail(Slot slot, int index) {
+    /** A miniatura de um item, no mesmo enquadramento do launcher; refeita só quando a cor ou a escala muda. */
+    private Picture thumbnail(Slot slot, int index, int side) {
         ColorSetting paint = cosmetics.paint(slot);
         int color = paint.isRainbow() ? 0xFFFFFFFF : paint.get();
         ModeSetting style = cosmetics.style(slot);
+        int pixels = Math.max(16, Math.round(side * pixelsPerUnit()));
         // Cada estilo guarda a própria miniatura.
         int key = slot.ordinal() * 64 + index + (style != null && Loadout.PIXEL.equals(style.get()) ? 1024 : 0);
         Thumb thumb = thumbs.get(key);
-        if (thumb != null && thumb.color == color) {
+        if (thumb != null && thumb.color == color && thumb.pixels == pixels && thumb.skin == skinVersion) {
             return thumb.picture;
         }
         if (thumb != null && thumb.picture != null) {
@@ -382,37 +384,53 @@ public final class CosmeticsView implements View {
         }
         Picture picture = null;
         try {
-            float[] frame = frame(slot, index);
+            float[] camera = camera(slot, index);
             List<float[]> quads = new ArrayList<>();
             List<Integer> colors = new ArrayList<>();
-            addFigure(quads, colors);
+            // Como no launcher: chapéus e rosto aparecem numa cabeça; o resto, só o item.
+            if (slot == Slot.HEAD || slot == Slot.FACE) {
+                addFigure(quads, colors, true);
+            }
             collect(cosmetics.thumbnail(slot, index, color), quads, colors);
-            float unit = Math.min(RENDER / (frame[2] / 16.0F), RENDER / (frame[3] / 16.0F)) * 0.92F;
-            byte[] png = SoftFigure.render(quads, colors, frame[0] % 360, RENDER, RENDER, unit,
-                    RENDER / 2.0F, RENDER / 2.0F - frame[1] / 16.0F * unit);
+            float unit = Math.min(pixels / camera[4], pixels / camera[3]) * 0.94F;
+            float scale = unit * 16;
+            byte[] png = SoftFigure.render(quads, colors, camera[0], camera[1], pixels, pixels, scale,
+                    pixels / 2.0F, pixels / 2.0F - camera[2] * unit, 3);
             picture = platform.picture(png);
         } catch (IOException | RuntimeException e) {
             System.err.println("[Yin Client] Não foi possível desenhar a miniatura: " + e.getMessage());
         }
-        thumbs.put(key, new Thumb(color, picture));
+        thumbs.put(key, new Thumb(color, pixels, skinVersion, picture));
         return picture;
     }
 
-    /** Giro (na convenção do 1.8.9), centro vertical e tamanho do recorte, em pixels do modelo (16 por bloco). */
-    private static float[] frame(Slot slot, int index) {
+    /** Pixels da janela por unidade desta tela. */
+    private float pixelsPerUnit() {
+        return Math.max(1, factor * platform.guiScale());
+    }
+
+    /**
+     * A câmera das miniaturas do launcher: giro e inclinação em graus (giro na convenção do jogo),
+     * centro vertical e altura e largura que precisam caber, em pixels do modelo.
+     */
+    private static float[] camera(Slot slot, int index) {
         switch (slot) {
-            case CAPE:
-                return new float[]{0, 8, 12, 18};
-            case WINGS:
-                return new float[]{0, 0, 40, 30};
-            case HEAD:
-                return new float[]{155, -9, 16, 17};
+            case HEAD: {
+                boolean tall = index == 3 || index == 7 || index == 8 || index == 10 || index == 13;
+                return new float[]{180 - 28, 16, tall ? -9 : index == 1 ? -7 : -6.5F, tall ? 21 : 16, 15};
+            }
             case FACE:
-                return new float[]{165, -4, 12, 11};
-            case BODY:
-                return new float[]{index == 4 || index == 5 ? 160 : index == 6 ? 65 : 15, 6, 17, 17};
+                return new float[]{180 - 22, 6, -4, 11.5F, 11.5F};
+            case CAPE:
+                return new float[]{180 - 165, 10, 8, 19, 13};
+            case WINGS:
+                return new float[]{180 - 165, 10, 1, 30, 40};
+            case BODY: {
+                float yaw = index == 4 || index == 5 ? 25 : index == 6 ? 115 : 165;
+                return new float[]{180 - yaw, 10, 6, 17, 17};
+            }
             default:
-                return new float[]{0, 7, 30, 36};
+                return new float[]{180 - 20, 10, 7, 36, 30};
         }
     }
 
@@ -423,45 +441,72 @@ public final class CosmeticsView implements View {
             yaw = (yaw + (tick - spinAt) * 0.036F) % 360;
         }
         spinAt = tick;
-        float age = (System.currentTimeMillis() - opened) / 50.0F;
-        List<float[]> quads = new ArrayList<>();
-        List<Integer> colors = new ArrayList<>();
-        addFigure(quads, colors);
-        Recorder worn = cosmetics.preview(age);
-        if (worn != null) {
-            collect(worn, quads, colors);
-        }
-        float base = Math.min(width / 3.0F, height / 2.25F);
-        float scale = base * zoom * (headFocus ? 2.0F : 1.0F);
-        float cx = width / 2.0F;
-        // O centro da figura fica no meio do palco; a cabeça, quando focada, fica no meio.
-        float cy = headFocus ? height * 0.5F + 0.25F * scale : height * 0.5F - 0.45F * scale;
-        // Refaz a imagem só quando gira, quando a animação avança ou a cada 50 ms, para não pesar no quadro.
-        long now = System.currentTimeMillis();
-        // A imagem é feita no processador e enviada ao jogo: no máximo 25 vezes por segundo, ou ao mudar o palco.
-        boolean resized = width != previewWidth || height != previewHeight || scale != previewScale
-                || cy != previewCy;
-        if (preview == null || resized || now - previewAt >= 40) {
+        // Um quadro pronto no segundo plano vira imagem aqui, na thread do jogo.
+        byte[] ready = readyFrame;
+        if (ready != null) {
+            readyFrame = null;
             try {
-                byte[] png = SoftFigure.render(quads, colors, yaw, width, height, scale, cx, cy);
-                Picture fresh = platform.picture(png);
+                Picture fresh = platform.picture(ready);
                 if (preview != null) {
                     preview.release();
                 }
                 preview = fresh;
-                previewYaw = yaw;
-                previewScale = scale;
-                previewCy = cy;
-                previewAt = now;
-                previewWidth = width;
-                previewHeight = height;
             } catch (IOException | RuntimeException e) {
                 System.err.println("[Yin Client] Não foi possível desenhar a prévia: " + e.getMessage());
+            }
+        }
+        // O próximo quadro é feito em outra thread, em pixels reais da janela: liso e sem pesar no jogo.
+        if (!busy.get() && !worker.isShutdown()) {
+            float density = pixelsPerUnit();
+            int pw = Math.max(1, Math.round(width * density));
+            int ph = Math.max(1, Math.round(height * density));
+            float age = (tick - opened) / 50.0F;
+            List<float[]> quads = new ArrayList<>();
+            List<Integer> colors = new ArrayList<>();
+            addFigure(quads, colors, false);
+            Recorder worn = cosmetics.preview(age);
+            if (worn != null) {
+                collect(worn, quads, colors);
+            }
+            float base = Math.min(pw / 3.0F, ph / 2.25F);
+            float scale = base * zoom * (headFocus ? 2.0F : 1.0F);
+            float cy = headFocus ? ph * 0.5F + 0.25F * scale : ph * 0.5F - 0.45F * scale;
+            float turn = yaw;
+            busy.set(true);
+            try {
+                worker.execute(() -> {
+                    try {
+                        readyFrame = SoftFigure.render(quads, colors, turn, 6, pw, ph, scale, pw / 2.0F, cy,
+                                density >= 3 ? 1 : 2);
+                    } catch (IOException | RuntimeException e) {
+                        System.err.println("[Yin Client] Não foi possível desenhar a prévia: " + e.getMessage());
+
+                    } finally {
+                        busy.set(false);
+                    }
+                });
+            } catch (java.util.concurrent.RejectedExecutionException e) {
+                busy.set(false);
             }
         }
         if (preview != null) {
             canvas.picture(preview, x, y, width, height);
         }
+    }
+
+    @Override
+    public void closed() {
+        worker.shutdownNow();
+        if (preview != null) {
+            preview.release();
+            preview = null;
+        }
+        for (Thumb thumb : thumbs.values()) {
+            if (thumb.picture != null) {
+                thumb.picture.release();
+            }
+        }
+        thumbs.clear();
     }
 
     private static void collect(Recorder recorder, List<float[]> quads, List<Integer> colors) {
@@ -475,82 +520,96 @@ public final class CosmeticsView implements View {
     }
 
     /** O personagem: com a skin do jogador quando ela pode ser lida, senão com as caixas coloridas. */
-    private void addFigure(List<float[]> quads, List<Integer> colors) {
+    private void addFigure(List<float[]> quads, List<Integer> colors, boolean headOnly) {
         int[] pixels = skin();
         if (pixels == null) {
-            collect(figure(), quads, colors);
+            Recorder plain = figure();
+            if (headOnly) {
+                // As seis primeiras faces e os olhos são a cabeça.
+                Recorder head = new Recorder();
+                float[] all = plain.positions();
+                for (int i = 0; i < plain.quads(); i++) {
+                    if (i < 6 || i >= plain.quads() - 2) {
+                        float[] q = new float[12];
+                        System.arraycopy(all, i * 12, q, 0, 12);
+                        quads.add(q);
+                        colors.add(plain.color(i));
+                    }
+                }
+                return;
+            }
+            collect(plain, quads, colors);
             return;
         }
-        skinFigure(quads, colors, pixels);
+        skinFigure(quads, colors, pixels, skinThin, headOnly);
     }
 
-    /** A skin lida uma vez; sem ela (menu, sem jogador), tenta de novo depois de um tempo. */
+    /** A skin: a da conta (Mojang) quando houver, senão a que o jogo tem carregada; tenta de novo aos poucos. */
     private int[] skin() {
+        int[] account = AccountSkin.pixels(platform);
+        if (account != null) {
+            if (skin != account) {
+                skin = account;
+                skinThin = AccountSkin.thin();
+                skinVersion++;
+            }
+            return skin;
+        }
         long now = System.currentTimeMillis();
-        // No menu a skin da conta chega depois da padrão: nos primeiros segundos, lê de novo.
-        if ((skin == null || now - opened < 12000) && now - skinAt >= 2000) {
+        // Ler a skin do jogo pesa (copia a textura): tenta a cada 3 s enquanto não há, e uma vez mais depois de
+        // 6 s, quando um servidor já pode ter trocado a skin padrão pela do jogador.
+        boolean recheck = !skinRechecked && now - opened > 6000;
+        if ((skin == null || recheck) && now - skinAt >= 3000) {
             skinAt = now;
-            int[] fresh = loadSkin();
-            if (fresh != null) {
+            if (skin != null) {
+                skinRechecked = true;
+            }
+            int[] fresh = AccountSkin.decode(platform.localSkin());
+            if (fresh != null && !java.util.Arrays.equals(fresh, skin)) {
                 skin = fresh;
+                skinThin = AccountSkin.isThin(fresh);
+                skinVersion++;
             }
         }
         return skin;
     }
 
-    private int[] loadSkin() {
-        try {
-            byte[] png = platform.localSkin();
-            if (png == null) {
-                return null;
-            }
-            BufferedImage image = ImageIO.read(new ByteArrayInputStream(png));
-            if (image == null || image.getWidth() != 64 || image.getHeight() != 64) {
-                return null;
-            }
-            int[] pixels = new int[64 * 64];
-            image.getRGB(0, 0, 64, 64, pixels, 0, 64);
-            return pixels;
-        } catch (IOException | RuntimeException e) {
-            return null;
-        }
-    }
-
     /** Cada peça da skin vira um quadrado por pixel, com a cor do pixel: a textura fica igual à do jogo. */
-    private static void skinFigure(List<float[]> quads, List<Integer> colors, int[] skin) {
+    private static void skinFigure(List<float[]> quads, List<Integer> colors, int[] skin, boolean thin,
+                                   boolean headOnly) {
         float e = 0.5F / 16;
         // Cabeça, corpo, braços e pernas nas mesmas posições da figura; as camadas externas vêm por cima.
-        skinPart(quads, colors, skin, -0.25F, -0.5F, -0.25F, 0.25F, 0, 0.25F, 0, 0, false);
+        skinPart(quads, colors, skin, -0.25F, -0.5F, -0.25F, 0.25F, 0, 0.25F, 0, 0, false, 0);
         skinPart(quads, colors, skin, -0.25F, -0.5F, -0.25F, 0.25F, 0, 0.25F, 32, 0, true, e);
-        skinPart(quads, colors, skin, -0.25F, 0, -0.125F, 0.25F, 0.75F, 0.125F, 16, 16, false);
-        skinPart(quads, colors, skin, -0.25F, 0, -0.125F, 0.25F, 0.75F, 0.125F, 16, 32, true, e);
-        skinPart(quads, colors, skin, -0.5F, 0, -0.125F, -0.25F, 0.75F, 0.125F, 40, 16, false);
-        skinPart(quads, colors, skin, -0.5F, 0, -0.125F, -0.25F, 0.75F, 0.125F, 40, 32, true, e);
-        skinPart(quads, colors, skin, 0.25F, 0, -0.125F, 0.5F, 0.75F, 0.125F, 32, 48, false);
-        skinPart(quads, colors, skin, 0.25F, 0, -0.125F, 0.5F, 0.75F, 0.125F, 48, 48, true, e);
-        skinPart(quads, colors, skin, -0.25F, 0.75F, -0.125F, 0, 1.5F, 0.125F, 0, 16, false);
-        skinPart(quads, colors, skin, -0.25F, 0.75F, -0.125F, 0, 1.5F, 0.125F, 0, 32, true, e);
-        skinPart(quads, colors, skin, 0, 0.75F, -0.125F, 0.25F, 1.5F, 0.125F, 16, 48, false);
-        skinPart(quads, colors, skin, 0, 0.75F, -0.125F, 0.25F, 1.5F, 0.125F, 0, 48, true, e);
-    }
-
-    private static void skinPart(List<float[]> quads, List<Integer> colors, int[] skin, float x0, float y0, float z0,
-                                 float x1, float y1, float z1, int u, int v, boolean outer) {
-        skinPart(quads, colors, skin, x0, y0, z0, x1, y1, z1, u, v, outer, 0);
+        if (headOnly) {
+            return;
+        }
+        float arm = thin ? 3 / 16F : 0.25F;
+        float l = 0.25F / 16;
+        skinPart(quads, colors, skin, -0.25F, 0, -0.125F, 0.25F, 0.75F, 0.125F, 16, 16, false, 0);
+        skinPart(quads, colors, skin, -0.25F, 0, -0.125F, 0.25F, 0.75F, 0.125F, 16, 32, true, l);
+        skinPart(quads, colors, skin, -0.25F - arm, 0, -0.125F, -0.25F, 0.75F, 0.125F, 40, 16, false, 0);
+        skinPart(quads, colors, skin, -0.25F - arm, 0, -0.125F, -0.25F, 0.75F, 0.125F, 40, 32, true, l);
+        skinPart(quads, colors, skin, 0.25F, 0, -0.125F, 0.25F + arm, 0.75F, 0.125F, 32, 48, false, 0);
+        skinPart(quads, colors, skin, 0.25F, 0, -0.125F, 0.25F + arm, 0.75F, 0.125F, 48, 48, true, l);
+        skinPart(quads, colors, skin, -0.25F, 0.75F, -0.125F, 0, 1.5F, 0.125F, 0, 16, false, 0);
+        skinPart(quads, colors, skin, -0.25F, 0.75F, -0.125F, 0, 1.5F, 0.125F, 0, 32, true, l);
+        skinPart(quads, colors, skin, 0, 0.75F, -0.125F, 0.25F, 1.5F, 0.125F, 16, 48, false, 0);
+        skinPart(quads, colors, skin, 0, 0.75F, -0.125F, 0.25F, 1.5F, 0.125F, 0, 48, true, l);
     }
 
     /** Uma caixa da skin no padrão do jogo: frente, costas, lados, topo e base, pixel por pixel. */
     private static void skinPart(List<float[]> quads, List<Integer> colors, int[] skin, float x0, float y0, float z0,
                                  float x1, float y1, float z1, int u, int v, boolean outer, float grow) {
+        int w = Math.round((x1 - x0) * 16);
+        int h = Math.round((y1 - y0) * 16);
+        int d = Math.round((z1 - z0) * 16);
         x0 -= grow;
         y0 -= grow;
         z0 -= grow;
         x1 += grow;
         y1 += grow;
         z1 += grow;
-        int w = Math.round((x1 - x0 - 2 * grow) * 16);
-        int h = Math.round((y1 - y0 - 2 * grow) * 16);
-        int d = Math.round((z1 - z0 - 2 * grow) * 16);
         float fw = x1 - x0;
         float fh = y1 - y0;
         float fd = z1 - z0;
@@ -559,8 +618,9 @@ public final class CosmeticsView implements View {
         texels(quads, colors, skin, u + 2 * d + w, v + d, w, h, x1, y0, z1, -fw, 0, 0, 0, fh, 0, false, false, outer);
         texels(quads, colors, skin, u, v + d, d, h, x0, y0, z0, 0, 0, fd, 0, fh, 0, false, false, outer);
         texels(quads, colors, skin, u + d + w, v + d, d, h, x1, y0, z1, 0, 0, -fd, 0, fh, 0, false, false, outer);
+        texels(quads, colors, skin, u + d, v, w, d, x0, y0, z1, fw, 0, 0, 0, 0, -fd, false, false, outer);
+        texels(quads, colors, skin, u + d + w, v, w, d, x0, y1, z0, fw, 0, 0, 0, 0, fd, false, false, outer);
     }
-
     /**
      * Os pixels de uma região da skin, cada um como um quadrado da face. (ox, oy, oz) é a origem da face e
      * (ux, uy, uz) e (vx, vy, vz) são os lados inteiros dela, em blocos.
@@ -639,10 +699,14 @@ public final class CosmeticsView implements View {
 
     private static final class Thumb {
         private final int color;
+        private final int pixels;
+        private final int skin;
         private final Picture picture;
 
-        private Thumb(int color, Picture picture) {
+        private Thumb(int color, int pixels, int skin, Picture picture) {
             this.color = color;
+            this.pixels = pixels;
+            this.skin = skin;
             this.picture = picture;
         }
     }

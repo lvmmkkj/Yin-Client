@@ -7,8 +7,22 @@ public final class Hooks {
 
     private static YinCore core;
     private static boolean saving;
+    /** Letras com filtro suave (a fonte do Yin é reduzida nos menus); vale para as texturas criadas depois. */
+    public static volatile boolean smoothFont = true;
 
     private Hooks() {
+    }
+
+    /**
+     * Fora de um mundo o jogo prende os menus em 60 quadros por segundo, e em monitores rápidos eles
+     * pareciam travados: vale o limite escolhido nas opções.
+     */
+    public static int menuFps(int limit) {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        if (limit != 60 || mc == null || mc.level != null || mc.options == null) {
+            return limit;
+        }
+        return Math.max(limit, mc.options.framerateLimit().get());
     }
 
     static void attach(YinCore attached) {

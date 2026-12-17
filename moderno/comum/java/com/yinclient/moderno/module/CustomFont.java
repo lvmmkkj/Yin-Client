@@ -16,6 +16,7 @@ public final class CustomFont extends YinModule {
 
     /** Chamado todo tick, ligado ou não: aplica a escolha quando o jogo pode recarregar os recursos. */
     public void sync() {
+        com.yinclient.moderno.core.Hooks.smoothFont = isEnabled();
         platform.customFont(isEnabled());
     }
 }

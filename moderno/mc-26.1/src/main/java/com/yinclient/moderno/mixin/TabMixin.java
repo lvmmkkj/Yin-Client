@@ -21,7 +21,8 @@ public class TabMixin {
     private void yin$room(PlayerInfo info, CallbackInfoReturnable<Component> callback) {
         Component name = callback.getReturnValue();
         if (Hooks.tabRoom(info)) {
-            name = Component.literal("   ").append(name);
+            // Espaço de largura fixa: com qualquer fonte, o ícone não cobre o nick.
+            name = Component.empty().append(com.yinclient.moderno.NameIcon.of('\ue020')).append(name);
         }
         if (Hooks.tabPingNumbers()) {
             // O número ocupa mais que as barrinhas: alarga a coluna.
