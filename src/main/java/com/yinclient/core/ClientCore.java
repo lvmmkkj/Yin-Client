@@ -13,6 +13,7 @@ import com.yinclient.account.SessionSwitcher;
 import com.yinclient.skin.OfflineSkins;
 import com.yinclient.update.AutoUpdate;
 import net.minecraftforge.fml.common.Loader;
+import com.yinclient.module.impl.visual.CustomFont;
 import com.yinclient.module.impl.visual.cosmetics.CosmeticAccess;
 import com.yinclient.module.impl.visual.cosmetics.Cosmetics;
 import com.yinclient.module.ModuleManager;
@@ -109,6 +110,7 @@ public final class ClientCore {
     private final DiscordRpc discord = new DiscordRpc();
     private final TabEditor tabEditor = new TabEditor(this::isClientUser);
     private final GlobalChatModule chatModule = new GlobalChatModule();
+    private final CustomFont customFont = new CustomFont();
     private StaffService staff;
     private GlobalChat globalChat;
     /** Linhas do chat global esperando o jogador entrar em um mundo. */
@@ -329,6 +331,7 @@ public final class ClientCore {
     private void registerModules() {
         modules.register(new ToggleSneakSprint());
         modules.register(new Fullbright());
+        modules.register(customFont);
         modules.register(new Keystrokes());
         modules.register(new CpsCounter());
         modules.register(new Coordinates());
@@ -383,6 +386,7 @@ public final class ClientCore {
 
     /** Todo tick, inclusive nos menus. */
     public void onClientTick() {
+        customFont.apply();
         staff.setListed(tabEditor.sharesPresence());
         staff.tick();
         globalChat.configure(chatModule.isEnabled());

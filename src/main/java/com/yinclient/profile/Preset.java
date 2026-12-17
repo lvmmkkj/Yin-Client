@@ -29,7 +29,7 @@ public enum Preset {
 
     /** Escolhas pessoais que um perfil pronto nunca altera. */
     private static final Set<String> PERSONAL = new HashSet<String>(
-            Arrays.asList("AutoGG", "AutoText", "Discord RPC", "Spotify Integration", "Nick Hider"));
+            Arrays.asList("AutoGG", "AutoText", "Discord RPC", "Spotify Integration", "Nick Hider", "Custom Font"));
 
     private final String title;
     private final String summary;

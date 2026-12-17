@@ -32,6 +32,7 @@
     ],
     "Visuais": [
       ["Fullbright", "Ilumina áreas escuras."],
+      ["Custom Font", "Fonte mais limpa no jogo todo; desligue para voltar à do Minecraft."],
       ["Zoom", "Aproxima a visão enquanto a tecla estiver pressionada."],
       ["FOV Changer", "Define o campo de visão e quais efeitos podem mudá-lo."],
       ["Time Changer", "Fixa o horário do dia na sua tela."],

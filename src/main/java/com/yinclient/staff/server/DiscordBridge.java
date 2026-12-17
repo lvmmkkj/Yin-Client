@@ -220,13 +220,15 @@ final class DiscordBridge implements ChatHub.DiscordSide {
         }
         switch (role) {
             case "AJUDANTE":
-                return "Ajudante";
+                return "Suporte";
+            case "GERENTE":
+                return "Gerente";
             case "MODERADOR":
                 return "Moderador";
             case "DESENVOLVEDOR":
-                return "Dev";
+                return "Desenvolvedor";
             case "DONO":
-                return "Fundador";
+                return "Administrador";
             default:
                 return "Equipe";
         }

@@ -613,13 +613,15 @@ public final class GlobalChat {
     public static String defaultRoleName(Role role) {
         switch (role) {
             case AJUDANTE:
-                return "Ajudante";
+                return "Suporte";
             case MODERADOR:
                 return "Moderador";
+            case GERENTE:
+                return "Gerente";
             case DESENVOLVEDOR:
-                return "Dev";
+                return "Desenvolvedor";
             case DONO:
-                return "Fundador";
+                return "Administrador";
             default:
                 return "";
         }
@@ -678,7 +680,7 @@ public final class GlobalChat {
             help(tab, "/clear [global|staff]", "apaga o histórico");
         }
         if (role == Role.DONO) {
-            help(tab, "/promover <nick> <cargo>", "ajudante, moderador ou desenvolvedor");
+            help(tab, "/promover <nick> <cargo>", "suporte, moderador, gerente ou desenvolvedor");
             help(tab, "/rebaixar <nick> [cargo]", "sem cargo tira da equipe");
             help(tab, "/cargonome <cargo> <nome|padrão>", "muda o nome de um cargo para todos");
         }

@@ -187,6 +187,9 @@ public final class YinCore {
             if (module.isEnabled()) {
                 module.tick();
             }
+            if (module instanceof com.yinclient.moderno.module.CustomFont) {
+                ((com.yinclient.moderno.module.CustomFont) module).sync();
+            }
         }
         if (saveIn > 0 && --saveIn == 0) {
             save();

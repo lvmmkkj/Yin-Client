@@ -82,6 +82,9 @@ public final class ServerMain {
         if (DiscordBridge.startFromEnvironment(server.chat()) != null) {
             System.out.println("Ponte do Yin Global com o Discord: conectando ao canal...");
         }
+        if (DiscordBot.startFromEnvironment(server.chat(), data) != null) {
+            System.out.println("Bot do Discord: conectando ao gateway...");
+        }
         boolean open = !localTest && (web || keystore != null);
         ServerSocketFactory factory = keystore == null ? ServerSocketFactory.getDefault() : tls(keystore);
         InetAddress address = open ? InetAddress.getByName("0.0.0.0") : InetAddress.getLoopbackAddress();

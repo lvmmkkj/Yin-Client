@@ -45,11 +45,16 @@ public final class WebSocket implements Channel {
 
     /** Pede a troca de protocolo em uma conexão já aberta. */
     public static WebSocket connect(Socket socket, String host) throws IOException {
+        return connect(socket, host, "/");
+    }
+
+    /** Igual, num caminho do endereço (ex.: o gateway do Discord). */
+    public static WebSocket connect(Socket socket, String host, String path) throws IOException {
         byte[] nonce = new byte[16];
         new SecureRandom().nextBytes(nonce);
         String key = Base64.getEncoder().encodeToString(nonce);
         OutputStream out = socket.getOutputStream();
-        out.write(("GET / HTTP/1.1\r\nHost: " + host + "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+        out.write(("GET " + path + " HTTP/1.1\r\nHost: " + host + "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
                 + "Sec-WebSocket-Key: " + key + "\r\nSec-WebSocket-Version: 13\r\n"
                 + "User-Agent: YinClient\r\n\r\n").getBytes(Wire.UTF_8));
         out.flush();

@@ -206,16 +206,9 @@ final class ChatHub {
             return;
         }
         Role role = Role.parse(wanted);
-        if ("dono".equalsIgnoreCase(wanted) || "fundador".equalsIgnoreCase(wanted)) {
-            role = Role.DONO;
-        } else if ("dev".equalsIgnoreCase(wanted)) {
-            role = Role.DESENVOLVEDOR;
-        } else if ("mod".equalsIgnoreCase(wanted)) {
-            role = Role.MODERADOR;
-        }
         String name = ChatText.plain(raw, 16).trim();
         if (!role.isStaff() || name.isEmpty()) {
-            note(from, "Uso: /cargonome <ajudante|moderador|dev|dono> <nome|padrão>");
+            note(from, "Uso: /cargonome <suporte|moderador|gerente|dev|admin> <nome|padrão>");
             return;
         }
         boolean reset = "padrão".equalsIgnoreCase(name) || "padrao".equalsIgnoreCase(name);
@@ -849,6 +842,31 @@ final class ChatHub {
 
     synchronized List<String> recentLog() {
         return new ArrayList<String>(store.recentLog());
+    }
+
+    /** Conta do Discord vinculada a um nick da equipe. */
+    synchronized boolean isStaffDiscord(String discordId) {
+        String nick = store.nickOfDiscord(discordId);
+        return nick != null && staffRoles.apply(nick).isStaff();
+    }
+
+    /** Jogadores no chat do Yin agora (todas as abas), para o bot do Discord. */
+    synchronized int onlineCount() {
+        Set<String> names = new TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
+        for (Member member : members) {
+            if (member.chatName() != null) {
+                names.add(member.chatName());
+            }
+        }
+        return names.size();
+    }
+
+    /** Situação de um nick no chat (silêncio/banimento em vigor), para o bot do Discord. */
+    synchronized String standing(String user) {
+        long now = now();
+        ChatStore.Penalty ban = store.ban(user, now);
+        ChatStore.Penalty mute = store.mute(user, now);
+        return ban != null ? ban.describe(now) : mute != null ? mute.describe(now) : "Sem punições em vigor.";
     }
 
     /** Nicks com punição em vigor, para o console. */
