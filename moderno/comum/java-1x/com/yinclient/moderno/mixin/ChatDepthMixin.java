@@ -11,8 +11,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ChatComponent.class)
 public class ChatDepthMixin {
 
-    @Inject(method = "render", at = @At("HEAD"))
+    @Inject(method = "render", at = @At("HEAD"), cancellable = true)
     private void yin$enter(CallbackInfo info) {
+        if (Hooks.yinChatOpen) {
+            info.cancel();
+            return;
+        }
         Hooks.chatDepth++;
     }
 

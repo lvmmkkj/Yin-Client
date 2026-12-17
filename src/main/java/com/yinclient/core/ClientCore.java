@@ -21,6 +21,7 @@ import com.yinclient.module.impl.visual.HealthTags;
 import com.yinclient.module.impl.visual.NickDisplay;
 import com.yinclient.staff.client.MinecraftGame;
 import com.yinclient.staff.client.SkinShare;
+import com.yinclient.setting.KeybindSetting;
 import com.yinclient.staff.client.GlobalChat;
 import com.yinclient.staff.client.StaffCommands;
 import com.yinclient.module.impl.utility.GlobalChatModule;
@@ -308,8 +309,8 @@ public final class ClientCore {
 
             @Override
             public String icon(Role role) {
-                return role == Role.DONO ? "\u265B" : role == Role.DESENVOLVEDOR ? "\u2692"
-                        : role == Role.MODERADOR ? "\u2694" : role == Role.AJUDANTE ? "\u271A" : "";
+                // A fonte do 1.8.9 não tem coroa nem espadas: a estrela aparece em todo lugar.
+                return role.isStaff() ? "\u2726" : "";
             }
         });
         skins.connect(skinShare);
@@ -385,6 +386,7 @@ public final class ClientCore {
         staff.setListed(tabEditor.sharesPresence());
         staff.tick();
         globalChat.configure(chatModule.isEnabled());
+        globalChat.style(chatModule.showDiscord(), chatModule.showTime());
         globalChat.tick();
         // Duas vezes por segundo, para ficar longe do limite de pedidos do servidor.
         if (++skinTicks >= 10) {
@@ -508,7 +510,15 @@ public final class ClientCore {
             Minecraft.getMinecraft().displayGuiScreen(new ClickGuiScreen(modules, profiles));
             return;
         }
+        if (chatModule.isEnabled() && key != KeybindSetting.NONE && key == chatModule.openKey()) {
+            com.yinclient.ui.staff.YinChatScreen.open(GlobalChat.GLOBAL, "");
+            return;
+        }
         modules.handleKey(key);
+    }
+
+    public GlobalChatModule getChatModule() {
+        return chatModule;
     }
 
     /** Chamado ao desenhar o overlay 2D, somente com jogador e mundo carregados. */

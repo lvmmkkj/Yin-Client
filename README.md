@@ -34,10 +34,12 @@
 - **Skins entre usuários do client** em servidores offline: mostrar a sua e ver as dos outros são opções
   separadas, desligadas de início. No chat: `/skinver`, `/skinocultar nick` e `/skindenunciar nick`.
 - **`/yin`** no chat lista os comandos do client disponíveis para você.
-- **Chat do Yin** em abas no canto de cima do chat: **Servidor** (só o do servidor), **Yin Global**
-  (com quem usa o Yin em qualquer servidor) e **Staff** (só a equipe). Cores com `&a` e `#FF5733`,
-  cargo da equipe ao lado do nick, anúncio de promoção e moderação com um clique na mensagem.
-  Contas piratas também falam, com o nick marcado com `~`. `/ajuda` dentro da aba mostra os comandos.
+- **Chat do Yin** em abas logo acima da caixa de texto: **Servidor** (só o do servidor), **Yin Global**
+  (com quem usa o Yin em qualquer servidor) e **Staff** (só a equipe). Abre também pela tecla **Y**.
+  Ligado ao **Discord da comunidade** nos dois sentidos; com `/vincular`, punições valem no jogo e no
+  Discord. Cores com `&a` e `#FF5733`, cargo da equipe ao lado do nick, boas-vindas para quem chega,
+  menu ao clicar numa mensagem (mencionar, copiar, denunciar e moderar) e opções de largura, fundo,
+  cor e horário. Contas piratas também falam, com o nick marcado com `~`. `/ajuda` mostra os comandos.
 - **Perfis prontos para jogar:** PvP, BedWars, Desempenho, Sobrevivência e Minimalista.
 - **Menu de mods** com categorias, busca instantânea e opções por módulo.
 - **HUD Editor**: arraste, redimensione, alinhe e personalize cada elemento.

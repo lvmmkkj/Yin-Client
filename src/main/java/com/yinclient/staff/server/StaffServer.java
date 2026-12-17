@@ -105,6 +105,10 @@ public final class StaffServer {
         });
     }
 
+    ChatHub chat() {
+        return chat;
+    }
+
     /**
      * Passa a atender por WebSocket, atrás do intermediário de uma hospedagem de sites. Chamar
      * antes de {@link #start}.

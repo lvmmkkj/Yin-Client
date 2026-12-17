@@ -30,12 +30,12 @@ public abstract class MixinGuiChat extends GuiScreen {
 
     @Inject(method = "drawScreen", at = @At("TAIL"), require = 1)
     private void yinclient$drawTabs(int mouseX, int mouseY, float partialTicks, CallbackInfo ci) {
-        YinChatScreen.drawTabs(fontRendererObj, "servidor", mouseX, mouseY);
+        YinChatScreen.drawTabs(fontRendererObj, "servidor", mouseX, mouseY, height);
     }
 
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true, require = 1)
     private void yinclient$clickTab(int mouseX, int mouseY, int button, CallbackInfo ci) {
-        String tab = YinChatScreen.tabAt(fontRendererObj, mouseX, mouseY);
+        String tab = YinChatScreen.tabAt(fontRendererObj, mouseX, mouseY, height);
         if (tab != null) {
             ci.cancel();
             if (!"servidor".equals(tab)) {

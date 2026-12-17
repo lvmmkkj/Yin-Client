@@ -1,9 +1,11 @@
 package com.yinclient.moderno.module;
 
-import com.yinclient.moderno.core.Canvas;
+import com.yinclient.moderno.core.Gameplay.Hotkey;
 import com.yinclient.moderno.core.Platform;
 import com.yinclient.module.Category;
 import com.yinclient.setting.BooleanSetting;
+import com.yinclient.setting.ColorSetting;
+import com.yinclient.setting.ModeSetting;
 import com.yinclient.setting.NumberSetting;
 import com.yinclient.staff.client.GlobalChat;
 import com.yinclient.staff.client.StaffService;
@@ -14,20 +16,31 @@ import com.yinclient.staff.common.Role;
  * ({@link com.yinclient.moderno.ui.YinChatView}). A conversa usa a mesma ligação com o servidor
  * do client que os ícones do Tab.
  */
-final class GlobalChatHud extends Hud {
+public final class GlobalChatHud extends YinModule {
 
-    private static final int PADDING = 4;
+    private static final String NO_KEY = "Nenhuma";
 
-    private final BooleanSetting hud = register(new BooleanSetting("Mostrar no HUD", true));
+    private final ModeSetting openKey = register(new ModeSetting("Tecla do Yin Chat", Hotkey.Y.label(), keys()));
+    private final BooleanSetting closeOnSend = register(new BooleanSetting("Fechar ao enviar", true));
+    private final BooleanSetting discord = register(new BooleanSetting("Mensagens do Discord", true));
+    private final BooleanSetting time = register(new BooleanSetting("Mostrar horário", false));
+    private final NumberSetting chatWidth = register(new NumberSetting("Largura do chat", 330, 200, 500, 10));
+    private final NumberSetting opacity = register(new NumberSetting("Opacidade do fundo (%)", 50, 0, 100, 5));
+    private final ColorSetting accent = register(new ColorSetting("Cor da aba ativa", 0xFF8E44AD));
     private final BooleanSetting sound = register(new BooleanSetting("Som ao ser mencionado", true));
     private final NumberSetting volume = register(new NumberSetting("Volume da menção (%)", 70, 0, 100, 5));
 
     private final Platform platform;
     private final GlobalChat chat;
+    private final TabIcons team;
+    private final StaffService staff;
+    private boolean keyWasDown;
 
-    GlobalChatHud(Platform platform, StaffService staff) {
-        super("Global Chat", Category.UTILITY, 2, 60);
+    GlobalChatHud(Platform platform, TabIcons team) {
+        super("Global Chat", Category.UTILITY);
         this.platform = platform;
+        this.team = team;
+        this.staff = team.staff();
         setEnabled(true);
         chat = new GlobalChat(staff, new GlobalChat.View() {
             @Override
@@ -44,49 +57,56 @@ final class GlobalChatHud extends Hud {
 
             @Override
             public String icon(Role role) {
-                // Os mesmos símbolos dos nomes sobre a cabeça, em branco para não serem tingidos.
-                int glyph = role == Role.AJUDANTE ? 1 : role == Role.MODERADOR ? 2
-                        : role == Role.DESENVOLVEDOR ? 3 : role == Role.DONO ? 4 : 0;
-                return glyph == 0 ? "" : "§f" + (char) (0xE000 + glyph);
+                // A estrela existe na fonte padrão de todas as versões; os glifos do Tab não.
+                return role.isStaff() ? "\u2726" : "";
             }
         });
-        com.yinclient.moderno.ui.YinChatView.attach(platform, chat);
+        com.yinclient.moderno.ui.YinChatView.attach(platform, chat, this);
+    }
+
+    private static String[] keys() {
+        String[] labels = Hotkey.labels();
+        String[] all = new String[labels.length + 1];
+        all[0] = NO_KEY;
+        System.arraycopy(labels, 0, all, 1, labels.length);
+        return all;
     }
 
     @Override
     public void tick() {
+        // A ligação com o servidor do client mora no Tab Icons; desligado, o chat a mantém viva.
+        if (!team.isEnabled()) {
+            staff.tick();
+        }
         chat.configure(isEnabled());
+        chat.style(discord.get(), time.get());
         chat.tick();
+        boolean down = !NO_KEY.equals(openKey.get()) && platform.inWorld() && !platform.screenOpen()
+                && platform.hotkeyDown(Hotkey.of(openKey.get()));
+        if (down && !keyWasDown) {
+            com.yinclient.moderno.ui.YinChatView.openTab(GlobalChat.GLOBAL, "", null);
+        }
+        keyWasDown = down;
+    }
+
+    public boolean closeOnSend() {
+        return closeOnSend.get();
+    }
+
+    public int chatWidth() {
+        return chatWidth.get().intValue();
+    }
+
+    public int background() {
+        return (int) Math.round(opacity.get() * 2.55) << 24;
+    }
+
+    public int accent() {
+        return 0xFF000000 | accent.get();
     }
 
     @Override
     protected void disable() {
         chat.configure(false);
-    }
-
-    @Override
-    public boolean visibleInGame() {
-        return hud.get();
-    }
-
-    private String shown(Canvas canvas) {
-        return "Chat: " + chat.status();
-    }
-
-    @Override
-    protected int contentWidth(Canvas canvas) {
-        return Math.max(canvas.textWidth("Chat: 200 online · 99 novas · staff 99"), canvas.textWidth(shown(canvas)))
-                + 2 * PADDING;
-    }
-
-    @Override
-    protected int contentHeight(Canvas canvas) {
-        return Canvas.FONT_HEIGHT + 2 * PADDING;
-    }
-
-    @Override
-    protected void drawContent(Canvas canvas) {
-        box(canvas, 0, 0, contentWidth(canvas), contentHeight(canvas));
-        centered(canvas, shown(canvas), 0, PADDING + 1, contentWidth(canvas));
     }
 }

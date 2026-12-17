@@ -32,7 +32,7 @@ public abstract class ChatTabsMixin extends Screen {
             int width = font.width(com.yinclient.staff.common.ChatText.plain(tab[1], 40)) + 12;
             Button button = Button.builder(Component.literal(tab[1]), pressed -> YinChatView.openTab(id,
                     input == null ? "" : input.getValue(), self))
-                    .bounds(x, 2, width, 14).build();
+                    .bounds(x, YinChatView.tabTop(this.height), width, 14).build();
             button.active = !YinChatView.SERVER.equals(id);
             addRenderableWidget(button);
             x += width + 2;
