@@ -31,6 +31,8 @@ public final class RoleArt {
                 return 0xFFF2A93B;
             case DESENVOLVEDOR:
                 return 0xFF23B5D3;
+            case GERENTE:
+                return 0xFFA35CF0;
             case MODERADOR:
                 return 0xFF5571F2;
             default:
@@ -39,7 +41,7 @@ public final class RoleArt {
     }
 
     public static byte[] role(Role role, int pixels) throws IOException {
-        return png(pixels, color(role), g -> glyph(role, g));
+        return client(color(role), pixels);
     }
 
     public static byte[] client(int color, int pixels) throws IOException {
@@ -111,6 +113,9 @@ public final class RoleArt {
                 g.draw(line(5, 5, 2.6, 8, 5, 11));
                 g.draw(line(11, 5, 13.4, 8, 11, 11));
                 g.draw(line(9.2, 4, 6.8, 12));
+                break;
+            case GERENTE:
+                polygon(g, 8, 2.8, 13, 8, 8, 13.2, 3, 8);
                 break;
             case MODERADOR: {
                 Path2D shield = new Path2D.Double();

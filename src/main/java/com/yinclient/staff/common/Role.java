@@ -5,10 +5,11 @@ import java.util.Locale;
 /** Cargos da equipe, do menor para o maior. Quem decide o cargo é sempre o servidor. */
 public enum Role {
     MEMBRO("", '7'),
-    AJUDANTE("AJUDANTE", 'e'),
+    AJUDANTE("SUPORTE", 'e'),
     MODERADOR("MOD", '9'),
+    GERENTE("GERENTE", 'd'),
     DESENVOLVEDOR("DEV", 'b'),
-    DONO("DONO", 'c');
+    DONO("ADMIN", 'c');
 
     private final String label;
     private final char color;
@@ -53,10 +54,26 @@ public enum Role {
     /** Cargo pelo nome, sem diferenciar maiúsculas; desconhecido vira membro. */
     public static Role parse(String text) {
         if (text != null) {
+            String wanted = text.trim().toUpperCase(Locale.ROOT);
             for (Role role : values()) {
-                if (role.name().equals(text.trim().toUpperCase(Locale.ROOT))) {
+                if (role.name().equals(wanted)) {
                     return role;
                 }
+            }
+            // Os nomes que aparecem para os jogadores também valem nos comandos.
+            switch (wanted) {
+                case "SUPORTE":
+                    return AJUDANTE;
+                case "MOD":
+                    return MODERADOR;
+                case "DEV":
+                    return DESENVOLVEDOR;
+                case "ADMIN":
+                case "ADMINISTRADOR":
+                case "FUNDADOR":
+                    return DONO;
+                default:
+                    break;
             }
         }
         return MEMBRO;

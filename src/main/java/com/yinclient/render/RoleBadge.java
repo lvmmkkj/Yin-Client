@@ -56,6 +56,8 @@ public final class RoleBadge {
                 return 0xFFF2A93B;
             case DESENVOLVEDOR:
                 return 0xFF23B5D3;
+            case GERENTE:
+                return 0xFFA35CF0;
             case MODERADOR:
                 return 0xFF5571F2;
             default:
@@ -93,6 +95,9 @@ public final class RoleBadge {
                 g.draw(line(5, 5, 2.6, 8, 5, 11));
                 g.draw(line(11, 5, 13.4, 8, 11, 11));
                 g.draw(line(9.2, 4, 6.8, 12));
+                break;
+            case GERENTE:
+                polygon(g, 8, 2.8, 13, 8, 8, 13.2, 3, 8);
                 break;
             case MODERADOR: {
                 Path2D shield = new Path2D.Double();
@@ -137,7 +142,7 @@ public final class RoleBadge {
 
     /** O selo de um cargo, em {@link #SIZE} unidades a partir de (x, y). */
     public static void draw(Role role, int x, int y) {
-        badge(x, y, color(role), GLYPHS.get(role));
+        badge(x, y, color(role), CLIENT);
     }
 
     /** O selo de quem usa o Yin Client, na cor escolhida pelo usuário. */

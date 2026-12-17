@@ -11,6 +11,9 @@ public interface Menus {
     /** Abre a tela do jogo, voltando para a tela atual ao sair dela. */
     void openGame(Destination target);
 
+    /** Liga ou desliga o pacote com a fonte do Yin; só recarrega quando a escolha muda. */
+    void customFont(boolean on);
+
     /** O som de clique dos botões do jogo. */
     void click();
 

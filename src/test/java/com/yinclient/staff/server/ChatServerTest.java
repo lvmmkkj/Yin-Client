@@ -227,7 +227,7 @@ public final class ChatServerTest {
         check("conta original da equipe entra sem senha");
 
         moderator.send(promote("Novato", "moderador", true));
-        moderator.expectNote("Só o Dono");
+        moderator.expectNote("Só o Administrador");
         ownerClient.send(promote("Pirata9", "moderador", true));
         ownerClient.expectNote("não é uma conta original");
         bob.drain();

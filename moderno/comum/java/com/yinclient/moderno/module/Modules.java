@@ -45,6 +45,7 @@ public final class Modules {
         modules.add(new Bossbar(platform));
         modules.add(new Zoom(platform));
         modules.add(new Fullbright(platform));
+        modules.add(new CustomFont(platform));
         modules.add(new Freelook(platform));
         modules.add(new FovChanger(platform));
         modules.add(new TimeChanger());

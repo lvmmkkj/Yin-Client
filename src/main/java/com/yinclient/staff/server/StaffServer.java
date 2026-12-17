@@ -977,20 +977,20 @@ public final class StaffServer {
         /** Só o Dono promove e rebaixa, e o anúncio da promoção sai no Global. */
         private void promote(String target, String roleText, boolean up) throws IOException {
             if (name == null || role != Role.DONO) {
-                chatNote("Só o Dono do client pode promover ou rebaixar.");
+                chatNote("Só o Administrador pode promover ou rebaixar.");
                 return;
             }
             if (!Wire.validName(target)) {
-                chatNote(up ? "Uso: /promover <nick> <ajudante|moderador|desenvolvedor>" : "Uso: /rebaixar <nick> [cargo]");
+                chatNote(up ? "Uso: /promover <nick> <suporte|moderador|gerente|desenvolvedor>" : "Uso: /rebaixar <nick> [cargo]");
                 return;
             }
             Role wanted = roleText.trim().isEmpty() && !up ? Role.MEMBRO : Role.parse(roleText);
             if (up && (!wanted.isStaff() || wanted == Role.DONO)) {
-                chatNote("Cargos para promover: ajudante, moderador, desenvolvedor.");
+                chatNote("Cargos para promover: suporte, moderador, gerente, desenvolvedor.");
                 return;
             }
             if (wanted == Role.DONO) {
-                chatNote("O cargo de Dono só muda pela variável YIN_EQUIPE.");
+                chatNote("O cargo de Administrador só muda pela variável YIN_EQUIPE.");
                 return;
             }
             if (target.equalsIgnoreCase(name)) {

@@ -38,6 +38,15 @@
   },
   {
    "type": "bitmap",
+   "file": "yinclient:font/role_gerente.png",
+   "ascent": 8,
+   "height": 9,
+   "chars": [
+    "\ue005"
+   ]
+  },
+  {
+   "type": "bitmap",
    "file": "yinclient:font/heart_full.png",
    "ascent": 7,
    "height": 8,
