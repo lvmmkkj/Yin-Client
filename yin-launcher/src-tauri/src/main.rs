@@ -39,6 +39,7 @@ mod skins;
 mod cosmetics;
 mod news;
 mod log;
+mod store_lock;
 mod native;
 
 use serde_json::{json, Value};
