@@ -17,44 +17,17 @@ import { fileURLToPath } from "node:url";
 import { downloadLauncherUpdate, findLauncherUpdate } from "../core/launcherUpdate.js";
 import { YinClientConnector } from "../core/yinClient.js";
 import { createOfflineAccount, validateOfflineUsername } from "../core/offline.js";
-import { MAX_SKIN_BYTES, moveSkin, readSkin, removeSkin, validateSkinPng, writeSkin } from "../core/skins.js";
+import { moveSkin, removeSkin } from "../core/skins.js";
 import { parseServerAddress } from "../core/servers.js";
 import { pingServer } from "../core/serverPing.js";
 import { fetchLatestFabricLoader, loadFabricProfile } from "../core/fabric.js";
 import { installNeoForge, listLoaderVersions, loadQuiltProfile, type LoaderId } from "../core/loaders.js";
 import { fetchRecommendedForge, installForge } from "../core/forge.js";
 import { requiredJavaMajor } from "../core/java.js";
-import { findJavaForMajor } from "../core/session.js";
-import {
-  downloadModFile,
-  fetchProjectInfo,
-  setModFileEnabled,
-  fetchModVersion,
-  findModVersion,
-  listModVersions,
-  pickModFile,
-  readInstalledMods,
-  findSameModFile,
-  removeModFile,
-  searchMods,
-  writeInstalledMods,
-  type InstalledMod,
-  type ModSort,
-} from "../core/modrinth.js";
 import { protectSecret, unprotectSecret } from "../core/secrets.js";
-import { playInstance } from "../core/session.js";
-import { readCosmetics, writeCosmetics } from "../core/cosmetics.js";
-import { defaultSkin, fetchMojangSkin } from "../core/mojangSkin.js";
-import { withSmoothFlags } from "../core/jvm.js";
+import { playInstance, findJavaForMajor } from "../core/session.js";
 import { loadVersionCatalog, POPULAR_VERSIONS } from "../core/versions.js";
-import {
-  AUTH_MESSAGES,
-  AuthError,
-  completeMinecraftLogin,
-  pollDeviceToken,
-  startDeviceCode, startBrowserLogin, type BrowserLogin,
-  type DeviceCodePrompt,
-} from "../core/microsoftAuth.js";
+import { withSmoothFlags } from "../core/jvm.js";
 import type { Account, InstanceConfig, LogLine, MicrosoftAccount, OfflineAccount, ProgressEvent } from "../core/types.js";
 
 /** Instância como o launcher guarda em disco (inclui os campos de exibição). */
@@ -68,7 +41,6 @@ const DATA_DIR = process.env.YIN_DATA_DIR ?? path.join(process.env.APPDATA ?? os
 const INSTANCES_FILE = path.join(DATA_DIR, "instances.json");
 const ACCOUNTS_FILE = path.join(DATA_DIR, "accounts.json");
 const SETTINGS_FILE = path.join(DATA_DIR, "settings.json");
-const VERSION_RE = /^(?!.*\.\.)[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/;
 
 /** Abre a pasta no gerenciador de arquivos do sistema. */
 function openFolder(folder: string): void {
@@ -281,8 +253,6 @@ interface StoredServer {
 }
 const readServers = () => readJson<StoredServer[]>(SERVERS_FILE, []);
 
-/** Pastas que não são copiadas ao duplicar uma instância: mundos, logs e capturas são da instância original. */
-const SORTS = ["relevance", "downloads", "follows", "updated", "newest"];
 
 const CLONE_SKIP = new Set(["saves", "logs", "crash-reports", "screenshots"]);
 
@@ -317,80 +287,16 @@ async function loadOnline(): Promise<{ online: number; recorde: number }> {
 /** Página de apoio ao desenvolvedor; endereço fixo, a interface não escolhe outro. */
 const SUPPORT_URL = "https://livepix.gg/lvmmkkj";
 
-/** Novidades: commits recentes da pasta yin-launcher no GitHub, guardados por 10 minutos. */
-const NEWS_URL = "https://api.github.com/repos/lvmmkkj/Yin-Client/commits?path=yin-launcher&per_page=15";
-const NEWS_TTL_MS = 10 * 60 * 1000;
-let newsCache: { at: number; items: NewsItem[] } | null = null;
 
-interface NewsItem {
-  sha: string;
-  message: string;
-  date: string;
-}
 
-async function loadNews(): Promise<NewsItem[]> {
-  if (newsCache && Date.now() - newsCache.at < NEWS_TTL_MS) {
-    return newsCache.items;
-  }
-  const response = await fetch(NEWS_URL, {
-    headers: { Accept: "application/vnd.github+json", "User-Agent": "YinLauncher" },
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!response.ok) {
-    throw new Error(`GitHub respondeu ${response.status}.`);
-  }
-  const commits = (await response.json()) as Array<{ sha: string; commit: { message: string; committer: { date: string } } }>;
-  const items = commits.map((c) => ({
-    sha: c.sha.slice(0, 7),
-    message: c.commit.message.split("\n")[0] ?? "",
-    date: c.commit.committer.date,
-  }));
-  newsCache = { at: Date.now(), items };
-  return items;
-}
-/** Versões publicadas do Yin Client, com as notas de cada uma. */
-const RELEASES_URL = "https://api.github.com/repos/lvmmkkj/Yin-Client/releases?per_page=10";
-let releasesCache: { at: number; items: ReleaseItem[] } | null = null;
 
-interface ReleaseItem {
-  version: string;
-  title: string;
-  body: string;
-  date: string;
-}
 
-async function loadReleases(): Promise<ReleaseItem[]> {
-  if (releasesCache && Date.now() - releasesCache.at < NEWS_TTL_MS) {
-    return releasesCache.items;
-  }
-  const response = await fetch(RELEASES_URL, {
-    headers: { Accept: "application/vnd.github+json", "User-Agent": "YinLauncher" },
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!response.ok) {
-    throw new Error(`GitHub respondeu ${response.status}.`);
-  }
-  const releases = (await response.json()) as Array<{ tag_name: string; name: string | null; body: string | null; published_at: string }>;
-  const items = releases.map((r) => ({
-    version: r.tag_name.replace(/^v/, ""),
-    title: r.name || r.tag_name,
-    body: r.body ?? "",
-    date: r.published_at,
-  }));
-  releasesCache = { at: Date.now(), items };
-  return items;
-}
 
 /** Instâncias com o jogo aberto agora: não podem ser apagadas nem ter o perfil trocado por fora. */
 const running = new Set<string>();
 /** Instâncias baixando arquivos para abrir: um segundo clique em Jogar não abre outra janela. */
 const starting = new Set<string>();
 
-function requireClosed(instanceId: string): void {
-  if (running.has(instanceId)) {
-    throw new Error("Feche o Minecraft desta instância antes de fazer isso.");
-  }
-}
 
 /** Contas Microsoft guardam tokens: o arquivo fica só na pasta de dados do usuário e nunca vai para a interface. */
 const MS_ACCOUNTS_FILE = path.join(DATA_DIR, "accounts-microsoft.json");
@@ -405,16 +311,6 @@ interface StoredMsAccount {
   secret: string;
 }
 
-/** Lê só os dados públicos (sem decifrar nada). Usado pela lista de contas. */
-async function readMsMeta(): Promise<Array<Pick<MicrosoftAccount, "kind" | "username" | "uuid" | "ownsGame">>> {
-  const records = await readJson<Array<Partial<StoredMsAccount> & Partial<MicrosoftAccount>>>(MS_ACCOUNTS_FILE, []);
-  return records.map((r) => ({
-    kind: "microsoft" as const,
-    username: String(r.username),
-    uuid: String(r.uuid),
-    ownsGame: r.ownsGame !== false,
-  }));
-}
 
 /** Lê as contas com os tokens decifrados. Registros antigos (tokens em texto) são aceitos e regravados cifrados. */
 async function readMsAccounts(): Promise<MicrosoftAccount[]> {
@@ -464,28 +360,7 @@ function updateMsAccounts<T>(change: (list: MicrosoftAccount[]) => T | Promise<T
   });
 }
 
-let msLogin: Promise<DeviceCodePrompt> | null = null;
-let msBrowserLogin: BrowserLogin | null = null;
 
-/** Com os tokens da Microsoft em mãos, entra no Minecraft, guarda a conta e avisa a interface. */
-async function finishMsLogin(pending: Promise<{ access_token: string; refresh_token: string }>): Promise<void> {
-  try {
-    const tokens = await pending;
-    const account = await completeMinecraftLogin(tokens.access_token, tokens.refresh_token);
-    await updateMsAccounts((list) => {
-      const index = list.findIndex((a) => a.uuid === account.uuid);
-      if (index >= 0) {
-        list[index] = account;
-      } else {
-        list.push(account);
-      }
-    });
-    send({ event: "ms-login", data: { status: "ok", username: account.username, ownsGame: account.ownsGame } });
-  } catch (error) {
-    const message = error instanceof AuthError || error instanceof Error ? error.message : AUTH_MESSAGES.UNKNOWN;
-    send({ event: "ms-login", data: { status: "error", message } });
-  }
-}
 
 function updateInstances<T>(change: (list: StoredInstance[]) => T | Promise<T>): Promise<T> {
   return locked(async () => {
@@ -557,32 +432,8 @@ async function installContext(instance: StoredInstance) {
   return { settings, log, javaPath };
 }
 
-/** Instância com um loader de mods instalado (Fabric ou Forge). Mods só funcionam com um deles. */
-async function requireModdedInstance(instanceId: string): Promise<{ instance: StoredInstance; loader: LoaderId }> {
-  const instance = await findInstance(instanceId);
-  const loader = instanceLoader(instance);
-  if (!loader) {
-    throw new Error("Instale um loader (Fabric, Forge, NeoForge ou Quilt) nesta instância antes de adicionar mods.");
-  }
-  return { instance, loader };
-}
 
-/** Loader de mods instalado na instância, ou null se ela não tiver nenhum. */
-function instanceLoader(instance: StoredInstance): LoaderId | null {
-  if (instance.fabricLoaderVersion) return "fabric";
-  if (instance.quiltLoaderVersion) return "quilt";
-  if (instance.neoforgeVersionId) return "neoforge";
-  if (instance.forgeVersionId) return "forge";
-  return null;
-}
 
-/** Fila própria para mods: um download longo não trava a gravação de instâncias e contas. */
-let modsQueue: Promise<unknown> = Promise.resolve();
-function lockedMods<T>(task: () => Promise<T>): Promise<T> {
-  const run = modsQueue.then(task, task);
-  modsQueue = run.catch(() => undefined);
-  return run;
-}
 
 /** Versão deste launcher, do package.json que vai junto no app. */
 async function launcherVersion(): Promise<string> {
@@ -736,16 +587,6 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
     return loadVersionCatalog(path.join(DATA_DIR, "cache"));
   },
 
-  /** Volta todos os ajustes do launcher ao padrão. Contas e instâncias não mudam. */
-  async reset_settings() {
-    await writeJson(SETTINGS_FILE, DEFAULT_SETTINGS);
-    return DEFAULT_SETTINGS;
-  },
-
-  async get_settings() {
-    return readSettings();
-  },
-
   /** Uso de disco por pasta da pasta de dados do launcher (instâncias, bibliotecas, ativos e outros). */
   async open_data_folder() {
     await fs.mkdir(DATA_DIR, { recursive: true });
@@ -773,99 +614,11 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
     return { dataDir: DATA_DIR, totalBytes: items.reduce((sum, item) => sum + item.bytes, 0), items };
   },
 
-  async save_settings(params) {
-    const next = sanitizeSettings((params.settings ?? {}) as Partial<Settings>);
-    await writeJson(SETTINGS_FILE, next);
-    return next;
-  },
-
-  async list_instances() {
-    return readInstances();
-  },
-
-  async create_instance(params) {
-    const name = requireString(params, "name");
-    const minecraftVersion = requireString(params, "minecraftVersion");
-    if (!VERSION_RE.test(minecraftVersion)) {
-      throw new Error(`Versão inválida: ${minecraftVersion}`);
-    }
-    const id = `${minecraftVersion.replace(/\./g, "-")}-${Date.now().toString(36)}`;
-    const instance: StoredInstance = {
-      id,
-      name,
-      minecraftVersion,
-      gameDir: path.join(DATA_DIR, "instances", id),
-      jvmArgs: [],
-      minMemoryMb: 512,
-      maxMemoryMb: (await readSettings()).defaultMemoryMb,
-      yinBuild: "yin",
-      useYin: typeof params.useYin === "boolean" ? params.useYin : undefined,
-      loader: "vanilla",
-      playtimeMinutes: 0,
-      lastPlayed: null,
-    };
-    await fs.mkdir(instance.gameDir, { recursive: true });
-    await updateInstances((list) => {
-      list.push(instance);
-    });
-    return instance;
-  },
-
-  /** Login pela página da Microsoft: devolve o endereço para abrir na janela. */
-  async ms_browser_start() {
-    msBrowserLogin?.cancel();
-    msBrowserLogin = await startBrowserLogin();
-    void finishMsLogin(msBrowserLogin.tokens);
-    return { url: msBrowserLogin.url };
-  },
-
   /**
    * Inicia o login Microsoft pelo código de dispositivo. Devolve o código para o
    * usuário digitar em microsoft.com/link. Quando o usuário confirma, a conta é salva
    * e o evento `ms-login` avisa a interface (status "ok" ou "error").
    */
-  async ms_login_start() {
-    const view = (prompt: DeviceCodePrompt) => ({
-      userCode: prompt.userCode,
-      verificationUri: prompt.verificationUri,
-      expiresInSec: Math.max(0, Math.round((prompt.expiresAt - Date.now()) / 1000)),
-    });
-    if (msLogin) {
-      return view(await msLogin);
-    }
-    msLogin = startDeviceCode();
-    const prompt = await msLogin.catch((error: unknown) => {
-      msLogin = null;
-      throw error;
-    });
-    void finishMsLogin(pollDeviceToken(prompt)).finally(() => {
-      msLogin = null;
-    });
-    return view(prompt);
-  },
-
-  async list_accounts() {
-    const offline = (await readAccounts()).map((a) => ({
-      kind: "offline" as const,
-      username: a.username,
-      uuid: a.uuid,
-      ownsGame: true,
-    }));
-    const microsoft = await readMsMeta();
-    return [...microsoft, ...offline];
-  },
-
-  async add_offline_account(params) {
-    const account = createOfflineAccount(requireString(params, "username"));
-    return updateAccounts((list) => {
-      if (list.some((a) => a.uuid === account.uuid)) {
-        throw new Error("Essa conta offline já existe.");
-      }
-      list.push(account);
-      return account;
-    });
-  },
-
   async remove_account(params) {
     const uuid = requireString(params, "uuid");
     await updateAccounts((list) => {
@@ -884,35 +637,6 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
     return null;
   },
 
-  /** Grava a skin (PNG em base64) de uma conta offline. Valida o arquivo antes de salvar. */
-  async set_offline_skin(params) {
-    const uuid = requireString(params, "uuid");
-    const dataBase64 = requireString(params, "dataBase64");
-    const data = Buffer.from(dataBase64, "base64");
-    const error = validateSkinPng(data);
-    if (error) {
-      throw new Error(error);
-    }
-    const account = (await readAccounts()).find((a) => a.uuid === uuid);
-    if (!account) {
-      throw new Error("Conta offline não encontrada.");
-    }
-    await writeSkin(DATA_DIR, uuid, data);
-    return { dataUrl: `data:image/png;base64,${data.toString("base64")}`, maxBytes: MAX_SKIN_BYTES };
-  },
-
-  /** Devolve a skin de uma conta offline como data URL, ou null se não houver skin. */
-  async get_offline_skin(params) {
-    const uuid = requireString(params, "uuid");
-    const data = await readSkin(DATA_DIR, uuid);
-    return data ? { dataUrl: `data:image/png;base64,${data.toString("base64")}`, maxBytes: MAX_SKIN_BYTES } : null;
-  },
-
-  async remove_offline_skin(params) {
-    await removeSkin(DATA_DIR, requireString(params, "uuid"));
-    return null;
-  },
-
   async yin_online() {
     try {
       return await loadOnline();
@@ -924,14 +648,6 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
   async open_support() {
     openFolder(SUPPORT_URL);
     return null;
-  },
-
-  async news() {
-    try {
-      return { items: await loadNews() };
-    } catch (error) {
-      return { items: [], error: error instanceof Error ? error.message : "Não foi possível carregar as novidades." };
-    }
   },
 
   async list_servers() {
@@ -1094,153 +810,6 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
     });
   },
 
-  /** Busca no Modrinth com filtros e paginação. Por padrão filtra pela versão e pelo loader da instância. */
-  async mods_search(params) {
-    const { instance, loader } = await requireModdedInstance(requireString(params, "instanceId"));
-    const query = typeof params.query === "string" ? params.query.trim().slice(0, 100) : "";
-    const gameVersion = params.gameVersion === undefined ? instance.minecraftVersion : (optionalString(params, "gameVersion") ?? "");
-    const modLoader = params.loader === undefined ? loader : (optionalString(params, "loader") ?? "");
-    const category = optionalString(params, "category");
-    const sort = SORTS.includes(params.sort as string) ? (params.sort as ModSort) : "relevance";
-    const pageSize = 20;
-    const page = Math.max(1, Math.floor(Number(params.page) || 1));
-    const result = await searchMods(query, {
-      gameVersion: gameVersion || undefined,
-      loader: modLoader || undefined,
-      category,
-      sort,
-      offset: (page - 1) * pageSize,
-      limit: pageSize,
-    });
-    return { ...result, page, pageSize };
-  },
-
-  /** Versões de um mod compatíveis com a instância, para escolher qual instalar. */
-  async mods_versions(params) {
-    const { instance, loader } = await requireModdedInstance(requireString(params, "instanceId"));
-    return listModVersions(requireString(params, "projectId"), instance.minecraftVersion, loader);
-  },
-
-  async mods_installed(params) {
-    const instance = (await readInstances()).find((i) => i.id === requireString(params, "instanceId"));
-    if (!instance) {
-      throw new Error("Instância não encontrada.");
-    }
-    return readInstalledMods(instance.gameDir);
-  },
-
-  /** Instala o mod e as dependências obrigatórias dele (ex.: Fabric API). */
-  async mods_install(params) {
-    const { instance, loader } = await requireModdedInstance(requireString(params, "instanceId"));
-    const projectId = requireString(params, "projectId");
-    const chosenVersion = optionalString(params, "versionId");
-    const settings = await readSettings();
-    return lockedMods(async () => {
-      const installed = await readInstalledMods(instance.gameDir);
-      if (installed.some((m) => m.projectId === projectId)) {
-        throw new Error("Este mod já está instalado.");
-      }
-      // Arquivos baixados nesta instalação: se algo falhar no meio, saem da pasta em vez de ficarem órfãos.
-      const downloaded: string[] = [];
-      const add = async (id: string, dependency: boolean, depth: number): Promise<void> => {
-        if (depth > 3 || installed.some((m) => m.projectId === id)) {
-          return;
-        }
-        const version = id === projectId && chosenVersion
-          ? await fetchModVersion(chosenVersion)
-          : await findModVersion(id, instance.minecraftVersion, loader);
-        if (version && version.projectId !== id) {
-          throw new Error("A versão escolhida não é deste mod.");
-        }
-        const file = version ? pickModFile(version) : null;
-        if (!version || !file) {
-          throw new Error(`Não há versão de ${id} para o Minecraft ${instance.minecraftVersion} com ${loader === "fabric" ? "Fabric" : "Forge"}.`);
-        }
-        const same = await findSameModFile(instance.gameDir, file.fileName);
-        if (same) {
-          // Dependência que já está na pasta (ex.: Fabric API do Yin, Sodium dos mods de desempenho): usa a que existe.
-          if (dependency) return;
-          throw new Error(`Este mod já está na pasta mods (${same}). Remova o arquivo antigo antes de instalar outra versão.`);
-        }
-        await downloadModFile(instance.gameDir, file, settings.retries, settings.networkTimeoutSec * 1000);
-        downloaded.push(file.fileName);
-        const info = await fetchProjectInfo(id);
-        const record: InstalledMod = {
-          projectId: id,
-          title: info.title,
-          versionNumber: version.versionNumber,
-          fileName: file.fileName,
-          dependency,
-          iconUrl: info.iconUrl,
-          enabled: true,
-        };
-        installed.push(record);
-        for (const dep of version.dependencies) {
-          if (dep.dependencyType === "required" && dep.projectId) {
-            await add(dep.projectId, true, depth + 1);
-          }
-        }
-      };
-      try {
-        await add(projectId, false, 0);
-      } catch (error) {
-        await Promise.all(downloaded.map((name) => removeModFile(instance.gameDir, name)));
-        throw error;
-      }
-      await writeInstalledMods(instance.gameDir, installed);
-      return installed;
-    });
-  },
-
-  /** Ativa ou desativa um mod sem apagar o jar. Desativado não entra no jogo. */
-  async mods_set_enabled(params) {
-    const instance = (await readInstances()).find((i) => i.id === requireString(params, "instanceId"));
-    if (!instance) {
-      throw new Error("Instância não encontrada.");
-    }
-    const projectId = requireString(params, "projectId");
-    const enabled = params.enabled === true;
-    return lockedMods(async () => {
-      const installed = await readInstalledMods(instance.gameDir);
-      const target = installed.find((m) => m.projectId === projectId);
-      if (!target) {
-        throw new Error("Mod não encontrado nesta instância.");
-      }
-      await setModFileEnabled(instance.gameDir, target, enabled);
-      target.enabled = enabled;
-      await writeInstalledMods(instance.gameDir, installed);
-      return installed;
-    });
-  },
-
-  /** Remove só o mod pedido. Dependências ficam, porque outros mods podem usá-las. */
-  async mods_remove(params) {
-    const instance = (await readInstances()).find((i) => i.id === requireString(params, "instanceId"));
-    if (!instance) {
-      throw new Error("Instância não encontrada.");
-    }
-    const projectId = requireString(params, "projectId");
-    return lockedMods(async () => {
-      const installed = await readInstalledMods(instance.gameDir);
-      const target = installed.find((m) => m.projectId === projectId);
-      if (!target) {
-        return installed;
-      }
-      await removeModFile(instance.gameDir, target.fileName);
-      const rest = installed.filter((m) => m.projectId !== projectId);
-      await writeInstalledMods(instance.gameDir, rest);
-      return rest;
-    });
-  },
-
-  async releases() {
-    try {
-      return { items: await loadReleases() };
-    } catch (error) {
-      return { items: [], error: error instanceof Error ? error.message : "Não foi possível carregar as versões." };
-    }
-  },
-
   /** Nome, memória e argumentos de uma instância. */
   async update_instance(params) {
     const instanceId = requireString(params, "instanceId");
@@ -1260,23 +829,6 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
     });
   },
 
-  /** Apaga a instância e a pasta dela, com mundos e mods. A interface confirma antes. */
-  async delete_instance(params) {
-    const instance = await findInstance(requireString(params, "instanceId"));
-    requireClosed(instance.id);
-    // Só apaga o que está dentro da pasta de instâncias do launcher.
-    const root = path.resolve(DATA_DIR, "instances");
-    const folder = path.resolve(instance.gameDir);
-    if (path.dirname(folder) === root) {
-      await fs.rm(folder, { recursive: true, force: true });
-    }
-    await updateInstances((list) => {
-      const index = list.findIndex((i) => i.id === instance.id);
-      if (index >= 0) list.splice(index, 1);
-    });
-    return null;
-  },
-
   async open_instance_folder(params) {
     const instance = await findInstance(requireString(params, "instanceId"));
     const sub = optionalString(params, "sub") ?? "";
@@ -1286,29 +838,6 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
     const folder = path.join(instance.gameDir, sub);
     await fs.mkdir(folder, { recursive: true });
     openFolder(folder);
-    return null;
-  },
-
-  /** A skin da conta: o arquivo guardado (pirata) ou a da Mojang (original). */
-  async account_skin(params) {
-    const uuid = requireString(params, "uuid");
-    if ((await readMsMeta()).some((a) => a.uuid === uuid)) {
-      return (await fetchMojangSkin(uuid).catch(() => null)) ?? defaultSkin(DATA_DIR, uuid);
-    }
-    const data = await readSkin(DATA_DIR, uuid).catch(() => null);
-    return data ? { dataUrl: `data:image/png;base64,${data.toString("base64")}` } : defaultSkin(DATA_DIR, uuid);
-  },
-
-  async get_cosmetics(params) {
-    const instance = await findInstance(requireString(params, "instanceId"));
-    return readCosmetics(instance.gameDir, instance.minecraftVersion);
-  },
-
-  async save_cosmetics(params) {
-    const instance = await findInstance(requireString(params, "instanceId"));
-    requireClosed(instance.id);
-    const settings = (params.settings ?? {}) as Record<string, unknown>;
-    await writeCosmetics(instance.gameDir, instance.minecraftVersion, params.enabled === true, settings);
     return null;
   },
 
@@ -1344,10 +873,6 @@ const methods: Record<string, (params: Record<string, unknown>) => Promise<unkno
       list.push(copy);
     });
     return copy;
-  },
-
-  async running_instances() {
-    return [...running, ...starting];
   },
 
   async play(params) {
