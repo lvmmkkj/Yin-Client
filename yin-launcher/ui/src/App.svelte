@@ -90,10 +90,7 @@
 </script>
 
 <div class="backdrop" aria-hidden="true">
-  <div class="glow"></div>
-  <div class="grid"></div>
   <div class="photo"></div>
-  <div class="grain"></div>
 </div>
 
 <div class="shell">
@@ -160,36 +157,15 @@
 <style>
   /* Fundo: o símbolo gigante girando devagar, quase invisível, e um grão leve */
   .backdrop { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: var(--bg); }
-  /* Fundo: grade de blocos que some para baixo e luz na cor de destaque vindo do topo */
-  .glow {
-    position: absolute; inset: 0;
-    background:
-      radial-gradient(60% 55% at 50% -8%, color-mix(in srgb, var(--accent) 38%, transparent), transparent 70%),
-      radial-gradient(40% 40% at 100% 100%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%);
-  }
-  .grid {
-    position: absolute; inset: 0;
-    background-image:
-      linear-gradient(color-mix(in srgb, var(--accent) 9%, transparent) 1px, transparent 1px),
-      linear-gradient(90deg, color-mix(in srgb, var(--accent) 9%, transparent) 1px, transparent 1px);
-    background-size: 44px 44px; background-position: center -1px;
-    mask-image: radial-gradient(85% 70% at 50% 0%, #000 20%, transparent 85%);
-  }
   .photo { position: absolute; inset: -40px; display: none; background: var(--bg-image) center / cover; filter: blur(26px); opacity: 0.4; }
-  .grain {
-    position: absolute; inset: 0; opacity: 0.05; mix-blend-mode: overlay;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  }
-  :global(:root[data-bg="plain"]) .grid, :global(:root[data-bg="plain"]) .glow { display: none; }
-  :global(:root[data-bg="image"]) .grid { display: none; }
-  :global(:root[data-bg="image"]) .photo { display: block; }
+      :global(:root[data-bg="image"]) .photo { display: block; }
 
   .shell { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); }
 
   /* Barra do topo: abas de texto, a ativa sublinhada em jade */
   .top {
     display: flex; align-items: center; gap: var(--s-5); padding: 0 clamp(1rem, 2.2vw, 2.25rem);
-    height: 3.6rem; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 70%, transparent); backdrop-filter: blur(10px);
+    height: 3.6rem; border-bottom: 1px solid var(--line); background: var(--bg-2);
   }
   .logo { display: flex; align-items: center; gap: var(--s-2); border: 0; background: none; color: var(--text); cursor: pointer; font-size: var(--fs-md); font-weight: 600; letter-spacing: 0.02em; }
   .logo :global(svg) { transition: transform var(--t-slow) var(--ease); }

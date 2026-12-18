@@ -226,8 +226,8 @@
             </div>
           {/snippet}
           {@render row("Cor de destaque", accents)}
-          {#snippet bg()}{@render choice(st.background, [["glow", "Grade"], ["plain", "Liso"], ["image", "Imagem"]], (v) => { update("background", v); if (v === "image" && !st.backgroundImage) file?.click(); })}{/snippet}
-          {@render row("Fundo", bg, "Grade de blocos com luz na cor de destaque.")}
+          {#snippet bg()}{@render choice(st.background, [["glow", "Padrão"], ["plain", "Liso"], ["image", "Imagem"]], (v) => { update("background", v); if (v === "image" && !st.backgroundImage) file?.click(); })}{/snippet}
+          {@render row("Fundo", bg, "Liso, ou uma imagem sua (um print do jogo fica ótimo).")}
           {#if st.background === "image"}
             {#snippet pickBg()}<button class="btn" onclick={() => file?.click()}>{st.backgroundImage ? "Trocar" : "Escolher"}</button>{/snippet}
             {@render row("Imagem de fundo", pickBg, st.backgroundImage ? "Imagem escolhida." : "Nenhuma imagem escolhida.")}

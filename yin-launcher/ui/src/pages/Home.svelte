@@ -319,11 +319,7 @@
     display: grid; place-items: center; text-align: center;
     min-height: clamp(18rem, 52vh, 30rem); padding: clamp(1.5rem, 4vw, 3rem) var(--s-4);
   }
-  .hero::before {
-    content: ""; position: absolute; z-index: -2; left: 50%; top: 50%; width: min(36rem, 90%); aspect-ratio: 1; transform: translate(-50%, -50%);
-    border-radius: 50%; background: radial-gradient(closest-side, var(--accent-soft), transparent);
-  }
-  .hero-skin { position: absolute; z-index: -1; right: 4%; bottom: 0; width: clamp(8rem, 18vw, 14rem); aspect-ratio: 3 / 4; opacity: 0.55; pointer-events: none; }
+  .hero-skin { position: absolute; z-index: -1; right: 4%; bottom: 0; width: clamp(8rem, 18vw, 14rem); aspect-ratio: 3 / 4; pointer-events: none; }
   .hero-main { display: flex; flex-direction: column; align-items: center; gap: var(--s-3); animation: rise 500ms var(--ease) both; }
   .kicker { font-size: var(--fs-xs); letter-spacing: 0.2em; text-transform: uppercase; color: var(--text-3); }
   .hero h1 { font-size: clamp(2.4rem, 5vw, 4.2rem); font-weight: 600; letter-spacing: -0.04em; line-height: 1; }
@@ -334,7 +330,7 @@
     height: 3.9rem; min-width: 15rem; padding: 0 3rem; border: 0; border-radius: var(--r-md); cursor: pointer;
     background: var(--accent); color: var(--accent-text);
     font-size: var(--fs-lg); font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase;
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-hover) 60%, transparent), 0 10px 40px color-mix(in srgb, var(--accent) 40%, transparent);
+    
     transition: background var(--t-fast), transform var(--t-fast) var(--ease);
   }
   .big-play :global(svg) { width: 1em; height: 1em; }
