@@ -52,11 +52,26 @@
   // Botões da barra própria (a janela não tem a barra do Windows).
   const win = () => getCurrentWindow();
 
+  // Os 4 temas de destaque da barra, como no protótipo. Cada um vira um acento salvo nas configurações.
+  const THEME_DOTS: { id: string; label: string; color: string }[] = [
+    { id: "mono", label: "Yin Mono", color: "#e2e8f0" },
+    { id: "sky", label: "Moonlight Cyan", color: "#38bdf8" },
+    { id: "violet", label: "Void Amethyst", color: "#a78bfa" },
+    { id: "ruby", label: "Crimson Eclipse", color: "#fb7185" },
+  ];
+  let accent = $state("mono");
+  async function setAccent(id: string): Promise<void> {
+    const s = await api.getSettings();
+    const next = await api.saveSettings({ ...s, accent: id as typeof s.accent });
+    accent = next.accent;
+    applyAppearance(next);
+  }
+
   onMount(() => {
     startLogs();
     startRunning();
     startProgress();
-    void api.getSettings().then(applyAppearance).catch(() => undefined);
+    void api.getSettings().then((s) => { applyAppearance(s); accent = s.accent; }).catch(() => undefined);
     void refreshPlay().catch(() => undefined);
 
     // Atualização do próprio launcher: instala sozinho na abertura.
@@ -99,11 +114,21 @@
 
 <div class="shell">
   <header class="titlebar" data-tauri-drag-region>
-    <div class="brand" data-tauri-drag-region><YinMark size="1rem" /><span>Yin Launcher</span></div>
+    <div class="brand" data-tauri-drag-region>
+      <YinMark size="1rem" /><span>Yin Launcher</span>
+      <span class="badge">v{__APP_VERSION__}</span>
+    </div>
+    <div class="right-bar">
+      <div class="themes" title="Tema do Launcher">
+        {#each THEME_DOTS as t (t.id)}
+          <button class="dot" class:on={accent === t.id} style:background={t.color} title={t.label} aria-label={t.label} aria-pressed={accent === t.id} onclick={() => void setAccent(t.id)}></button>
+        {/each}
+      </div>
     <div class="window-controls">
       <button class="wc" onclick={() => void win().minimize()} aria-label="Minimizar" title="Minimizar"><Icon name="minus" /></button>
       <button class="wc" onclick={() => void win().toggleMaximize()} aria-label="Maximizar" title="Maximizar"><Icon name="square" /></button>
       <button class="wc close" onclick={() => void win().close()} aria-label="Fechar" title="Fechar"><Icon name="x" /></button>
+    </div>
     </div>
   </header>
 
@@ -192,6 +217,12 @@
     -webkit-app-region: drag;
   }
   .brand { display: flex; align-items: center; gap: var(--s-2); font-size: var(--fs-sm); font-weight: 600; letter-spacing: 0.02em; color: var(--text-2); }
+  .badge { font-family: var(--mono); font-size: var(--fs-xs); padding: 0.1rem 0.4rem; border-radius: var(--r-sm); background: var(--layer-hover); color: var(--text-2); font-weight: 500; }
+  .right-bar { display: flex; align-items: center; height: 100%; gap: var(--s-3); -webkit-app-region: no-drag; }
+  .themes { display: flex; align-items: center; gap: var(--s-2); padding-right: var(--s-3); border-right: 1px solid var(--line); }
+  .dot { width: 0.8rem; height: 0.8rem; border-radius: 50%; border: 0; padding: 0; cursor: pointer; opacity: 0.55; transition: opacity var(--t-fast), transform var(--t-fast) var(--ease); }
+  .dot:hover { opacity: 1; transform: scale(1.12); }
+  .dot.on { opacity: 1; box-shadow: 0 0 0 2px var(--bg-2), 0 0 0 3px var(--text); }
   .window-controls { display: flex; height: 100%; -webkit-app-region: no-drag; }
   .wc { width: 2.9rem; height: 100%; display: grid; place-items: center; border: 0; background: none; color: var(--text-2); cursor: pointer; transition: background var(--t-fast), color var(--t-fast); }
   .wc :global(svg) { width: 0.9rem; height: 0.9rem; }
@@ -201,7 +232,7 @@
   /* Sidebar com ícone e rótulo; a ativa ganha o fundo de camada */
   .side {
     grid-area: side; display: flex; flex-direction: column; justify-content: space-between;
-    padding: var(--s-4) var(--s-3); border-right: 1px solid var(--line); background: var(--bg-2); min-height: 0;
+    padding: var(--s-4) var(--s-3); border-right: 1px solid rgba(255, 255, 255, 0.08); background: #090b10; min-height: 0;
   }
   .side nav { display: flex; flex-direction: column; gap: var(--s-1); }
   .item {

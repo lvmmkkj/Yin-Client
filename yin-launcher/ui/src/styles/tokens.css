@@ -22,8 +22,8 @@
   --line: rgba(255, 255, 255, 0.10);
   --line-strong: rgba(255, 255, 255, 0.18);
   --highlight: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  /* Sem blur em GPUs fracas: o tema "reduzir" zera esse valor */
-  --blur: 16px;
+  /* Blur 14px, como nos protótipos. Em GPUs fracas, zere este valor para o vidro virar sólido */
+  --blur: 14px;
 
   /* Texto */
   --text: #f8fafc;
