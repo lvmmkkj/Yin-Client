@@ -1,13 +1,13 @@
 # Yin Launcher
 
 Launcher de Minecraft Java Edition com o **Yin-Client** como integração principal.
-Esta pasta contém o **núcleo** (TypeScript puro, sem UI). A interface em Tauri + React
+Esta pasta contém o **núcleo** (TypeScript puro, sem UI). A interface em Tauri + Svelte
 e o projeto `src-tauri/` virão em seguida, chamando estas funções pelo IPC.
 
 ## Arquitetura
 
 ```
-UI (Tauri + React)  ──IPC──▶  núcleo (src/core)
+UI (Tauri + Svelte)  ──IPC──▶  núcleo (src/core)
                                ├─ offline.ts       UUID offline (MD5 v3) e validação do nick
                                ├─ microsoftAuth.ts Device Code → Xbox → XSTS → Minecraft → posse do jogo
                                ├─ yinClient.ts     manifesto do Yin-Client com timeout e fallback
