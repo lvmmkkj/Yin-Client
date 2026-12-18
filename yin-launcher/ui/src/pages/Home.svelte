@@ -184,8 +184,7 @@
         </div>
         <div class="launch">
           <button class="big-play" onclick={() => void play()} disabled={!canPlay}>
-            <span class="ring"></span>
-            {#if busy}<span class="spinner"></span> Preparando{:else}<Icon name="play" /> {inGame ? "Em jogo" : "Jogar"}{/if}
+                        {#if busy}<span class="spinner"></span> Preparando{:else}<Icon name="play" /> {inGame ? "Em jogo" : "Jogar"}{/if}
           </button>
           <div class="meta">
             <span>{selected ? `${LOADER_LABEL[selected.loader]} · ${formatLastPlayed(selected.lastPlayed)}` : ""}</span>
@@ -337,15 +336,15 @@
   .curve { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; fill: var(--ink); animation: sweep 700ms var(--ease) both; }
   .eye { position: absolute; z-index: -1; width: clamp(2.4rem, 5vw, 4.2rem); aspect-ratio: 1; border-radius: 50%; animation: pop 500ms 350ms var(--ease) both; }
   .eye-dark { right: 9%; top: 12%; background: var(--bg-2); }
-  .eye-light { left: 44%; bottom: 10%; background: var(--accent); box-shadow: 0 0 40px color-mix(in srgb, var(--accent) 60%, transparent); }
+  .eye-light { left: 44%; bottom: 10%; background: var(--accent);  }
   .watermark {
     position: absolute; z-index: -1; left: -0.04em; bottom: -0.22em;
     font-size: clamp(9rem, 22vw, 20rem); font-weight: 700; line-height: 1; letter-spacing: -0.06em;
-    color: transparent; -webkit-text-stroke: 1px var(--line-strong); pointer-events: none;
+    color: transparent; -webkit-text-stroke: 1px var(--line); pointer-events: none;
     animation: fade 900ms var(--ease) both;
   }
   .hero-main { display: flex; flex-direction: column; justify-content: center; gap: var(--s-4); padding: clamp(1.75rem, 4vw, 3.75rem); animation: rise 500ms 100ms var(--ease) both; }
-  .hero h1 { font-size: clamp(2.6rem, 6vw, 5.4rem); font-weight: 700; letter-spacing: -0.05em; line-height: 0.95; overflow-wrap: anywhere; }
+  .hero h1 { font-size: clamp(2.4rem, 5.2vw, 4.6rem); font-weight: 600; letter-spacing: -0.05em; line-height: 0.95; overflow-wrap: anywhere; }
   .hi { display: block; font-size: 0.38em; font-weight: 500; letter-spacing: -0.02em; color: var(--text-2); margin-bottom: 0.2em; }
   .dot { color: var(--accent); }
   .lead { color: var(--text-2); }
@@ -371,16 +370,14 @@
     position: relative; display: inline-flex; align-items: center; gap: var(--s-3);
     height: 4.4rem; padding: 0 3rem; border: 0; border-radius: var(--r-md); cursor: pointer;
     background: var(--accent); color: var(--accent-text);
-    font-size: var(--fs-xl); font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase;
-    box-shadow: 0 16px 40px color-mix(in srgb, var(--accent) 40%, transparent);
+    font-size: var(--fs-lg); font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase;
+    box-shadow: 0 10px 30px color-mix(in srgb, var(--accent) 22%, transparent);
     transition: background var(--t-fast), transform var(--t-fast) var(--ease);
   }
-  .ring { position: absolute; inset: -5px; border-radius: calc(var(--r-md) + 5px); border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); animation: breathe 2.4s ease-in-out infinite; pointer-events: none; }
   .big-play :global(svg) { width: 1em; height: 1em; }
   .big-play:hover:not(:disabled) { background: var(--accent-hover); transform: translateY(-2px); }
   .big-play:active:not(:disabled) { transform: scale(0.97); }
   .big-play:disabled { opacity: 0.6; cursor: default; }
-  .big-play:disabled .ring { display: none; }
 
   .hero-skin { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: var(--s-5) var(--s-4) var(--s-4) 14%; animation: rise 600ms 250ms var(--ease) both; }
   .hero-skin::before { content: ""; position: absolute; left: 32%; right: 14%; bottom: 3rem; height: 1.3rem; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, 0.35), transparent); }
@@ -391,28 +388,26 @@
 
   @keyframes sweep { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0 0 0 0); } }
   @keyframes pop { from { transform: scale(0); } to { transform: scale(1); } }
-  @keyframes breathe { 0%, 100% { opacity: 0.2; transform: scale(1); } 50% { opacity: 0.9; transform: scale(1.04); } }
-  :global(:root[data-motion="reduced"]) .ring { animation: none; }
 
   .tools { display: flex; align-items: center; justify-content: flex-end; gap: var(--s-3); }
   .edit { padding: var(--s-3); border: 1px dashed var(--line-strong); border-radius: var(--r-lg); }
   .edit.is-hidden { opacity: 0.6; }
   .edit-bar { display: flex; align-items: center; gap: var(--s-2); margin-bottom: var(--s-3); }
 
-  /* Faixa invertida: o lado claro do símbolo, com números grandes */
+  /* Resumo: uma linha calma, só números e rótulos */
   .stats {
     display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-    background: var(--ink); color: var(--ink-text); border-radius: var(--r-lg); padding: var(--s-2);
+    border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: var(--s-2) 0;
   }
-  .stat { display: flex; align-items: flex-end; padding: var(--s-4); text-align: left; border: 0; background: none; color: inherit; position: relative; }
-  .stat + .stat::before { content: ""; position: absolute; left: 0; top: 20%; bottom: 20%; width: 1px; background: color-mix(in srgb, var(--ink-text) 12%, transparent); }
+  .stat { display: flex; align-items: flex-end; padding: var(--s-3) var(--s-4); text-align: left; border: 0; background: none; color: inherit; position: relative; }
+  .stat + .stat::before { content: ""; position: absolute; left: 0; top: 25%; bottom: 25%; width: 1px; background: var(--line); }
   .stat > div { min-width: 0; }
-  .stat strong { display: block; font-size: clamp(1.5rem, 2.6vw, 2.4rem); font-weight: 700; letter-spacing: -0.05em; line-height: 1.05; white-space: nowrap; }
-  .stat small { display: block; margin-top: 2px; color: var(--ink-2); font-size: 0.66rem; letter-spacing: 0.12em; text-transform: uppercase; }
+  .stat strong { display: block; font-size: clamp(1.3rem, 2vw, 1.8rem); font-weight: 500; letter-spacing: -0.03em; line-height: 1.1; white-space: nowrap; }
+  .stat small { display: block; margin-top: 3px; color: var(--text-3); font-size: 0.66rem; letter-spacing: 0.12em; text-transform: uppercase; }
   .stat-icon { display: none; }
   .pix { cursor: pointer; border-radius: var(--r-md); transition: background var(--t-fast); }
-  .pix:hover { background: color-mix(in srgb, var(--ink-text) 7%, transparent); }
-  .pix strong { color: var(--accent); font-size: clamp(1.1rem, 1.8vw, 1.6rem); white-space: normal; }
+  .pix:hover { background: var(--layer); }
+  .pix strong { color: var(--accent); font-size: clamp(1.05rem, 1.6vw, 1.4rem); white-space: normal; }
 
   .news { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--s-3); }
   .news.single { grid-template-columns: 1fr; }

@@ -42,7 +42,7 @@ input, textarea, .selectable { user-select: text; }
 
 /* Superfícies de vidro */
 .glass, .card {
-  background: var(--glass);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--text) 3%, transparent), transparent 60%), var(--glass);
   backdrop-filter: blur(var(--blur));
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
