@@ -9,6 +9,9 @@
 mod accounts;
 mod auth;
 mod config;
+// Motor de download: quem chama é o perfil/versão da próxima etapa, então ainda não há uso no app.
+#[allow(dead_code)]
+mod downloader;
 mod msauth;
 mod native;
 

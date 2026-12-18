@@ -16,7 +16,8 @@ md5 = "0.7"
 sha2 = "0.10"
 rand = "0.8"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
-tokio = { version = "1", features = ["net", "io-util", "time", "sync", "rt"] }
+tokio = { version = "1", features = ["net", "io-util", "time", "sync", "rt", "fs", "macros", "rt-multi-thread"] }
+sha1 = "0.10"
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.58", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }
