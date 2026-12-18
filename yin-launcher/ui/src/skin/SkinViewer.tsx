@@ -68,7 +68,7 @@ export function SkinViewer({ skin, look = null, back = false, label = "Prévia d
       if (!current) return;
       const still = document.documentElement.dataset.motion === "reduced";
       const turning = !still && !view.current.held && !view.current.touched;
-      const moving = !still && (turning || (worn?.items.some(Boolean) ?? false));
+      const moving = !still && (turning || walking > 0 || (worn?.items.some(Boolean) ?? false));
       if (!moving && !dirty.current) return;
       if (turning) view.current.yaw = 0.35 + Math.sin(now / 1600) * 0.45;
       last = now;
@@ -87,7 +87,10 @@ export function SkinViewer({ skin, look = null, back = false, label = "Prévia d
         spanY: worn?.items[2] ? 44 : 37,
         spanX: worn?.items[1] ? 46 : worn?.items[5] ? 32 : 20,
       };
-      drawScene(target, current, dress(worn, still ? 0 : now / 50, walking), camera);
+      // Os membros balançam junto com os cosméticos: mais rápido e mais largo correndo.
+      const ticks = still ? 0 : now / 50;
+      const pose = { phase: ticks * 0.6662 * (0.45 + 0.35 * walking), amount: still ? 0 : walking * 0.75 };
+      drawScene(target, current, dress(worn, ticks, walking), camera, false, pose);
     };
     frame = requestAnimationFrame(loop);
     return () => {

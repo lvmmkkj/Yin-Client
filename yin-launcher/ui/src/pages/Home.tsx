@@ -7,6 +7,7 @@ import type { Page } from "../App";
 import { SceneArt } from "../components/Art";
 import { IconClock, IconDownload, IconLayers, IconPlay, IconPlus, IconServer, IconShirt, IconSliders, IconTrash, IconUser } from "../components/Icons";
 import { SkinViewer, useSkin } from "../skin/SkinViewer";
+import { lookFromSettings, type Look } from "../skin/catalog";
 import shotMenu from "../assets/menu.jpg";
 
 /** Os servidores mais jogados pelo launcher, no máximo 5. Empate: o que foi jogado por último vem primeiro. */
@@ -24,11 +25,23 @@ export function HomePage({ onNavigate, onConfigure }: { onNavigate: (p: Page) =>
   const [release, setRelease] = useState<ReleaseItem | null>(null);
   const [online, setOnline] = useState<{ online: number; recorde: number } | null>(null);
   const [instanceId, setInstanceId] = useState("");
+  const [look, setLook] = useState<Look | null>(null);
   const [accountUuid, setAccountUuid] = useState("");
   const [busy, setBusy] = useState(false);
   const [notes, setNotes] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const skin = useSkin(accountUuid);
+
+  // O personagem do início veste os cosméticos da instância escolhida, se estiverem ligados nela.
+  useEffect(() => {
+    setLook(null);
+    if (!instanceId) return;
+    let cancelled = false;
+    api.getCosmetics(instanceId).then((found) => {
+      if (!cancelled) setLook(found.enabled ? lookFromSettings(found.settings) : null);
+    }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [instanceId]);
   const [layout, setLayout] = useState<SettingsView | null>(null);
   const [editing, setEditing] = useState(false);
   const [changes, setChanges] = useState<NewsItem[]>([]);
@@ -261,7 +274,7 @@ export function HomePage({ onNavigate, onConfigure }: { onNavigate: (p: Page) =>
           )}
         </div>
         <div className="hero-skin">
-          <SkinViewer skin={skin} label="Seu personagem" />
+          <SkinViewer skin={skin} look={look} label="Seu personagem" />
           <button className="btn small-btn" onClick={() => onNavigate("cosmetics")}><IconShirt /> Cosméticos</button>
         </div>
       </header>
