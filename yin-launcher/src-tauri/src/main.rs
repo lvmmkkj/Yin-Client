@@ -23,6 +23,9 @@ mod versions;
 // Arquivos do jogo: ligados ao launch na próxima parte da Etapa 3.
 #[allow(dead_code)]
 mod game_files;
+// Instâncias: os comandos Tauri desta etapa ligam aqui na próxima parte.
+#[allow(dead_code)]
+mod instances;
 mod msauth;
 mod native;
 
