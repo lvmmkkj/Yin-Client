@@ -7,7 +7,7 @@
 
 use reqwest::Client;
 use sha1::Sha1;
-use sha2::{Digest, Sha256};
+use sha2::{Digest, Sha256, Sha512};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
@@ -21,6 +21,7 @@ pub struct Job {
     pub dest: PathBuf,
     pub sha1: Option<String>,
     pub sha256: Option<String>,
+    pub sha512: Option<String>,
     pub size: Option<u64>,
 }
 
@@ -76,6 +77,9 @@ pub async fn matches(job: &Job) -> bool {
     if let Some(want) = &job.sha256 {
         return file_digest::<Sha256>(&job.dest).await.is_ok_and(|h| h.eq_ignore_ascii_case(want));
     }
+    if let Some(want) = &job.sha512 {
+        return file_digest::<Sha512>(&job.dest).await.is_ok_and(|h| h.eq_ignore_ascii_case(want));
+    }
     job.size.is_none_or(|size| meta.len() == size)
 }
 
@@ -97,7 +101,8 @@ async fn fetch_once(client: &Client, job: &Job, opts: Options) -> Result<(), Str
 
     let mut file = tokio::fs::File::create(&part).await.map_err(|e| e.to_string())?;
     let mut sha1 = job.sha1.as_ref().map(|_| Sha1::new());
-    let mut sha256 = (job.sha1.is_none() && job.sha256.is_some()).then(Sha256::new);
+    let mut sha256 = job.sha256.as_ref().map(|_| Sha256::new());
+    let mut sha512 = job.sha512.as_ref().map(|_| Sha512::new());
     let mut written: u64 = 0;
     while let Some(chunk) = res.chunk().await.map_err(|e| e.to_string())? {
         if let Some(h) = sha1.as_mut() {
@@ -106,16 +111,22 @@ async fn fetch_once(client: &Client, job: &Job, opts: Options) -> Result<(), Str
         if let Some(h) = sha256.as_mut() {
             h.update(&chunk);
         }
+        if let Some(h) = sha512.as_mut() {
+            h.update(&chunk);
+        }
         file.write_all(&chunk).await.map_err(|e| e.to_string())?;
         written += chunk.len() as u64;
     }
     file.flush().await.map_err(|e| e.to_string())?;
     drop(file);
 
-    let ok = if let (Some(h), Some(want)) = (sha1, &job.sha1) {
-        hex(&h.finalize()).eq_ignore_ascii_case(want)
-    } else if let (Some(h), Some(want)) = (sha256, &job.sha256) {
-        hex(&h.finalize()).eq_ignore_ascii_case(want)
+    // Todo hash declarado tem de bater; sem hash, vale o tamanho.
+    let declared = job.sha1.is_some() || job.sha256.is_some() || job.sha512.is_some();
+    let ok = if declared {
+        let ok1 = match (sha1, &job.sha1) { (Some(h), Some(w)) => hex(&h.finalize()).eq_ignore_ascii_case(w), _ => true };
+        let ok256 = match (sha256, &job.sha256) { (Some(h), Some(w)) => hex(&h.finalize()).eq_ignore_ascii_case(w), _ => true };
+        let ok512 = match (sha512, &job.sha512) { (Some(h), Some(w)) => hex(&h.finalize()).eq_ignore_ascii_case(w), _ => true };
+        ok1 && ok256 && ok512
     } else {
         job.size.is_none_or(|size| size == written)
     };
@@ -237,7 +248,7 @@ mod tests {
         let base = spawn_server().await;
         let dir = temp_dir();
         let dest = dir.join("a.txt");
-        let job = Job { url: format!("{base}/ok"), dest: dest.clone(), sha1: Some(SHA1_HELLO.into()), sha256: None, size: None };
+        let job = Job { url: format!("{base}/ok"), dest: dest.clone(), sha1: Some(SHA1_HELLO.into()), sha256: None, sha512: None, size: None };
         run("teste", vec![job], opts(0), |_| {}).await.unwrap();
         assert_eq!(std::fs::read_to_string(&dest).unwrap(), "hello world");
         assert!(!dir.join("a.txt.part").exists());
@@ -248,7 +259,7 @@ mod tests {
         let base = spawn_server().await;
         let dir = temp_dir();
         let dest = dir.join("b.txt");
-        let job = Job { url: format!("{base}/ok"), dest: dest.clone(), sha1: Some("0".repeat(40)), sha256: None, size: None };
+        let job = Job { url: format!("{base}/ok"), dest: dest.clone(), sha1: Some("0".repeat(40)), sha256: None, sha512: None, size: None };
         let err = run("teste", vec![job], opts(0), |_| {}).await.unwrap_err();
         assert!(err.contains("hash ou tamanho não confere"), "{err}");
         assert!(!dest.exists());
@@ -261,7 +272,7 @@ mod tests {
         let dest = dir.join("c.txt");
         std::fs::write(&dest, "hello world").unwrap();
         // URL inalcançável: se a rede fosse usada, o teste falharia.
-        let job = Job { url: "http://127.0.0.1:1/ok".into(), dest: dest.clone(), sha1: Some(SHA1_HELLO.into()), sha256: None, size: None };
+        let job = Job { url: "http://127.0.0.1:1/ok".into(), dest: dest.clone(), sha1: Some(SHA1_HELLO.into()), sha256: None, sha512: None, size: None };
         run("teste", vec![job], opts(0), |_| {}).await.unwrap();
     }
 
@@ -270,7 +281,7 @@ mod tests {
         let base = spawn_server().await;
         let dir = temp_dir();
         let dest = dir.join("d.txt");
-        let job = Job { url: format!("{base}/flaky"), dest: dest.clone(), sha1: None, sha256: None, size: Some(10) };
+        let job = Job { url: format!("{base}/flaky"), dest: dest.clone(), sha1: None, sha256: None, sha512: None, size: Some(10) };
         run("teste", vec![job], opts(2), |_| {}).await.unwrap();
         assert_eq!(std::fs::read_to_string(&dest).unwrap(), "flaky body");
     }
@@ -284,7 +295,7 @@ mod tests {
                 url: format!("{base}/ok"),
                 dest: dir.join(format!("f{i}.txt")),
                 sha1: Some(SHA1_HELLO.into()),
-                sha256: None,
+                sha256: None, sha512: None,
                 size: None,
             })
             .collect();
@@ -300,8 +311,8 @@ mod tests {
         let base = spawn_server().await;
         let dir = temp_dir();
         let jobs = vec![
-            Job { url: format!("{base}/nao-existe"), dest: dir.join("x"), sha1: None, sha256: None, size: None },
-            Job { url: format!("{base}/nao-existe"), dest: dir.join("y"), sha1: None, sha256: None, size: None },
+            Job { url: format!("{base}/nao-existe"), dest: dir.join("x"), sha1: None, sha256: None, sha512: None, size: None },
+            Job { url: format!("{base}/nao-existe"), dest: dir.join("y"), sha1: None, sha256: None, sha512: None, size: None },
         ];
         let err = run("falhas", jobs, opts(0), |_| {}).await.unwrap_err();
         assert!(err.starts_with("2 arquivo(s) falharam em \"falhas\""), "{err}");

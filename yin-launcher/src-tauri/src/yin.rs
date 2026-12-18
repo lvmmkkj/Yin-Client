@@ -8,8 +8,6 @@ use std::path::{Path, PathBuf};
 
 pub const YIN_RELEASE_URL: &str = "https://api.github.com/repos/lvmmkkj/Yin-Client/releases/latest";
 const DOWNLOAD_BASE: &str = "https://github.com/lvmmkkj/Yin-Client/releases/download/";
-// Usada quando o Yin com Fabric for portado (ver fabric.rs).
-#[allow(dead_code)]
 pub const YIN_FABRIC_LOADER: &str = "0.20.1";
 pub const YIN_FORGE_VERSION: &str = "11.15.1.2318";
 pub const YIN_FORGE_ID: &str = "1.8.9-forge1.8.9-11.15.1.2318-1.8.9";
@@ -241,7 +239,7 @@ pub async fn install_build(game_dir: &Path, build: &Build, opts: Options) -> Res
         url: build.jar.clone(),
         dest: mods.join(&jar_name),
         sha1: None,
-        sha256: Some(build.sha256.clone()),
+        sha256: Some(build.sha256.clone()), sha512: None,
         size: None,
     }];
     for extra in &build.extras {
@@ -257,7 +255,7 @@ pub async fn install_build(game_dir: &Path, build: &Build, opts: Options) -> Res
             url: extra.path.clone(),
             dest: mods.join(&name),
             sha1: None,
-            sha256: Some(extra.sha256.clone()),
+            sha256: Some(extra.sha256.clone()), sha512: None,
             size: None,
         });
     }

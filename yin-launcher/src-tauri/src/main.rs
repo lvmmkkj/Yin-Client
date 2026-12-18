@@ -31,9 +31,8 @@ mod launch;
 mod play;
 mod yin;
 mod forge;
-// Perfil do Fabric: só é usado quando o Yin com Fabric (mods de desempenho) for portado.
-#[allow(dead_code)]
 mod fabric;
+mod perf_mods;
 mod msauth;
 mod native;
 

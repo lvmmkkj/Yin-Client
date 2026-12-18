@@ -84,7 +84,7 @@ pub async fn fetch_version_json(entry: &ManifestEntry, cache_dir: &std::path::Pa
         url: entry.url.clone(),
         dest: dest.clone(),
         sha1: Some(entry.sha1.clone()),
-        sha256: None,
+        sha256: None, sha512: None,
         size: None,
     };
     downloader::run("Metadados da versão", vec![job], opts, |_| {}).await?;

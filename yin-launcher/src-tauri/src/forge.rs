@@ -41,7 +41,7 @@ pub async fn ensure_legacy(data_dir: &Path, minecraft_version: &str, forge_versi
     let forge_dir = data_dir.join("forge");
     std::fs::create_dir_all(&forge_dir).map_err(|e| e.to_string())?;
     let installer = forge_dir.join(format!("forge-{minecraft_version}-{forge_version}-installer.jar"));
-    let job = Job { url, dest: installer.clone(), sha1: None, sha256: None, size: None };
+    let job = Job { url, dest: installer.clone(), sha1: None, sha256: None, sha512: None, size: None };
     downloader::run("Forge", vec![job], opts, |_| {}).await?;
 
     // O instalador exige launcher_profiles.json na pasta de destino.
