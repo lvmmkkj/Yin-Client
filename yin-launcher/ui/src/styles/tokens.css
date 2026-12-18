@@ -7,22 +7,26 @@
   font-size: clamp(13px, 0.42vw + 8.4px, 20px);
 
   /* Fundo e camadas de vidro */
-  --bg: #07090d;
-  --bg-2: #10141c;
-  --glass: rgba(14, 17, 24, 0.72);
-  --glass-strong: rgba(14, 17, 24, 0.9);
+  --bg: #09090a;
+  --bg-2: #111112;
+  --glass: rgba(17, 17, 18, 0.86);
+  --glass-strong: rgba(20, 20, 21, 0.96);
+  /* Lado claro do yin-yang: usado para seleção e destaques invertidos */
+  --ink: #f4f3ef;
+  --ink-text: #0b0b0c;
+  --ink-2: #5d5c58;
   --layer: rgba(255, 255, 255, 0.04);
   --layer-hover: rgba(255, 255, 255, 0.07);
   --layer-active: rgba(255, 255, 255, 0.11);
   --line: rgba(255, 255, 255, 0.07);
   --line-strong: rgba(255, 255, 255, 0.14);
-  --highlight: inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  --blur: 24px;
+  --highlight: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --blur: 12px;
 
   /* Texto */
-  --text: #f2f4f8;
-  --text-2: #9aa3b2;
-  --text-3: #626b7a;
+  --text: #f4f3ef;
+  --text-2: #9b9a96;
+  --text-3: #5f5e5a;
 
   /* Acento (um só) */
   --accent: #3d8bfd;
@@ -40,6 +44,7 @@
 
   /* Tipografia */
   --font: "Poppins", "Segoe UI", system-ui, sans-serif;
+  --display: "Poppins", "Segoe UI", system-ui, sans-serif;
   --mono: "Cascadia Mono", Consolas, monospace;
   --fs-xs: 0.72rem;
   --fs-sm: 0.82rem;
@@ -57,13 +62,13 @@
   --s-6: 2rem;
 
   /* Raios */
-  --r-sm: 8px;
-  --r-md: 12px;
-  --r-lg: 18px;
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
   --r-pill: 999px;
 
   /* Tamanhos */
-  --sidebar: 14.5rem;
+  --sidebar: 5.6rem;
   --control: 2.4rem;
 
   /* Movimento */
@@ -78,18 +83,21 @@
 
 /* Tema claro */
 :root[data-theme="light"] {
-  --bg: #e9edf3;
-  --bg-2: #dfe5ee;
-  --glass: rgba(255, 255, 255, 0.68);
+  --bg: #ecebe6;
+  --bg-2: #e2e1dc;
+  --ink: #0b0b0c;
+  --ink-text: #f4f3ef;
+  --ink-2: #b9b8b3;
+  --glass: rgba(250, 249, 245, 0.86);
   --glass-strong: rgba(255, 255, 255, 0.9);
   --layer: rgba(15, 23, 42, 0.05);
   --layer-hover: rgba(15, 23, 42, 0.08);
   --layer-active: rgba(15, 23, 42, 0.12);
   --line: rgba(15, 23, 42, 0.09);
   --line-strong: rgba(15, 23, 42, 0.18);
-  --text: #121826;
-  --text-2: #4b5567;
-  --text-3: #7b8597;
+  --text: #0b0b0c;
+  --text-2: #55544f;
+  --text-3: #8a8984;
   --highlight: inset 0 1px 0 rgba(255, 255, 255, 0.7);
   --shadow: 0 18px 50px rgba(15, 23, 42, 0.14);
   color-scheme: light;

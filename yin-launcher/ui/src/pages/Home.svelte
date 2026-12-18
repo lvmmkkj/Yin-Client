@@ -13,7 +13,6 @@
   import Cover from "../components/Cover.svelte";
   import SkinViewer from "../components/SkinViewer.svelte";
   import shotMenu from "../assets/menu.jpg";
-  import heroImage from "../assets/inicio.jpg";
 
   const SECTION_NAME: Record<HomeSection, string> = {
     stats: "Resumo",
@@ -153,11 +152,10 @@
 
 <section class="stack home">
   <header class="hero">
-    <img class="hero-bg" src={heroImage} alt="" aria-hidden="true" />
     <div class="hero-main">
       <span class="eyebrow">Yin Client {clientVersion !== "—" ? clientVersion : ""}</span>
-      <h1>{account ? `Olá, ${account.username}` : "Bem-vindo ao Yin"}</h1>
-      <p class="lead">{selected ? `${selected.name} · Minecraft ${selected.minecraftVersion} · ${LOADER_LABEL[selected.loader]}` : "Configure uma conta e uma instância para começar."}</p>
+      <h1>{account ? account.username : "Bem-vindo"}<span class="dot">.</span></h1>
+      <p class="lead">{selected ? `${selected.name} — Minecraft ${selected.minecraftVersion}, ${LOADER_LABEL[selected.loader]}` : "Adicione uma conta e crie uma instância para começar."}</p>
 
       {#if noInstances || noAccounts}
         <div class="steps">
@@ -167,22 +165,27 @@
       {:else}
         <div class="launch">
           <button class="big-play" onclick={() => void play()} disabled={!canPlay}>
-            {#if busy}<span class="spinner"></span> Preparando…{:else}<Icon name="play" /> {inGame ? "Em jogo" : "Jogar"}{/if}
+            {#if busy}<span class="spinner"></span> Preparando{:else}<Icon name="play" /> {inGame ? "Em jogo" : "Jogar"}{/if}
           </button>
           <div class="pick">
-            <select bind:value={$chosenInstance} aria-label="Instância">
-              {#each $instances ?? [] as i (i.id)}<option value={i.id}>{i.name} · {i.minecraftVersion}</option>{/each}
-            </select>
-            <select bind:value={$chosenAccount} aria-label="Conta">
-              {#each $accounts ?? [] as a (a.uuid)}<option value={a.uuid}>{a.username} · {a.kind === "offline" ? "offline" : "Microsoft"}</option>{/each}
-            </select>
+            <label><span>Instância</span>
+              <select bind:value={$chosenInstance}>
+                {#each $instances ?? [] as i (i.id)}<option value={i.id}>{i.name} · {i.minecraftVersion}</option>{/each}
+              </select>
+            </label>
+            <label><span>Conta</span>
+              <select bind:value={$chosenAccount}>
+                {#each $accounts ?? [] as a (a.uuid)}<option value={a.uuid}>{a.username} · {a.kind === "offline" ? "offline" : "Microsoft"}</option>{/each}
+              </select>
+            </label>
           </div>
         </div>
       {/if}
     </div>
+    <div class="light" aria-hidden="true"></div>
     <div class="hero-skin">
       <div class="viewer"><SkinViewer {skin} {look} label="Seu personagem" /></div>
-      <button class="btn sm" onclick={() => go("cosmetics")}><Icon name="shirt" /> Cosméticos</button>
+      <button class="link wear" onclick={() => go("cosmetics")}><Icon name="shirt" /> Cosméticos</button>
     </div>
   </header>
 
@@ -250,7 +253,7 @@
                       <strong>{i.name}</strong>
                       <small class="muted">{i.minecraftVersion} · {LOADER_LABEL[i.loader]} · {formatLastPlayed(i.lastPlayed)}</small>
                     </button>
-                    <button class="btn primary icon" onclick={() => void play(i.id)} disabled={busy || !$chosenAccount || $running.has(i.id)} aria-label={$running.has(i.id) ? `${i.name} em jogo` : `Jogar ${i.name}`}><Icon name="play" /></button>
+                    <button class="btn play icon" onclick={() => void play(i.id)} disabled={busy || !$chosenAccount || $running.has(i.id)} aria-label={$running.has(i.id) ? `${i.name} em jogo` : `Jogar ${i.name}`}><Icon name="play" /></button>
                   </article>
                 {/each}
               </div>
@@ -275,7 +278,7 @@
                     </div>
                   </div>
                   <div class="inline">
-                    <button class="btn sm primary grow" onclick={() => void play($chosenInstance, s.id)} disabled={!canPlay}><Icon name="play" /> Entrar</button>
+                    <button class="btn sm play grow" onclick={() => void play($chosenInstance, s.id)} disabled={!canPlay}><Icon name="play" /> Entrar</button>
                     <button class="btn sm ghost icon" aria-label={`Remover ${s.name}`} title="Remover"
                       onclick={() => void api.removeServer(s.id).then(() => (servers = servers.filter((x) => x.id !== s.id))).catch((e: unknown) => (error = errorText(e)))}>
                       <Icon name="trash" />
@@ -305,59 +308,65 @@
 
 <style>
   .home { gap: var(--s-5); }
+  /* O hero é o símbolo aberto: o lado escuro com o texto, o lado claro em curva com o personagem. */
   .hero {
     position: relative; overflow: hidden; isolation: isolate;
-    display: grid; grid-template-columns: minmax(0, 1fr) clamp(9rem, 24%, 16rem); gap: var(--s-4); align-items: center;
-    min-height: clamp(16rem, 42vh, 26rem); padding: clamp(1.5rem, 3.5vw, 3rem);
-    border-radius: var(--r-lg); border: 1px solid var(--line); box-shadow: var(--shadow), var(--highlight);
-    background: var(--bg-2);
+    display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: center;
+    min-height: clamp(17rem, 46vh, 28rem);
+    border-radius: var(--r-lg); border: 1px solid var(--line); background: var(--bg-2);
   }
-  .hero-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: right center; z-index: -2; transform: scale(1.06); filter: blur(3px) saturate(1.2); }
-  .hero::before {
-    content: ""; position: absolute; inset: 0; z-index: -1;
-    background:
-      linear-gradient(90deg, rgba(7, 9, 13, 0.97) 0%, rgba(7, 9, 13, 0.88) 40%, rgba(7, 9, 13, 0.3) 100%),
-      linear-gradient(0deg, rgba(7, 9, 13, 0.7), transparent 50%);
+  .light {
+    position: absolute; z-index: -1; top: 50%; right: -18%;
+    width: 62%; aspect-ratio: 1; transform: translateY(-50%);
+    border-radius: 50%; background: var(--ink);
   }
-  .hero-main { display: flex; flex-direction: column; gap: var(--s-3); align-items: flex-start; color: #fff; }
-  .hero .eyebrow { color: var(--accent); }
-  .hero h1 { font-size: clamp(1.8rem, 3.4vw, 3rem); font-weight: 600; }
-  .lead { color: rgba(255, 255, 255, 0.7); font-size: var(--fs-md); }
-  .launch { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); margin-top: var(--s-2); }
-  .pick { display: flex; flex-direction: column; gap: var(--s-1); min-width: 13rem; }
-  .pick select { height: 2.05rem; font-size: var(--fs-xs); background: rgba(0, 0, 0, 0.45); border-color: rgba(255, 255, 255, 0.12); color: #fff; }
+  .light::before {
+    content: ""; position: absolute; left: 16%; top: 22%; width: 11%; aspect-ratio: 1;
+    border-radius: 50%; background: var(--bg-2);
+  }
+  .hero-main { display: flex; flex-direction: column; gap: var(--s-3); align-items: flex-start; padding: clamp(1.5rem, 3.5vw, 3.25rem); }
+  .hero h1 { font-size: clamp(2.2rem, 4.6vw, 4.2rem); font-weight: 600; letter-spacing: -0.04em; line-height: 1; overflow-wrap: anywhere; }
+  .dot { color: var(--accent); }
+  .lead { color: var(--text-2); font-size: var(--fs-md); max-width: 30rem; }
+  .launch { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-4); margin-top: var(--s-3); }
+  .pick { display: flex; gap: var(--s-2); flex-wrap: wrap; }
+  .pick label { display: flex; flex-direction: column; gap: 2px; }
+  .pick span { font-size: 0.66rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-3); }
+  .pick select { height: 2.1rem; min-width: 10.5rem; font-size: var(--fs-xs); background: transparent; }
   .steps { display: flex; gap: var(--s-2); flex-wrap: wrap; }
   .big-play {
     display: inline-flex; align-items: center; gap: var(--s-3);
-    height: 4.2rem; padding: 0 clamp(2rem, 4vw, 3.5rem); border: 0; border-radius: var(--r-pill); cursor: pointer;
-    background: var(--accent); color: var(--accent-text); font-size: var(--fs-xl); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
-    box-shadow: 0 10px 36px color-mix(in srgb, var(--accent) 45%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.25);
-    transition: background var(--t-fast), transform var(--t-fast) var(--ease), box-shadow var(--t-base);
+    height: 3.6rem; padding: 0 2.4rem; border: 0; border-radius: var(--r-md); cursor: pointer;
+    background: var(--accent); color: var(--accent-text);
+    font-size: var(--fs-lg); font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase;
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent), 0 12px 32px color-mix(in srgb, var(--accent) 35%, transparent);
+    transition: background var(--t-fast), transform var(--t-fast) var(--ease);
   }
   .big-play :global(svg) { width: 1em; height: 1em; }
-  .big-play:hover:not(:disabled) { background: var(--accent-hover); transform: translateY(-2px); box-shadow: 0 14px 44px color-mix(in srgb, var(--accent) 55%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+  .big-play:hover:not(:disabled) { background: var(--accent-hover); transform: translateY(-2px); }
   .big-play:active:not(:disabled) { transform: scale(0.97); }
   .big-play:disabled { opacity: 0.6; cursor: default; }
-  .hero-skin { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--s-2); }
-  .hero-skin::before { content: ""; position: absolute; left: 10%; right: 10%; bottom: 2.2rem; height: 1.4rem; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, 0.6), transparent); }
-  .viewer { position: relative; width: 100%; aspect-ratio: 3 / 4; max-height: 20rem; }
+  .hero-skin { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--s-1); padding: var(--s-4) var(--s-4) var(--s-3) 18%; }
+  .hero-skin::before { content: ""; position: absolute; left: 30%; right: 12%; bottom: 2.4rem; height: 1.2rem; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, 0.35), transparent); }
+  .viewer { position: relative; width: 100%; aspect-ratio: 3 / 4; max-height: 22rem; }
+  .wear { color: var(--ink-2); }
+  .wear:hover { color: var(--ink-text); }
 
   .tools { display: flex; align-items: center; justify-content: flex-end; gap: var(--s-3); }
   .edit { padding: var(--s-3); border: 1px dashed var(--line-strong); border-radius: var(--r-lg); }
   .edit.is-hidden { opacity: 0.6; }
   .edit-bar { display: flex; align-items: center; gap: var(--s-2); margin-bottom: var(--s-3); }
 
-  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); padding: var(--s-2); }
-  .stat { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3); text-align: left; border: 0; border-radius: var(--r-md); background: none; color: inherit; position: relative; }
-  .stat + .stat::before { content: ""; position: absolute; left: 0; top: 25%; bottom: 25%; width: 1px; background: var(--line); }
-  .stat strong { display: block; font-size: var(--fs-lg); white-space: nowrap; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); padding: var(--s-1) 0; }
+  .stat { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); text-align: left; border: 0; background: none; color: inherit; position: relative; }
+  .stat + .stat::before { content: ""; position: absolute; left: 0; top: 22%; bottom: 22%; width: 1px; background: var(--line); }
   .stat > div { min-width: 0; }
-  .stat small { color: var(--text-2); font-size: var(--fs-xs); }
-  .stat-icon { width: 2.3rem; height: 2.3rem; flex-shrink: 0; display: grid; place-items: center; border-radius: var(--r-md); background: var(--accent-soft); color: var(--accent); }
-  .stat-icon :global(svg) { width: 1.1rem; height: 1.1rem; }
-  .pix { cursor: pointer; transition: background var(--t-fast); }
+  .stat strong { display: block; font-size: var(--fs-xl); font-weight: 600; letter-spacing: -0.03em; white-space: nowrap; }
+  .stat small { color: var(--text-3); font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; }
+  .stat-icon { display: none; }
+  .pix { cursor: pointer; transition: background var(--t-fast); border-radius: var(--r-md); }
   .pix:hover { background: var(--layer); }
-  .pix .stat-icon { background: var(--ok-soft); color: var(--ok); }
+  .pix strong { color: var(--ok); }
 
   .news { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--s-3); }
   .news.single { grid-template-columns: 1fr; }
@@ -393,6 +402,7 @@
 
   @media (max-width: 760px) {
     .hero { grid-template-columns: 1fr; min-height: 0; }
+    .light { display: none; }
     .hero-skin { display: none; }
     .news { grid-template-columns: 1fr; }
   }

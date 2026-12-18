@@ -97,7 +97,7 @@
   {:else}
     {@const inst = instance}
     <PageHead title={inst.name} text={`Minecraft ${inst.minecraftVersion} · ${LOADER_LABEL[inst.loader]}`} hue={versionHue(inst.minecraftVersion)} seed={versionHue(inst.minecraftVersion) + 3}>
-      <button class="btn primary lg" disabled={busy !== null || $running.has(inst.id)} onclick={() => void run("play", async () => {
+      <button class="btn play lg" disabled={busy !== null || $running.has(inst.id)} onclick={() => void run("play", async () => {
         const message = await playWithDefaultAccount(inst);
         if (message === null) go("accounts");
         else notice = message;

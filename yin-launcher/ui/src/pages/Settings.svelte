@@ -226,8 +226,8 @@
             </div>
           {/snippet}
           {@render row("Cor de destaque", accents)}
-          {#snippet bg()}{@render choice(st.background, [["glow", "Paisagem"], ["plain", "Liso"], ["image", "Imagem"]], (v) => { update("background", v); if (v === "image" && !st.backgroundImage) file?.click(); })}{/snippet}
-          {@render row("Fundo", bg, "Fica desfocado atrás dos painéis.")}
+          {#snippet bg()}{@render choice(st.background, [["glow", "Símbolo"], ["plain", "Liso"], ["image", "Imagem"]], (v) => { update("background", v); if (v === "image" && !st.backgroundImage) file?.click(); })}{/snippet}
+          {@render row("Fundo", bg, "O yin-yang gira bem devagar ao fundo.")}
           {#if st.background === "image"}
             {#snippet pickBg()}<button class="btn" onclick={() => file?.click()}>{st.backgroundImage ? "Trocar" : "Escolher"}</button>{/snippet}
             {@render row("Imagem de fundo", pickBg, st.backgroundImage ? "Imagem escolhida." : "Nenhuma imagem escolhida.")}
