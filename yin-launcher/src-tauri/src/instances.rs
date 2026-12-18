@@ -83,6 +83,18 @@ fn to_base36(mut n: u64) -> String {
 
 /// Cria uma instância vanilla nova, com a pasta `<root>/instances/<id>`, e a grava.
 pub fn create(file: &Path, root: &Path, name: &str, minecraft_version: &str, default_memory_mb: u32) -> Result<Instance, String> {
+    create_with_options(file, root, name, minecraft_version, default_memory_mb, None)
+}
+
+/// Igual a `create`, com a opção de ligar ou desligar o Yin-Client nesta instância.
+pub fn create_with_options(
+    file: &Path,
+    root: &Path,
+    name: &str,
+    minecraft_version: &str,
+    default_memory_mb: u32,
+    use_yin: Option<bool>,
+) -> Result<Instance, String> {
     let name = name.trim();
     let minecraft_version = minecraft_version.trim();
     if name.is_empty() {
@@ -106,7 +118,7 @@ pub fn create(file: &Path, root: &Path, name: &str, minecraft_version: &str, def
         max_memory_mb: default_memory_mb,
         java_path: None,
         yin_build: Some("yin".into()),
-        use_yin: None,
+        use_yin,
         loader: default_loader(),
         playtime_minutes: 0,
         last_played: None,
