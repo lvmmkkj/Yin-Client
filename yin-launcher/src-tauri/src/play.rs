@@ -61,7 +61,17 @@ pub struct Player {
 /// Conta pelo uuid: Microsoft primeiro (como o núcleo antigo), depois offline.
 /// Na Microsoft, o token é renovado e gravado antes de qualquer decisão: o refresh token gira a cada uso.
 async fn resolve_player(uuid: &str) -> Result<Option<Player>, String> {
-    if let Some(account) = accounts::read_microsoft()?.into_iter().find(|a| a.uuid == uuid) {
+    // Arquivo de contas Microsoft ilegível não pode travar uma conta offline: só falha se a escolhida for Microsoft.
+    let microsoft = match accounts::read_microsoft() {
+        Ok(list) => list,
+        Err(error) => {
+            return match accounts::read_offline()?.into_iter().find(|a| a.uuid == uuid) {
+                Some(a) => Ok(Some(Player { username: a.username, uuid: a.uuid, token: String::new(), microsoft: false })),
+                None => Err(error),
+            };
+        }
+    };
+    if let Some(account) = microsoft.into_iter().find(|a| a.uuid == uuid) {
         let renewed = msauth::refresh_if_needed(account).await.map_err(|e| e.message)?;
         if !renewed.owns_game {
             return Err("Esta conta Microsoft não possui o Minecraft Java Edition.".into());
