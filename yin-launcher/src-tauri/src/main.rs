@@ -12,6 +12,11 @@ mod config;
 // Motor de download: quem chama é o perfil/versão da próxima etapa, então ainda não há uso no app.
 #[allow(dead_code)]
 mod downloader;
+// Regras e ZIP ainda não são chamados pelo app; entram com as versões e o launch.
+#[allow(dead_code)]
+mod rules;
+#[allow(dead_code)]
+mod zip;
 mod msauth;
 mod native;
 
