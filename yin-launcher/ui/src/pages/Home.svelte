@@ -168,16 +168,6 @@
         <button class="big-play" onclick={() => void play()} disabled={!canPlay}>
           {#if busy}<span class="spinner"></span> Preparando{:else}<Icon name="play" /> {inGame ? "Em jogo" : "Jogar"}{/if}
         </button>
-        <div class="versions" role="radiogroup" aria-label="Instância">
-          {#each ($instances ?? []).slice(0, 5) as i (i.id)}
-            <button role="radio" aria-checked={$chosenInstance === i.id} class:on={$chosenInstance === i.id} onclick={() => chosenInstance.set(i.id)} title={i.name}>{i.minecraftVersion}</button>
-          {/each}
-          {#if ($instances?.length ?? 0) > 5}
-            <select bind:value={$chosenInstance} aria-label="Outras instâncias">
-              {#each $instances ?? [] as i (i.id)}<option value={i.id}>{i.name} · {i.minecraftVersion}</option>{/each}
-            </select>
-          {/if}
-        </div>
         <div class="meta">
           {#if ($accounts?.length ?? 0) > 1}
             <select bind:value={$chosenAccount} aria-label="Conta">
@@ -187,7 +177,6 @@
             <span>{account?.username} · {account?.kind === "offline" ? "offline" : "Microsoft"}</span>
           {/if}
           <span>·</span><span>{selected ? formatLastPlayed(selected.lastPlayed) : ""}</span>
-          <span>·</span><button class="link" onclick={() => go("cosmetics")}>Cosméticos</button>
         </div>
       {/if}
     </div>
