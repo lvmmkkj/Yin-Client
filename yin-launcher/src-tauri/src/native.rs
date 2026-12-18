@@ -6,9 +6,11 @@
 use crate::accounts;
 use crate::config;
 use crate::instances;
+use crate::mods;
 use crate::runs;
 use crate::msauth::{self, DeviceCodePrompt};
 use serde_json::{json, to_value, Value};
+use std::path::Path;
 use std::sync::OnceLock;
 use tauri::{AppHandle, Emitter};
 use tokio::sync::Mutex;
@@ -142,6 +144,125 @@ fn delete_instance(params: &Value) -> Result<Value, String> {
     instances::remove(&instances_file(), &config::data_dir(), &id).map(|_| Value::Null)
 }
 
+fn required(params: &Value, key: &str) -> Result<String, String> {
+    match params.get(key).and_then(Value::as_str).map(str::trim) {
+        Some(v) if !v.is_empty() => Ok(v.to_string()),
+        _ => Err(format!("Campo obrigatório ausente: {key}")),
+    }
+}
+
+fn optional(params: &Value, key: &str) -> Option<String> {
+    params.get(key).and_then(Value::as_str).map(str::trim).filter(|v| !v.is_empty()).map(String::from)
+}
+
+/// Instância pelo id, sem exigir loader.
+fn find_instance(params: &Value) -> Result<instances::Instance, String> {
+    let id = required(params, "instanceId")?;
+    instances::read_all(&instances_file())?
+        .into_iter()
+        .find(|i| i.id == id)
+        .ok_or_else(|| "Instância não encontrada.".to_string())
+}
+
+/// Instância com loader de mods. Sem loader, pede para instalar um antes.
+fn modded_instance(params: &Value) -> Result<(instances::Instance, &'static str), String> {
+    let instance = find_instance(params)?;
+    let loader = mods::instance_loader(&instance.extra).ok_or_else(|| {
+        "Instale um loader (Fabric, Forge, NeoForge ou Quilt) nesta instância antes de adicionar mods.".to_string()
+    })?;
+    Ok((instance, loader))
+}
+
+async fn mods_search(params: &Value) -> Result<Value, String> {
+    let (instance, loader) = modded_instance(params)?;
+    let query: String = params.get("query").and_then(Value::as_str).unwrap_or("").trim().chars().take(100).collect();
+    let game_version = match params.get("gameVersion") {
+        None => Some(instance.minecraft_version.clone()),
+        Some(_) => optional(params, "gameVersion"),
+    };
+    let mod_loader = match params.get("loader") {
+        None => Some(loader.to_string()),
+        Some(_) => optional(params, "loader"),
+    };
+    let category = optional(params, "category");
+    let sort = params.get("sort").and_then(Value::as_str).filter(|s| mods::SORTS.contains(s)).unwrap_or("relevance");
+    let page = params.get("page").and_then(Value::as_f64).map(|p| p.floor().max(1.0) as u32).unwrap_or(1);
+    const PAGE_SIZE: u32 = 20;
+    let options = mods::SearchOptions {
+        game_version: game_version.as_deref(),
+        loader: mod_loader.as_deref(),
+        category: category.as_deref(),
+        sort,
+        offset: (page - 1) * PAGE_SIZE,
+        limit: PAGE_SIZE,
+    };
+    let mut out = mods::search(&query, &options).await?;
+    out["page"] = json!(page);
+    out["pageSize"] = json!(PAGE_SIZE);
+    Ok(out)
+}
+
+async fn mods_versions(params: &Value) -> Result<Value, String> {
+    let (instance, loader) = modded_instance(params)?;
+    let project = required(params, "projectId")?;
+    let list = mods::list_versions(&project, &instance.minecraft_version, loader).await?;
+    Ok(Value::Array(list))
+}
+
+async fn mods_install(params: &Value) -> Result<Value, String> {
+    let (instance, loader) = modded_instance(params)?;
+    let project = required(params, "projectId")?;
+    let chosen = optional(params, "versionId");
+    let installed = mods::install(
+        Path::new(&instance.game_dir),
+        &instance.minecraft_version,
+        loader,
+        &project,
+        chosen.as_deref(),
+        mods::net_options(),
+    )
+    .await?;
+    to_json(installed)
+}
+
+async fn mods_installed(params: &Value) -> Result<Value, String> {
+    let instance = find_instance(params)?;
+    let _guard = mods::mods_lock().lock().await;
+    to_json(mods::read_installed(Path::new(&instance.game_dir))?)
+}
+
+async fn mods_set_enabled(params: &Value) -> Result<Value, String> {
+    let instance = find_instance(params)?;
+    let project = required(params, "projectId")?;
+    let enabled = params.get("enabled").and_then(Value::as_bool) == Some(true);
+    let _guard = mods::mods_lock().lock().await;
+    let dir = Path::new(&instance.game_dir);
+    let mut installed = mods::read_installed(dir)?;
+    let index = installed
+        .iter()
+        .position(|m| m.project_id == project)
+        .ok_or_else(|| "Mod não encontrado nesta instância.".to_string())?;
+    mods::set_file_enabled(dir, &installed[index], enabled)?;
+    installed[index].enabled = Some(enabled);
+    mods::write_installed(dir, &installed)?;
+    to_json(installed)
+}
+
+async fn mods_remove(params: &Value) -> Result<Value, String> {
+    let instance = find_instance(params)?;
+    let project = required(params, "projectId")?;
+    let _guard = mods::mods_lock().lock().await;
+    let dir = Path::new(&instance.game_dir);
+    let installed = mods::read_installed(dir)?;
+    let Some(target) = installed.iter().find(|m| m.project_id == project).cloned() else {
+        return to_json(installed);
+    };
+    mods::remove_file(dir, &target.file_name)?;
+    let rest: Vec<_> = installed.into_iter().filter(|m| m.project_id != project).collect();
+    mods::write_installed(dir, &rest)?;
+    to_json(rest)
+}
+
 /// Responde ao método se ele já foi portado; `None` manda o pedido para o núcleo Node.
 pub async fn handle(app: &AppHandle, method: &str, params: &Value) -> Option<Result<Value, String>> {
     if method == "play" {
@@ -167,6 +288,12 @@ pub async fn handle(app: &AppHandle, method: &str, params: &Value) -> Option<Res
         "create_instance" => create_instance(params),
         "running_instances" => Ok(json!(runs::global().active())),
         "delete_instance" => delete_instance(params),
+        "mods_search" => mods_search(params).await,
+        "mods_versions" => mods_versions(params).await,
+        "mods_installed" => mods_installed(params).await,
+        "mods_install" => mods_install(params).await,
+        "mods_set_enabled" => mods_set_enabled(params).await,
+        "mods_remove" => mods_remove(params).await,
         "ms_login_start" => ms_login_start(app).await,
         "ms_browser_start" => ms_browser_start(app).await,
         _ => return None,
