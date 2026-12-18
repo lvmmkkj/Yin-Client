@@ -67,12 +67,32 @@ async fn resolve_player(uuid: &str) -> Result<Option<Player>, String> {
 }
 
 /// Só entra aqui o que este caminho sabe fazer igual ao núcleo antigo.
-fn eligible(instance: &Instance, settings: &Settings, params: &Value) -> bool {
-    let server_requested = params.get("serverId").and_then(Value::as_str).is_some_and(|s| !s.is_empty());
+fn eligible(instance: &Instance, _settings: &Settings, _params: &Value) -> bool {
     let loader_set = LOADER_FIELDS.iter().any(|k| instance.extra.get(*k).is_some_and(|v| !v.is_null()));
-    // Prioridade de processo ainda não existe aqui: quem a pediu vai pelo Node.
-    let priority_set = settings.advanced_mode && settings.process_priority != "normal";
-    instance.loader == "vanilla" && !loader_set && !server_requested && !priority_set
+    instance.loader == "vanilla" && !loader_set
+}
+
+/// Servidor salvo pelo id: devolve host e porta e conta a entrada (playCount, lastPlayedAt).
+fn resolve_server(params: &Value) -> Result<Option<(String, i64)>, String> {
+    let Some(id) = params.get("serverId").and_then(Value::as_str).filter(|s| !s.is_empty()) else {
+        return Ok(None);
+    };
+    let file = config::data_dir().join("servers.json");
+    let mut list: Vec<Value> = match config::read_json(&file)? {
+        Some(Value::Array(items)) => items,
+        _ => Vec::new(),
+    };
+    let entry = list
+        .iter_mut()
+        .find(|s| s.get("id").and_then(Value::as_str) == Some(id))
+        .ok_or_else(|| "Servidor não encontrado.".to_string())?;
+    let host = entry.get("host").and_then(Value::as_str).unwrap_or("").to_string();
+    let port = entry.get("port").and_then(Value::as_i64).unwrap_or(25565);
+    let count = entry.get("playCount").and_then(Value::as_i64).unwrap_or(0) + 1;
+    entry["playCount"] = json!(count);
+    entry["lastPlayedAt"] = json!(now_ms());
+    config::write_json(&file, &list)?;
+    Ok(Some((host, port)))
 }
 
 /// Responde ao `play` se der para fazer aqui; `None` manda o pedido para o Node.
@@ -84,11 +104,16 @@ pub async fn try_play(app: &AppHandle, params: &Value) -> Option<Result<Value, S
     if !eligible(&instance, &settings, params) {
         return None;
     }
+    // Servidor favorito: a contagem de entradas sobe antes de tudo, como no núcleo antigo.
+    let server = match resolve_server(params) {
+        Ok(server) => server,
+        Err(message) => return Some(Err(message)),
+    };
     if let Err(message) = runs::global().begin_start(&instance_id) {
         return Some(Err(message));
     }
     let outcome = match resolve_player(&account_uuid).await {
-        Ok(Some(player)) => play_native(app, &instance, &settings, &player).await,
+        Ok(Some(player)) => play_native(app, &instance, &settings, &player, server).await,
         Ok(None) => Ok(None),
         Err(message) => Err(message),
     };
@@ -125,7 +150,13 @@ async fn load_version(data_dir: &Path, manifest: &versions::Manifest, instance: 
 }
 
 /// Ok(None): sem Java instalado para esta versão. Ok(Some(notas)): jogo iniciado.
-async fn play_native(app: &AppHandle, instance: &Instance, settings: &Settings, player: &Player) -> Result<Option<Vec<String>>, String> {
+async fn play_native(
+    app: &AppHandle,
+    instance: &Instance,
+    settings: &Settings,
+    player: &Player,
+    server: Option<(String, i64)>,
+) -> Result<Option<Vec<String>>, String> {
     let data_dir = config::data_dir();
     let opts = Options {
         concurrency: settings.download_concurrency.clamp(1, 64) as usize,
@@ -238,7 +269,7 @@ async fn play_native(app: &AppHandle, instance: &Instance, settings: &Settings, 
         min_memory_mb: min_memory,
         max_memory_mb: i64::from(instance.max_memory_mb),
         jvm_args: &jvm,
-        server: None,
+        server: server.as_ref().map(|(host, port)| (host.as_str(), *port)),
         window: Some(&window),
         extra_game_args: &extra_game,
         ctx: &ctx,
@@ -251,6 +282,10 @@ async fn play_native(app: &AppHandle, instance: &Instance, settings: &Settings, 
 
     let secrets: Vec<String> = if player.microsoft { vec![player.token.clone()] } else { Vec::new() };
     let mut child = launch::spawn(&java_path, &args, &game_dir)?;
+    let priority = if advanced { settings.process_priority.as_str() } else { "normal" };
+    if priority != "normal" && !launch::set_priority(&child, priority) {
+        notes.push("O sistema não deixou mudar a prioridade do jogo.".to_string());
+    }
     if let Some(out) = child.stdout.take() {
         let app = app.clone();
         launch::pipe(out, secrets.clone(), move |line| emit_log(&app, "game-out", &line));
@@ -323,16 +358,16 @@ mod tests {
     }
 
     #[test]
-    fn loader_servidor_e_prioridade_vao_pelo_node() {
+    fn loader_vai_pelo_node_servidor_e_prioridade_nao() {
         let params = json!({"instanceId": "i", "accountUuid": "u"});
         assert!(!eligible(&instance(r#","fabricLoaderVersion":"0.15""#, "1.21.4"), &settings(false), &params));
         assert!(!eligible(&instance(r#","loader":"fabric""#, "1.21.4"), &settings(false), &params));
         let with_server = json!({"instanceId": "i", "accountUuid": "u", "serverId": "s1"});
-        assert!(!eligible(&instance("", "1.21.4"), &settings(false), &with_server));
+        assert!(eligible(&instance("", "1.21.4"), &settings(false), &with_server));
         let mut s = settings(false);
         s.advanced_mode = true;
         s.process_priority = "high".into();
-        assert!(!eligible(&instance("", "1.21.4"), &s, &params));
+        assert!(eligible(&instance("", "1.21.4"), &s, &params));
     }
 
     #[test]
