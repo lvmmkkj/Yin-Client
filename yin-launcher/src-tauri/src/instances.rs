@@ -82,6 +82,7 @@ fn to_base36(mut n: u64) -> String {
 }
 
 /// Cria uma instância vanilla nova, com a pasta `<root>/instances/<id>`, e a grava.
+#[cfg(test)]
 pub fn create(file: &Path, root: &Path, name: &str, minecraft_version: &str, default_memory_mb: u32) -> Result<Instance, String> {
     create_with_options(file, root, name, minecraft_version, default_memory_mb, None)
 }
