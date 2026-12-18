@@ -20,10 +20,10 @@
     { id: "account", label: "Conta", icon: "key" },
   ];
   const ACCENTS: { id: Settings["accent"]; label: string; color: string }[] = [
-    { id: "sky", label: "Azul", color: "#3d8bfd" },
+    { id: "sky", label: "Azul", color: "#7f9cc4" },
     { id: "violet", label: "Violeta", color: "#8b5cf6" },
-    { id: "jade", label: "Jade", color: "#22c08a" },
-    { id: "ember", label: "Âmbar", color: "#f5a524" },
+    { id: "jade", label: "Jade", color: "#8fae8b" },
+    { id: "ember", label: "Dourado", color: "#c9a46a" },
     { id: "ruby", label: "Rubi", color: "#e5484d" },
     { id: "rose", label: "Rosa", color: "#ec5fa8" },
     { id: "mono", label: "Preto e branco", color: "#e8eaf0" },

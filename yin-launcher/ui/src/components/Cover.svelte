@@ -14,9 +14,9 @@
   .cover {
     position: relative; overflow: hidden; display: flex; align-items: flex-end;
     background:
-      radial-gradient(120% 90% at 100% 0%, hsl(var(--h) 30% 60% / 0.35), transparent 60%),
-      radial-gradient(90% 80% at 0% 100%, hsl(calc(var(--h) + 50) 25% 45% / 0.3), transparent 65%),
-      hsl(var(--h) 8% 10%);
+      radial-gradient(120% 90% at 100% 0%, hsl(36 30% 60% / 0.22), transparent 60%),
+      radial-gradient(90% 80% at 0% 100%, hsl(var(--h) 18% 45% / 0.22), transparent 65%),
+      hsl(30 8% 12%);
   }
   .cover::after {
     content: ""; position: absolute; inset: 0;
