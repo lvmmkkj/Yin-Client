@@ -280,6 +280,30 @@ async fn exchange_code(code: &str, verifier: &str, redirect: &str) -> Result<MsT
 }
 
 /// Passos 3 a 7: Xbox → XSTS → Minecraft → perfil → posse do jogo.
+/// Renova a conta se o token vence em menos de 5 minutos. Devolve a conta renovada (ou a mesma).
+pub async fn refresh_if_needed(account: MicrosoftAccount) -> Result<MicrosoftAccount, AuthError> {
+    if account.expires_at - now_ms() > 5 * 60 * 1000 {
+        return Ok(account);
+    }
+    let res = http()
+        .post(format!("{LOGIN}/token"))
+        .form(&[
+            ("grant_type", "refresh_token"),
+            ("client_id", DEFAULT_CLIENT_ID),
+            ("refresh_token", account.refresh_token.as_str()),
+            ("scope", SCOPE),
+        ])
+        .send()
+        .await
+        .map_err(|_| err("NETWORK"))?;
+    if !res.status().is_success() {
+        return Err(err("TOKEN_EXPIRED"));
+    }
+    let value: Value = res.json().await.map_err(|_| err("NETWORK"))?;
+    let tokens = tokens_from(&value).ok_or_else(|| err("TOKEN_EXPIRED"))?;
+    complete_minecraft_login(&tokens.access_token, &tokens.refresh_token).await
+}
+
 pub async fn complete_minecraft_login(access_token: &str, refresh_token: &str) -> Result<MicrosoftAccount, AuthError> {
     let xbl = xbox_authenticate(access_token).await?;
     let (xsts_token, uhs) = xsts_authorize(&xbl).await?;
@@ -426,5 +450,19 @@ mod tests {
         let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(b"abc"));
         assert_eq!(challenge.len(), 43);
         assert!(!challenge.contains('='));
+    }
+
+    #[tokio::test]
+    async fn token_valido_nao_renova() {
+        let account = MicrosoftAccount {
+            username: "Steve".into(),
+            uuid: "u".into(),
+            owns_game: true,
+            expires_at: now_ms() + 60 * 60 * 1000,
+            access_token: "a".into(),
+            refresh_token: "r".into(),
+        };
+        let same = refresh_if_needed(account.clone()).await.unwrap();
+        assert_eq!(same, account);
     }
 }

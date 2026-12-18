@@ -26,6 +26,10 @@ pub struct LaunchInput<'a> {
     pub natives_dir: &'a Path,
     pub username: &'a str,
     pub uuid: &'a str,
+    /// Token da conta Microsoft; offline usa "0".
+    pub access_token: &'a str,
+    /// "msa" para Microsoft, "legacy" para offline.
+    pub user_type: &'a str,
     pub min_memory_mb: i64,
     pub max_memory_mb: i64,
     /// JVM já filtrados (padrão do launcher antes dos da instância).
@@ -99,7 +103,6 @@ pub fn window_args(window: &Window) -> Vec<String> {
 /// Lista completa para o `java`: memória, JVM, classe principal e argumentos do jogo.
 pub fn build_args(input: &LaunchInput) -> Vec<String> {
     let json = input.json;
-    let (account_user_type, token) = ("legacy", "0");
     let mut vars: HashMap<&str, String> = HashMap::new();
     vars.insert("auth_player_name", input.username.into());
     vars.insert("version_name", json.id.clone());
@@ -107,10 +110,10 @@ pub fn build_args(input: &LaunchInput) -> Vec<String> {
     vars.insert("assets_root", input.assets_dir.to_string_lossy().into_owned());
     vars.insert("assets_index_name", json.asset_index.as_ref().map(|a| a.id.clone()).unwrap_or_default());
     vars.insert("auth_uuid", input.uuid.into());
-    vars.insert("auth_access_token", token.into());
+    vars.insert("auth_access_token", input.access_token.into());
     vars.insert("clientid", String::new());
     vars.insert("auth_xuid", String::new());
-    vars.insert("user_type", account_user_type.into());
+    vars.insert("user_type", input.user_type.into());
     vars.insert("version_type", json.kind.clone());
     vars.insert("natives_directory", input.natives_dir.to_string_lossy().into_owned());
     vars.insert("launcher_name", "YinLauncher".into());
@@ -249,6 +252,8 @@ mod tests {
             natives_dir: Path::new("N"),
             username: "Steve",
             uuid: "uuid-1",
+            access_token: "0",
+            user_type: "legacy",
             min_memory_mb: 512,
             max_memory_mb: 2048,
             jvm_args: &jvm,
@@ -282,6 +287,8 @@ mod tests {
             natives_dir: Path::new("N"),
             username: "S",
             uuid: "u",
+            access_token: "0",
+            user_type: "legacy",
             min_memory_mb: 1,
             max_memory_mb: 2,
             jvm_args: &[],
