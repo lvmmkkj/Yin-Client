@@ -33,6 +33,15 @@ fn now_ms() -> i64 {
 }
 
 fn emit(app: &AppHandle, event: &str, data: Value) {
+    match event {
+        "log" => {
+            let source = data.get("source").and_then(Value::as_str).unwrap_or("jogo");
+            let text = data.get("text").and_then(Value::as_str).unwrap_or("");
+            crate::log::append(source, text);
+        }
+        "started" | "exited" => crate::log::append("launcher", &format!("{event} {data}")),
+        _ => {}
+    }
     let _ = app.emit("launcher-event", json!({ "event": event, "data": data }));
 }
 
