@@ -25,6 +25,10 @@ mod versions;
 mod game_files;
 mod instances;
 mod runs;
+// Launch no Rust: ainda usa só a parte que cabe sem Yin, loaders ou Microsoft.
+mod java;
+mod launch;
+mod play;
 mod msauth;
 mod native;
 

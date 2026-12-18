@@ -109,7 +109,7 @@ async fn ms_browser_start(app: &AppHandle) -> Result<Value, String> {
     Ok(json!({ "url": url }))
 }
 
-fn instances_file() -> std::path::PathBuf {
+pub fn instances_file() -> std::path::PathBuf {
     config::data_dir().join("instances.json")
 }
 
@@ -144,6 +144,9 @@ fn delete_instance(params: &Value) -> Result<Value, String> {
 
 /// Responde ao método se ele já foi portado; `None` manda o pedido para o núcleo Node.
 pub async fn handle(app: &AppHandle, method: &str, params: &Value) -> Option<Result<Value, String>> {
+    if method == "play" {
+        return crate::play::try_play(app, params).await;
+    }
     let result = match method {
         "get_settings" => config::read_settings().and_then(to_json),
         "save_settings" => {
