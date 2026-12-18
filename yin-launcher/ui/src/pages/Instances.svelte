@@ -66,7 +66,7 @@
             <h2 title={inst.name}>{inst.name}</h2>
             <p class="xs muted meta"><Icon name="clock" /> {formatPlaytime(inst.playtimeMinutes)} · {formatLastPlayed(inst.lastPlayed)}</p>
             <div class="inline">
-              <button class="btn primary grow" onclick={() => void launch(inst)} disabled={launching !== null || $running.has(inst.id)}>
+              <button class="btn play grow" onclick={() => void launch(inst)} disabled={launching !== null || $running.has(inst.id)}>
                 <Icon name="play" /> {launching === inst.id ? "Abrindo…" : $running.has(inst.id) ? "Em jogo" : "Jogar"}
               </button>
               <button class="btn" onclick={() => go("instance", inst.id)}><Icon name="sliders" /> Configurar</button>
