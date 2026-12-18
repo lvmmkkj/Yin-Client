@@ -6,12 +6,13 @@
   import { startRunning } from "./lib/running";
   import { progress, startProgress } from "./lib/progress";
   import { go, nav as route, type Page } from "./lib/nav";
-  import { accounts, refreshPlay } from "./lib/play";
+  import { accounts, chosenAccount, refreshPlay } from "./lib/play";
   import Icon, { type IconName } from "./components/Icon.svelte";
   import PlayDock from "./components/PlayDock.svelte";
-  import SceneArt from "./components/SceneArt.svelte";
+  import Face from "./components/Face.svelte";
   import Home from "./pages/Home.svelte";
   import logo from "./assets/logo.svg";
+  import panorama from "./assets/inicio.jpg";
 
   // Só o Início entra na abertura; as outras telas são carregadas quando visitadas.
   const LAZY: Partial<Record<Page, () => Promise<{ default: Component<any> }>>> = {
@@ -41,6 +42,7 @@
 
   // Nova instância e Configurar ficam dentro de Versões, então a aba continua marcada.
   const active = $derived($route.page === "instance" || $route.page === "new" ? "instances" : $route.page);
+  const me = $derived($accounts?.find((a) => a.uuid === $chosenAccount));
   const hasMicrosoft = $derived($accounts?.some((a) => a.kind === "microsoft") ?? false);
 
   let update = $state<{ version: string; busy: boolean; error?: string } | null>(null);
@@ -91,15 +93,16 @@
 </script>
 
 <div class="backdrop" aria-hidden="true">
-  <div class="pano"><SceneArt seed={11} hue={222} /></div>
+  <div class="pano" style:background-image={`url(${panorama})`}></div>
   <div class="photo"></div>
+  <div class="tint"></div>
 </div>
 
 <div class="shell">
   <aside class="sidebar glass">
     <div class="brand">
       <img src={logo} alt="" />
-      <span>Yin</span>
+      <span class="word"><strong>YIN</strong><small>Launcher</small></span>
     </div>
 
     <nav aria-label="Principal">
@@ -116,7 +119,13 @@
       {/each}
     </nav>
 
-    <PlayDock />
+    <div class="foot">
+      <button class="me" onclick={() => go("accounts")} title="Contas">
+        {#if me}<Face uuid={me.uuid} revision={0} name={me.username} />{:else}<span class="me-empty"><Icon name="user" /></span>{/if}
+        <span class="me-text"><strong>{me?.username ?? "Sem conta"}</strong><small>{me ? (me.kind === "microsoft" ? "Microsoft" : "Offline") : "Adicionar conta"}</small></span>
+      </button>
+      <PlayDock />
+    </div>
   </aside>
 
   <main class="content">
@@ -160,22 +169,42 @@
 <style>
   /* Fundo panorâmico desfocado atrás do vidro */
   .backdrop { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: var(--bg); }
-  .pano, .photo { position: absolute; inset: -40px; filter: blur(22px) saturate(1.2); opacity: 0.85; }
-  .photo { display: none; background: var(--bg-image) center / cover no-repeat; }
+  .pano, .photo { position: absolute; inset: -60px; background-position: center; background-size: cover; filter: blur(28px) saturate(1.25); opacity: 0.55; transform: scale(1.05); }
+  .photo { display: none; background-image: var(--bg-image); }
+  .tint {
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(60% 50% at 85% 0%, var(--accent-soft), transparent 70%),
+      radial-gradient(50% 60% at 0% 100%, var(--accent-soft), transparent 70%),
+      linear-gradient(180deg, color-mix(in srgb, var(--bg) 40%, transparent), var(--bg) 95%);
+  }
   :global(:root[data-bg="plain"]) .pano { display: none; }
   :global(:root[data-bg="image"]) .pano { display: none; }
   :global(:root[data-bg="image"]) .photo { display: block; }
-  :global(:root[data-theme="light"]) .pano { opacity: 0.35; }
+  :global(:root[data-theme="light"]) .pano, :global(:root[data-theme="light"]) .photo { opacity: 0.25; }
 
   .shell {
     height: 100%; display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr);
     gap: var(--s-3); padding: var(--s-3);
   }
   .sidebar { display: flex; flex-direction: column; gap: var(--s-4); padding: var(--s-4) var(--s-3); min-height: 0; }
-  .brand { display: flex; align-items: center; gap: var(--s-2); padding: 0 var(--s-2); font-weight: 600; font-size: var(--fs-lg); }
-  .brand img { width: 1.9rem; height: 1.9rem; }
+  .brand { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-1) var(--s-2) var(--s-2); }
+  .brand img { width: 2.2rem; height: 2.2rem; filter: drop-shadow(0 4px 12px var(--accent-soft)); }
+  .word { display: flex; flex-direction: column; line-height: 1.05; }
+  .word strong { font-size: var(--fs-lg); letter-spacing: 0.22em; }
+  .word small { font-size: var(--fs-xs); color: var(--text-3); letter-spacing: 0.08em; }
+  .foot { display: flex; flex-direction: column; gap: var(--s-3); padding-top: var(--s-3); border-top: 1px solid var(--line); }
+  .me { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-1); border: 0; border-radius: var(--r-md); background: transparent; cursor: pointer; text-align: left; transition: background var(--t-fast); }
+  .me:hover { background: var(--layer); }
+  .me :global(.face) { width: 34px; height: 34px; background-size: 272px auto; background-position: -170px -34px, -34px -34px; }
+  .me-empty { width: 34px; height: 34px; border-radius: var(--r-sm); display: grid; place-items: center; background: var(--layer); color: var(--text-2); }
+  .me-empty :global(svg) { width: 1rem; height: 1rem; }
+  .me-text { display: flex; flex-direction: column; min-width: 0; }
+  .me-text strong { font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .me-text small { font-size: var(--fs-xs); color: var(--text-3); }
   nav { display: flex; flex-direction: column; gap: 2px; flex: 1; overflow-y: auto; min-height: 0; }
   .nav {
+    position: relative;
     display: flex; align-items: center; gap: var(--s-3);
     padding: var(--s-2) var(--s-3); border: 0; border-radius: var(--r-md);
     background: transparent; color: var(--text-2); cursor: pointer; text-align: left;
@@ -184,7 +213,8 @@
   }
   .nav :global(svg) { width: 1.15rem; height: 1.15rem; }
   .nav:hover { background: var(--layer); color: var(--text); }
-  .nav.active { background: var(--layer-active); color: var(--text); }
+  .nav.active { background: linear-gradient(90deg, var(--accent-soft), transparent 90%); color: var(--text); }
+  .nav.active::before { content: ""; position: absolute; left: -0.75rem; top: 22%; bottom: 22%; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
   .nav.active :global(svg) { color: var(--accent); }
   .nav.minor { font-size: var(--fs-sm); padding-top: 6px; padding-bottom: 6px; }
   .sep { height: 1px; background: var(--line); margin: var(--s-2) var(--s-3); }
@@ -208,7 +238,8 @@
   /* Janela pequena: a barra lateral vira só ícones */
   @media (max-width: 900px) {
     .shell { --sidebar: 4.6rem; }
-    .brand span, .nav span { display: none; }
+    .brand span, .nav span, .me-text { display: none; }
+    .me { justify-content: center; }
     .nav { justify-content: center; padding: var(--s-2); }
     .brand { justify-content: center; padding: 0; }
     .sidebar :global(.dock select) { display: none; }
