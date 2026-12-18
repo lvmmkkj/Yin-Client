@@ -191,6 +191,25 @@ pub fn redact(text: &str, secrets: &[String]) -> String {
     out
 }
 
+/// Prioridade do processo do jogo: "above" (acima do normal) ou "high". No Windows muda a classe;
+/// nas outras plataformas não há efeito. Devolve false se o sistema recusou.
+pub fn set_priority(child: &Child, priority: &str) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::io::AsRawHandle;
+        use windows::Win32::Foundation::HANDLE;
+        use windows::Win32::System::Threading::{SetPriorityClass, ABOVE_NORMAL_PRIORITY_CLASS, HIGH_PRIORITY_CLASS};
+        let class = if priority == "high" { HIGH_PRIORITY_CLASS } else { ABOVE_NORMAL_PRIORITY_CLASS };
+        let handle = HANDLE(child.as_raw_handle() as _);
+        unsafe { SetPriorityClass(handle, class).is_ok() }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (child, priority);
+        true
+    }
+}
+
 /// Inicia o processo do jogo com `cwd` na pasta da instância.
 pub fn spawn(java: &Path, args: &[String], cwd: &Path) -> Result<Child, String> {
     let mut cmd = Command::new(java);
