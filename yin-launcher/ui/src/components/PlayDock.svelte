@@ -32,30 +32,30 @@
 <div class="dock">
   <button class="play" onclick={() => void play()} disabled={busy || inGame} {title} aria-label={title}>
     {#if busy}<span class="spinner"></span>{:else}<Icon name={!$chosenAccount || !current ? "plus" : "play"} />{/if}
+    <span>{!$chosenAccount || !current ? "Começar" : inGame ? "Em jogo" : "Jogar"}</span>
+    {#if current}<span class="which">{current.minecraftVersion}</span>{/if}
   </button>
-  {#if current}<span class="which" title={current.name}>{current.minecraftVersion}</span>{/if}
   {#if message}
     <button class="note" class:error={message.error} onclick={() => (message = null)} title="Fechar">{message.text}</button>
   {/if}
 </div>
 
 <style>
-  .dock { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .dock { position: relative; }
   .play {
-    width: 3.4rem; height: 3.4rem; border-radius: 50%; border: 0; cursor: pointer;
-    display: grid; place-items: center; background: var(--accent); color: var(--accent-text);
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent), 0 8px 24px color-mix(in srgb, var(--accent) 40%, transparent);
-    transition: transform var(--t-fast) var(--ease), background var(--t-fast);
+    display: inline-flex; align-items: center; gap: var(--s-2); height: 2.3rem; padding: 0 var(--s-4);
+    border: 0; border-radius: var(--r-md); cursor: pointer; background: var(--accent); color: var(--accent-text);
+    font-size: var(--fs-sm); font-weight: 600; transition: background var(--t-fast), transform var(--t-fast) var(--ease);
   }
-  .play :global(svg) { width: 1.3rem; height: 1.3rem; margin-left: 2px; }
-  .play:hover:not(:disabled) { transform: scale(1.06); background: var(--accent-hover); }
-  .play:active:not(:disabled) { transform: scale(0.95); }
+  .play :global(svg) { width: 0.95rem; height: 0.95rem; }
+  .play:hover:not(:disabled) { background: var(--accent-hover); }
+  .play:active:not(:disabled) { transform: scale(0.96); }
   .play:disabled { opacity: 0.6; cursor: default; }
-  .which { font-size: 0.64rem; color: var(--text-3); font-family: var(--mono); }
+  .which { font-family: var(--mono); font-size: 0.7rem; opacity: 0.7; font-weight: 500; }
   .note {
-    position: absolute; left: calc(100% + 0.75rem); bottom: 0; z-index: 45; width: 18rem;
-    border: 0; text-align: left; cursor: pointer; font-size: var(--fs-xs);
-    padding: var(--s-3); border-radius: var(--r-md); background: var(--ink); color: var(--ink-text); box-shadow: var(--shadow);
+    position: absolute; right: 0; top: calc(100% + 0.6rem); z-index: 45; width: 18rem;
+    text-align: left; cursor: pointer; font-size: var(--fs-xs);
+    padding: var(--s-3); border-radius: var(--r-md); background: var(--glass-strong); color: var(--text); border: 1px solid var(--line); box-shadow: var(--shadow);
     animation: rise var(--t-base) var(--ease);
   }
   .note.error { background: var(--danger); color: #fff; }
