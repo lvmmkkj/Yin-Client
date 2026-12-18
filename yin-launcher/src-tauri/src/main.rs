@@ -20,6 +20,9 @@ mod zip;
 // Manifesto e bibliotecas: o launch ainda não chama daqui; entra com as instâncias.
 #[allow(dead_code)]
 mod versions;
+// Arquivos do jogo: ligados ao launch na próxima parte da Etapa 3.
+#[allow(dead_code)]
+mod game_files;
 mod msauth;
 mod native;
 
