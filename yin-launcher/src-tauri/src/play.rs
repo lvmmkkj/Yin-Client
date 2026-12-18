@@ -9,6 +9,7 @@ use crate::game_files;
 use crate::instances::{self, Instance};
 use crate::java;
 use crate::launch::{self, LaunchInput, Window};
+use crate::msauth;
 use crate::native::instances_file;
 use crate::rules;
 use crate::runs;
@@ -33,6 +34,32 @@ fn emit_log(app: &AppHandle, source: &str, text: &str) {
     emit(app, "log", json!({ "source": source, "text": text, "at": now_ms() }));
 }
 
+/// Quem joga: conta Microsoft (já renovada) ou offline.
+pub struct Player {
+    pub username: String,
+    pub uuid: String,
+    /// Token real na Microsoft; vazio no offline (o jogo recebe "0").
+    pub token: String,
+    pub microsoft: bool,
+}
+
+/// Conta pelo uuid: Microsoft primeiro (como o núcleo antigo), depois offline.
+/// Na Microsoft, o token é renovado e gravado antes de qualquer decisão: o refresh token gira a cada uso.
+async fn resolve_player(uuid: &str) -> Result<Option<Player>, String> {
+    if let Some(account) = accounts::read_microsoft()?.into_iter().find(|a| a.uuid == uuid) {
+        let renewed = msauth::refresh_if_needed(account).await.map_err(|e| e.message)?;
+        if !renewed.owns_game {
+            return Err("Esta conta Microsoft não possui o Minecraft Java Edition.".into());
+        }
+        accounts::upsert_microsoft(renewed.clone())?;
+        return Ok(Some(Player { username: renewed.username, uuid: renewed.uuid, token: renewed.access_token, microsoft: true }));
+    }
+    Ok(accounts::read_offline()?
+        .into_iter()
+        .find(|a| a.uuid == uuid)
+        .map(|a| Player { username: a.username, uuid: a.uuid, token: String::new(), microsoft: false }))
+}
+
 /// Só entra aqui o que este caminho sabe fazer igual ao núcleo antigo.
 fn eligible(instance: &Instance, settings: &Settings, params: &Value) -> bool {
     let server_requested = params.get("serverId").and_then(Value::as_str).is_some_and(|s| !s.is_empty());
@@ -53,13 +80,14 @@ pub async fn try_play(app: &AppHandle, params: &Value) -> Option<Result<Value, S
     if !eligible(&instance, &settings, params) {
         return None;
     }
-    // Só contas offline: a Microsoft precisa da renovação do token, que ainda é do Node.
-    let account = accounts::read_offline().ok()?.into_iter().find(|a| a.uuid == account_uuid)?;
-
     if let Err(message) = runs::global().begin_start(&instance_id) {
         return Some(Err(message));
     }
-    let outcome = play_native(app, &instance, &settings, &account.username, &account.uuid).await;
+    let outcome = match resolve_player(&account_uuid).await {
+        Ok(Some(player)) => play_native(app, &instance, &settings, &player).await,
+        Ok(None) => Ok(None),
+        Err(message) => Err(message),
+    };
     runs::global().end_start(&instance_id);
     match outcome {
         Ok(Some(())) => Some(Ok(json!({ "notes": [] }))),
@@ -73,8 +101,7 @@ async fn play_native(
     app: &AppHandle,
     instance: &Instance,
     settings: &Settings,
-    username: &str,
-    uuid: &str,
+    player: &Player,
 ) -> Result<Option<()>, String> {
     let data_dir = config::data_dir();
     let opts = Options {
@@ -157,8 +184,10 @@ async fn play_native(
         assets_dir: &plan.assets_dir,
         game_assets_dir: legacy.as_ref().map(|l| l.dir.as_path()),
         natives_dir: &natives,
-        username,
-        uuid,
+        username: &player.username,
+        uuid: &player.uuid,
+        access_token: &player.token,
+        user_type: if player.microsoft { "msa" } else { "legacy" },
         min_memory_mb: min_memory,
         max_memory_mb: i64::from(instance.max_memory_mb),
         jvm_args: &jvm,
@@ -173,14 +202,15 @@ async fn play_native(
     let file = instances_file();
     instances::update_stored(&file, &instance.id, |i| i.last_played = Some(started_at as u64))?;
 
+    let secrets: Vec<String> = if player.microsoft { vec![player.token.clone()] } else { Vec::new() };
     let mut child = launch::spawn(&java_path, &args, &game_dir)?;
     if let Some(out) = child.stdout.take() {
         let app = app.clone();
-        launch::pipe(out, Vec::new(), move |line| emit_log(&app, "game-out", &line));
+        launch::pipe(out, secrets.clone(), move |line| emit_log(&app, "game-out", &line));
     }
     if let Some(err) = child.stderr.take() {
         let app = app.clone();
-        launch::pipe(err, Vec::new(), move |line| emit_log(&app, "game-err", &line));
+        launch::pipe(err, secrets, move |line| emit_log(&app, "game-err", &line));
     }
     runs::global().apply_event("started", &json!({ "instanceId": instance.id }));
     emit(app, "started", json!({ "instanceId": instance.id }));
