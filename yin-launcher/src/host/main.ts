@@ -19,6 +19,7 @@ import { YinClientConnector } from "../core/yinClient.js";
 import { createOfflineAccount, validateOfflineUsername } from "../core/offline.js";
 import { moveSkin, removeSkin } from "../core/skins.js";
 import { parseServerAddress } from "../core/servers.js";
+import { acquireFileLock } from "../core/fileLock.js";
 import { pingServer } from "../core/serverPing.js";
 import { fetchLatestFabricLoader, loadFabricProfile } from "../core/fabric.js";
 import { installNeoForge, listLoaderVersions, loadQuiltProfile, type LoaderId } from "../core/loaders.js";
@@ -364,10 +365,16 @@ function updateMsAccounts<T>(change: (list: MicrosoftAccount[]) => T | Promise<T
 
 function updateInstances<T>(change: (list: StoredInstance[]) => T | Promise<T>): Promise<T> {
   return locked(async () => {
-    const list = await readInstances();
-    const result = await change(list);
-    await writeJson(INSTANCES_FILE, list);
-    return result;
+    // Trava também entre processos: o Rust grava o mesmo arquivo.
+    const release = await acquireFileLock(INSTANCES_FILE);
+    try {
+      const list = await readInstances();
+      const result = await change(list);
+      await writeJson(INSTANCES_FILE, list);
+      return result;
+    } finally {
+      await release();
+    }
   });
 }
 

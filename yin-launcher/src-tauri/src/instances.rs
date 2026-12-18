@@ -3,6 +3,7 @@
 //! para que nada que outra versão do launcher escreveu seja perdido.
 
 use crate::config::{read_json, write_json};
+use crate::store_lock::StoreLock;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
@@ -105,6 +106,7 @@ pub fn create_with_options(
         return Err(format!("Versão inválida: {minecraft_version}"));
     }
     let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _file_lock = StoreLock::acquire(file)?;
     let mut list = read_all(file)?;
     let id = new_id(minecraft_version);
     let game_dir: PathBuf = root.join("instances").join(&id);
@@ -133,6 +135,7 @@ pub fn create_with_options(
 /// Altera uma instância salva, sob a mesma trava das outras gravações. Id inexistente não faz nada.
 pub fn update_stored(file: &Path, id: &str, change: impl FnOnce(&mut Instance)) -> Result<(), String> {
     let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _file_lock = StoreLock::acquire(file)?;
     let mut list = read_all(file)?;
     if let Some(item) = list.iter_mut().find(|i| i.id == id) {
         change(item);
@@ -144,6 +147,7 @@ pub fn update_stored(file: &Path, id: &str, change: impl FnOnce(&mut Instance)) 
 /// Remove a instância da lista e apaga a pasta, mas só se ela estiver dentro de `<root>/instances`.
 pub fn remove(file: &Path, root: &Path, id: &str) -> Result<(), String> {
     let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _file_lock = StoreLock::acquire(file)?;
     let mut list = read_all(file)?;
     let Some(index) = list.iter().position(|i| i.id == id) else {
         return Err("Instância não encontrada.".into());
