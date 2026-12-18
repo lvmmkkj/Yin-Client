@@ -1,6 +1,7 @@
 //! Manifesto de versões do Minecraft (formato Mojang): herança (`inheritsFrom`), bibliotecas,
 //! natives e argumentos. Porta do `versions.ts`; download e cópia de assets ficam no motor.
 
+use crate::downloader;
 use crate::rules::{self, Context, Rule};
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -57,6 +58,38 @@ pub enum CatalogSource {
     Remote,
     Cache,
     Fallback,
+}
+
+/// Baixa o manifesto oficial de versões (sem cache, como o launcher antigo).
+pub async fn fetch_manifest() -> Result<Manifest, String> {
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(20))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let res = client
+        .get(MOJANG_MANIFEST_URL)
+        .send()
+        .await
+        .map_err(|e| format!("Não foi possível consultar o manifesto de versões: {e}"))?;
+    if !res.status().is_success() {
+        return Err(format!("Manifesto de versões respondeu {}", res.status()));
+    }
+    res.json::<Manifest>().await.map_err(|e| format!("Manifesto de versões inválido: {e}"))
+}
+
+/// Baixa o JSON de uma versão para `cache_dir/versions/<id>/<id>.json`, validando o sha1 do manifesto.
+pub async fn fetch_version_json(entry: &ManifestEntry, cache_dir: &std::path::Path, opts: downloader::Options) -> Result<VersionJson, String> {
+    let dest = cache_dir.join("versions").join(&entry.id).join(format!("{}.json", entry.id));
+    let job = downloader::Job {
+        url: entry.url.clone(),
+        dest: dest.clone(),
+        sha1: Some(entry.sha1.clone()),
+        sha256: None,
+        size: None,
+    };
+    downloader::run("Metadados da versão", vec![job], opts, |_| {}).await?;
+    let raw = std::fs::read(&dest).map_err(|e| e.to_string())?;
+    serde_json::from_slice(&raw).map_err(|e| format!("JSON da versão {} inválido: {e}", entry.id))
 }
 
 /// Procura uma versão pelo id no manifesto.
@@ -198,6 +231,15 @@ pub struct VersionJson {
     pub minecraft_arguments: Option<String>,
     #[serde(default)]
     pub inherits_from: Option<String>,
+    #[serde(default)]
+    pub java_version: Option<JavaVersion>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JavaVersion {
+    pub component: String,
+    pub major_version: u32,
 }
 
 /// Resolve `inheritsFrom` (loaders como Fabric/Forge) mesclando o filho sobre o pai.
@@ -233,6 +275,7 @@ pub fn resolve(json: VersionJson, load: &dyn Fn(&str) -> Result<VersionJson, Str
         arguments,
         minecraft_arguments: json.minecraft_arguments.clone().or(parent.minecraft_arguments.clone()),
         inherits_from: json.inherits_from.clone(),
+        java_version: json.java_version.clone().or(parent.java_version.clone()),
     })
 }
 

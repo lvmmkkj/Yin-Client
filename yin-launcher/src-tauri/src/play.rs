@@ -1,0 +1,275 @@
+//! "Jogar" no Rust, para as instâncias que não usam Yin, loader nem conta Microsoft.
+//! O resto continua no núcleo Node. `try_play` devolve `None` quando o pedido não se encaixa,
+//! ou quando não há Java instalado (aí o Node baixa o Temurin). Nada é alterado antes dessa decisão.
+
+use crate::accounts;
+use crate::config::{self, Settings};
+use crate::downloader::Options;
+use crate::game_files;
+use crate::instances::{self, Instance};
+use crate::java;
+use crate::launch::{self, LaunchInput, Window};
+use crate::native::instances_file;
+use crate::rules;
+use crate::runs;
+use crate::versions;
+use crate::zip;
+use serde_json::{json, Value};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use tauri::{AppHandle, Emitter};
+
+const LOADER_FIELDS: [&str; 4] = ["fabricLoaderVersion", "forgeVersionId", "neoforgeVersionId", "quiltLoaderVersion"];
+
+fn now_ms() -> i64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
+}
+
+fn emit(app: &AppHandle, event: &str, data: Value) {
+    let _ = app.emit("launcher-event", json!({ "event": event, "data": data }));
+}
+
+fn emit_log(app: &AppHandle, source: &str, text: &str) {
+    emit(app, "log", json!({ "source": source, "text": text, "at": now_ms() }));
+}
+
+/// Só entra aqui o que este caminho sabe fazer igual ao núcleo antigo.
+fn eligible(instance: &Instance, settings: &Settings, params: &Value) -> bool {
+    let server_requested = params.get("serverId").and_then(Value::as_str).is_some_and(|s| !s.is_empty());
+    let loader_set = LOADER_FIELDS.iter().any(|k| instance.extra.get(*k).is_some_and(|v| !v.is_null()));
+    // Yin, performance mods e remoção do client ficam no Node por enquanto.
+    let yin_related = instance.use_yin.is_some() || settings.install_yin;
+    // Prioridade de processo ainda não existe aqui: quem a pediu vai pelo Node.
+    let priority_set = settings.advanced_mode && settings.process_priority != "normal";
+    instance.loader == "vanilla" && !loader_set && !yin_related && !server_requested && !priority_set
+}
+
+/// Responde ao `play` se der para fazer aqui; `None` manda o pedido para o Node.
+pub async fn try_play(app: &AppHandle, params: &Value) -> Option<Result<Value, String>> {
+    let instance_id = params.get("instanceId").and_then(Value::as_str)?.trim().to_string();
+    let account_uuid = params.get("accountUuid").and_then(Value::as_str)?.trim().to_string();
+    let settings = config::read_settings().ok()?;
+    let instance = instances::read_all(&instances_file()).ok()?.into_iter().find(|i| i.id == instance_id)?;
+    if !eligible(&instance, &settings, params) {
+        return None;
+    }
+    // Só contas offline: a Microsoft precisa da renovação do token, que ainda é do Node.
+    let account = accounts::read_offline().ok()?.into_iter().find(|a| a.uuid == account_uuid)?;
+
+    if let Err(message) = runs::global().begin_start(&instance_id) {
+        return Some(Err(message));
+    }
+    let outcome = play_native(app, &instance, &settings, &account.username, &account.uuid).await;
+    runs::global().end_start(&instance_id);
+    match outcome {
+        Ok(Some(())) => Some(Ok(json!({ "notes": [] }))),
+        Ok(None) => None,
+        Err(message) => Some(Err(message)),
+    }
+}
+
+/// Ok(None): sem Java instalado para esta versão. Nada além de cache foi tocado.
+async fn play_native(
+    app: &AppHandle,
+    instance: &Instance,
+    settings: &Settings,
+    username: &str,
+    uuid: &str,
+) -> Result<Option<()>, String> {
+    let data_dir = config::data_dir();
+    let opts = Options {
+        concurrency: settings.download_concurrency.clamp(1, 64) as usize,
+        retries: settings.retries.clamp(0, 10) as u32,
+        timeout: Duration::from_secs(settings.network_timeout_sec.clamp(5, 300) as u64),
+    };
+
+    let manifest = versions::fetch_manifest().await?;
+    let entry = versions::find_version(&manifest, &instance.minecraft_version)
+        .cloned()
+        .ok_or_else(|| format!("A versão {} não existe no manifesto oficial.", instance.minecraft_version))?;
+    let json = versions::fetch_version_json(&entry, &data_dir, opts).await?;
+    let json = versions::resolve(json, &|id| Err(format!("Versão pai {id} não suportada neste caminho.")))?;
+
+    // Java antes de baixar qualquer coisa: se não houver, o Node cuida (baixa o Temurin).
+    let custom = if instance.java_path.as_deref().is_some_and(|p| !p.is_empty()) {
+        None
+    } else if settings.advanced_mode && !settings.java_path.is_empty() {
+        Some(settings.java_path.clone())
+    } else {
+        None
+    };
+    let java_path: PathBuf = if let Some(path) = instance.java_path.as_deref().filter(|p| !p.is_empty()) {
+        PathBuf::from(path)
+    } else if let Some(path) = custom {
+        if !Path::new(&path).is_file() {
+            return Err("O Java definido no Modo Avançado não existe. Corrija o caminho ou restaure os padrões.".into());
+        }
+        PathBuf::from(path)
+    } else {
+        let major = json.java_version.as_ref().map(|j| j.major_version).unwrap_or_else(|| java::required_major(&instance.minecraft_version));
+        let runtimes = tauri::async_runtime::spawn_blocking(java::detect).await.map_err(|e| e.to_string())?;
+        match java::pick(&runtimes, major) {
+            Some(runtime) => runtime.path,
+            None => return Ok(None),
+        }
+    };
+
+    let ctx = rules::current_context();
+    let plan = game_files::plan(&json, &data_dir, &ctx)?;
+    let legacy = game_files::download(&plan, opts, |p| {
+        emit(app, "progress", json!({ "stage": p.stage, "done": p.done, "total": p.total }));
+    })
+    .await?;
+
+    // Natives: pasta limpa, depois extrai cada JAR de natives respeitando as exclusões.
+    let natives = launch::natives_dir(&data_dir, &json.id);
+    let _ = std::fs::remove_dir_all(&natives);
+    std::fs::create_dir_all(&natives).map_err(|e| e.to_string())?;
+    for lib in plan.libraries.iter().filter(|l| l.native) {
+        let exclude: Vec<&str> = lib.exclude.iter().map(String::as_str).collect();
+        zip::extract_natives(&data_dir.join("libraries").join(&lib.path), &natives, &exclude)?;
+    }
+
+    let game_dir = PathBuf::from(&instance.game_dir);
+    std::fs::create_dir_all(&game_dir).map_err(|e| e.to_string())?;
+    if let Some(legacy) = legacy.as_ref().filter(|l| l.map_to_resources) {
+        copy_missing(&legacy.dir, &game_dir.join("resources"))?;
+    }
+
+    // JVM: padrão do launcher (modo avançado) e suavização, sem repetir o que a instância já tem.
+    let advanced = settings.advanced_mode;
+    let defaults: Vec<String> = if advanced { settings.default_jvm_args.split_whitespace().map(String::from).collect() } else { Vec::new() };
+    let mut combined = launch::with_smooth_flags(&[defaults, instance.jvm_args.clone()].concat(), settings.smooth_java);
+    combined.retain(|a| !instance.jvm_args.contains(a));
+    let jvm: Vec<String> = [combined, instance.jvm_args.clone()].concat();
+
+    let minimum = if advanced { settings.min_memory_mb } else { 0 };
+    let min_memory = if minimum > 0 { minimum.min(i64::from(instance.max_memory_mb)) } else { i64::from(instance.min_memory_mb) };
+    let extra_game: Vec<String> = if advanced { settings.game_args.split_whitespace().map(String::from).collect() } else { Vec::new() };
+    let window = Window { width: settings.game_width, height: settings.game_height, fullscreen: settings.fullscreen };
+
+    let input = LaunchInput {
+        json: &json,
+        game_dir: &game_dir,
+        client_jar: &plan.client_jar,
+        libraries: &plan.libraries,
+        lib_root: &data_dir.join("libraries"),
+        assets_dir: &plan.assets_dir,
+        game_assets_dir: legacy.as_ref().map(|l| l.dir.as_path()),
+        natives_dir: &natives,
+        username,
+        uuid,
+        min_memory_mb: min_memory,
+        max_memory_mb: i64::from(instance.max_memory_mb),
+        jvm_args: &jvm,
+        server: None,
+        window: Some(&window),
+        extra_game_args: &extra_game,
+        ctx: &ctx,
+    };
+    let args = launch::build_args(&input);
+
+    let started_at = now_ms();
+    let file = instances_file();
+    instances::update_stored(&file, &instance.id, |i| i.last_played = Some(started_at as u64))?;
+
+    let mut child = launch::spawn(&java_path, &args, &game_dir)?;
+    if let Some(out) = child.stdout.take() {
+        let app = app.clone();
+        launch::pipe(out, Vec::new(), move |line| emit_log(&app, "game-out", &line));
+    }
+    if let Some(err) = child.stderr.take() {
+        let app = app.clone();
+        launch::pipe(err, Vec::new(), move |line| emit_log(&app, "game-err", &line));
+    }
+    runs::global().apply_event("started", &json!({ "instanceId": instance.id }));
+    emit(app, "started", json!({ "instanceId": instance.id }));
+
+    let app = app.clone();
+    let id = instance.id.clone();
+    std::thread::spawn(move || {
+        let code = child.wait().ok().and_then(|s| s.code()).unwrap_or(-1);
+        runs::global().apply_event("exited", &json!({ "instanceId": id, "code": code }));
+        let minutes = ((now_ms() - started_at).max(0) as f64 / 60_000.0).round() as u64;
+        let _ = instances::update_stored(&file, &id, |i| i.playtime_minutes += minutes);
+        emit_log(&app, "launcher", &format!("Jogo encerrado (código {code})."));
+        emit(&app, "exited", json!({ "instanceId": id, "code": code }));
+    });
+    Ok(Some(()))
+}
+
+/// Copia `src` para `dst` sem sobrescrever o que já existe (como `fs.cp` com `force: false`).
+fn copy_missing(src: &Path, dst: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(dst).map_err(|e| e.to_string())?;
+    for entry in std::fs::read_dir(src).map_err(|e| e.to_string())?.flatten() {
+        let from = entry.path();
+        let to = dst.join(entry.file_name());
+        if from.is_dir() {
+            copy_missing(&from, &to)?;
+        } else if !to.exists() {
+            if let Some(parent) = to.parent() {
+                std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+            }
+            std::fs::copy(&from, &to).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn instance(extra: &str, loader: &str) -> Instance {
+        let mut value: Value = serde_json::from_str(&format!(
+            r#"{{"id":"i","name":"n","minecraftVersion":"1.8.9","gameDir":"g","loader":"{loader}"{extra}}}"#
+        ))
+        .unwrap();
+        if value.get("minMemoryMb").is_none() {
+            value["minMemoryMb"] = json!(512);
+            value["maxMemoryMb"] = json!(2048);
+        }
+        serde_json::from_value(value).unwrap()
+    }
+
+    fn settings(install_yin: bool) -> Settings {
+        Settings { install_yin, ..Settings::default() }
+    }
+
+    #[test]
+    fn so_pega_vanilla_sem_yin_e_sem_servidor() {
+        let params = json!({"instanceId": "i", "accountUuid": "u"});
+        assert!(eligible(&instance("", "vanilla"), &settings(false), &params));
+        assert!(!eligible(&instance("", "fabric"), &settings(false), &params));
+        assert!(!eligible(&instance(r#","fabricLoaderVersion":"0.15""#, "vanilla"), &settings(false), &params));
+        assert!(!eligible(&instance(r#","useYin":true"#, "vanilla"), &settings(false), &params));
+        assert!(!eligible(&instance("", "vanilla"), &settings(true), &params), "Yin ligado no launcher");
+        let with_server = json!({"instanceId": "i", "accountUuid": "u", "serverId": "s1"});
+        assert!(!eligible(&instance("", "vanilla"), &settings(false), &with_server));
+    }
+
+    #[test]
+    fn prioridade_de_processo_vai_pelo_node() {
+        let params = json!({"instanceId": "i", "accountUuid": "u"});
+        let mut s = settings(false);
+        s.advanced_mode = true;
+        s.process_priority = "high".into();
+        assert!(!eligible(&instance("", "vanilla"), &s, &params));
+    }
+
+    #[test]
+    fn copia_sem_sobrescrever() {
+        let root = std::env::temp_dir().join(format!("yin-copy-{}", rand::random::<u64>()));
+        let src = root.join("src");
+        let dst = root.join("dst");
+        std::fs::create_dir_all(src.join("sub")).unwrap();
+        std::fs::write(src.join("a.txt"), "novo").unwrap();
+        std::fs::write(src.join("sub").join("b.txt"), "b").unwrap();
+        std::fs::create_dir_all(&dst).unwrap();
+        std::fs::write(dst.join("a.txt"), "antigo").unwrap();
+        copy_missing(&src, &dst).unwrap();
+        assert_eq!(std::fs::read_to_string(dst.join("a.txt")).unwrap(), "antigo");
+        assert_eq!(std::fs::read_to_string(dst.join("sub").join("b.txt")).unwrap(), "b");
+        std::fs::remove_dir_all(&root).ok();
+    }
+}
