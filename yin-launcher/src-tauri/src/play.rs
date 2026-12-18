@@ -1,18 +1,20 @@
-//! "Jogar" no Rust. Cobre instâncias vanilla, com ou sem Yin-Client (Forge 1.8.9 ou só o client),
-//! com conta offline ou Microsoft. O resto continua no núcleo Node: loaders que exigem processadores,
-//! Yin com Fabric (mods de desempenho), servidor favorito e prioridade de processo.
+//! "Jogar" no Rust. Cobre instâncias vanilla, com ou sem Yin-Client (Forge 1.8.9 ou Fabric com
+//! mods de desempenho), com conta offline ou Microsoft. O resto continua no núcleo Node: loaders
+//! que exigem processadores, NeoForge, Quilt, servidor favorito e prioridade de processo.
 //! `try_play` devolve `None` quando o pedido não se encaixa, ou quando não há Java instalado
 //! (aí o Node baixa o Temurin). Nada é alterado antes dessa decisão.
 
 use crate::accounts;
 use crate::config::{self, Settings};
 use crate::downloader::Options;
+use crate::fabric;
 use crate::forge;
 use crate::game_files;
 use crate::instances::{self, Instance};
 use crate::java;
 use crate::launch::{self, LaunchInput, Window};
 use crate::msauth;
+use crate::perf_mods;
 use crate::native::instances_file;
 use crate::rules;
 use crate::runs;
@@ -68,12 +70,9 @@ async fn resolve_player(uuid: &str) -> Result<Option<Player>, String> {
 fn eligible(instance: &Instance, settings: &Settings, params: &Value) -> bool {
     let server_requested = params.get("serverId").and_then(Value::as_str).is_some_and(|s| !s.is_empty());
     let loader_set = LOADER_FIELDS.iter().any(|k| instance.extra.get(*k).is_some_and(|v| !v.is_null()));
-    // Yin com Fabric instala mods de desempenho, que ainda são do Node.
-    let install_yin = instance.use_yin.unwrap_or(settings.install_yin);
-    let yin_needs_node = install_yin && yin::edition(&instance.minecraft_version).is_some_and(|e| e.loader != "forge");
     // Prioridade de processo ainda não existe aqui: quem a pediu vai pelo Node.
     let priority_set = settings.advanced_mode && settings.process_priority != "normal";
-    instance.loader == "vanilla" && !loader_set && !yin_needs_node && !server_requested && !priority_set
+    instance.loader == "vanilla" && !loader_set && !server_requested && !priority_set
 }
 
 /// Responde ao `play` se der para fazer aqui; `None` manda o pedido para o Node.
@@ -106,10 +105,12 @@ async fn load_version(data_dir: &Path, manifest: &versions::Manifest, instance: 
     let entry = versions::find_version(manifest, &instance.minecraft_version)
         .cloned()
         .ok_or_else(|| format!("A versão {} não existe no manifesto oficial.", instance.minecraft_version))?;
-    let base = if with_yin {
-        forge::ensure_legacy(data_dir, &instance.minecraft_version, yin::YIN_FORGE_VERSION, yin::YIN_FORGE_ID, opts).await?
-    } else {
-        versions::fetch_version_json(&entry, data_dir, opts).await?
+    let base = match yin::edition(&instance.minecraft_version) {
+        Some(ed) if with_yin && ed.loader == "fabric" => {
+            fabric::load_profile(data_dir, &instance.minecraft_version, yin::YIN_FABRIC_LOADER).await?
+        }
+        _ if with_yin => forge::ensure_legacy(data_dir, &instance.minecraft_version, yin::YIN_FORGE_VERSION, yin::YIN_FORGE_ID, opts).await?,
+        _ => versions::fetch_version_json(&entry, data_dir, opts).await?,
     };
     match base.inherits_from.clone() {
         Some(parent_id) => {
@@ -195,6 +196,14 @@ async fn play_native(app: &AppHandle, instance: &Instance, settings: &Settings, 
         notes.push(format!("O Yin-Client não existe para a {mc}. O jogo abriu sem o client."));
     } else if remove_yin {
         yin::remove_build(&game_dir, "")?;
+    }
+    // Fabric com Yin: os mods de desempenho entram junto (ou saem de cena, sem apagar, se desligados).
+    if with_yin && edition.as_ref().is_some_and(|e| e.loader == "fabric") {
+        match perf_mods::sync(&game_dir, mc, settings.performance_mods, opts).await {
+            Ok(added) if !added.is_empty() => notes.push(format!("Mods de desempenho instalados: {}.", added.join(", "))),
+            Ok(_) => {}
+            Err(reason) => notes.push(format!("Os mods de desempenho não foram baixados: {reason}")),
+        }
     }
 
     if let Some(legacy) = legacy.as_ref().filter(|l| l.map_to_resources) {
@@ -307,10 +316,10 @@ mod tests {
     }
 
     #[test]
-    fn forge_1_8_9_com_yin_vai_para_o_rust_mas_fabric_nao() {
+    fn yin_com_forge_ou_fabric_vai_para_o_rust() {
         let params = json!({"instanceId": "i", "accountUuid": "u"});
         assert!(eligible(&instance("", "1.8.9"), &settings(true), &params));
-        assert!(!eligible(&instance("", "1.21.4"), &settings(true), &params), "Fabric + Yin usa mods de desempenho do Node");
+        assert!(eligible(&instance("", "1.21.4"), &settings(true), &params));
     }
 
     #[test]

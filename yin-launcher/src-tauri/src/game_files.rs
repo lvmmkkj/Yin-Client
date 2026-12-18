@@ -56,7 +56,7 @@ pub fn plan(json: &VersionJson, cache_dir: &Path, ctx: &Context) -> Result<Plan,
         url: downloads.client.url.clone(),
         dest: client_jar.clone(),
         sha1: downloads.client.sha1.clone(),
-        sha256: None,
+        sha256: None, sha512: None,
         size: downloads.client.size,
     };
 
@@ -68,7 +68,7 @@ pub fn plan(json: &VersionJson, cache_dir: &Path, ctx: &Context) -> Result<Plan,
             url: lib.url.clone(),
             dest: lib_root.join(&lib.path),
             sha1: lib.sha1.clone(),
-            sha256: None,
+            sha256: None, sha512: None,
             size: lib.size,
         })
         .collect();
@@ -79,7 +79,7 @@ pub fn plan(json: &VersionJson, cache_dir: &Path, ctx: &Context) -> Result<Plan,
         url: index_ref.url.clone(),
         dest: index_file.clone(),
         sha1: Some(index_ref.sha1.clone()),
-        sha256: None,
+        sha256: None, sha512: None,
         size: None,
     };
 
@@ -97,7 +97,7 @@ pub fn asset_jobs(index: &AssetIndex, assets_dir: &Path) -> Vec<Job> {
                 url: format!("{ASSET_BASE_URL}/{prefix}/{}", o.hash),
                 dest: assets_dir.join("objects").join(prefix).join(&o.hash),
                 sha1: Some(o.hash.clone()),
-                sha256: None,
+                sha256: None, sha512: None,
                 size: Some(o.size),
             }
         })
