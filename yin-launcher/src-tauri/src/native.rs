@@ -5,6 +5,7 @@
 
 use crate::accounts;
 use crate::config;
+use crate::instances;
 use crate::msauth::{self, DeviceCodePrompt};
 use serde_json::{json, to_value, Value};
 use std::sync::OnceLock;
@@ -107,6 +108,27 @@ async fn ms_browser_start(app: &AppHandle) -> Result<Value, String> {
     Ok(json!({ "url": url }))
 }
 
+fn instances_file() -> std::path::PathBuf {
+    config::data_dir().join("instances.json")
+}
+
+/// Cria uma instância vanilla (mesmos campos e validações do núcleo antigo).
+fn create_instance(params: &Value) -> Result<Value, String> {
+    let text = |key: &str| params.get(key).and_then(Value::as_str).unwrap_or("").trim().to_string();
+    let name = text("name");
+    if name.is_empty() {
+        return Err("Campo obrigatório ausente: name".to_string());
+    }
+    let version = text("minecraftVersion");
+    if version.is_empty() {
+        return Err("Campo obrigatório ausente: minecraftVersion".to_string());
+    }
+    let memory = config::read_settings()?.default_memory_mb.clamp(1, i64::from(u32::MAX)) as u32;
+    let use_yin = params.get("useYin").and_then(Value::as_bool);
+    let root = config::data_dir();
+    instances::create_with_options(&instances_file(), &root, &name, &version, memory, use_yin).and_then(to_json)
+}
+
 /// Responde ao método se ele já foi portado; `None` manda o pedido para o núcleo Node.
 pub async fn handle(app: &AppHandle, method: &str, params: &Value) -> Option<Result<Value, String>> {
     let result = match method {
@@ -125,6 +147,8 @@ pub async fn handle(app: &AppHandle, method: &str, params: &Value) -> Option<Res
                 accounts::add_offline(&name).and_then(to_json)
             }
         }
+        "list_instances" => instances::read_all(&instances_file()).and_then(to_json),
+        "create_instance" => create_instance(params),
         "ms_login_start" => ms_login_start(app).await,
         "ms_browser_start" => ms_browser_start(app).await,
         _ => return None,
