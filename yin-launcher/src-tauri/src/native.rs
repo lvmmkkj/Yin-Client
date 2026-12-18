@@ -7,6 +7,8 @@ use crate::accounts;
 use crate::config;
 use crate::instances;
 use crate::mods;
+use crate::skins;
+use crate::cosmetics;
 use crate::runs;
 use crate::msauth::{self, DeviceCodePrompt};
 use serde_json::{json, to_value, Value};
@@ -263,6 +265,69 @@ async fn mods_remove(params: &Value) -> Result<Value, String> {
     to_json(rest)
 }
 
+async fn account_skin(params: &Value) -> Result<Value, String> {
+    let uuid = required(params, "uuid")?;
+    let is_microsoft = accounts::list_microsoft_meta()?
+        .iter()
+        .any(|a| a.get("uuid").and_then(Value::as_str) == Some(uuid.as_str()));
+    let data_dir = config::data_dir();
+    if is_microsoft {
+        if let Some(skin) = skins::fetch_mojang(&uuid).await {
+            return Ok(skin);
+        }
+        return Ok(skins::default_skin(&uuid).await.unwrap_or(Value::Null));
+    }
+    match skins::read_skin(&data_dir, &uuid)? {
+        Some(png) => Ok(json!({ "dataUrl": skins::data_url(&png) })),
+        None => Ok(skins::default_skin(&uuid).await.unwrap_or(Value::Null)),
+    }
+}
+
+async fn set_offline_skin(params: &Value) -> Result<Value, String> {
+    let uuid = required(params, "uuid")?;
+    let encoded = required(params, "dataBase64")?;
+    let data = base64::Engine::decode(&base64::engine::general_purpose::STANDARD, encoded.as_bytes()).unwrap_or_default();
+    if let Some(error) = skins::validate_png(&data) {
+        return Err(error.to_string());
+    }
+    let exists = accounts::read_offline()?.iter().any(|a| a.uuid == uuid);
+    if !exists {
+        return Err("Conta offline não encontrada.".into());
+    }
+    skins::write_skin(&config::data_dir(), &uuid, &data)?;
+    Ok(json!({ "dataUrl": skins::data_url(&data), "maxBytes": skins::MAX_SKIN_BYTES }))
+}
+
+fn get_offline_skin(params: &Value) -> Result<Value, String> {
+    let uuid = required(params, "uuid")?;
+    Ok(match skins::read_skin(&config::data_dir(), &uuid)? {
+        Some(png) => json!({ "dataUrl": skins::data_url(&png), "maxBytes": skins::MAX_SKIN_BYTES }),
+        None => Value::Null,
+    })
+}
+
+fn remove_offline_skin(params: &Value) -> Result<Value, String> {
+    let uuid = required(params, "uuid")?;
+    skins::remove_skin(&config::data_dir(), &uuid)?;
+    Ok(Value::Null)
+}
+
+fn get_cosmetics(params: &Value) -> Result<Value, String> {
+    let instance = find_instance(params)?;
+    cosmetics::read(Path::new(&instance.game_dir), &instance.minecraft_version)
+}
+
+fn save_cosmetics(params: &Value) -> Result<Value, String> {
+    let instance = find_instance(params)?;
+    if runs::global().is_busy(&instance.id) {
+        return Err("Feche o Minecraft desta instância antes de fazer isso.".into());
+    }
+    let enabled = params.get("enabled").and_then(Value::as_bool) == Some(true);
+    let settings = params.get("settings").and_then(Value::as_object).cloned().unwrap_or_default();
+    cosmetics::write(Path::new(&instance.game_dir), &instance.minecraft_version, enabled, &settings)?;
+    Ok(Value::Null)
+}
+
 /// Responde ao método se ele já foi portado; `None` manda o pedido para o núcleo Node.
 pub async fn handle(app: &AppHandle, method: &str, params: &Value) -> Option<Result<Value, String>> {
     if method == "play" {
@@ -288,6 +353,12 @@ pub async fn handle(app: &AppHandle, method: &str, params: &Value) -> Option<Res
         "create_instance" => create_instance(params),
         "running_instances" => Ok(json!(runs::global().active())),
         "delete_instance" => delete_instance(params),
+        "account_skin" => account_skin(params).await,
+        "set_offline_skin" => set_offline_skin(params).await,
+        "get_offline_skin" => get_offline_skin(params),
+        "remove_offline_skin" => remove_offline_skin(params),
+        "get_cosmetics" => get_cosmetics(params),
+        "save_cosmetics" => save_cosmetics(params),
         "mods_search" => mods_search(params).await,
         "mods_versions" => mods_versions(params).await,
         "mods_installed" => mods_installed(params).await,
