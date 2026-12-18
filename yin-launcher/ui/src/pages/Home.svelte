@@ -152,57 +152,44 @@
 
 <section class="stack home">
   <header class="hero">
-    <svg class="curve" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M62 0 C 44 22, 44 40, 56 52 C 68 64, 70 82, 54 100 L 100 100 L 100 0 Z" />
-    </svg>
-    <span class="eye eye-dark" aria-hidden="true"></span>
-    <span class="eye eye-light" aria-hidden="true"></span>
-    <span class="watermark" aria-hidden="true">YIN</span>
-
+    <div class="hero-skin" aria-hidden="true"><SkinViewer {skin} {look} label="Seu personagem" /></div>
     <div class="hero-main">
-      <span class="eyebrow">Yin Client {clientVersion !== "—" ? clientVersion : ""}</span>
-      <h1><span class="hi">Olá,</span> {account ? account.username : "jogador"}<span class="dot">.</span></h1>
-
       {#if noInstances || noAccounts}
+        <span class="eyebrow">Yin Client {clientVersion !== "—" ? clientVersion : ""}</span>
+        <h1>{account ? `Olá, ${account.username}` : "Bem-vindo ao Yin"}</h1>
         <p class="lead">Dois passos e você entra no jogo.</p>
         <div class="steps">
           <button class="btn" class:primary={noAccounts} onclick={() => go("accounts")} disabled={!noAccounts}>{noAccounts ? "1. Adicionar uma conta" : "✓ Conta pronta"}</button>
           <button class="btn" class:primary={!noAccounts && noInstances} onclick={() => go("new")} disabled={!noInstances}>{noInstances ? "2. Criar uma instância" : "✓ Instância pronta"}</button>
         </div>
       {:else}
+        <span class="kicker">{selected ? `Minecraft ${selected.minecraftVersion} · ${LOADER_LABEL[selected.loader]}` : ""}</span>
+        <h1>{selected?.name ?? "Yin Client"}</h1>
+        <button class="big-play" onclick={() => void play()} disabled={!canPlay}>
+          {#if busy}<span class="spinner"></span> Preparando{:else}<Icon name="play" /> {inGame ? "Em jogo" : "Jogar"}{/if}
+        </button>
         <div class="versions" role="radiogroup" aria-label="Instância">
-          {#each ($instances ?? []).slice(0, 4) as i (i.id)}
-            <button role="radio" aria-checked={$chosenInstance === i.id} class:on={$chosenInstance === i.id} onclick={() => chosenInstance.set(i.id)} title={i.name}>
-              <strong>{i.minecraftVersion}</strong><small>{i.name}</small>
-            </button>
+          {#each ($instances ?? []).slice(0, 5) as i (i.id)}
+            <button role="radio" aria-checked={$chosenInstance === i.id} class:on={$chosenInstance === i.id} onclick={() => chosenInstance.set(i.id)} title={i.name}>{i.minecraftVersion}</button>
           {/each}
-          {#if ($instances?.length ?? 0) > 4}
+          {#if ($instances?.length ?? 0) > 5}
             <select bind:value={$chosenInstance} aria-label="Outras instâncias">
               {#each $instances ?? [] as i (i.id)}<option value={i.id}>{i.name} · {i.minecraftVersion}</option>{/each}
             </select>
           {/if}
         </div>
-        <div class="launch">
-          <button class="big-play" onclick={() => void play()} disabled={!canPlay}>
-                        {#if busy}<span class="spinner"></span> Preparando{:else}<Icon name="play" /> {inGame ? "Em jogo" : "Jogar"}{/if}
-          </button>
-          <div class="meta">
-            <span>{selected ? `${LOADER_LABEL[selected.loader]} · ${formatLastPlayed(selected.lastPlayed)}` : ""}</span>
-            {#if ($accounts?.length ?? 0) > 1}
-              <select bind:value={$chosenAccount} aria-label="Conta">
-                {#each $accounts ?? [] as a (a.uuid)}<option value={a.uuid}>{a.username}</option>{/each}
-              </select>
-            {:else}
-              <span>{account?.username} · {account?.kind === "offline" ? "offline" : "Microsoft"}</span>
-            {/if}
-          </div>
+        <div class="meta">
+          {#if ($accounts?.length ?? 0) > 1}
+            <select bind:value={$chosenAccount} aria-label="Conta">
+              {#each $accounts ?? [] as a (a.uuid)}<option value={a.uuid}>{a.username}</option>{/each}
+            </select>
+          {:else}
+            <span>{account?.username} · {account?.kind === "offline" ? "offline" : "Microsoft"}</span>
+          {/if}
+          <span>·</span><span>{selected ? formatLastPlayed(selected.lastPlayed) : ""}</span>
+          <span>·</span><button class="link" onclick={() => go("cosmetics")}>Cosméticos</button>
         </div>
       {/if}
-    </div>
-
-    <div class="hero-skin">
-      <div class="viewer"><SkinViewer {skin} {look} label="Seu personagem" /></div>
-      <button class="wear" onclick={() => go("cosmetics")}><Icon name="shirt" /> Cosméticos</button>
     </div>
   </header>
 
@@ -326,51 +313,27 @@
 <style>
   .home { gap: var(--s-6); }
   .home :global(.section-head h2) { font-size: clamp(1.3rem, 2vw, 1.9rem); font-weight: 700; letter-spacing: -0.04em; }
-  /* O hero é o símbolo aberto: lado escuro com o texto, lado claro em curva com o personagem. */
+  /* Início ao estilo CheatBreaker: tudo centrado, o Jogar sozinho no meio */
   .hero {
-    position: relative; overflow: hidden; isolation: isolate;
-    display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: stretch;
-    min-height: clamp(19rem, 56vh, 34rem);
-    border-radius: var(--r-lg); border: 1px solid var(--line); background: var(--bg-2);
+    position: relative; isolation: isolate; overflow: hidden;
+    display: grid; place-items: center; text-align: center;
+    min-height: clamp(18rem, 52vh, 30rem); padding: clamp(1.5rem, 4vw, 3rem) var(--s-4);
   }
-  .curve { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; fill: var(--ink); animation: sweep 700ms var(--ease) both; }
-  .eye { position: absolute; z-index: -1; width: clamp(2.4rem, 5vw, 4.2rem); aspect-ratio: 1; border-radius: 50%; animation: pop 500ms 350ms var(--ease) both; }
-  .eye-dark { right: 9%; top: 12%; background: var(--bg-2); }
-  .eye-light { left: 44%; bottom: 10%; background: var(--accent);  }
-  .watermark {
-    position: absolute; z-index: -1; left: -0.04em; bottom: -0.22em;
-    font-size: clamp(9rem, 22vw, 20rem); font-weight: 700; line-height: 1; letter-spacing: -0.06em;
-    color: transparent; -webkit-text-stroke: 1px var(--line); pointer-events: none;
-    animation: fade 900ms var(--ease) both;
+  .hero::before {
+    content: ""; position: absolute; z-index: -2; left: 50%; top: 50%; width: min(36rem, 90%); aspect-ratio: 1; transform: translate(-50%, -50%);
+    border-radius: 50%; background: radial-gradient(closest-side, var(--accent-soft), transparent);
   }
-  .hero-main { display: flex; flex-direction: column; justify-content: center; gap: var(--s-4); padding: clamp(1.75rem, 4vw, 3.75rem); animation: rise 500ms 100ms var(--ease) both; }
-  .hero h1 { font-size: clamp(2.4rem, 5.2vw, 4.6rem); font-weight: 600; letter-spacing: -0.05em; line-height: 0.95; overflow-wrap: anywhere; }
-  .hi { display: block; font-size: 0.38em; font-weight: 500; letter-spacing: -0.02em; color: var(--text-2); margin-bottom: 0.2em; }
-  .dot { color: var(--accent); }
+  .hero-skin { position: absolute; z-index: -1; right: 4%; bottom: 0; width: clamp(8rem, 18vw, 14rem); aspect-ratio: 3 / 4; opacity: 0.55; pointer-events: none; }
+  .hero-main { display: flex; flex-direction: column; align-items: center; gap: var(--s-3); animation: rise 500ms var(--ease) both; }
+  .kicker { font-size: var(--fs-xs); letter-spacing: 0.2em; text-transform: uppercase; color: var(--text-3); }
+  .hero h1 { font-size: clamp(2.4rem, 5vw, 4.2rem); font-weight: 600; letter-spacing: -0.04em; line-height: 1; }
   .lead { color: var(--text-2); }
-  .steps { display: flex; gap: var(--s-2); flex-wrap: wrap; }
-
-  .versions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
-  .versions button {
-    display: flex; flex-direction: column; align-items: flex-start; min-width: 6.5rem; max-width: 11rem;
-    padding: var(--s-2) var(--s-3); border-radius: var(--r-md); cursor: pointer; text-align: left;
-    background: transparent; border: 1px solid var(--line-strong); color: var(--text-2);
-    transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast), transform var(--t-fast) var(--ease);
-  }
-  .versions button:hover { color: var(--text); border-color: var(--text-3); transform: translateY(-1px); }
-  .versions button.on { background: var(--ink); color: var(--ink-text); border-color: var(--ink); }
-  .versions strong { font-size: var(--fs-lg); letter-spacing: -0.02em; }
-  .versions small { font-size: var(--fs-xs); opacity: 0.7; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .versions select { width: auto; align-self: stretch; height: auto; }
-
-  .launch { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-4); }
-  .meta { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-xs); color: var(--text-3); }
-  .meta select { height: 1.9rem; font-size: var(--fs-xs); width: auto; background: transparent; }
+  .steps { display: flex; gap: var(--s-2); flex-wrap: wrap; justify-content: center; }
   .big-play {
-    position: relative; display: inline-flex; align-items: center; gap: var(--s-3);
-    height: 4.4rem; padding: 0 3rem; border: 0; border-radius: var(--r-md); cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--s-3); margin-top: var(--s-3);
+    height: 3.9rem; min-width: 15rem; padding: 0 3rem; border: 0; border-radius: var(--r-md); cursor: pointer;
     background: var(--accent); color: var(--accent-text);
-    font-size: var(--fs-lg); font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase;
+    font-size: var(--fs-lg); font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase;
     box-shadow: 0 10px 30px color-mix(in srgb, var(--accent) 22%, transparent);
     transition: background var(--t-fast), transform var(--t-fast) var(--ease);
   }
@@ -378,16 +341,17 @@
   .big-play:hover:not(:disabled) { background: var(--accent-hover); transform: translateY(-2px); }
   .big-play:active:not(:disabled) { transform: scale(0.97); }
   .big-play:disabled { opacity: 0.6; cursor: default; }
-
-  .hero-skin { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: var(--s-5) var(--s-4) var(--s-4) 14%; animation: rise 600ms 250ms var(--ease) both; }
-  .hero-skin::before { content: ""; position: absolute; left: 32%; right: 14%; bottom: 3rem; height: 1.3rem; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, 0.35), transparent); }
-  .viewer { position: relative; width: 100%; flex: 1; min-height: 14rem; max-height: 26rem; }
-  .wear { display: inline-flex; align-items: center; gap: var(--s-1); border: 0; background: none; cursor: pointer; font-size: var(--fs-xs); color: var(--ink-2); letter-spacing: 0.08em; text-transform: uppercase; }
-  .wear :global(svg) { width: 1em; height: 1em; }
-  .wear:hover { color: var(--ink-text); }
-
-  @keyframes sweep { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0 0 0 0); } }
-  @keyframes pop { from { transform: scale(0); } to { transform: scale(1); } }
+  .versions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-1); margin-top: var(--s-1); }
+  .versions button {
+    padding: 0.3rem 0.85rem; border-radius: var(--r-pill); cursor: pointer; font-size: var(--fs-xs); font-family: var(--mono);
+    background: var(--layer); border: 1px solid transparent; color: var(--text-3);
+    transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast);
+  }
+  .versions button:hover { color: var(--text); }
+  .versions button.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); background: var(--accent-soft); }
+  .versions select { width: auto; height: 1.8rem; font-size: var(--fs-xs); }
+  .meta { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; justify-content: center; font-size: var(--fs-xs); color: var(--text-3); }
+  .meta select { height: 1.8rem; width: auto; font-size: var(--fs-xs); background: transparent; }
 
   .tools { display: flex; align-items: center; justify-content: flex-end; gap: var(--s-3); }
   .edit { padding: var(--s-3); border: 1px dashed var(--line-strong); border-radius: var(--r-lg); }
@@ -450,7 +414,6 @@
 
   @media (max-width: 760px) {
     .hero { grid-template-columns: 1fr; min-height: 0; }
-    .curve, .eye, .hero-skin { display: none; }
     .hero-skin { display: none; }
     .news { grid-template-columns: 1fr; }
   }

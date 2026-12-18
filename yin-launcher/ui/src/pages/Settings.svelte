@@ -22,7 +22,7 @@
   const ACCENTS: { id: Settings["accent"]; label: string; color: string }[] = [
     { id: "sky", label: "Azul", color: "#7f9cc4" },
     { id: "violet", label: "Violeta", color: "#8b5cf6" },
-    { id: "jade", label: "Jade", color: "#8fae8b" },
+    { id: "jade", label: "Jade", color: "#5fc39d" },
     { id: "ember", label: "Dourado", color: "#c9a46a" },
     { id: "ruby", label: "Rubi", color: "#e5484d" },
     { id: "rose", label: "Rosa", color: "#ec5fa8" },

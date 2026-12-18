@@ -30,12 +30,12 @@
     { id: "home", label: "Início", icon: "home" },
     { id: "instances", label: "Versões", icon: "layers" },
     { id: "mods", label: "Mods", icon: "puzzle" },
-    { id: "cosmetics", label: "Visual", icon: "shirt" },
-    { id: "news", label: "Novo", icon: "news" },
+    { id: "cosmetics", label: "Cosméticos", icon: "shirt" },
+    { id: "news", label: "Novidades", icon: "news" },
   ];
   const EXTRA: { id: Page; label: string; icon: IconName }[] = [
     { id: "console", label: "Console", icon: "terminal" },
-    { id: "settings", label: "Ajustes", icon: "gear" },
+    { id: "settings", label: "Configurações", icon: "gear" },
   ];
 
   // Nova instância e Configurar ficam dentro de Versões, então a aba continua marcada.
@@ -96,29 +96,27 @@
 </div>
 
 <div class="shell">
-  <aside class="rail">
-    <button class="logo" onclick={() => go("home")} aria-label="Yin Launcher, início"><YinMark size="2.3rem" /></button>
+  <header class="top">
+    <button class="logo" onclick={() => go("home")} aria-label="Yin Launcher, início"><YinMark size="1.6rem" /><span>Yin</span></button>
 
     <nav aria-label="Principal">
       {#each MAIN as tab (tab.id)}
-        <button class="item" class:active={active === tab.id} aria-current={active === tab.id ? "page" : undefined} onclick={() => go(tab.id)} title={tab.label}>
+        <button class="tab" class:active={active === tab.id} aria-current={active === tab.id ? "page" : undefined} onclick={() => go(tab.id)} title={tab.label}>
           <span class="glyph"><Icon name={tab.icon} /></span><span class="label">{tab.label}</span>
         </button>
       {/each}
     </nav>
 
-    <div class="bottom">
+    <div class="right">
       {#each EXTRA as tab (tab.id)}
-        <button class="item small" class:active={active === tab.id} aria-current={active === tab.id ? "page" : undefined} onclick={() => go(tab.id)} title={tab.label}>
-          <span class="glyph"><Icon name={tab.icon} /></span>
-        </button>
+        <button class="icon-btn" class:active={active === tab.id} aria-current={active === tab.id ? "page" : undefined} onclick={() => go(tab.id)} title={tab.label} aria-label={tab.label}><Icon name={tab.icon} /></button>
       {/each}
       <button class="me" class:active={active === "accounts"} onclick={() => go("accounts")} title={me ? `${me.username} · Contas` : "Contas"}>
-        {#if me}<Face uuid={me.uuid} revision={0} name={me.username} />{:else}<span class="glyph"><Icon name="user" /></span>{/if}
+        {#if me}<Face uuid={me.uuid} revision={0} name={me.username} />{:else}<Icon name="user" />{/if}
       </button>
       <PlayDock />
     </div>
-  </aside>
+  </header>
 
   <main class="content">
     {#if update}
@@ -174,33 +172,34 @@
   :global(:root[data-bg="image"]) .mark { display: none; }
   :global(:root[data-bg="image"]) .photo { display: block; }
 
-  .shell { height: 100%; display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr); }
+  .shell { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); }
 
-  /* Trilho: só ícones e rótulos curtos; o item ativo inverte as cores, como as metades do símbolo */
-  .rail {
-    display: flex; flex-direction: column; align-items: center; gap: var(--s-4);
-    padding: var(--s-4) var(--s-2); border-right: 1px solid var(--line); min-height: 0;
+  /* Barra do topo: abas de texto, a ativa sublinhada em jade */
+  .top {
+    display: flex; align-items: center; gap: var(--s-5); padding: 0 clamp(1rem, 2.2vw, 2.25rem);
+    height: 3.6rem; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 70%, transparent); backdrop-filter: blur(10px);
   }
-  .logo { border: 0; background: none; padding: var(--s-1); cursor: pointer; border-radius: 50%; transition: transform var(--t-slow) var(--ease); }
-  .logo:hover { transform: rotate(180deg); }
-  nav { display: flex; flex-direction: column; align-items: center; gap: var(--s-1); flex: 1; overflow-y: auto; min-height: 0; width: 100%; }
-  .bottom { display: flex; flex-direction: column; align-items: center; gap: var(--s-2); width: 100%; }
-  .item {
-    display: flex; flex-direction: column; align-items: center; gap: 3px; width: 100%;
-    padding: var(--s-2) 0; border: 0; background: none; color: var(--text-3); cursor: pointer;
+  .logo { display: flex; align-items: center; gap: var(--s-2); border: 0; background: none; color: var(--text); cursor: pointer; font-size: var(--fs-md); font-weight: 600; letter-spacing: 0.02em; }
+  .logo :global(svg) { transition: transform var(--t-slow) var(--ease); }
+  .logo:hover :global(svg) { transform: rotate(180deg); }
+  nav { display: flex; align-items: stretch; gap: var(--s-1); height: 100%; overflow-x: auto; scrollbar-width: none; min-width: 0; }
+  .tab {
+    position: relative; display: flex; align-items: center; gap: var(--s-2); padding: 0 var(--s-3);
+    border: 0; background: none; color: var(--text-3); cursor: pointer; font-size: var(--fs-sm); font-weight: 500; white-space: nowrap;
     transition: color var(--t-fast);
   }
-  .glyph { width: 2.6rem; height: 2.3rem; display: grid; place-items: center; border-radius: var(--r-md); transition: background var(--t-fast), color var(--t-fast); }
-  .glyph :global(svg) { width: 1.2rem; height: 1.2rem; }
-  .label { font-size: 0.66rem; font-weight: 500; letter-spacing: 0.02em; }
-  .item:hover { color: var(--text); }
-  .item:hover .glyph { background: var(--layer-hover); }
-  .item.active { color: var(--text); }
-  .item.active .glyph { background: var(--ink); color: var(--ink-text); }
-  .item.small { padding: 0; }
-  .me { border: 0; padding: 2px; border-radius: var(--r-md); background: none; cursor: pointer; outline: 1px solid transparent; transition: outline-color var(--t-fast); }
-  .me:hover, .me.active { outline-color: var(--line-strong); }
-  .me :global(.face) { width: 34px; height: 34px; background-size: 272px auto; background-position: -170px -34px, -34px -34px; }
+  .tab::after { content: ""; position: absolute; left: var(--s-3); right: var(--s-3); bottom: -1px; height: 2px; border-radius: 2px; background: var(--accent); transform: scaleX(0); transition: transform var(--t-base) var(--ease); }
+  .tab:hover, .tab.active { color: var(--text); }
+  .tab.active::after { transform: scaleX(1); }
+  .glyph { display: none; }
+  .glyph :global(svg) { width: 1.1rem; height: 1.1rem; }
+  .right { margin-left: auto; display: flex; align-items: center; gap: var(--s-2); }
+  .icon-btn { width: 2.2rem; height: 2.2rem; display: grid; place-items: center; border: 0; border-radius: var(--r-md); background: none; color: var(--text-3); cursor: pointer; transition: background var(--t-fast), color var(--t-fast); }
+  .icon-btn :global(svg) { width: 1.1rem; height: 1.1rem; }
+  .icon-btn:hover, .icon-btn.active { background: var(--layer-hover); color: var(--text); }
+  .me { display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border: 0; padding: 0; border-radius: var(--r-md); background: var(--layer); color: var(--text-2); cursor: pointer; overflow: hidden; outline: 1px solid transparent; }
+  .me:hover, .me.active { outline-color: var(--accent); }
+  .me :global(.face) { width: 28px; height: 28px; background-size: 224px auto; background-position: -140px -28px, -28px -28px; }
 
   .content { min-width: 0; min-height: 0; overflow-y: auto; padding: clamp(1rem, 2.2vw, 2.25rem); scrollbar-gutter: stable; }
   .page { max-width: 92rem; margin: 0 auto; animation: rise var(--t-slow) var(--ease); padding-bottom: var(--s-6); }
@@ -219,5 +218,5 @@
   .fill.indeterminate { width: 35%; animation: slide 1.1s ease-in-out infinite; }
   @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
 
-  @media (max-height: 560px) { .label { display: none; } .item { padding: 2px 0; } }
+  @media (max-width: 960px) { .tab .label { display: none; } .glyph { display: grid; } .logo span { display: none; } .top { gap: var(--s-3); } }
 </style>
