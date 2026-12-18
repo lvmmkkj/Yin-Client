@@ -6,6 +6,7 @@
 use crate::accounts;
 use crate::config;
 use crate::instances;
+use crate::runs;
 use crate::msauth::{self, DeviceCodePrompt};
 use serde_json::{json, to_value, Value};
 use std::sync::OnceLock;
@@ -129,6 +130,18 @@ fn create_instance(params: &Value) -> Result<Value, String> {
     instances::create_with_options(&instances_file(), &root, &name, &version, memory, use_yin).and_then(to_json)
 }
 
+/// Remove uma instância, mas recusa se ela estiver aberta ou abrindo.
+fn delete_instance(params: &Value) -> Result<Value, String> {
+    let id = params.get("instanceId").and_then(Value::as_str).unwrap_or("").trim().to_string();
+    if id.is_empty() {
+        return Err("Campo obrigatório ausente: instanceId".to_string());
+    }
+    if runs::global().is_busy(&id) {
+        return Err("Feche o Minecraft desta instância antes de fazer isso.".to_string());
+    }
+    instances::remove(&instances_file(), &config::data_dir(), &id).map(|_| Value::Null)
+}
+
 /// Responde ao método se ele já foi portado; `None` manda o pedido para o núcleo Node.
 pub async fn handle(app: &AppHandle, method: &str, params: &Value) -> Option<Result<Value, String>> {
     let result = match method {
@@ -149,6 +162,8 @@ pub async fn handle(app: &AppHandle, method: &str, params: &Value) -> Option<Res
         }
         "list_instances" => instances::read_all(&instances_file()).and_then(to_json),
         "create_instance" => create_instance(params),
+        "running_instances" => Ok(json!(runs::global().active())),
+        "delete_instance" => delete_instance(params),
         "ms_login_start" => ms_login_start(app).await,
         "ms_browser_start" => ms_browser_start(app).await,
         _ => return None,

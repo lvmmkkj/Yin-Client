@@ -23,9 +23,8 @@ mod versions;
 // Arquivos do jogo: ligados ao launch na próxima parte da Etapa 3.
 #[allow(dead_code)]
 mod game_files;
-// Instâncias: os comandos Tauri desta etapa ligam aqui na próxima parte.
-#[allow(dead_code)]
 mod instances;
+mod runs;
 mod msauth;
 mod native;
 
@@ -151,6 +150,7 @@ fn start_host(app: &AppHandle) -> Result<Host, String> {
                 continue;
             };
             if let Some(event) = message.get("event").and_then(Value::as_str) {
+                runs::global().apply_event(event, message.get("data").unwrap_or(&Value::Null));
                 let payload = json!({
                     "event": event,
                     "data": message.get("data").cloned().unwrap_or(Value::Null),
@@ -165,6 +165,7 @@ fn start_host(app: &AppHandle) -> Result<Host, String> {
         }
         // A saída fechou: o núcleo terminou. Quem esperava resposta é avisado na hora.
         reader_alive.store(false, Ordering::SeqCst);
+        runs::global().clear();
         if let Ok(mut map) = reader_pending.lock() {
             map.clear();
         }
@@ -231,9 +232,21 @@ async fn rpc(app: AppHandle, method: String, params: Value, slot: State<'_, Host
         return result;
     }
     let host = slot.current(&app)?;
-    tauri::async_runtime::spawn_blocking(move || call(&host, &method, params))
+    // Um `play` fica marcado como "abrindo" até o núcleo responder, mesmo se der erro.
+    let play_id = (method == "play")
+        .then(|| params.get("instanceId").and_then(Value::as_str).map(|s| s.trim().to_string()))
+        .flatten();
+    if let Some(id) = &play_id {
+        runs::global().begin_start(id)?;
+    }
+    let result = tauri::async_runtime::spawn_blocking(move || call(&host, &method, params))
         .await
-        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
+        .and_then(|r| r);
+    if let Some(id) = &play_id {
+        runs::global().end_start(id);
+    }
+    result
 }
 
 /// Página oficial onde a conta Microsoft é autorizada com o código do launcher.
