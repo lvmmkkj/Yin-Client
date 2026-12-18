@@ -3,18 +3,130 @@
 //! Para portar um método: implemente aqui, adicione o nome em `handle` e apague a versão
 //! do `src/host/main.ts` quando não houver mais chamadas a ela.
 
+use crate::accounts;
 use crate::config;
-use serde_json::{to_value, Value};
+use crate::msauth::{self, DeviceCodePrompt};
+use serde_json::{json, to_value, Value};
+use std::sync::OnceLock;
+use tauri::{AppHandle, Emitter};
+use tokio::sync::Mutex;
+
+/// Login pelo código de dispositivo em andamento (só um por vez, como no núcleo Node).
+fn device_pending() -> &'static Mutex<Option<DeviceCodePrompt>> {
+    static SLOT: OnceLock<Mutex<Option<DeviceCodePrompt>>> = OnceLock::new();
+    SLOT.get_or_init(|| Mutex::new(None))
+}
+
+/// Login pela página em andamento: o `AbortHandle` serve para cancelar quando começa outro.
+fn browser_pending() -> &'static Mutex<Option<tokio::task::AbortHandle>> {
+    static SLOT: OnceLock<Mutex<Option<tokio::task::AbortHandle>>> = OnceLock::new();
+    SLOT.get_or_init(|| Mutex::new(None))
+}
+
+/// Avisa a interface sobre o login pelo mesmo evento `ms-login` que o núcleo Node usa.
+fn emit_ms_login(app: &AppHandle, data: Value) {
+    let _ = app.emit("launcher-event", json!({ "event": "ms-login", "data": data }));
+}
+
+/// Com as tokens em mãos, entra no Minecraft, guarda a conta e avisa a interface.
+async fn finish_login(app: AppHandle, tokens: Result<msauth::MsTokens, msauth::AuthError>) {
+    let result = match tokens {
+        Ok(t) => msauth::complete_minecraft_login(&t.access_token, &t.refresh_token).await,
+        Err(e) => Err(e),
+    };
+    match result {
+        Ok(account) => {
+            let username = account.username.clone();
+            let owns_game = account.owns_game;
+            match accounts::upsert_microsoft(account) {
+                Ok(()) => emit_ms_login(&app, json!({ "status": "ok", "username": username, "ownsGame": owns_game })),
+                Err(message) => emit_ms_login(&app, json!({ "status": "error", "message": message })),
+            }
+        }
+        Err(e) => emit_ms_login(&app, json!({ "status": "error", "message": e.message })),
+    }
+}
+
+fn to_json<T: serde::Serialize>(value: T) -> Result<Value, String> {
+    to_value(value).map_err(|e| e.to_string())
+}
+
+/// Login pelo código de dispositivo: devolve o código para o usuário digitar.
+async fn ms_login_start(app: &AppHandle) -> Result<Value, String> {
+    let mut slot = device_pending().lock().await;
+    let prompt = match slot.clone() {
+        Some(p) => p,
+        None => {
+            let p = msauth::start_device_code().await.map_err(|e| e.message)?;
+            *slot = Some(p.clone());
+            let app = app.clone();
+            let flow = p.clone();
+            tokio::spawn(async move {
+                let tokens = msauth::poll_device_token(&flow).await;
+                device_pending().lock().await.take();
+                finish_login(app, tokens).await;
+            });
+            p
+        }
+    };
+    let expires_in = ((prompt.expires_at_ms - now()) / 1000).max(0);
+    Ok(json!({
+        "userCode": prompt.user_code,
+        "verificationUri": prompt.verification_uri,
+        "expiresInSec": expires_in,
+    }))
+}
+
+fn now() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+/// Login pela página da Microsoft: devolve o endereço para abrir na janela.
+async fn ms_browser_start(app: &AppHandle) -> Result<Value, String> {
+    let login = msauth::start_browser_login().await.map_err(|e| e.message)?;
+    {
+        let mut slot = browser_pending().lock().await;
+        if let Some(old) = slot.take() {
+            old.abort();
+        }
+        *slot = Some(login.task.abort_handle());
+    }
+    let app = app.clone();
+    let url = login.url.clone();
+    tokio::spawn(async move {
+        match login.task.await {
+            Ok(tokens) => finish_login(app, tokens).await,
+            // Cancelado por outro login: a interface não recebe nada, como no núcleo Node.
+            Err(join) if join.is_cancelled() => {}
+            Err(_) => emit_ms_login(&app, json!({ "status": "error", "message": "Erro desconhecido durante o login Microsoft." })),
+        }
+    });
+    Ok(json!({ "url": url }))
+}
 
 /// Responde ao método se ele já foi portado; `None` manda o pedido para o núcleo Node.
-pub fn handle(method: &str, params: &Value) -> Option<Result<Value, String>> {
+pub async fn handle(app: &AppHandle, method: &str, params: &Value) -> Option<Result<Value, String>> {
     let result = match method {
-        "get_settings" => config::read_settings().and_then(|s| to_value(s).map_err(|e| e.to_string())),
+        "get_settings" => config::read_settings().and_then(to_json),
         "save_settings" => {
             let raw = params.get("settings").cloned().unwrap_or(Value::Object(Default::default()));
-            config::save_settings(&raw).and_then(|s| to_value(s).map_err(|e| e.to_string()))
+            config::save_settings(&raw).and_then(to_json)
         }
-        "reset_settings" => config::reset_settings().and_then(|s| to_value(s).map_err(|e| e.to_string())),
+        "reset_settings" => config::reset_settings().and_then(to_json),
+        "list_accounts" => accounts::list_all().map(Value::from),
+        "add_offline_account" => {
+            let name = params.get("username").and_then(Value::as_str).unwrap_or("").trim().to_string();
+            if name.is_empty() {
+                Err("Campo obrigatório ausente: username".to_string())
+            } else {
+                accounts::add_offline(&name).and_then(to_json)
+            }
+        }
+        "ms_login_start" => ms_login_start(app).await,
+        "ms_browser_start" => ms_browser_start(app).await,
         _ => return None,
     };
     Some(result)

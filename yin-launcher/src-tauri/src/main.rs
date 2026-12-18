@@ -6,10 +6,10 @@
 //! repassa as chamadas da interface por JSON, uma linha por mensagem. Os eventos
 //! do núcleo (log, progresso, jogo encerrado) viram o evento Tauri `launcher-event`.
 
-// Contas offline e segredos: o uso real chega na próxima etapa (contas no Rust).
-#[allow(dead_code)]
+mod accounts;
 mod auth;
 mod config;
+mod msauth;
 mod native;
 
 use serde_json::{json, Value};
@@ -210,7 +210,7 @@ fn call(host: &Host, method: &str, params: Value) -> Result<Value, String> {
 #[tauri::command]
 async fn rpc(app: AppHandle, method: String, params: Value, slot: State<'_, HostSlot>) -> Result<Value, String> {
     // Métodos já portados para o Rust respondem aqui, sem passar pelo núcleo Node.
-    if let Some(result) = native::handle(&method, &params) {
+    if let Some(result) = native::handle(&app, &method, &params).await {
         return result;
     }
     let host = slot.current(&app)?;
