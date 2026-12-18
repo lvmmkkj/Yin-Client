@@ -7,45 +7,47 @@
   font-size: clamp(13px, 0.42vw + 8.4px, 20px);
 
   /* Fundo e camadas de vidro */
-  --bg: #0a101c;
-  --bg-2: #0f1828;
-  --glass: rgba(14, 24, 40, 0.78);
-  --glass-strong: rgba(16, 27, 45, 0.96);
+  /* Obsidian (Proposta A): fundo, vidro e bordas finas */
+  --bg: #07080c;
+  --bg-2: #0b0d14;
+  --glass: rgba(12, 14, 20, 0.62);
+  --glass-strong: rgba(10, 12, 18, 0.88);
   /* Lado claro do yin-yang: usado para seleção e destaques invertidos */
-  --ink: #e6f0ff;
-  --ink-text: #0a101c;
-  --ink-2: #7a8aa6;
-  --layer: rgba(150, 200, 255, 0.04);
-  --layer-hover: rgba(150, 200, 255, 0.08);
-  --layer-active: rgba(150, 200, 255, 0.12);
-  --line: rgba(150, 200, 255, 0.09);
-  --line-strong: rgba(150, 200, 255, 0.17);
-  --highlight: inset 0 1px 0 rgba(255, 255, 255, 0.04);
-  --blur: 12px;
+  --ink: #e2e8f0;
+  --ink-text: #0a0b0f;
+  --ink-2: #64748b;
+  --layer: rgba(255, 255, 255, 0.04);
+  --layer-hover: rgba(255, 255, 255, 0.08);
+  --layer-active: rgba(255, 255, 255, 0.12);
+  --line: rgba(255, 255, 255, 0.10);
+  --line-strong: rgba(255, 255, 255, 0.18);
+  --highlight: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  /* Sem blur em GPUs fracas: o tema "reduzir" zera esse valor */
+  --blur: 16px;
 
   /* Texto */
-  --text: #e6f0ff;
-  --text-2: #93a4c0;
-  --text-3: #5d6d88;
+  --text: #f8fafc;
+  --text-2: #94a3b8;
+  --text-3: #64748b;
 
-  /* Acento (um só) */
-  --accent: #22d3ee;
-  --accent-hover: #67e8f9;
-  --accent-soft: rgba(34, 211, 238, 0.14);
-  --accent-text: #062530;
+  /* Acento (um só): Yin Mono por padrão */
+  --accent: #e2e8f0;
+  --accent-hover: #ffffff;
+  --accent-soft: rgba(226, 232, 240, 0.14);
+  --accent-text: #0a0b0f;
 
   /* Estados */
-  --ok: #3ccf8e;
-  --ok-soft: rgba(60, 207, 142, 0.14);
-  --warn: #f5b84c;
-  --warn-soft: rgba(245, 184, 76, 0.14);
-  --danger: #f0565b;
-  --danger-soft: rgba(240, 86, 91, 0.14);
+  --ok: #34d399;
+  --ok-soft: rgba(52, 211, 153, 0.14);
+  --warn: #fbbf24;
+  --warn-soft: rgba(251, 191, 36, 0.14);
+  --danger: #fb7185;
+  --danger-soft: rgba(251, 113, 133, 0.14);
 
-  /* Tipografia */
-  --font: "Poppins", "Segoe UI", system-ui, sans-serif;
-  --display: "Poppins", "Segoe UI", system-ui, sans-serif;
-  --mono: "Cascadia Mono", Consolas, monospace;
+  /* Tipografia: Inter na interface e JetBrains Mono em números e versões */
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --display: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", Consolas, monospace;
   --fs-xs: 0.72rem;
   --fs-sm: 0.82rem;
   --fs-md: 0.92rem;
@@ -62,13 +64,15 @@
   --s-6: 2rem;
 
   /* Raios */
-  --r-sm: 6px;
-  --r-md: 10px;
-  --r-lg: 14px;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-xl: 24px;
   --r-pill: 999px;
 
   /* Tamanhos */
-  --sidebar: 5.6rem;
+  --sidebar: 13.5rem;
+  --titlebar: 2.4rem;
   --control: 2.4rem;
 
   /* Movimento */

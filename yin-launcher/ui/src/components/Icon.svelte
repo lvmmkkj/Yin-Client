@@ -30,6 +30,8 @@
     search: '<circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/>',
     check: '<path d="M4 12l5 5L20 6"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    minus: '<path d="M5 12h14"/>',
+    square: '<rect x="5" y="5" width="14" height="14" rx="2"/>',
     chevron: '<path d="M6 9l6 6 6-6"/>',
     heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z"/>',
     alert: '<path d="M12 3l10 18H2L12 3z"/><path d="M12 10v5M12 18h.01"/>',

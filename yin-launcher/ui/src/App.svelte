@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, type Component } from "svelte";
+  import { getCurrentWindow } from "@tauri-apps/api/window";
   import { api, applyLauncherUpdate, launcherUpdate, setMinimized, subscribeLauncherEvents } from "./lib/bridge";
   import { applyAppearance } from "./lib/appearance";
   import { startLogs } from "./lib/logs";
@@ -48,6 +49,9 @@
     void applyLauncherUpdate().catch((e) => (update = { version, busy: false, error: String(e) }));
   }
 
+  // Botões da barra própria (a janela não tem a barra do Windows).
+  const win = () => getCurrentWindow();
+
   onMount(() => {
     startLogs();
     startRunning();
@@ -94,27 +98,38 @@
 </div>
 
 <div class="shell">
-  <header class="top">
-    <button class="logo" onclick={() => go("home")} aria-label="Yin Launcher, início"><YinMark size="1.6rem" /><span>Yin</span></button>
+  <header class="titlebar" data-tauri-drag-region>
+    <div class="brand" data-tauri-drag-region><YinMark size="1rem" /><span>Yin Launcher</span></div>
+    <div class="window-controls">
+      <button class="wc" onclick={() => void win().minimize()} aria-label="Minimizar" title="Minimizar"><Icon name="minus" /></button>
+      <button class="wc" onclick={() => void win().toggleMaximize()} aria-label="Maximizar" title="Maximizar"><Icon name="square" /></button>
+      <button class="wc close" onclick={() => void win().close()} aria-label="Fechar" title="Fechar"><Icon name="x" /></button>
+    </div>
+  </header>
 
-    <nav aria-label="Principal">
+  <aside class="side" aria-label="Navegação">
+    <nav>
       {#each MAIN as tab (tab.id)}
-        <button class="tab" class:active={active === tab.id} aria-current={active === tab.id ? "page" : undefined} onclick={() => go(tab.id)} title={tab.label}>
-          <span class="glyph"><Icon name={tab.icon} /></span><span class="label">{tab.label}</span>
+        <button class="item" class:active={active === tab.id} aria-current={active === tab.id ? "page" : undefined} onclick={() => go(tab.id)}>
+          <Icon name={tab.icon} /><span>{tab.label}</span>
+        </button>
+      {/each}
+      <div class="sep" aria-hidden="true"></div>
+      {#each EXTRA as tab (tab.id)}
+        <button class="item" class:active={active === tab.id} aria-current={active === tab.id ? "page" : undefined} onclick={() => go(tab.id)}>
+          <Icon name={tab.icon} /><span>{tab.label}</span>
         </button>
       {/each}
     </nav>
 
-    <div class="right">
-      {#each EXTRA as tab (tab.id)}
-        <button class="icon-btn" class:active={active === tab.id} aria-current={active === tab.id ? "page" : undefined} onclick={() => go(tab.id)} title={tab.label} aria-label={tab.label}><Icon name={tab.icon} /></button>
-      {/each}
-      <button class="me" class:active={active === "accounts"} onclick={() => go("accounts")} title={me ? `${me.username} · Contas` : "Contas"}>
-        {#if me}<Face uuid={me.uuid} revision={0} name={me.username} />{:else}<Icon name="user" />{/if}
-      </button>
-      <PlayDock />
-    </div>
-  </header>
+    <button class="account" class:active={active === "accounts"} onclick={() => go("accounts")} title={me ? `${me.username} · Contas` : "Contas"}>
+      {#if me}<Face uuid={me.uuid} revision={0} name={me.username} />{:else}<span class="avatar-empty"><Icon name="user" /></span>{/if}
+      <span class="who">
+        <b>{me ? me.username : "Entrar"}</b>
+        <small>{me ? "Conta ativa" : "Adicionar conta"}</small>
+      </span>
+    </button>
+  </aside>
 
   <main class="content">
     {#if update}
@@ -142,6 +157,8 @@
       </div>
     {/key}
   </main>
+
+  <div class="dock-slot"><PlayDock /></div>
 </div>
 
 {#if $progress}
@@ -158,44 +175,71 @@
   /* Fundo: o símbolo gigante girando devagar, quase invisível, e um grão leve */
   .backdrop { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: var(--bg); }
   .photo { position: absolute; inset: -40px; display: none; background: var(--bg-image) center / cover; filter: blur(26px); opacity: 0.4; }
-      :global(:root[data-bg="image"]) .photo { display: block; }
+  :global(:root[data-bg="image"]) .photo { display: block; }
 
-  .shell { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); }
-
-  /* Barra do topo: abas de texto, a ativa sublinhada em jade */
-  .top {
-    display: flex; align-items: center; gap: var(--s-5); padding: 0 clamp(1rem, 2.2vw, 2.25rem);
-    height: 3.6rem; border-bottom: 1px solid var(--line); background: var(--bg-2);
+  /* Grade: barra do título no topo, sidebar à esquerda, conteúdo ao lado */
+  .shell {
+    height: 100%; display: grid;
+    grid-template-columns: var(--sidebar) minmax(0, 1fr);
+    grid-template-rows: var(--titlebar) minmax(0, 1fr);
+    grid-template-areas: "title title" "side main";
   }
-  .logo { display: flex; align-items: center; gap: var(--s-2); border: 0; background: none; color: var(--text); cursor: pointer; font-size: var(--fs-md); font-weight: 600; letter-spacing: 0.02em; }
-  .logo :global(svg) { transition: transform var(--t-slow) var(--ease); }
-  .logo:hover :global(svg) { transform: rotate(180deg); }
-  nav { display: flex; align-items: stretch; gap: var(--s-1); height: 100%; overflow-x: auto; scrollbar-width: none; min-width: 0; }
-  .tab {
-    position: relative; display: flex; align-items: center; gap: var(--s-2); padding: 0 var(--s-3);
-    border: 0; background: none; color: var(--text-3); cursor: pointer; font-size: var(--fs-sm); font-weight: 500; white-space: nowrap;
-    transition: color var(--t-fast);
-  }
-  .tab::after { content: ""; position: absolute; left: var(--s-3); right: var(--s-3); bottom: -1px; height: 2px; border-radius: 2px; background: var(--accent); transform: scaleX(0); transition: transform var(--t-base) var(--ease); }
-  .tab:hover, .tab.active { color: var(--text); }
-  .tab.active::after { transform: scaleX(1); }
-  .glyph { display: none; }
-  .glyph :global(svg) { width: 1.1rem; height: 1.1rem; }
-  .right { margin-left: auto; display: flex; align-items: center; gap: var(--s-2); }
-  .icon-btn { width: 2.2rem; height: 2.2rem; display: grid; place-items: center; border: 0; border-radius: var(--r-md); background: none; color: var(--text-3); cursor: pointer; transition: background var(--t-fast), color var(--t-fast); }
-  .icon-btn :global(svg) { width: 1.1rem; height: 1.1rem; }
-  .icon-btn:hover, .icon-btn.active { background: var(--layer-hover); color: var(--text); }
-  .me { display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border: 0; padding: 0; border-radius: var(--r-md); background: var(--layer); color: var(--text-2); cursor: pointer; overflow: hidden; outline: 1px solid transparent; }
-  .me:hover, .me.active { outline-color: var(--accent); }
-  .me :global(.face) { width: 28px; height: 28px; background-size: 224px auto; background-position: -140px -28px, -28px -28px; }
 
-  .content { min-width: 0; min-height: 0; overflow-y: auto; padding: clamp(1rem, 2.2vw, 2.25rem); scrollbar-gutter: stable; }
-  .page { max-width: 92rem; margin: 0 auto; animation: rise var(--t-slow) var(--ease); padding-bottom: var(--s-6); }
+  /* Barra do título: arrastável, com os controles da janela */
+  .titlebar {
+    grid-area: title; display: flex; align-items: center; justify-content: space-between;
+    padding-left: var(--s-4); border-bottom: 1px solid var(--line); background: var(--bg-2);
+    -webkit-app-region: drag;
+  }
+  .brand { display: flex; align-items: center; gap: var(--s-2); font-size: var(--fs-sm); font-weight: 600; letter-spacing: 0.02em; color: var(--text-2); }
+  .window-controls { display: flex; height: 100%; -webkit-app-region: no-drag; }
+  .wc { width: 2.9rem; height: 100%; display: grid; place-items: center; border: 0; background: none; color: var(--text-2); cursor: pointer; transition: background var(--t-fast), color var(--t-fast); }
+  .wc :global(svg) { width: 0.9rem; height: 0.9rem; }
+  .wc:hover { background: var(--layer-hover); color: var(--text); }
+  .wc.close:hover { background: var(--danger); color: #fff; }
+
+  /* Sidebar com ícone e rótulo; a ativa ganha o fundo de camada */
+  .side {
+    grid-area: side; display: flex; flex-direction: column; justify-content: space-between;
+    padding: var(--s-4) var(--s-3); border-right: 1px solid var(--line); background: var(--bg-2); min-height: 0;
+  }
+  .side nav { display: flex; flex-direction: column; gap: var(--s-1); }
+  .item {
+    display: flex; align-items: center; gap: var(--s-3); height: 2.4rem; padding: 0 var(--s-3);
+    border: 0; border-radius: var(--r-md); background: none; color: var(--text-2); cursor: pointer;
+    font-size: var(--fs-sm); font-weight: 500; text-align: left; white-space: nowrap;
+    transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+  }
+  .item :global(svg) { width: 1.05rem; height: 1.05rem; }
+  .item:hover { background: var(--layer-hover); color: var(--text); }
+  .item.active { background: var(--layer-active); color: var(--text); box-shadow: var(--highlight); }
+  .sep { height: 1px; margin: var(--s-2) var(--s-3); background: var(--line); }
+
+  /* Rodapé da sidebar: conta ativa */
+  .account {
+    display: flex; align-items: center; gap: var(--s-3); padding: var(--s-2); border: 1px solid var(--line);
+    border-radius: var(--r-lg); background: var(--layer); color: var(--text); cursor: pointer; text-align: left;
+    transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
+  }
+  .account:hover, .account.active { border-color: var(--line-strong); background: var(--layer-hover); }
+  .account :global(.face) { width: 32px; height: 32px; flex-shrink: 0; background-size: 256px auto; background-position: -160px -32px, -32px -32px; }
+  .avatar-empty { width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--r-md); background: var(--layer-hover); color: var(--text-2); flex-shrink: 0; }
+  .who { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+  .who b { font-size: var(--fs-sm); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .who small { font-size: var(--fs-xs); color: var(--text-3); }
+
+  .content { grid-area: main; min-width: 0; min-height: 0; overflow-y: auto; padding: clamp(1rem, 2vw, 2rem); scrollbar-gutter: stable; }
+  .page { max-width: 92rem; margin: 0 auto; animation: rise var(--t-slow) var(--ease); padding-bottom: 6rem; }
   .update { max-width: 92rem; margin: 0 auto var(--s-3); }
   .loading { display: flex; flex-direction: column; gap: var(--s-3); }
 
+  /* Jogar: grande, no canto inferior direito, sempre a um clique */
+  .dock-slot { position: fixed; right: var(--s-5); bottom: var(--s-5); z-index: 30; }
+  .dock-slot :global(.play) { height: 3rem; padding: 0 var(--s-6); font-size: var(--fs-md); border-radius: var(--r-lg); }
+  .dock-slot :global(.note) { top: auto; bottom: calc(100% + 0.6rem); right: 0; }
+
   .progress {
-    position: fixed; right: var(--s-4); bottom: var(--s-4); z-index: 40;
+    position: fixed; right: var(--s-5); bottom: 5.8rem; z-index: 40;
     width: min(22rem, calc(100% - 2rem)); padding: var(--s-3) var(--s-4);
     background: var(--ink); color: var(--ink-text); border-radius: var(--r-md);
     box-shadow: var(--shadow); animation: rise var(--t-base) var(--ease);
@@ -206,5 +250,11 @@
   .fill.indeterminate { width: 35%; animation: slide 1.1s ease-in-out infinite; }
   @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
 
-  @media (max-width: 960px) { .tab .label { display: none; } .glyph { display: grid; } .logo span { display: none; } .top { gap: var(--s-3); } }
+  /* Janela estreita: a sidebar vira só ícones */
+  @media (max-width: 960px) {
+    .shell { grid-template-columns: 4.2rem minmax(0, 1fr); }
+    .item span, .who, .brand span, .sep { display: none; }
+    .item { justify-content: center; padding: 0; }
+    .account { justify-content: center; padding: var(--s-1); }
+  }
 </style>
