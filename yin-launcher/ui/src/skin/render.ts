@@ -45,28 +45,53 @@ function box(out: number[], x: number, y: number, z: number, w: number, h: numbe
   face(out, [[l, y1, z0], [r, y1, z0], [r, y1, z1], [l, y1, z1]], u + d + w, v, w, d, 0.6);
 }
 
-function player(skin: Skin, headOnly: boolean): number[] {
+/** Passada do personagem: fase do balanço (radianos) e quanto os membros se movem (0 parado). */
+export interface Pose {
+  phase: number;
+  amount: number;
+}
+
+/** Gira em volta do eixo x (ombro ou quadril) o que foi desenhado desde {@code start}; positivo leva para a frente. */
+function swingFrom(out: number[], start: number, pivotY: number, angle: number): void {
+  if (!angle) return;
+  const c = Math.cos(angle), s = Math.sin(angle);
+  for (let i = start; i < out.length; i += FLOATS) {
+    const dy = out[i + 1]! - pivotY, z = out[i + 2]!;
+    out[i + 1] = pivotY + dy * c + z * s;
+    out[i + 2] = z * c - dy * s;
+  }
+}
+
+function player(skin: Skin, headOnly: boolean, pose?: Pose): number[] {
   const out: number[] = [];
+  // Como no jogo: braço e perna do mesmo lado vão em sentidos opostos.
+  const wave = pose ? Math.cos(pose.phase) * pose.amount : 0;
+  const limb = (angle: number, pivotY: number, draw: () => void) => {
+    const start = out.length;
+    draw();
+    swingFrom(out, start, pivotY, angle);
+  };
   const arm = skin.slim && !skin.legacy ? 3 : 4;
   box(out, -4, -8, -4, 8, 8, 8, 0, 0, 0);
   if (headOnly) {
     box(out, -4, -8, -4, 8, 8, 8, 32, 0, 0.5);
     return out;
   }
+  const rightArm = -wave, leftArm = wave, rightLeg = wave * 1.4, leftLeg = -wave * 1.4;
   box(out, -4, 0, -2, 8, 12, 4, 16, 16, 0);
-  box(out, -4 - arm, 0, -2, arm, 12, 4, 40, 16, 0);
-  box(out, -4, 12, -2, 4, 12, 4, 0, 16, 0);
+  limb(rightArm, 2, () => box(out, -4 - arm, 0, -2, arm, 12, 4, 40, 16, 0));
+  limb(rightLeg, 12, () => box(out, -4, 12, -2, 4, 12, 4, 0, 16, 0));
   if (skin.legacy) {
-    box(out, 4, 0, -2, 4, 12, 4, 40, 16, 0, true);
-    box(out, 0, 12, -2, 4, 12, 4, 0, 16, 0, true);
+    limb(leftArm, 2, () => box(out, 4, 0, -2, 4, 12, 4, 40, 16, 0, true));
+    limb(leftLeg, 12, () => box(out, 0, 12, -2, 4, 12, 4, 0, 16, 0, true));
   } else {
-    box(out, 4, 0, -2, arm, 12, 4, 32, 48, 0);
-    box(out, 0, 12, -2, 4, 12, 4, 16, 48, 0);
+    limb(leftArm, 2, () => box(out, 4, 0, -2, arm, 12, 4, 32, 48, 0));
+    limb(leftLeg, 12, () => box(out, 0, 12, -2, 4, 12, 4, 16, 48, 0));
     box(out, -4, 0, -2, 8, 12, 4, 16, 32, 0.25);
-    box(out, -4 - arm, 0, -2, arm, 12, 4, 40, 32, 0.25);
-    box(out, 4, 0, -2, arm, 12, 4, 48, 48, 0.25);
-    box(out, -4, 12, -2, 4, 12, 4, 0, 32, 0.25);
-    box(out, 0, 12, -2, 4, 12, 4, 0, 48, 0.25);
+    limb(rightArm, 2, () => box(out, -4 - arm, 0, -2, arm, 12, 4, 40, 32, 0.25));
+    limb(leftArm, 2, () => box(out, 4, 0, -2, arm, 12, 4, 48, 48, 0.25));
+    limb(rightLeg, 12, () => box(out, -4, 12, -2, 4, 12, 4, 0, 32, 0.25));
+    limb(leftLeg, 12, () => box(out, 0, 12, -2, 4, 12, 4, 0, 48, 0.25));
   }
   box(out, -4, -8, -4, 8, 8, 8, 32, 0, 0.5);
   return out;
@@ -216,7 +241,7 @@ class Renderer {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
 
-  draw(target: HTMLCanvasElement, skin: Skin | null, quads: Quad[], camera: Camera, headOnly: boolean): void {
+  draw(target: HTMLCanvasElement, skin: Skin | null, quads: Quad[], camera: Camera, headOnly: boolean, pose?: Pose): void {
     const gl = this.gl;
     const { width, height } = target;
     if (!width || !height) return;
@@ -229,7 +254,7 @@ class Renderer {
     gl.depthMask(true);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
-    const solid: number[] = skin ? player(skin, headOnly) : [];
+    const solid: number[] = skin ? player(skin, headOnly, pose) : [];
     const glass: number[] = [];
     for (const quad of quads) {
       const a = (quad.color >>> 24) / 255;
@@ -271,7 +296,7 @@ class Renderer {
 
 let renderer: Renderer | null | undefined;
 
-export function drawScene(target: HTMLCanvasElement, skin: Skin | null, quads: Quad[], camera: Camera, headOnly = false): void {
+export function drawScene(target: HTMLCanvasElement, skin: Skin | null, quads: Quad[], camera: Camera, headOnly = false, pose?: Pose): void {
   if (renderer === undefined) {
     try {
       renderer = new Renderer();
@@ -279,5 +304,5 @@ export function drawScene(target: HTMLCanvasElement, skin: Skin | null, quads: Q
       renderer = null;
     }
   }
-  renderer?.draw(target, skin, quads, camera, headOnly);
+  renderer?.draw(target, skin, quads, camera, headOnly, pose);
 }
