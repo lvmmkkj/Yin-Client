@@ -194,7 +194,7 @@ function sanitizeSettings(raw: Partial<Settings>): Settings {
     networkTimeoutSec: clampInt(raw.networkTimeoutSec, 5, 120, DEFAULT_SETTINGS.networkTimeoutSec),
     retries: clampInt(raw.retries, 0, 10, DEFAULT_SETTINGS.retries),
     defaultJvmArgs: typeof raw.defaultJvmArgs === "string" ? raw.defaultJvmArgs.slice(0, 500) : "",
-    accent: oneOf(raw.accent, ACCENTS, "violet"),
+    accent: oneOf(raw.accent, ACCENTS, DEFAULT_SETTINGS.accent),
     accentColor: /^#[0-9a-f]{6}$/i.test(raw.accentColor ?? "") ? raw.accentColor! : DEFAULT_SETTINGS.accentColor,
     theme: oneOf(raw.theme, ["system", "dark", "light"] as const, "system"),
     background: oneOf(raw.background, ["glow", "plain", "image"] as const, "glow"),
