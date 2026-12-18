@@ -334,7 +334,7 @@
     height: 3.9rem; min-width: 15rem; padding: 0 3rem; border: 0; border-radius: var(--r-md); cursor: pointer;
     background: var(--accent); color: var(--accent-text);
     font-size: var(--fs-lg); font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase;
-    box-shadow: 0 10px 30px color-mix(in srgb, var(--accent) 22%, transparent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-hover) 60%, transparent), 0 10px 40px color-mix(in srgb, var(--accent) 40%, transparent);
     transition: background var(--t-fast), transform var(--t-fast) var(--ease);
   }
   .big-play :global(svg) { width: 1em; height: 1em; }

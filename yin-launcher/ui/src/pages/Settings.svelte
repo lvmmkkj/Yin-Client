@@ -20,7 +20,7 @@
     { id: "account", label: "Conta", icon: "key" },
   ];
   const ACCENTS: { id: Settings["accent"]; label: string; color: string }[] = [
-    { id: "sky", label: "Azul", color: "#7f9cc4" },
+    { id: "sky", label: "Ciano", color: "#22d3ee" },
     { id: "violet", label: "Violeta", color: "#8b5cf6" },
     { id: "jade", label: "Jade", color: "#5fc39d" },
     { id: "ember", label: "Dourado", color: "#c9a46a" },
@@ -226,8 +226,8 @@
             </div>
           {/snippet}
           {@render row("Cor de destaque", accents)}
-          {#snippet bg()}{@render choice(st.background, [["glow", "Símbolo"], ["plain", "Liso"], ["image", "Imagem"]], (v) => { update("background", v); if (v === "image" && !st.backgroundImage) file?.click(); })}{/snippet}
-          {@render row("Fundo", bg, "O yin-yang gira bem devagar ao fundo.")}
+          {#snippet bg()}{@render choice(st.background, [["glow", "Grade"], ["plain", "Liso"], ["image", "Imagem"]], (v) => { update("background", v); if (v === "image" && !st.backgroundImage) file?.click(); })}{/snippet}
+          {@render row("Fundo", bg, "Grade de blocos com luz na cor de destaque.")}
           {#if st.background === "image"}
             {#snippet pickBg()}<button class="btn" onclick={() => file?.click()}>{st.backgroundImage ? "Trocar" : "Escolher"}</button>{/snippet}
             {@render row("Imagem de fundo", pickBg, st.backgroundImage ? "Imagem escolhida." : "Nenhuma imagem escolhida.")}
