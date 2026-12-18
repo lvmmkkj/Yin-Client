@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { api, type HomeSection, type NewsItem, type ReleaseItem, type ServerStatusView, type ServerView, type SettingsView, type YinStatusView } from "../lib/bridge";
   import { ago, change, highlights, longDate } from "../lib/release";
-  import { errorText, formatLastPlayed, formatPlaytime, LOADER_LABEL, versionHue } from "../lib/util";
+  import { errorText, formatLastPlayed, formatPlaytime, LOADER_LABEL } from "../lib/util";
   import { go } from "../lib/nav";
   import { accounts, chosenAccount, chosenInstance, instances, playChosen } from "../lib/play";
   import { running } from "../lib/running";
@@ -10,9 +10,10 @@
   import { skinFor } from "../lib/skin/view";
   import type { Skin } from "../lib/skin/render";
   import Icon, { type IconName } from "../components/Icon.svelte";
-  import SceneArt from "../components/SceneArt.svelte";
+  import Cover from "../components/Cover.svelte";
   import SkinViewer from "../components/SkinViewer.svelte";
   import shotMenu from "../assets/menu.jpg";
+  import heroImage from "../assets/inicio.jpg";
 
   const SECTION_NAME: Record<HomeSection, string> = {
     stats: "Resumo",
@@ -151,32 +152,32 @@
 </script>
 
 <section class="stack home">
-  <header class="hero glass">
+  <header class="hero">
+    <img class="hero-bg" src={heroImage} alt="" aria-hidden="true" />
     <div class="hero-main">
-      <p class="small muted">Yin Client {clientVersion !== "—" ? clientVersion : ""}</p>
+      <span class="eyebrow">Yin Client {clientVersion !== "—" ? clientVersion : ""}</span>
       <h1>{account ? `Olá, ${account.username}` : "Bem-vindo ao Yin"}</h1>
+      <p class="lead">{selected ? `${selected.name} · Minecraft ${selected.minecraftVersion} · ${LOADER_LABEL[selected.loader]}` : "Configure uma conta e uma instância para começar."}</p>
 
       {#if noInstances || noAccounts}
         <div class="steps">
-          <button class="btn" onclick={() => go("accounts")} disabled={!noAccounts}>{noAccounts ? "1. Adicionar uma conta" : "✓ Conta pronta"}</button>
-          <button class="btn" onclick={() => go("new")} disabled={!noInstances}>{noInstances ? "2. Criar uma instância" : "✓ Instância pronta"}</button>
+          <button class="btn" class:primary={noAccounts} onclick={() => go("accounts")} disabled={!noAccounts}>{noAccounts ? "1. Adicionar uma conta" : "✓ Conta pronta"}</button>
+          <button class="btn" class:primary={!noAccounts && noInstances} onclick={() => go("new")} disabled={!noInstances}>{noInstances ? "2. Criar uma instância" : "✓ Instância pronta"}</button>
         </div>
       {:else}
-        <div class="pick">
-          <label class="field">Instância
-            <select bind:value={$chosenInstance}>
+        <div class="launch">
+          <button class="big-play" onclick={() => void play()} disabled={!canPlay}>
+            {#if busy}<span class="spinner"></span> Preparando…{:else}<Icon name="play" /> {inGame ? "Em jogo" : "Jogar"}{/if}
+          </button>
+          <div class="pick">
+            <select bind:value={$chosenInstance} aria-label="Instância">
               {#each $instances ?? [] as i (i.id)}<option value={i.id}>{i.name} · {i.minecraftVersion}</option>{/each}
             </select>
-          </label>
-          <label class="field">Conta
-            <select bind:value={$chosenAccount}>
-              {#each $accounts ?? [] as a (a.uuid)}<option value={a.uuid}>{a.username} · {a.kind === "offline" ? "pirata" : "Microsoft"}</option>{/each}
+            <select bind:value={$chosenAccount} aria-label="Conta">
+              {#each $accounts ?? [] as a (a.uuid)}<option value={a.uuid}>{a.username} · {a.kind === "offline" ? "offline" : "Microsoft"}</option>{/each}
             </select>
-          </label>
+          </div>
         </div>
-        <button class="big-play" onclick={() => void play()} disabled={!canPlay}>
-          {#if busy}<span class="spinner"></span> Preparando…{:else}<Icon name="play" /> {inGame ? "Em jogo" : "Jogar"}{/if}
-        </button>
       {/if}
     </div>
     <div class="hero-skin">
@@ -209,11 +210,11 @@
         {/if}
         {#if !hidden}
           {#if id === "stats"}
-            <div class="stats">
-              {#each stats as s (s.label)}
-                <div class="stat glass"><span class="stat-icon"><Icon name={s.icon} /></span><div><strong>{s.value}</strong><small>{s.label}</small></div></div>
+            <div class="stats glass">
+              {#each stats as st (st.label)}
+                <div class="stat"><span class="stat-icon"><Icon name={st.icon} /></span><div><strong>{st.value}</strong><small>{st.label}</small></div></div>
               {/each}
-              <button type="button" class="stat glass pix" onclick={() => void api.openSupport()}>
+              <button type="button" class="stat pix" onclick={() => void api.openSupport()}>
                 <span class="stat-icon"><Icon name="heart" /></span><div><strong>Apoie o Yin</strong><small>qualquer Pix ajuda</small></div>
               </button>
             </div>
@@ -244,7 +245,7 @@
               <div class="recent">
                 {#each $instances.slice(0, 3) as i (i.id)}
                   <article class="recent-card glass">
-                    <div class="recent-art"><SceneArt seed={versionHue(i.minecraftVersion) + i.name.length} hue={versionHue(i.minecraftVersion)} /></div>
+                    <Cover version={i.minecraftVersion} size="sm" />
                     <button class="recent-info" onclick={() => go("instance", i.id)} title="Configurar">
                       <strong>{i.name}</strong>
                       <small class="muted">{i.minecraftVersion} · {LOADER_LABEL[i.loader]} · {formatLastPlayed(i.lastPlayed)}</small>
@@ -303,39 +304,59 @@
 </section>
 
 <style>
-  .home { gap: var(--s-4); }
-  .hero { display: grid; grid-template-columns: minmax(0, 1fr) clamp(9rem, 22%, 15rem); gap: var(--s-4); padding: var(--s-5); align-items: center; }
-  .hero-main { display: flex; flex-direction: column; gap: var(--s-3); align-items: flex-start; }
-  .hero h1 { font-size: clamp(1.5rem, 2.6vw, 2.4rem); }
-  .pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: var(--s-3); width: min(100%, 34rem); }
+  .home { gap: var(--s-5); }
+  .hero {
+    position: relative; overflow: hidden; isolation: isolate;
+    display: grid; grid-template-columns: minmax(0, 1fr) clamp(9rem, 24%, 16rem); gap: var(--s-4); align-items: center;
+    min-height: clamp(16rem, 42vh, 26rem); padding: clamp(1.5rem, 3.5vw, 3rem);
+    border-radius: var(--r-lg); border: 1px solid var(--line); box-shadow: var(--shadow), var(--highlight);
+    background: var(--bg-2);
+  }
+  .hero-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: right center; z-index: -2; transform: scale(1.06); filter: blur(3px) saturate(1.2); }
+  .hero::before {
+    content: ""; position: absolute; inset: 0; z-index: -1;
+    background:
+      linear-gradient(90deg, rgba(7, 9, 13, 0.97) 0%, rgba(7, 9, 13, 0.88) 40%, rgba(7, 9, 13, 0.3) 100%),
+      linear-gradient(0deg, rgba(7, 9, 13, 0.7), transparent 50%);
+  }
+  .hero-main { display: flex; flex-direction: column; gap: var(--s-3); align-items: flex-start; color: #fff; }
+  .hero .eyebrow { color: var(--accent); }
+  .hero h1 { font-size: clamp(1.8rem, 3.4vw, 3rem); font-weight: 600; }
+  .lead { color: rgba(255, 255, 255, 0.7); font-size: var(--fs-md); }
+  .launch { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); margin-top: var(--s-2); }
+  .pick { display: flex; flex-direction: column; gap: var(--s-1); min-width: 13rem; }
+  .pick select { height: 2.05rem; font-size: var(--fs-xs); background: rgba(0, 0, 0, 0.45); border-color: rgba(255, 255, 255, 0.12); color: #fff; }
   .steps { display: flex; gap: var(--s-2); flex-wrap: wrap; }
   .big-play {
-    display: inline-flex; align-items: center; gap: var(--s-2);
-    height: 3.4rem; padding: 0 var(--s-6); border: 0; border-radius: var(--r-pill); cursor: pointer;
-    background: var(--accent); color: var(--accent-text); font-size: var(--fs-xl); font-weight: 600;
-    box-shadow: 0 8px 28px var(--accent-soft);
-    transition: background var(--t-fast), transform var(--t-fast) var(--ease);
+    display: inline-flex; align-items: center; gap: var(--s-3);
+    height: 4.2rem; padding: 0 clamp(2rem, 4vw, 3.5rem); border: 0; border-radius: var(--r-pill); cursor: pointer;
+    background: var(--accent); color: var(--accent-text); font-size: var(--fs-xl); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+    box-shadow: 0 10px 36px color-mix(in srgb, var(--accent) 45%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    transition: background var(--t-fast), transform var(--t-fast) var(--ease), box-shadow var(--t-base);
   }
-  .big-play :global(svg) { width: 1.1em; height: 1.1em; }
-  .big-play:hover:not(:disabled) { background: var(--accent-hover); transform: translateY(-1px); }
+  .big-play :global(svg) { width: 1em; height: 1em; }
+  .big-play:hover:not(:disabled) { background: var(--accent-hover); transform: translateY(-2px); box-shadow: 0 14px 44px color-mix(in srgb, var(--accent) 55%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
   .big-play:active:not(:disabled) { transform: scale(0.97); }
   .big-play:disabled { opacity: 0.6; cursor: default; }
-  .hero-skin { display: flex; flex-direction: column; align-items: center; gap: var(--s-2); }
-  .viewer { width: 100%; aspect-ratio: 3 / 4; max-height: 18rem; }
+  .hero-skin { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--s-2); }
+  .hero-skin::before { content: ""; position: absolute; left: 10%; right: 10%; bottom: 2.2rem; height: 1.4rem; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, 0.6), transparent); }
+  .viewer { position: relative; width: 100%; aspect-ratio: 3 / 4; max-height: 20rem; }
 
   .tools { display: flex; align-items: center; justify-content: flex-end; gap: var(--s-3); }
   .edit { padding: var(--s-3); border: 1px dashed var(--line-strong); border-radius: var(--r-lg); }
   .edit.is-hidden { opacity: 0.6; }
   .edit-bar { display: flex; align-items: center; gap: var(--s-2); margin-bottom: var(--s-3); }
 
-  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: var(--s-3); }
-  .stat { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); text-align: left; border-radius: var(--r-md); }
-  .stat strong { display: block; font-size: var(--fs-lg); }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); padding: var(--s-2); }
+  .stat { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3); text-align: left; border: 0; border-radius: var(--r-md); background: none; color: inherit; position: relative; }
+  .stat + .stat::before { content: ""; position: absolute; left: 0; top: 25%; bottom: 25%; width: 1px; background: var(--line); }
+  .stat strong { display: block; font-size: var(--fs-lg); white-space: nowrap; }
+  .stat > div { min-width: 0; }
   .stat small { color: var(--text-2); font-size: var(--fs-xs); }
-  .stat-icon { width: 2.2rem; height: 2.2rem; display: grid; place-items: center; border-radius: var(--r-sm); background: var(--accent-soft); color: var(--accent); }
+  .stat-icon { width: 2.3rem; height: 2.3rem; flex-shrink: 0; display: grid; place-items: center; border-radius: var(--r-md); background: var(--accent-soft); color: var(--accent); }
   .stat-icon :global(svg) { width: 1.1rem; height: 1.1rem; }
-  .pix { cursor: pointer; color: inherit; transition: background var(--t-fast); }
-  .pix:hover { background: var(--glass-strong); }
+  .pix { cursor: pointer; transition: background var(--t-fast); }
+  .pix:hover { background: var(--layer); }
   .pix .stat-icon { background: var(--ok-soft); color: var(--ok); }
 
   .news { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--s-3); }
@@ -350,7 +371,6 @@
 
   .recent { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: var(--s-3); }
   .recent-card { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-2); border-radius: var(--r-md); }
-  .recent-art { position: relative; width: 3.4rem; height: 3.4rem; border-radius: var(--r-sm); overflow: hidden; flex-shrink: 0; }
   .recent-info { flex: 1; min-width: 0; display: flex; flex-direction: column; background: none; border: 0; text-align: left; cursor: pointer; padding: 0; }
   .recent-info strong, .recent-info small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .recent-info:hover strong { color: var(--accent); }
@@ -372,7 +392,7 @@
   .server.add:hover { color: var(--accent); border-color: var(--accent); }
 
   @media (max-width: 760px) {
-    .hero { grid-template-columns: 1fr; }
+    .hero { grid-template-columns: 1fr; min-height: 0; }
     .hero-skin { display: none; }
     .news { grid-template-columns: 1fr; }
   }

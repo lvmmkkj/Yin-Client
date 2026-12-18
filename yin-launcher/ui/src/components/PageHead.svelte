@@ -1,21 +1,23 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import SceneArt from "./SceneArt.svelte";
 
-  /** Cabeçalho de cada tela: título, texto e ações. Com "Imagens no topo" ligado, ganha a paisagem. */
-  let { title, text, hue = 220, seed = 1, image, children }: {
-    title: string; text?: string; hue?: number; seed?: number; image?: string; children?: Snippet;
+  /**
+   * Cabeçalho de cada tela: título grande, texto curto e ações à direita.
+   * Com "Imagens no topo" ligado e uma imagem, ela aparece esmaecida atrás do título.
+   */
+  let { title, text, image, eyebrow, children }: {
+    title: string; text?: string; image?: string; eyebrow?: string; children?: Snippet;
+    /** Aceitos por compatibilidade; o cabeçalho não usa mais a paisagem. */
+    hue?: number; seed?: number;
   } = $props();
 </script>
 
-<header class="head">
-  <div class="art" aria-hidden="true">
-    <SceneArt {seed} {hue} />
-    {#if image}<img src={image} alt="" />{/if}
-  </div>
+<header class="head" class:with-image={Boolean(image)}>
+  {#if image}<img class="photo" src={image} alt="" aria-hidden="true" />{/if}
   <div class="text">
+    {#if eyebrow}<span class="eyebrow">{eyebrow}</span>{/if}
     <h1>{title}</h1>
-    {#if text}<p class="muted">{text}</p>{/if}
+    {#if text}<p>{text}</p>{/if}
   </div>
   {#if children}<div class="actions">{@render children()}</div>{/if}
 </header>
@@ -24,18 +26,21 @@
   .head {
     position: relative; overflow: hidden;
     display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: var(--s-3);
-    min-height: 7.5rem; padding: var(--s-5);
-    border-radius: var(--r-lg); border: 1px solid var(--line);
+    padding: var(--s-2) var(--s-1) var(--s-3);
   }
-  .art { position: absolute; inset: 0; }
-  .art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(6, 9, 15, 0.85), rgba(6, 9, 15, 0.25)); }
-  .art img { position: absolute; right: 0; top: 0; height: 100%; width: 45%; object-fit: cover; opacity: 0.55; mask-image: linear-gradient(90deg, transparent, #000 60%); }
+  .head.with-image {
+    min-height: 8.5rem; padding: var(--s-5);
+    border-radius: var(--r-lg); border: 1px solid var(--line); background: var(--glass); box-shadow: var(--highlight);
+  }
+  .photo {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.4;
+    mask-image: linear-gradient(90deg, transparent 15%, #000 85%);
+  }
   .text, .actions { position: relative; }
-  .text { color: #fff; }
-  .text p { color: rgba(255, 255, 255, 0.75); margin-top: var(--s-1); }
-  .actions { display: flex; gap: var(--s-2); flex-wrap: wrap; }
-  :global(:root[data-banners="off"]) .head { min-height: 0; padding: 0 0 var(--s-2); border: 0; border-radius: 0; }
-  :global(:root[data-banners="off"]) .art { display: none; }
-  :global(:root[data-banners="off"]) .text { color: var(--text); }
-  :global(:root[data-banners="off"]) .text p { color: var(--text-2); }
+  .text { display: flex; flex-direction: column; gap: var(--s-1); }
+  h1 { font-size: var(--fs-2xl); }
+  p { color: var(--text-2); font-size: var(--fs-sm); max-width: 38rem; }
+  .actions { display: flex; gap: var(--s-2); flex-wrap: wrap; align-items: center; }
+  :global(:root[data-banners="off"]) .photo { display: none; }
+  :global(:root[data-banners="off"]) .head.with-image { min-height: 0; padding: var(--s-2) var(--s-1) var(--s-3); border: 0; background: none; box-shadow: none; }
 </style>

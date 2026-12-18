@@ -7,21 +7,22 @@
   font-size: clamp(13px, 0.42vw + 8.4px, 20px);
 
   /* Fundo e camadas de vidro */
-  --bg: #0c1018;
-  --bg-2: #141a26;
-  --glass: rgba(10, 13, 20, 0.62);
-  --glass-strong: rgba(10, 13, 20, 0.82);
-  --layer: rgba(255, 255, 255, 0.05);
-  --layer-hover: rgba(255, 255, 255, 0.09);
-  --layer-active: rgba(255, 255, 255, 0.13);
-  --line: rgba(255, 255, 255, 0.08);
-  --line-strong: rgba(255, 255, 255, 0.16);
-  --blur: 18px;
+  --bg: #07090d;
+  --bg-2: #10141c;
+  --glass: rgba(14, 17, 24, 0.72);
+  --glass-strong: rgba(14, 17, 24, 0.9);
+  --layer: rgba(255, 255, 255, 0.04);
+  --layer-hover: rgba(255, 255, 255, 0.07);
+  --layer-active: rgba(255, 255, 255, 0.11);
+  --line: rgba(255, 255, 255, 0.07);
+  --line-strong: rgba(255, 255, 255, 0.14);
+  --highlight: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --blur: 24px;
 
   /* Texto */
-  --text: #eef1f6;
-  --text-2: #a3acbb;
-  --text-3: #6d7686;
+  --text: #f2f4f8;
+  --text-2: #9aa3b2;
+  --text-3: #626b7a;
 
   /* Acento (um só) */
   --accent: #3d8bfd;
@@ -58,11 +59,11 @@
   /* Raios */
   --r-sm: 8px;
   --r-md: 12px;
-  --r-lg: 16px;
+  --r-lg: 18px;
   --r-pill: 999px;
 
   /* Tamanhos */
-  --sidebar: 13.5rem;
+  --sidebar: 14.5rem;
   --control: 2.4rem;
 
   /* Movimento */
@@ -71,7 +72,7 @@
   --t-slow: 250ms;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
-  --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  --shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
   color-scheme: dark;
 }
 
@@ -89,7 +90,8 @@
   --text: #121826;
   --text-2: #4b5567;
   --text-3: #7b8597;
-  --shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+  --highlight: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  --shadow: 0 18px 50px rgba(15, 23, 42, 0.14);
   color-scheme: light;
 }
 

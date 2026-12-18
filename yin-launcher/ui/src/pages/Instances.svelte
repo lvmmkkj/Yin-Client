@@ -1,13 +1,13 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api, type InstanceView } from "../lib/bridge";
-  import { errorText, formatLastPlayed, formatPlaytime, LOADER_LABEL, playWithDefaultAccount, versionHue } from "../lib/util";
+  import { errorText, formatLastPlayed, formatPlaytime, LOADER_LABEL, playWithDefaultAccount } from "../lib/util";
   import { go } from "../lib/nav";
   import { running } from "../lib/running";
   import Icon from "../components/Icon.svelte";
   import LoaderIcon from "../components/LoaderIcon.svelte";
   import PageHead from "../components/PageHead.svelte";
-  import SceneArt from "../components/SceneArt.svelte";
+  import Cover from "../components/Cover.svelte";
 
   let list = $state<InstanceView[] | null>(null);
   let error = $state<string | null>(null);
@@ -59,8 +59,7 @@
       {#each shown as inst (inst.id)}
         <article class="tile-card glass">
           <div class="art">
-            <SceneArt seed={versionHue(inst.minecraftVersion) + inst.name.length} hue={versionHue(inst.minecraftVersion)} />
-            <span class="ver">{inst.minecraftVersion}</span>
+            <Cover version={inst.minecraftVersion} />
             <span class="chip loader"><LoaderIcon loader={inst.loader} />{LOADER_LABEL[inst.loader]}</span>
           </div>
           <div class="body">
@@ -83,9 +82,8 @@
   .search { max-width: 22rem; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr)); gap: var(--s-3); }
   .tile-card { overflow: hidden; border-radius: var(--r-lg); transition: transform var(--t-base) var(--ease), border-color var(--t-fast); }
-  .tile-card:hover { transform: translateY(-2px); border-color: var(--line-strong); }
-  .art { position: relative; height: 6.5rem; }
-  .ver { position: absolute; left: var(--s-3); bottom: var(--s-2); font-weight: 600; color: #fff; font-size: var(--fs-lg); text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6); }
+  .tile-card:hover { transform: translateY(-3px); border-color: var(--line-strong); box-shadow: var(--shadow), var(--highlight); }
+  .art { position: relative; }
   .loader { position: absolute; right: var(--s-2); top: var(--s-2); background: rgba(0, 0, 0, 0.55); color: #fff; backdrop-filter: blur(6px); }
   .body { padding: var(--s-3) var(--s-4) var(--s-4); display: flex; flex-direction: column; gap: var(--s-2); }
   h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
