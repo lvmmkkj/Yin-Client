@@ -17,6 +17,9 @@ mod downloader;
 mod rules;
 #[allow(dead_code)]
 mod zip;
+// Manifesto e bibliotecas: o launch ainda não chama daqui; entra com as instâncias.
+#[allow(dead_code)]
+mod versions;
 mod msauth;
 mod native;
 
