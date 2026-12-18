@@ -1,0 +1,117 @@
+/*
+ * Tokens do Yin Launcher (visual "Vidro"). Cor, fonte, espaço, raio e movimento saem daqui;
+ * as telas só usam var(--…). A aparência escolhida nas Configurações troca os data-* do <html>.
+ */
+:root {
+  /* Escala: cresce com a janela (800x500 até 4K) e com a escala do Windows. */
+  font-size: clamp(13px, 0.42vw + 8.4px, 20px);
+
+  /* Fundo e camadas de vidro */
+  --bg: #0c1018;
+  --bg-2: #141a26;
+  --glass: rgba(10, 13, 20, 0.62);
+  --glass-strong: rgba(10, 13, 20, 0.82);
+  --layer: rgba(255, 255, 255, 0.05);
+  --layer-hover: rgba(255, 255, 255, 0.09);
+  --layer-active: rgba(255, 255, 255, 0.13);
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.16);
+  --blur: 18px;
+
+  /* Texto */
+  --text: #eef1f6;
+  --text-2: #a3acbb;
+  --text-3: #6d7686;
+
+  /* Acento (um só) */
+  --accent: #3d8bfd;
+  --accent-hover: #5b9dff;
+  --accent-soft: rgba(61, 139, 253, 0.16);
+  --accent-text: #ffffff;
+
+  /* Estados */
+  --ok: #3ccf8e;
+  --ok-soft: rgba(60, 207, 142, 0.14);
+  --warn: #f5b84c;
+  --warn-soft: rgba(245, 184, 76, 0.14);
+  --danger: #f0565b;
+  --danger-soft: rgba(240, 86, 91, 0.14);
+
+  /* Tipografia */
+  --font: "Poppins", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Mono", Consolas, monospace;
+  --fs-xs: 0.72rem;
+  --fs-sm: 0.82rem;
+  --fs-md: 0.92rem;
+  --fs-lg: 1.1rem;
+  --fs-xl: 1.45rem;
+  --fs-2xl: 1.9rem;
+
+  /* Espaço */
+  --s-1: 0.25rem;
+  --s-2: 0.5rem;
+  --s-3: 0.75rem;
+  --s-4: 1rem;
+  --s-5: 1.5rem;
+  --s-6: 2rem;
+
+  /* Raios */
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-pill: 999px;
+
+  /* Tamanhos */
+  --sidebar: 13.5rem;
+  --control: 2.4rem;
+
+  /* Movimento */
+  --t-fast: 150ms;
+  --t-base: 200ms;
+  --t-slow: 250ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  color-scheme: dark;
+}
+
+/* Tema claro */
+:root[data-theme="light"] {
+  --bg: #e9edf3;
+  --bg-2: #dfe5ee;
+  --glass: rgba(255, 255, 255, 0.68);
+  --glass-strong: rgba(255, 255, 255, 0.9);
+  --layer: rgba(15, 23, 42, 0.05);
+  --layer-hover: rgba(15, 23, 42, 0.08);
+  --layer-active: rgba(15, 23, 42, 0.12);
+  --line: rgba(15, 23, 42, 0.09);
+  --line-strong: rgba(15, 23, 42, 0.18);
+  --text: #121826;
+  --text-2: #4b5567;
+  --text-3: #7b8597;
+  --shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+  color-scheme: light;
+}
+
+/* Cores de destaque */
+:root[data-accent="violet"] { --accent: #8b5cf6; --accent-hover: #9d76f8; --accent-soft: rgba(139, 92, 246, 0.18); }
+:root[data-accent="sky"] { --accent: #3d8bfd; --accent-hover: #5b9dff; --accent-soft: rgba(61, 139, 253, 0.16); }
+:root[data-accent="jade"] { --accent: #22c08a; --accent-hover: #34d399; --accent-soft: rgba(34, 192, 138, 0.16); --accent-text: #04140d; }
+:root[data-accent="ember"] { --accent: #f5a524; --accent-hover: #ffb454; --accent-soft: rgba(245, 165, 36, 0.16); --accent-text: #1a1103; }
+:root[data-accent="ruby"] { --accent: #e5484d; --accent-hover: #ef6064; --accent-soft: rgba(229, 72, 77, 0.16); }
+:root[data-accent="rose"] { --accent: #ec5fa8; --accent-hover: #f472b6; --accent-soft: rgba(236, 95, 168, 0.16); }
+:root[data-accent="mono"] { --accent: #e8eaf0; --accent-hover: #ffffff; --accent-soft: rgba(232, 234, 240, 0.14); --accent-text: #0c1018; }
+:root[data-theme="light"][data-accent="mono"] { --accent: #121826; --accent-hover: #2a3345; --accent-soft: rgba(18, 24, 38, 0.1); --accent-text: #ffffff; }
+
+/* Cantos */
+:root[data-corners="square"] { --r-sm: 3px; --r-md: 4px; --r-lg: 6px; --r-pill: 6px; }
+:root[data-corners="round"] { --r-sm: 10px; --r-md: 16px; --r-lg: 22px; }
+
+/* Fonte do Windows */
+:root[data-font="system"] { --font: "Segoe UI", system-ui, sans-serif; }
+
+/* Movimento reduzido */
+:root[data-motion="reduced"] { --t-fast: 0ms; --t-base: 0ms; --t-slow: 0ms; }
+@media (prefers-reduced-motion: reduce) {
+  :root { --t-fast: 0ms; --t-base: 0ms; --t-slow: 0ms; }
+}
