@@ -9,6 +9,7 @@ use crate::instances;
 use crate::mods;
 use crate::skins;
 use crate::cosmetics;
+use crate::news;
 use crate::runs;
 use crate::msauth::{self, DeviceCodePrompt};
 use serde_json::{json, to_value, Value};
@@ -353,6 +354,8 @@ pub async fn handle(app: &AppHandle, method: &str, params: &Value) -> Option<Res
         "create_instance" => create_instance(params),
         "running_instances" => Ok(json!(runs::global().active())),
         "delete_instance" => delete_instance(params),
+        "news" => Ok(news::news().await),
+        "releases" => Ok(news::releases().await),
         "account_skin" => account_skin(params).await,
         "set_offline_skin" => set_offline_skin(params).await,
         "get_offline_skin" => get_offline_skin(params),
