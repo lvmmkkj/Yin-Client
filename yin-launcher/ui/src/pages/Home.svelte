@@ -152,40 +152,58 @@
 
 <section class="stack home">
   <header class="hero">
+    <svg class="curve" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M62 0 C 44 22, 44 40, 56 52 C 68 64, 70 82, 54 100 L 100 100 L 100 0 Z" />
+    </svg>
+    <span class="eye eye-dark" aria-hidden="true"></span>
+    <span class="eye eye-light" aria-hidden="true"></span>
+    <span class="watermark" aria-hidden="true">YIN</span>
+
     <div class="hero-main">
       <span class="eyebrow">Yin Client {clientVersion !== "—" ? clientVersion : ""}</span>
-      <h1>{account ? account.username : "Bem-vindo"}<span class="dot">.</span></h1>
-      <p class="lead">{selected ? `${selected.name} — Minecraft ${selected.minecraftVersion}, ${LOADER_LABEL[selected.loader]}` : "Adicione uma conta e crie uma instância para começar."}</p>
+      <h1><span class="hi">Olá,</span> {account ? account.username : "jogador"}<span class="dot">.</span></h1>
 
       {#if noInstances || noAccounts}
+        <p class="lead">Dois passos e você entra no jogo.</p>
         <div class="steps">
           <button class="btn" class:primary={noAccounts} onclick={() => go("accounts")} disabled={!noAccounts}>{noAccounts ? "1. Adicionar uma conta" : "✓ Conta pronta"}</button>
           <button class="btn" class:primary={!noAccounts && noInstances} onclick={() => go("new")} disabled={!noInstances}>{noInstances ? "2. Criar uma instância" : "✓ Instância pronta"}</button>
         </div>
       {:else}
+        <div class="versions" role="radiogroup" aria-label="Instância">
+          {#each ($instances ?? []).slice(0, 4) as i (i.id)}
+            <button role="radio" aria-checked={$chosenInstance === i.id} class:on={$chosenInstance === i.id} onclick={() => chosenInstance.set(i.id)} title={i.name}>
+              <strong>{i.minecraftVersion}</strong><small>{i.name}</small>
+            </button>
+          {/each}
+          {#if ($instances?.length ?? 0) > 4}
+            <select bind:value={$chosenInstance} aria-label="Outras instâncias">
+              {#each $instances ?? [] as i (i.id)}<option value={i.id}>{i.name} · {i.minecraftVersion}</option>{/each}
+            </select>
+          {/if}
+        </div>
         <div class="launch">
           <button class="big-play" onclick={() => void play()} disabled={!canPlay}>
+            <span class="ring"></span>
             {#if busy}<span class="spinner"></span> Preparando{:else}<Icon name="play" /> {inGame ? "Em jogo" : "Jogar"}{/if}
           </button>
-          <div class="pick">
-            <label><span>Instância</span>
-              <select bind:value={$chosenInstance}>
-                {#each $instances ?? [] as i (i.id)}<option value={i.id}>{i.name} · {i.minecraftVersion}</option>{/each}
+          <div class="meta">
+            <span>{selected ? `${LOADER_LABEL[selected.loader]} · ${formatLastPlayed(selected.lastPlayed)}` : ""}</span>
+            {#if ($accounts?.length ?? 0) > 1}
+              <select bind:value={$chosenAccount} aria-label="Conta">
+                {#each $accounts ?? [] as a (a.uuid)}<option value={a.uuid}>{a.username}</option>{/each}
               </select>
-            </label>
-            <label><span>Conta</span>
-              <select bind:value={$chosenAccount}>
-                {#each $accounts ?? [] as a (a.uuid)}<option value={a.uuid}>{a.username} · {a.kind === "offline" ? "offline" : "Microsoft"}</option>{/each}
-              </select>
-            </label>
+            {:else}
+              <span>{account?.username} · {account?.kind === "offline" ? "offline" : "Microsoft"}</span>
+            {/if}
           </div>
         </div>
       {/if}
     </div>
-    <div class="light" aria-hidden="true"></div>
+
     <div class="hero-skin">
       <div class="viewer"><SkinViewer {skin} {look} label="Seu personagem" /></div>
-      <button class="link wear" onclick={() => go("cosmetics")}><Icon name="shirt" /> Cosméticos</button>
+      <button class="wear" onclick={() => go("cosmetics")}><Icon name="shirt" /> Cosméticos</button>
     </div>
   </header>
 
@@ -213,7 +231,7 @@
         {/if}
         {#if !hidden}
           {#if id === "stats"}
-            <div class="stats glass">
+            <div class="stats">
               {#each stats as st (st.label)}
                 <div class="stat"><span class="stat-icon"><Icon name={st.icon} /></span><div><strong>{st.value}</strong><small>{st.label}</small></div></div>
               {/each}
@@ -247,8 +265,8 @@
               <div class="section-head"><h2>Continue jogando</h2><button class="link" onclick={() => go("instances")}>Ver todas →</button></div>
               <div class="recent">
                 {#each $instances.slice(0, 3) as i (i.id)}
-                  <article class="recent-card glass">
-                    <Cover version={i.minecraftVersion} size="sm" />
+                  <article class="recent-card">
+                    <Cover version={i.minecraftVersion} />
                     <button class="recent-info" onclick={() => go("instance", i.id)} title="Configurar">
                       <strong>{i.name}</strong>
                       <small class="muted">{i.minecraftVersion} · {LOADER_LABEL[i.loader]} · {formatLastPlayed(i.lastPlayed)}</small>
@@ -307,66 +325,94 @@
 </section>
 
 <style>
-  .home { gap: var(--s-5); }
-  /* O hero é o símbolo aberto: o lado escuro com o texto, o lado claro em curva com o personagem. */
+  .home { gap: var(--s-6); }
+  .home :global(.section-head h2) { font-size: clamp(1.3rem, 2vw, 1.9rem); font-weight: 700; letter-spacing: -0.04em; }
+  /* O hero é o símbolo aberto: lado escuro com o texto, lado claro em curva com o personagem. */
   .hero {
     position: relative; overflow: hidden; isolation: isolate;
-    display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: center;
-    min-height: clamp(17rem, 46vh, 28rem);
+    display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: stretch;
+    min-height: clamp(19rem, 56vh, 34rem);
     border-radius: var(--r-lg); border: 1px solid var(--line); background: var(--bg-2);
   }
-  .light {
-    position: absolute; z-index: -1; top: 50%; right: -18%;
-    width: 62%; aspect-ratio: 1; transform: translateY(-50%);
-    border-radius: 50%; background: var(--ink);
+  .curve { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; fill: var(--ink); animation: sweep 700ms var(--ease) both; }
+  .eye { position: absolute; z-index: -1; width: clamp(2.4rem, 5vw, 4.2rem); aspect-ratio: 1; border-radius: 50%; animation: pop 500ms 350ms var(--ease) both; }
+  .eye-dark { right: 9%; top: 12%; background: var(--bg-2); }
+  .eye-light { left: 44%; bottom: 10%; background: var(--accent); box-shadow: 0 0 40px color-mix(in srgb, var(--accent) 60%, transparent); }
+  .watermark {
+    position: absolute; z-index: -1; left: -0.04em; bottom: -0.22em;
+    font-size: clamp(9rem, 22vw, 20rem); font-weight: 700; line-height: 1; letter-spacing: -0.06em;
+    color: transparent; -webkit-text-stroke: 1px var(--line-strong); pointer-events: none;
+    animation: fade 900ms var(--ease) both;
   }
-  .light::before {
-    content: ""; position: absolute; left: 16%; top: 22%; width: 11%; aspect-ratio: 1;
-    border-radius: 50%; background: var(--bg-2);
-  }
-  .hero-main { display: flex; flex-direction: column; gap: var(--s-3); align-items: flex-start; padding: clamp(1.5rem, 3.5vw, 3.25rem); }
-  .hero h1 { font-size: clamp(2.2rem, 4.6vw, 4.2rem); font-weight: 600; letter-spacing: -0.04em; line-height: 1; overflow-wrap: anywhere; }
+  .hero-main { display: flex; flex-direction: column; justify-content: center; gap: var(--s-4); padding: clamp(1.75rem, 4vw, 3.75rem); animation: rise 500ms 100ms var(--ease) both; }
+  .hero h1 { font-size: clamp(2.6rem, 6vw, 5.4rem); font-weight: 700; letter-spacing: -0.05em; line-height: 0.95; overflow-wrap: anywhere; }
+  .hi { display: block; font-size: 0.38em; font-weight: 500; letter-spacing: -0.02em; color: var(--text-2); margin-bottom: 0.2em; }
   .dot { color: var(--accent); }
-  .lead { color: var(--text-2); font-size: var(--fs-md); max-width: 30rem; }
-  .launch { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-4); margin-top: var(--s-3); }
-  .pick { display: flex; gap: var(--s-2); flex-wrap: wrap; }
-  .pick label { display: flex; flex-direction: column; gap: 2px; }
-  .pick span { font-size: 0.66rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-3); }
-  .pick select { height: 2.1rem; min-width: 10.5rem; font-size: var(--fs-xs); background: transparent; }
+  .lead { color: var(--text-2); }
   .steps { display: flex; gap: var(--s-2); flex-wrap: wrap; }
+
+  .versions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+  .versions button {
+    display: flex; flex-direction: column; align-items: flex-start; min-width: 6.5rem; max-width: 11rem;
+    padding: var(--s-2) var(--s-3); border-radius: var(--r-md); cursor: pointer; text-align: left;
+    background: transparent; border: 1px solid var(--line-strong); color: var(--text-2);
+    transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast), transform var(--t-fast) var(--ease);
+  }
+  .versions button:hover { color: var(--text); border-color: var(--text-3); transform: translateY(-1px); }
+  .versions button.on { background: var(--ink); color: var(--ink-text); border-color: var(--ink); }
+  .versions strong { font-size: var(--fs-lg); letter-spacing: -0.02em; }
+  .versions small { font-size: var(--fs-xs); opacity: 0.7; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .versions select { width: auto; align-self: stretch; height: auto; }
+
+  .launch { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-4); }
+  .meta { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-xs); color: var(--text-3); }
+  .meta select { height: 1.9rem; font-size: var(--fs-xs); width: auto; background: transparent; }
   .big-play {
-    display: inline-flex; align-items: center; gap: var(--s-3);
-    height: 3.6rem; padding: 0 2.4rem; border: 0; border-radius: var(--r-md); cursor: pointer;
+    position: relative; display: inline-flex; align-items: center; gap: var(--s-3);
+    height: 4.4rem; padding: 0 3rem; border: 0; border-radius: var(--r-md); cursor: pointer;
     background: var(--accent); color: var(--accent-text);
-    font-size: var(--fs-lg); font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase;
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent), 0 12px 32px color-mix(in srgb, var(--accent) 35%, transparent);
+    font-size: var(--fs-xl); font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase;
+    box-shadow: 0 16px 40px color-mix(in srgb, var(--accent) 40%, transparent);
     transition: background var(--t-fast), transform var(--t-fast) var(--ease);
   }
+  .ring { position: absolute; inset: -5px; border-radius: calc(var(--r-md) + 5px); border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); animation: breathe 2.4s ease-in-out infinite; pointer-events: none; }
   .big-play :global(svg) { width: 1em; height: 1em; }
   .big-play:hover:not(:disabled) { background: var(--accent-hover); transform: translateY(-2px); }
   .big-play:active:not(:disabled) { transform: scale(0.97); }
   .big-play:disabled { opacity: 0.6; cursor: default; }
-  .hero-skin { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--s-1); padding: var(--s-4) var(--s-4) var(--s-3) 18%; }
-  .hero-skin::before { content: ""; position: absolute; left: 30%; right: 12%; bottom: 2.4rem; height: 1.2rem; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, 0.35), transparent); }
-  .viewer { position: relative; width: 100%; aspect-ratio: 3 / 4; max-height: 22rem; }
-  .wear { color: var(--ink-2); }
+  .big-play:disabled .ring { display: none; }
+
+  .hero-skin { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: var(--s-5) var(--s-4) var(--s-4) 14%; animation: rise 600ms 250ms var(--ease) both; }
+  .hero-skin::before { content: ""; position: absolute; left: 32%; right: 14%; bottom: 3rem; height: 1.3rem; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, 0.35), transparent); }
+  .viewer { position: relative; width: 100%; flex: 1; min-height: 14rem; max-height: 26rem; }
+  .wear { display: inline-flex; align-items: center; gap: var(--s-1); border: 0; background: none; cursor: pointer; font-size: var(--fs-xs); color: var(--ink-2); letter-spacing: 0.08em; text-transform: uppercase; }
+  .wear :global(svg) { width: 1em; height: 1em; }
   .wear:hover { color: var(--ink-text); }
+
+  @keyframes sweep { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0 0 0 0); } }
+  @keyframes pop { from { transform: scale(0); } to { transform: scale(1); } }
+  @keyframes breathe { 0%, 100% { opacity: 0.2; transform: scale(1); } 50% { opacity: 0.9; transform: scale(1.04); } }
+  :global(:root[data-motion="reduced"]) .ring { animation: none; }
 
   .tools { display: flex; align-items: center; justify-content: flex-end; gap: var(--s-3); }
   .edit { padding: var(--s-3); border: 1px dashed var(--line-strong); border-radius: var(--r-lg); }
   .edit.is-hidden { opacity: 0.6; }
   .edit-bar { display: flex; align-items: center; gap: var(--s-2); margin-bottom: var(--s-3); }
 
-  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); padding: var(--s-1) 0; }
-  .stat { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); text-align: left; border: 0; background: none; color: inherit; position: relative; }
-  .stat + .stat::before { content: ""; position: absolute; left: 0; top: 22%; bottom: 22%; width: 1px; background: var(--line); }
+  /* Faixa invertida: o lado claro do símbolo, com números grandes */
+  .stats {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    background: var(--ink); color: var(--ink-text); border-radius: var(--r-lg); padding: var(--s-2);
+  }
+  .stat { display: flex; align-items: flex-end; padding: var(--s-4); text-align: left; border: 0; background: none; color: inherit; position: relative; }
+  .stat + .stat::before { content: ""; position: absolute; left: 0; top: 20%; bottom: 20%; width: 1px; background: color-mix(in srgb, var(--ink-text) 12%, transparent); }
   .stat > div { min-width: 0; }
-  .stat strong { display: block; font-size: var(--fs-xl); font-weight: 600; letter-spacing: -0.03em; white-space: nowrap; }
-  .stat small { color: var(--text-3); font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; }
+  .stat strong { display: block; font-size: clamp(1.5rem, 2.6vw, 2.4rem); font-weight: 700; letter-spacing: -0.05em; line-height: 1.05; white-space: nowrap; }
+  .stat small { display: block; margin-top: 2px; color: var(--ink-2); font-size: 0.66rem; letter-spacing: 0.12em; text-transform: uppercase; }
   .stat-icon { display: none; }
-  .pix { cursor: pointer; transition: background var(--t-fast); border-radius: var(--r-md); }
-  .pix:hover { background: var(--layer); }
-  .pix strong { color: var(--ok); }
+  .pix { cursor: pointer; border-radius: var(--r-md); transition: background var(--t-fast); }
+  .pix:hover { background: color-mix(in srgb, var(--ink-text) 7%, transparent); }
+  .pix strong { color: var(--accent); font-size: clamp(1.1rem, 1.8vw, 1.6rem); white-space: normal; }
 
   .news { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--s-3); }
   .news.single { grid-template-columns: 1fr; }
@@ -378,11 +424,18 @@
   .changes ul { list-style: none; margin: var(--s-2) 0 0; padding: 0; display: grid; gap: var(--s-2); }
   .changes li { display: flex; flex-direction: column; font-size: var(--fs-sm); }
 
-  .recent { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: var(--s-3); }
-  .recent-card { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-2); border-radius: var(--r-md); }
-  .recent-info { flex: 1; min-width: 0; display: flex; flex-direction: column; background: none; border: 0; text-align: left; cursor: pointer; padding: 0; }
+  .recent { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: var(--s-3); }
+  .recent-card {
+    position: relative; overflow: hidden; display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap;
+    border-radius: var(--r-lg); border: 1px solid var(--line); background: var(--glass);
+    transition: transform var(--t-base) var(--ease), border-color var(--t-fast);
+  }
+  .recent-card:hover { transform: translateY(-3px); border-color: var(--line-strong); }
+  .recent-card :global(.cover) { width: 100%; }
+  .recent-info { flex: 1; min-width: 0; display: flex; flex-direction: column; background: none; border: 0; text-align: left; cursor: pointer; padding: var(--s-3) 0 var(--s-3) var(--s-4); }
   .recent-info strong, .recent-info small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .recent-info:hover strong { color: var(--accent); }
+  .recent-card > .btn { margin-right: var(--s-3); }
 
   .servers { display: grid; grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr)); gap: var(--s-3); }
   .server { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-3); border-radius: var(--r-md); }
@@ -402,7 +455,7 @@
 
   @media (max-width: 760px) {
     .hero { grid-template-columns: 1fr; min-height: 0; }
-    .light { display: none; }
+    .curve, .eye, .hero-skin { display: none; }
     .hero-skin { display: none; }
     .news { grid-template-columns: 1fr; }
   }
