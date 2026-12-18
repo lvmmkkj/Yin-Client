@@ -38,6 +38,7 @@ mod mods;
 mod skins;
 mod cosmetics;
 mod news;
+mod log;
 mod native;
 
 use serde_json::{json, Value};
@@ -163,6 +164,12 @@ fn start_host(app: &AppHandle) -> Result<Host, String> {
             };
             if let Some(event) = message.get("event").and_then(Value::as_str) {
                 runs::global().apply_event(event, message.get("data").unwrap_or(&Value::Null));
+                if event == "log" {
+                    let data = message.get("data");
+                    let source = data.and_then(|d| d.get("source")).and_then(Value::as_str).unwrap_or("núcleo");
+                    let text = data.and_then(|d| d.get("text")).and_then(Value::as_str).unwrap_or("");
+                    log::append(source, text);
+                }
                 let payload = json!({
                     "event": event,
                     "data": message.get("data").cloned().unwrap_or(Value::Null),
@@ -237,8 +244,17 @@ fn call(host: &Host, method: &str, params: Value) -> Result<Value, String> {
 }
 
 /// Ponto único de chamada: a interface envia `method` e `params`, recebe `result` ou erro em português.
+/// Erros ficam no log do dia.
 #[tauri::command]
 async fn rpc(app: AppHandle, method: String, params: Value, slot: State<'_, HostSlot>) -> Result<Value, String> {
+    let result = rpc_route(app, method.clone(), params, slot).await;
+    if let Err(message) = &result {
+        log::append("erro", &format!("{method}: {message}"));
+    }
+    result
+}
+
+async fn rpc_route(app: AppHandle, method: String, params: Value, slot: State<'_, HostSlot>) -> Result<Value, String> {
     // Métodos já portados para o Rust respondem aqui, sem passar pelo núcleo Node.
     if let Some(result) = native::handle(&app, &method, &params).await {
         return result;
@@ -336,6 +352,8 @@ async fn apply_update(app: AppHandle, slot: State<'_, HostSlot>) -> Result<(), S
 fn main() {
     tauri::Builder::default()
         .setup(|app| {
+            log::prune();
+            log::append("launcher", &format!("versão {} iniciada", env!("CARGO_PKG_VERSION")));
             let host = start_host(app.handle())?;
             app.manage(HostSlot(Mutex::new(Arc::new(host))));
             Ok(())
