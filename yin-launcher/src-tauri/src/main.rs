@@ -34,6 +34,7 @@ mod forge;
 mod fabric;
 mod perf_mods;
 mod msauth;
+mod mods;
 mod native;
 
 use serde_json::{json, Value};
