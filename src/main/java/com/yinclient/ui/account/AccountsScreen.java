@@ -79,7 +79,7 @@ public class AccountsScreen extends GuiScreen {
         GlStateManager.pushMatrix();
         float factor = pixelScale / (float) gameScale;
         GlStateManager.scale(factor, factor, 1.0F);
-        MenuBackground.draw(screenWidth, screenHeight, menuX(Mouse.getX()), menuY(Mouse.getY()));
+        MenuBackground.draw(screenWidth, screenHeight);
         canvas.begin(menuX(Mouse.getX()), menuY(Mouse.getY()));
         RenderUtils.roundedRect(left, top, panelWidth, panelHeight, Theme.PANEL_RADIUS, 0xF4000000 | Theme.PANEL);
 

@@ -1,13 +1,15 @@
-//! Métodos do `rpc` que já rodam no Rust. Os demais continuam no núcleo TypeScript.
-//!
-//! Para portar um método: implemente aqui, adicione o nome em `handle` e apague a versão
-//! do `src/host/main.ts` quando não houver mais chamadas a ela.
+//! Métodos do `rpc` chamados pela interface.
 
 use crate::accounts;
 use crate::config;
+use crate::loaders;
+use crate::manage;
+use crate::servers;
+use crate::update;
 use crate::instances;
 use crate::mods;
 use crate::skins;
+use crate::yin;
 use crate::cosmetics;
 use crate::news;
 use crate::runs;
@@ -18,7 +20,7 @@ use std::sync::OnceLock;
 use tauri::{AppHandle, Emitter};
 use tokio::sync::Mutex;
 
-/// Login pelo código de dispositivo em andamento (só um por vez, como no núcleo Node).
+/// Login pelo código de dispositivo em andamento (só um por vez).
 fn device_pending() -> &'static Mutex<Option<DeviceCodePrompt>> {
     static SLOT: OnceLock<Mutex<Option<DeviceCodePrompt>>> = OnceLock::new();
     SLOT.get_or_init(|| Mutex::new(None))
@@ -30,7 +32,7 @@ fn browser_pending() -> &'static Mutex<Option<tokio::task::AbortHandle>> {
     SLOT.get_or_init(|| Mutex::new(None))
 }
 
-/// Avisa a interface sobre o login pelo mesmo evento `ms-login` que o núcleo Node usa.
+/// Avisa a interface sobre o login pelo evento `ms-login`.
 fn emit_ms_login(app: &AppHandle, data: Value) {
     let _ = app.emit("launcher-event", json!({ "event": "ms-login", "data": data }));
 }
@@ -106,7 +108,7 @@ async fn ms_browser_start(app: &AppHandle) -> Result<Value, String> {
     tokio::spawn(async move {
         match login.task.await {
             Ok(tokens) => finish_login(app, tokens).await,
-            // Cancelado por outro login: a interface não recebe nada, como no núcleo Node.
+            // Cancelado por outro login: a interface não recebe nada.
             Err(join) if join.is_cancelled() => {}
             Err(_) => emit_ms_login(&app, json!({ "status": "error", "message": "Erro desconhecido durante o login Microsoft." })),
         }
@@ -118,7 +120,7 @@ pub fn instances_file() -> std::path::PathBuf {
     config::data_dir().join("instances.json")
 }
 
-/// Cria uma instância vanilla (mesmos campos e validações do núcleo antigo).
+/// Cria uma instância vanilla.
 fn create_instance(params: &Value) -> Result<Value, String> {
     let text = |key: &str| params.get(key).and_then(Value::as_str).unwrap_or("").trim().to_string();
     let name = text("name");
@@ -170,7 +172,10 @@ fn find_instance(params: &Value) -> Result<instances::Instance, String> {
 /// Instância com loader de mods. Sem loader, pede para instalar um antes.
 fn modded_instance(params: &Value) -> Result<(instances::Instance, &'static str), String> {
     let instance = find_instance(params)?;
-    let loader = mods::instance_loader(&instance.extra).ok_or_else(|| {
+    // Sem loader próprio, um perfil com o Yin Client ligado roda no loader do client.
+    let use_yin = instance.use_yin.unwrap_or(config::read_settings()?.install_yin);
+    let client_loader = use_yin.then(|| yin::edition(&instance.minecraft_version)).flatten().map(|e| e.loader);
+    let loader = mods::instance_loader(&instance.extra).or(client_loader).ok_or_else(|| {
         "Instale um loader (Fabric, Forge, NeoForge ou Quilt) nesta instância antes de adicionar mods.".to_string()
     })?;
     Ok((instance, loader))
@@ -329,12 +334,47 @@ fn save_cosmetics(params: &Value) -> Result<Value, String> {
     Ok(Value::Null)
 }
 
-/// Responde ao método se ele já foi portado; `None` manda o pedido para o núcleo Node.
-pub async fn handle(app: &AppHandle, method: &str, params: &Value) -> Option<Result<Value, String>> {
-    if method == "play" {
-        return crate::play::try_play(app, params).await;
-    }
-    let result = match method {
+async fn install_loader(app: &AppHandle, loader: &'static str, params: &Value) -> Result<Value, String> {
+    manage::install_loader(app, loader, find_instance(params)?, optional(params, "version")).await
+}
+
+async fn list_loader_versions(params: &Value) -> Result<Value, String> {
+    loaders::list_versions(&required(params, "loader")?, &required(params, "minecraftVersion")?).await
+}
+
+/// Resposta a um pedido da interface.
+pub async fn handle(app: &AppHandle, method: &str, params: &Value) -> Result<Value, String> {
+    match method {
+        "play" => crate::play::play(app, params).await,
+        "launcher_update" => Ok(update::check().await),
+        "yin_status" => Ok(manage::yin_status().await),
+        "available_versions" => Ok(manage::available_versions().await),
+        "version_catalog" => Ok(manage::version_catalog().await),
+        "yin_online" => Ok(manage::yin_online().await),
+        "open_support" => manage::open_support(),
+        "open_data_folder" => manage::open_data_folder(),
+        "storage_usage" => tauri::async_runtime::spawn_blocking(manage::storage_usage).await.map_err(|e| e.to_string()),
+        "remove_account" => manage::remove_account(&required(params, "uuid")?),
+        "rename_offline_account" => manage::rename_offline_account(&required(params, "uuid")?, &required(params, "username")?),
+        "list_servers" => servers::list().map(Value::from),
+        "add_server" => servers::add(&required(params, "name")?, &required(params, "address")?),
+        "remove_server" => servers::remove(&required(params, "id")?).map(|_| Value::Null),
+        "server_status" => servers::status(&required(params, "id")?).await,
+        "list_loader_versions" => list_loader_versions(params).await,
+        "install_fabric" => install_loader(app, "fabric", params).await,
+        "install_forge" => install_loader(app, "forge", params).await,
+        "install_neoforge" => install_loader(app, "neoforge", params).await,
+        "install_quilt" => install_loader(app, "quilt", params).await,
+        "update_instance" => manage::update_instance(&required(params, "instanceId")?, params),
+        "open_instance_folder" => {
+            manage::open_instance_folder(&find_instance(params)?, &optional(params, "sub").unwrap_or_default())
+        }
+        "clone_instance" => {
+            let (source, name) = (required(params, "sourceId")?, required(params, "name")?);
+            tauri::async_runtime::spawn_blocking(move || manage::clone_instance(&source, &name))
+                .await
+                .map_err(|e| e.to_string())?
+        }
         "get_settings" => config::read_settings().and_then(to_json),
         "save_settings" => {
             let raw = params.get("settings").cloned().unwrap_or(Value::Object(Default::default()));
@@ -370,7 +410,6 @@ pub async fn handle(app: &AppHandle, method: &str, params: &Value) -> Option<Res
         "mods_remove" => mods_remove(params).await,
         "ms_login_start" => ms_login_start(app).await,
         "ms_browser_start" => ms_browser_start(app).await,
-        _ => return None,
-    };
-    Some(result)
+        _ => Err(format!("Método desconhecido: {method}")),
+    }
 }

@@ -66,7 +66,6 @@ sourceSets.main {
         include 'com/yinclient/module/hud/HudPosition.java'
         include 'com/yinclient/module/hud/TextFormat.java'
         include 'com/yinclient/render/Theme.java'
-        include 'com/yinclient/render/SidebarIcon.java'
         include 'com/yinclient/module/impl/performance/Occlusion.java'
         include 'com/yinclient/module/impl/performance/OptionOverride.java'
         include 'com/yinclient/module/impl/visual/ZoomLevel.java'
@@ -99,8 +98,6 @@ sourceSets.main {
         include 'com/yinclient/account/AccountList.java'
         include 'com/yinclient/staff/common/**'
         include 'com/yinclient/ui/MenuScale.java'
-        include 'com/yinclient/ui/menu/MainMenuLayout.java'
-        include 'com/yinclient/ui/menu/ParticleField.java'
         include 'com/yinclient/ui/menu/SocialLinks.java'
         include 'com/yinclient/screenshot/ShotImages.java'
         include 'com/yinclient/screenshot/ShotLibrary.java'
@@ -117,6 +114,7 @@ processResources {
         include 'yinclient-redes.properties'
         include 'yinclient-equipe.properties'
         include 'assets/yinclient/icons/logo.png'
+        include 'assets/yinclient/textures/menu.jpg'
     }
     def values = [version: project.version, minecraft: minecraft_version, java: java_version]
     inputs.properties values

@@ -20,7 +20,7 @@ Edição em **Fabric** para as versões recentes do Minecraft, separada do clien
 
 ## Recursos
 
-- Menu de mods no `Shift` direito, dentro de um mundo ou servidor, no estilo do client 1.8.9: categorias na lateral, busca, filtro "Ativos", cartões com ícone, opções e chave de ligar, mais Cosméticos e Perfis.
+- Menu de mods no `Shift` direito, dentro de um mundo ou servidor, no estilo do client 1.8.9: abas por categoria no alto, busca, filtro "Ativos", cartões em duas colunas com chave de ligar e as opções ao lado, mais Cosméticos, Perfis e Aparência.
 - Editor de HUD: arraste os elementos (alinham sozinhos; com `Shift`, `Ctrl` ou `Alt` o movimento é livre), puxe a
   alça do canto ou use a roda do mouse para mudar o tamanho, ajuste com as setas (`Shift` + setas anda 10 px) e
   escolha vários de uma vez com `Ctrl` + clique ou arrastando uma caixa no vazio.
@@ -45,7 +45,7 @@ Edição em **Fabric** para as versões recentes do Minecraft, separada do clien
   de capturas no `F4`; copiar a imagem não funciona no macOS). Um link só é gerado depois de você confirmar:
   a imagem vai para o catbox.moe e quem tiver o link consegue vê-la.
 - Textos e teclas são trocados no próprio menu: clique na opção e digite (`Ctrl+V` cola) ou aperte a tecla.
-- **Tela inicial do Yin** (módulo Main Menu, ligado por padrão): fundo animado, Um jogador, Multijogador, Mods, Opções,
+- **Tela inicial do Yin** (módulo Main Menu, ligado por padrão): paisagem de fundo, marca no centro, Singleplayer, Multiplayer, Yin Mods, Opções,
   Idioma, Sair e links das redes. Desligue o módulo para voltar à tela inicial do Minecraft.
 - **Tab Icons** (ligado por padrão; o cargo e o texto da equipe também aparecem escritos antes do nome sobre a cabeça): ícone ao lado do nick na lista do Tab (e, se quiser, o ping em números) com o cargo da equipe, o X de quem perdeu o
   acesso aos cosméticos e o selo de quem usa o Yin Client (cor e exibição ajustáveis).

@@ -1,8 +1,7 @@
 /**
- * Ponte entre a UI e o núcleo.
+ * Ponte entre a UI e o Rust.
  *
- * Dentro do Tauri, cada método vira um `rpc` para o Rust, que repassa ao processo
- * Node do núcleo (src/host). Fora do Tauri (npm run dev no navegador), usa uma
+ * Dentro do Tauri, cada método vira um `rpc` atendido em `src-tauri/src/native.rs`. Fora do Tauri (npm run dev no navegador), usa uma
  * implementação em memória para navegar pelas telas. Ela não grava nada e não
  * autentica ninguém; serve só para ver o layout.
  */
@@ -279,7 +278,7 @@ declare global {
 
 const POPULAR = ["1.8.9", "1.16.5", "1.18.2", "1.19.4", "1.20.1", "1.20.4", "1.21", "1.21.1", "1.21.4", "1.21.6", "1.21.7", "1.21.8", "1.21.9", "1.21.10", "1.21.11", "26.1", "26.4"];
 
-/** Chama o núcleo pelo comando Rust `rpc`, que repassa para o processo Node. */
+/** Chama o Rust pelo comando `rpc`. */
 function rpc<T>(method: string, params: Record<string, unknown> = {}): Promise<T> {
   return invoke<T>("rpc", { method, params });
 }
@@ -370,7 +369,7 @@ export const closeLoginWindow = () => shell("close_ms_login");
 export const setMinimized = (minimized: boolean) => shell("set_minimized", { minimized });
 
 /**
- * Assina os eventos do núcleo (log do jogo e do launcher, progresso, jogo encerrado).
+ * Assina os eventos do launcher (log do jogo e do launcher, progresso, jogo encerrado).
  * Fora do Tauri não há eventos e a função devolve um cancelador vazio.
  */
 export async function subscribeLauncherEvents(onEvent: (event: string, data: unknown) => void): Promise<() => void> {
@@ -385,7 +384,7 @@ export async function subscribeLauncherEvents(onEvent: (event: string, data: unk
 /** Prévia no navegador: estado só em memória, sem rede e sem autenticação real. */
 const PREVIEW_SETTINGS_KEY = "yin-launcher:settings";
 const PREVIEW_DEFAULTS: SettingsView = {
-  downloadConcurrency: 8, networkTimeoutSec: 30, retries: 3, defaultJvmArgs: "", accent: "sky", uiScale: 100, reduceMotion: false, smoothJava: true,
+  downloadConcurrency: 8, networkTimeoutSec: 30, retries: 3, defaultJvmArgs: "", accent: "mono", uiScale: 100, reduceMotion: false, smoothJava: true,
   accentColor: "#22D3EE", theme: "system", background: "glow", backgroundImage: "", corners: "soft", font: "launcher",
   showBanners: true, gameWidth: 854, gameHeight: 480, fullscreen: false, defaultMemoryMb: 2048,
   minimizeOnPlay: false, consoleOnPlay: false, installYin: true, performanceMods: true,

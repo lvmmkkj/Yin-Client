@@ -1,6 +1,6 @@
 //! Pasta de dados, leitura e gravação em JSON e ajustes globais do launcher.
 //!
-//! Mesmos arquivos e formato do núcleo TypeScript (`settings.json`), para que quem já
+//! Mesmos arquivos e formato das versões anteriores (`settings.json`), para que quem já
 //! usa o launcher mantenha as configurações ao trocar de versão.
 
 use serde::{Deserialize, Serialize};
@@ -47,7 +47,7 @@ pub fn write_json(file: &Path, value: &impl Serialize) -> Result<(), String> {
     fs::rename(&tmp, file).map_err(|e| e.to_string())
 }
 
-/// Ajustes globais do launcher. Os nomes dos campos seguem o JSON do núcleo TypeScript.
+/// Ajustes globais do launcher. Os nomes dos campos seguem o JSON do launcher anterior.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
@@ -141,7 +141,7 @@ fn flag(value: Option<&Value>) -> bool {
     value.and_then(Value::as_bool) == Some(true)
 }
 
-/// `!== false` do TypeScript: só `false` explícito desliga.
+/// Só `false` explícito desliga.
 fn flag_on(value: Option<&Value>) -> bool {
     value.and_then(Value::as_bool) != Some(false)
 }
@@ -174,7 +174,7 @@ fn is_hex_color(s: &str) -> bool {
     s.len() == 7 && s.starts_with('#') && s[1..].chars().all(|c| c.is_ascii_hexdigit())
 }
 
-/// Fundo JPEG em data URL, com o mesmo limite de tamanho do núcleo TypeScript.
+/// Fundo JPEG em data URL, com o mesmo limite de tamanho do launcher anterior.
 fn is_jpeg_data_url(s: &str) -> bool {
     const PREFIX: &str = "data:image/jpeg;base64,";
     match s.strip_prefix(PREFIX) {
@@ -202,7 +202,7 @@ pub fn sanitize(raw: &Value) -> Settings {
 
     Settings {
         download_concurrency: clamp_int(get("downloadConcurrency"), 1, 32, d.download_concurrency),
-        network_timeout_sec: clamp_int(get("networkTimeoutSec"), 5, 120, d.network_timeout_sec),
+        network_timeout_sec: clamp_int(get("networkTimeoutSec"), 5, 300, d.network_timeout_sec),
         retries: clamp_int(get("retries"), 0, 10, d.retries),
         default_jvm_args: text(get("defaultJvmArgs"), 500, false),
         accent: one_of(get("accent"), &ACCENTS, &d.accent),
@@ -326,7 +326,7 @@ mod tests {
 
     #[test]
     fn json_do_ts_e_lido_sem_perda() {
-        // Mesmos nomes de campo gravados pelo núcleo TypeScript.
+        // Mesmos nomes de campo gravados pelo launcher anterior.
         let s = sanitize(&json!({ "gameWidth": 1280, "gameHeight": 720, "processPriority": "high" }));
         let back: Settings = serde_json::from_value(serde_json::to_value(&s).unwrap()).unwrap();
         assert_eq!(back, s);

@@ -83,6 +83,8 @@ public class HudEditorScreen extends GuiScreen implements HudPreview {
     /** Segundo clique confirma, pois a cópia substitui o visual dos outros. */
     private boolean confirmCopy;
     private boolean listing;
+    /** Grade de apoio do editor, lembrada enquanto o jogo está aberto. */
+    private static boolean grid = true;
     /** Painel completo do elemento selecionado. */
     private boolean options;
     private long optionsAt;
@@ -258,6 +260,15 @@ public class HudEditorScreen extends GuiScreen implements HudPreview {
             RenderUtils.rect(0, 0, width, height, Theme.OVERLAY);
         }
 
+        if (grid) {
+            for (int line = 16; line < width; line += 16) {
+                RenderUtils.rect(line, 0, 1, height, 0x1CFFFFFF);
+            }
+            for (int line = 16; line < height; line += 16) {
+                RenderUtils.rect(0, line, width, 1, 0x1CFFFFFF);
+            }
+        }
+
         if (guideX != Snap.NONE) {
             RenderUtils.rect(Math.min(guideX, width - 1), 0, 1, height, Motion.fade(Theme.ACCENT, 0.45F));
         }
@@ -367,7 +378,7 @@ public class HudEditorScreen extends GuiScreen implements HudPreview {
         canvas.button(at, top, step, "x", false, (mx, b) -> select(null));
     }
 
-    /** Barra no meio da tela, região que os elementos do HUD costumam deixar livre. */
+    /** Barra de ferramentas na base da tela, como no protótipo. */
     private void drawToolbar() {
         Appearance appearance = ClientCore.getInstance().getAppearance();
         String snapping = "Alinhar: " + appearance.snapName();
@@ -375,7 +386,9 @@ public class HudEditorScreen extends GuiScreen implements HudPreview {
         int snap = canvas.buttonWidth(snapping);
         int menu = canvas.buttonWidth("Voltar ao menu");
         int tidy = canvas.buttonWidth("Organizar");
-        int width = list + snap + tidy + menu + 5 * Theme.GAP;
+        int lines = canvas.buttonWidth("Grade");
+        int mods = canvas.buttonWidth("Mods");
+        int width = list + lines + snap + tidy + mods + menu + 7 * Theme.GAP;
         int x = (panelScreenWidth() - width) / 2;
         if (panelOpen()) {
             // Com o painel aberto, a barra se centraliza no espaço que sobra.
@@ -383,9 +396,19 @@ public class HudEditorScreen extends GuiScreen implements HudPreview {
             x = Math.max(MARGIN, (free - width) / 2) + (panelOnRight ? 0 : panelWidth() + 2 * MARGIN);
             x = Math.min(x, panelScreenWidth() - width - MARGIN);
         }
-        int y = (panelScreenHeight() - Theme.CONTROL_HEIGHT) / 2 - Theme.GAP;
-        RenderUtils.roundedRect(x, y, width, Theme.CONTROL_HEIGHT + 2 * Theme.GAP, Theme.RADIUS,
-                0xFF000000 | Theme.PANEL);
+        int y = panelScreenHeight() - Theme.CONTROL_HEIGHT - 2 * Theme.GAP - 6;
+        // Com um elemento atrás da barra, ela passa para o alto.
+        if (covers(x, y, width)) {
+            y = 6;
+        }
+        RenderUtils.roundedRect(x, y, width, Theme.CONTROL_HEIGHT + 2 * Theme.GAP, Theme.RADIUS + 4,
+                0xF0000000 | Theme.PANEL & 0x00FFFFFF);
+        RenderUtils.roundedBorder(x, y, width, Theme.CONTROL_HEIGHT + 2 * Theme.GAP, Theme.RADIUS + 4, 0x1CFFFFFF);
+        // "Grade" e "Mods" ficam no fim, depois do botão de voltar.
+        int gridX = x + 5 * Theme.GAP + list + snap + tidy + menu;
+        canvas.button(gridX, y + Theme.GAP, lines, "Grade", grid, (mx, b) -> grid = !grid);
+        canvas.button(gridX + lines + Theme.GAP, y + Theme.GAP, mods, "Mods", false,
+                (mx, b) -> mc.displayGuiScreen(new ClickGuiScreen(modules, profiles, parent)));
         canvas.button(x + Theme.GAP, y + Theme.GAP, list, "Elementos", listing && selected == null, (mx, b) -> {
             boolean open = selected != null || !listing;
             select(null);
@@ -399,6 +422,19 @@ public class HudEditorScreen extends GuiScreen implements HudPreview {
                 (mx, b) -> tidy());
         canvas.button(x + 4 * Theme.GAP + list + snap + tidy, y + Theme.GAP, menu, "Voltar ao menu", false,
                 (mx, b) -> openMenu());
+    }
+
+    /** Se algum elemento fica sob a barra quando ela está embaixo (medidas em unidades do painel). */
+    private boolean covers(int left, int top, int barWidth) {
+        float factor = panelScale / (float) new ScaledResolution(mc).getScaleFactor();
+        for (HudModule element : shown()) {
+            int x = element.getX(width);
+            if (element.getWidth() > 0 && element.getY(height) + element.getHeight() > top * factor
+                    && x < (left + barWidth) * factor && x + element.getWidth() > left * factor) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Distribui os elementos ligados, com a escala adequada ao tamanho desta tela. */

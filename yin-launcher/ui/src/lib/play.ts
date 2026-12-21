@@ -18,7 +18,7 @@ export async function refreshPlay(): Promise<void> {
   chosenAccount.update((uuid) => (people.some((a) => a.uuid === uuid) ? uuid : people[0]?.uuid ?? ""));
 }
 
-/** Abre o jogo e devolve os avisos do núcleo. */
+/** Abre o jogo e devolve os avisos do launcher. */
 export async function playChosen(instanceId = get(chosenInstance), serverId?: string): Promise<string[]> {
   const account = get(chosenAccount);
   const result = await launch(instanceId, () => api.play(instanceId, account, serverId));

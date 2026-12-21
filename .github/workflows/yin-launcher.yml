@@ -32,12 +32,12 @@ jobs:
           npm ci
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           npm --prefix ui ci
-      - name: Testar o núcleo
-        working-directory: yin-launcher
-        run: npm test
       - name: Compilar o instalador
         working-directory: yin-launcher
         run: npm run tauri -- build
+      - name: Testar o launcher (Rust)
+        working-directory: yin-launcher/src-tauri
+        run: cargo test --release
       - name: Anexar à versão
         shell: pwsh
         env:

@@ -51,7 +51,7 @@ public final class Theme {
         } else if (PLUM.equals(palette)) {
             colors = new int[]{0x15101A, 0x1B1522, 0x211A2A, 0x2B2236, 0x352A43, 0x453757, 0x352B42};
         } else {
-            colors = new int[]{0x0F1117, 0x151821, 0x181C25, 0x202532, 0x272D3B, 0x343B4D, 0x282E3C};
+            colors = new int[]{0x0A0C12, 0x090B10, 0x12151E, 0x1B1F2B, 0x1E222E, 0x2A2F3D, 0x252833};
         }
         PANEL = alpha(colors[0], opacityPercent);
         SIDEBAR = 0xFF000000 | colors[1];

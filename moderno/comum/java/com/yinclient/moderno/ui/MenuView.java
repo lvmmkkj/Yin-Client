@@ -7,7 +7,6 @@ import com.yinclient.moderno.core.YinCore;
 import com.yinclient.moderno.module.AppearanceModule;
 import com.yinclient.moderno.module.YinModule;
 import com.yinclient.module.Category;
-import com.yinclient.render.SidebarIcon;
 import com.yinclient.render.Theme;
 import com.yinclient.setting.BooleanSetting;
 import com.yinclient.setting.ColorSetting;
@@ -24,20 +23,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.IntConsumer;
 
-/** Menu de mods: categorias à esquerda, módulos ou opções à direita. */
+/** Menu de mods no desenho do 1.8.9: abas no alto, cartões em duas colunas e as opções ao lado. */
 public final class MenuView implements View {
 
-    private static final int SIDEBAR = 96;
-    private static final int HEADER = 28;
+    private static final int HEADER = 36;
+    private static final int TABS = 24;
     private static final int FOOTER = 16;
-    private static final int PAD = 5;
+    private static final int SPLIT_WIDTH = 360;
+    private static final int PAD = 8;
     private static final int GAP = Theme.GAP;
-    private static final int ICON = 16;
     private static final int CONTROL = Theme.CONTROL_HEIGHT;
-    private static final int CARD = PAD + ICON + 3 + CONTROL + PAD;
+    private static final int CARD = 52;
     private static final int ROW = 22;
-    private static final int LIST_ROW = 38;
-    private static final int ARROW = 22;
     private static final int[] COLORS = {0xFFFFFFFF, 0xFF7C6CFF, 0xFF6C8CFF, 0xFF5FD38D, 0xFFF2C94C, 0xFFE5636B};
 
     private final YinCore core;
@@ -49,6 +46,12 @@ public final class MenuView implements View {
     private String query = "";
     private boolean searching;
     private YinModule selected;
+    /** Módulo aberto no painel lateral, com rolagem própria. */
+    private YinModule focused;
+    private int sideOffset;
+    private int sideRows;
+    private int sideVisible = 1;
+    private int sideLeft = Integer.MAX_VALUE;
     private int offset;
     private float factor = 1;
     private int rows;
@@ -110,67 +113,40 @@ public final class MenuView implements View {
         int panelHeight = Math.min(menuHeight(), height - 16);
         int left = (width - panelWidth) / 2;
         int top = (height - panelHeight) / 2;
-        canvas.fill(0, 0, width, height, Theme.OVERLAY);
-        Shapes.rounded(canvas, left - 1, top - 1, panelWidth + 2, panelHeight + 2, Theme.PANEL_RADIUS + 1, Theme.BORDER);
-        Shapes.rounded(canvas, left, top, panelWidth, panelHeight, Theme.PANEL_RADIUS, Theme.PANEL);
-        // Cantos arredondados só do lado esquerdo: o trecho direito é completado em ângulo reto.
-        Shapes.rounded(canvas, left, top, SIDEBAR, panelHeight, Theme.PANEL_RADIUS, Theme.SIDEBAR);
-        canvas.fill(left + SIDEBAR - Theme.PANEL_RADIUS, top, Theme.PANEL_RADIUS, panelHeight, Theme.SIDEBAR);
-        canvas.text("YIN", left + 14, top + 10, Theme.ACCENT, true);
-        canvas.text(" CLIENT", left + 14 + canvas.textWidth("YIN"), top + 10, Theme.TEXT, true);
-
-        int entryX = left + PAD;
-        int entryW = SIDEBAR - 2 * PAD;
-        int y = top + HEADER + GAP;
-        y += entry(canvas, SidebarIcon.ALL, "Todos", !profiles && category == null, entryX, y, entryW, mouseX, mouseY, () -> select(null));
-        for (Category each : Category.values()) {
-            if (modulesOf(each).isEmpty()) {
-                continue;
-            }
-            y += entry(canvas, icon(each), shortName(each), !profiles && category == each, entryX, y, entryW, mouseX, mouseY,
-                    () -> select(each));
-        }
-        y += PAD;
-        YinCosmetics cosmetics = cosmetics();
-        if (cosmetics != null) {
-            y += entry(canvas, SidebarIcon.COSMETICS, "Cosméticos", false, entryX, y, entryW, mouseX, mouseY,
-                    () -> core.platform().open(new CosmeticsView(core.platform(), cosmetics)));
-        }
-        for (YinModule each : core.modules()) {
-            if (each.hidden() && each.name().equals(AppearanceModule.NAME)) {
-                y += entry(canvas, SidebarIcon.APPEARANCE, AppearanceModule.NAME, !profiles && selected == each, entryX, y, entryW, mouseX,
-                        mouseY, () -> {
-                            profiles = false;
-                            selected = each;
-                            offset = 0;
-                        });
-            }
-        }
-        entry(canvas, SidebarIcon.PROFILES, "Perfis", profiles, entryX, y, entryW, mouseX, mouseY, () -> {
-            profiles = true;
-            selected = null;
-            offset = 0;
-            warning = "";
-        });
-
-        int x = left + SIDEBAR + Theme.PADDING;
-        int inner = panelWidth - SIDEBAR - 2 * Theme.PADDING;
-        int listTop = top + HEADER;
-        int contentHeight = panelHeight - HEADER - FOOTER;
-        drawHeader(canvas, x, top, inner, mouseX, mouseY);
-        if (profiles) {
-            visibleRows = Math.max(1, (contentHeight + GAP) / (ROW));
-            drawProfiles(canvas, x, listTop, inner - GAP - 2, mouseX, mouseY);
-        } else if (selected == null) {
-            drawModules(canvas, x, listTop, inner - GAP - 2, contentHeight, mouseX, mouseY, dt);
+        if (core.platform().inWorld()) {
+            canvas.fill(0, 0, width, height, Theme.OVERLAY);
         } else {
-            visibleRows = Math.max(1, (contentHeight + GAP) / ROW);
-            drawSettings(canvas, x, listTop, inner - GAP - 2, mouseX, mouseY);
+            MenuBackground.draw(core.platform(), canvas, width, height, mouseX, mouseY);
         }
-        drawScrollBar(canvas, x + inner - 3, listTop, contentHeight);
+        Shapes.rounded(canvas, left - 1, top - 1, panelWidth + 2, panelHeight + 2, Theme.PANEL_RADIUS + 1,
+                MenuBackground.BORDER);
+        Shapes.rounded(canvas, left, top, panelWidth, panelHeight, Theme.PANEL_RADIUS, Theme.PANEL);
+        drawHeader(canvas, left, top, panelWidth, mouseX, mouseY);
+        int tabs = drawTabs(canvas, left, top + HEADER, panelWidth, mouseX, mouseY);
+
+        int bodyTop = top + HEADER + tabs + PAD;
+        int bodyHeight = top + panelHeight - FOOTER - bodyTop;
+        boolean split = !profiles && selected == null && panelWidth >= SPLIT_WIDTH;
+        int listWidth = split ? (panelWidth - 3 * PAD) * 63 / 100 : panelWidth - 2 * PAD;
+        sideLeft = split ? left + 2 * PAD + listWidth : Integer.MAX_VALUE;
+        if (profiles) {
+            visibleRows = Math.max(1, (bodyHeight + GAP) / ROW);
+            drawProfiles(canvas, left + PAD, bodyTop, listWidth - 6, mouseX, mouseY);
+        } else if (selected != null) {
+            visibleRows = Math.max(1, (bodyHeight + GAP) / ROW);
+            rows = listed(selected).size();
+            clampOffset();
+            drawSettings(canvas, selected, left + PAD, bodyTop, listWidth - 6, offset, visibleRows, mouseX, mouseY);
+        } else {
+            drawModules(canvas, left + PAD, bodyTop, listWidth - 6, bodyHeight, split, mouseX, mouseY, dt);
+        }
+        drawScrollBar(canvas, left + PAD + listWidth - 3, bodyTop, bodyHeight);
+        if (split) {
+            drawSide(canvas, sideLeft, bodyTop, panelWidth - listWidth - 3 * PAD, bodyHeight, mouseX, mouseY);
+        }
         String footer = !warning.isEmpty() ? warning : capturing != null ? "Aperte uma tecla (Esc limpa)"
                 : profiles && !profileHint.isEmpty() ? profileHint : "Perfil: " + core.profile();
-        canvas.text(fit(canvas, footer, inner), x, top + panelHeight - FOOTER + 4,
+        canvas.text(fit(canvas, footer, panelWidth - 2 * PAD), left + PAD, top + panelHeight - FOOTER + 4,
                 warning.isEmpty() ? Theme.TEXT_MUTED : Theme.DANGER, false);
     }
 
@@ -181,7 +157,7 @@ public final class MenuView implements View {
                 return ((AppearanceModule) module).menuWidth();
             }
         }
-        return 440;
+        return 520;
     }
 
     private int menuHeight() {
@@ -190,7 +166,7 @@ public final class MenuView implements View {
                 return ((AppearanceModule) module).menuHeight();
             }
         }
-        return 264;
+        return 310;
     }
 
     private YinCosmetics cosmetics() {
@@ -209,106 +185,129 @@ public final class MenuView implements View {
         offset = 0;
     }
 
-    /** O item do módulo; sem ele (na 26.4 os itens só existem dentro de um mundo), a inicial num quadrado. */
-    private void drawIcon(Canvas canvas, String name, int x, int y) {
-        Object icon = core.platform().moduleIcon(name);
-        if (icon != null) {
-            canvas.item(icon, x, y);
-            return;
+    /** Marca, contagem de módulos ativos, voltar ou busca, e atalho para o HUD. */
+    private void drawHeader(Canvas canvas, int left, int top, int width, int mouseX, int mouseY) {
+        Shapes.rounded(canvas, left + PAD, top + 8, 20, 20, 6, Theme.ACCENT_SOFT);
+        MenuBackground.logo(core.platform(), canvas, left + PAD + 10, top + 18, 7);
+        canvas.text("Yin Mods", left + PAD + 26, top + 9, Theme.TEXT, false);
+        int on = 0;
+        for (YinModule module : core.modules()) {
+            if (!module.hidden() && module.isEnabled()) {
+                on++;
+            }
         }
-        com.yinclient.moderno.core.Picture picture = core.platform().moduleIconPicture(name);
-        if (picture != null) {
-            canvas.picture(picture, x, y, 16, 16);
-            return;
-        }
-        Shapes.rounded(canvas, x + 1, y + 1, ICON - 2, ICON - 2, 3, Theme.ACCENT_SOFT);
-        String letter = name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase(java.util.Locale.ROOT);
-        canvas.text(letter, x + (ICON - canvas.textWidth(letter)) / 2, y + 4, Theme.ACCENT, false);
-    }
+        canvas.text(on + " ativos", left + PAD + 26, top + 20, Theme.TEXT_MUTED, false);
+        canvas.fill(left, top + HEADER - 1, width, 1, MenuBackground.BORDER);
 
-    private static SidebarIcon icon(Category category) {
-        switch (category) {
-            case PERFORMANCE:
-                return SidebarIcon.PERFORMANCE;
-            case PVP:
-                return SidebarIcon.PVP;
-            case VISUAL:
-                return SidebarIcon.VISUAL;
-            default:
-                return SidebarIcon.UTILITY;
-        }
-    }
-
-    private int entry(Canvas canvas, SidebarIcon icon, String label, boolean active, int x, int y, int width, int mouseX, int mouseY,
-                      Runnable action) {
-        int height = 18;
-        boolean hover = mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height;
-        if (active) {
-            Shapes.rounded(canvas, x, y, width, height, Theme.RADIUS, Theme.ACCENT_SOFT);
-            Shapes.rounded(canvas, x, y + 4, 2, height - 8, 1, Theme.ACCENT);
-        } else if (hover) {
-            Shapes.rounded(canvas, x, y, width, height, Theme.RADIUS, Theme.SURFACE_HOVER);
-        }
-        int tint = active ? Theme.ACCENT : Theme.TEXT_MUTED;
-        int textX = x + Theme.PADDING - 1 + SidebarIcon.SIZE + 4;
-        icon.draw(x + Theme.PADDING - 1, y + (height - SidebarIcon.SIZE) / 2,
-                (left, top, wide, tall) -> canvas.fill(left, top, wide, tall, tint));
-        canvas.text(fit(canvas, label, x + width - 2 - textX), textX, y + 5,
-                active ? Theme.TEXT : Theme.TEXT_MUTED, false);
-        hits.add(new Hit(x, y, width, height, b -> action.run()));
-        return height + 2;
-    }
-
-    private void drawHeader(Canvas canvas, int x, int top, int inner, int mouseX, int mouseY) {
         int y = top + (HEADER - CONTROL) / 2;
+        int right = left + width - PAD;
         if (selected != null) {
             YinModule module = selected;
             int back = canvas.textWidth("Voltar") + 12;
             int reset = canvas.textWidth("Restaurar") + 12;
-            button(canvas, x, y, back, CONTROL, "Voltar", false, mouseX, mouseY, b -> {
+            button(canvas, right - reset, y, reset, CONTROL, "Restaurar", false, mouseX, mouseY,
+                    b -> module.resetSettings());
+            button(canvas, right - reset - GAP - back, y, back, CONTROL, "Voltar", false, mouseX, mouseY, b -> {
                 selected = null;
                 offset = 0;
             });
-            button(canvas, x + inner - reset, y, reset, CONTROL, "Restaurar", false, mouseX, mouseY,
-                    b -> module.resetSettings());
-            String title = fit(canvas, module.name(), inner - back - reset - 2 * GAP);
-            canvas.text(title, x + back + GAP + (inner - back - reset - 2 * GAP - canvas.textWidth(title)) / 2, y + 3,
-                    Theme.TEXT, true);
+            int room = right - reset - back - 3 * GAP - (left + PAD + 90);
+            canvas.text(fit(canvas, module.name(), room), left + PAD + 90, y + 3, Theme.ACCENT, false);
             return;
         }
-        if (profiles) {
-            canvas.text("Perfis prontos", x, y + 3, Theme.TEXT, true);
-            return;
-        }
-        int hud = canvas.textWidth("Editar HUD") + 12;
+        int hud = canvas.textWidth("Ver HUD") + 12;
         int active = canvas.textWidth("Ativos") + 12;
-        int box = inner - hud - active - 2 * GAP;
-        Shapes.rounded(canvas, x, y, box, CONTROL, Theme.RADIUS, Theme.CONTROL);
+        int hudX = right - hud;
+        button(canvas, hudX, y, hud, CONTROL, "Ver HUD", false, mouseX, mouseY,
+                b -> core.platform().open(new HudEditorView(core)));
+        if (profiles) {
+            return;
+        }
+        int activeX = hudX - GAP - active;
+        int box = Math.min(150, activeX - GAP - (left + PAD + 90));
+        int boxX = activeX - GAP - box;
+        Shapes.rounded(canvas, boxX, y, box, CONTROL, Theme.RADIUS, Theme.CONTROL);
         if (searching) {
-            canvas.fill(x, y + CONTROL - 1, box, 1, Theme.ACCENT);
+            canvas.fill(boxX + 2, y + CONTROL - 1, box - 4, 1, Theme.ACCENT);
         }
         String typed = searching ? query + "_" : query;
         if (typed.isEmpty()) {
-            canvas.text("Buscar módulo...", x + 5, y + 3, Theme.TEXT_MUTED, false);
+            canvas.text(fit(canvas, "Buscar mod...", box - 10), boxX + 5, y + 3, Theme.TEXT_MUTED, false);
         } else {
             while (typed.length() > 1 && canvas.textWidth(typed) > box - 10) {
                 typed = typed.substring(1);
             }
-            canvas.text(typed, x + 5, y + 3, Theme.TEXT, false);
+            canvas.text(typed, boxX + 5, y + 3, Theme.TEXT, false);
         }
-        hits.add(new Hit(x, y, box, CONTROL, b -> {
+        hits.add(new Hit(boxX, y, box, CONTROL, b -> {
             searching = true;
             if (b == 1) {
                 query = "";
                 offset = 0;
             }
         }));
-        button(canvas, x + box + GAP, y, active, CONTROL, "Ativos", onlyEnabled, mouseX, mouseY, b -> {
+        button(canvas, activeX, y, active, CONTROL, "Ativos", onlyEnabled, mouseX, mouseY, b -> {
             onlyEnabled = !onlyEnabled;
             offset = 0;
         });
-        button(canvas, x + box + GAP + active + GAP, y, hud, CONTROL, "Editar HUD", false, mouseX, mouseY,
-                b -> core.platform().open(new HudEditorView(core)));
+    }
+
+    /** Abas de categoria, cosméticos, perfis e aparência; quebram de linha se faltar espaço. */
+    private int drawTabs(Canvas canvas, int left, int top, int width, int mouseX, int mouseY) {
+        List<String> labels = new ArrayList<>();
+        List<Boolean> actives = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        labels.add("Todos");
+        actives.add(!profiles && selected == null && category == null);
+        actions.add(() -> select(null));
+        for (Category each : Category.values()) {
+            if (modulesOf(each).isEmpty()) {
+                continue;
+            }
+            labels.add(shortName(each));
+            actives.add(!profiles && selected == null && category == each);
+            actions.add(() -> select(each));
+        }
+        YinCosmetics cosmetics = cosmetics();
+        if (cosmetics != null) {
+            labels.add("Cosméticos");
+            actives.add(false);
+            actions.add(() -> core.platform().open(new CosmeticsView(core.platform(), cosmetics)));
+        }
+        labels.add("Perfis");
+        actives.add(profiles);
+        actions.add(() -> {
+            profiles = true;
+            selected = null;
+            offset = 0;
+            warning = "";
+        });
+        for (YinModule each : core.modules()) {
+            if (each.hidden() && each.name().equals(AppearanceModule.NAME)) {
+                labels.add(AppearanceModule.NAME);
+                actives.add(!profiles && selected == each);
+                actions.add(() -> {
+                    profiles = false;
+                    selected = each;
+                    offset = 0;
+                });
+            }
+        }
+        int x = left + PAD;
+        int y = top + (TABS - CONTROL) / 2;
+        for (int i = 0; i < labels.size(); i++) {
+            int tab = canvas.textWidth(labels.get(i)) + 12;
+            if (x + tab > left + width - PAD) {
+                x = left + PAD;
+                y += CONTROL + GAP;
+            }
+            Runnable action = actions.get(i);
+            button(canvas, x, y, tab, CONTROL, labels.get(i), actives.get(i), mouseX, mouseY, b -> action.run());
+            x += tab + GAP;
+        }
+        int height = y + CONTROL + (TABS - CONTROL) / 2 - top;
+        canvas.fill(left, top + height, width, 1, MenuBackground.BORDER);
+        return height;
     }
 
     /** Mostra que a lista continua; a roda do mouse rola. */
@@ -355,34 +354,32 @@ public final class MenuView implements View {
         }
     }
 
-    private boolean configurable(YinModule module) {
+    private List<Setting<?>> listed(YinModule module) {
+        List<Setting<?>> settings = new ArrayList<>();
         for (Setting<?> setting : module.settings()) {
             if (module.listed(setting)) {
-                return true;
+                settings.add(setting);
             }
         }
-        return false;
+        return settings;
     }
 
-    private void drawModules(Canvas canvas, int x, int top, int width, int contentHeight, int mouseX, int mouseY,
-                             float dt) {
+    private void drawModules(Canvas canvas, int x, int top, int width, int contentHeight, boolean split,
+                             int mouseX, int mouseY, float dt) {
         List<YinModule> modules = filtered();
         if (modules.isEmpty()) {
             canvas.text(onlyEnabled ? "Nenhum módulo ligado aqui." : "Nada encontrado.", x, top + 6,
                     Theme.TEXT_MUTED, false);
             rows = 0;
+            focused = null;
             return;
         }
-        if (listLayout()) {
-            visibleRows = Math.max(1, (contentHeight + GAP) / LIST_ROW);
-            rows = modules.size();
-            clampOffset();
-            for (int i = offset; i < rows && i < offset + visibleRows; i++) {
-                listRow(canvas, modules.get(i), x, top + (i - offset) * LIST_ROW, width, mouseX, mouseY, dt);
-            }
-            return;
+        // Sem escolha, ou fora do filtro, o painel mostra o primeiro da lista.
+        if (split && !modules.contains(focused)) {
+            focused = modules.get(0);
+            sideOffset = 0;
         }
-        int columns = Math.max(1, Math.min(4, (width + GAP) / (86 + GAP)));
+        int columns = width >= 220 ? 2 : 1;
         int cardWidth = (width - (columns - 1) * GAP) / columns;
         rows = (modules.size() + columns - 1) / columns;
         visibleRows = Math.max(1, (contentHeight + GAP) / (CARD + GAP));
@@ -393,118 +390,82 @@ public final class MenuView implements View {
                 if (index >= modules.size()) {
                     break;
                 }
-                card(canvas, modules.get(index), x + c * (cardWidth + GAP), top + (line - offset) * (CARD + GAP),
+                card(canvas, modules.get(index), split, x + c * (cardWidth + GAP), top + (line - offset) * (CARD + GAP),
                         cardWidth, mouseX, mouseY, dt);
             }
         }
     }
 
-    private boolean listLayout() {
-        for (YinModule module : core.modules()) {
-            if (module instanceof AppearanceModule) {
-                return ((AppearanceModule) module).listLayout();
-            }
-        }
-        return true;
-    }
-
-    /** Uma linha da lista: barra de destaque, ícone, nome, descrição, seta e interruptor. */
-    private void listRow(Canvas canvas, YinModule module, int x, int y, int width, int mouseX, int mouseY,
-                         float dt) {
+    private void card(Canvas canvas, YinModule module, boolean split, int x, int y, int width, int mouseX,
+                      int mouseY, float dt) {
         float target = module.isEnabled() ? 1 : 0;
         float now = lit.getOrDefault(module, target);
         now += (target - now) * Math.min(1, dt * 14);
         lit.put(module, now);
-        boolean has = configurable(module);
-        int height = LIST_ROW - GAP;
-        int switchX = x + width - PAD - Theme.SWITCH_WIDTH;
-        int arrowX = switchX - GAP - ARROW;
-        int controlY = y + (height - CONTROL) / 2;
-        hits.add(new Hit(switchX, controlY, Theme.SWITCH_WIDTH, CONTROL, b -> module.setEnabled(!module.isEnabled())));
-        if (has) {
-            hits.add(new Hit(arrowX, controlY, ARROW, CONTROL, b -> {
-                selected = module;
-                offset = 0;
-            }));
-        }
-        hits.add(new Hit(x, y, width, height, b -> {
-            if (b == 0) {
-                module.setEnabled(!module.isEnabled());
-            } else if (b == 1 && has) {
-                selected = module;
-                offset = 0;
-            }
-        }));
-
-        boolean hover = mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height;
-        int base = hover ? Theme.SURFACE_HOVER : Theme.SURFACE;
-        Shapes.rounded(canvas, x, y, width, height, Theme.RADIUS, base);
-        if (now > 0.02F) {
-            Shapes.rounded(canvas, x + 1, y + 6, 2, height - 12, 1, Shapes.mix(base, Theme.ACCENT, now));
-        }
-        int textX = x + PAD + 4 + ICON + PAD;
-        drawIcon(canvas, module.name(), x + PAD + 4, y + (height - ICON) / 2);
-        // Sem configurações, o texto usa o espaço da seta.
-        int textWidth = (has ? arrowX : switchX - GAP) - textX - PAD;
-        canvas.text(fit(canvas, module.name(), textWidth), textX, y + 5,
-                now > 0.5F ? Theme.ACCENT : Theme.TEXT, false);
-        canvas.text(fit(canvas, ModuleInfo.of(module.name()), textWidth), textX, y + 18, Theme.TEXT_MUTED, false);
-        if (has) {
-            boolean overArrow = mouseX >= arrowX && mouseX < arrowX + ARROW && mouseY >= controlY
-                    && mouseY < controlY + CONTROL;
-            Shapes.rounded(canvas, arrowX, controlY, ARROW, CONTROL, Theme.RADIUS,
-                    overArrow ? Theme.CONTROL_HOVER : Theme.CONTROL);
-            canvas.text(">", arrowX + (ARROW - canvas.textWidth(">")) / 2, controlY + 3, Theme.TEXT, false);
-        }
-        pill(canvas, switchX, controlY + 1, now);
-    }
-
-    private void card(Canvas canvas, YinModule module, int x, int y, int width, int mouseX, int mouseY, float dt) {
-        float target = module.isEnabled() ? 1 : 0;
-        float now = lit.getOrDefault(module, target);
-        now += (target - now) * Math.min(1, dt * 14);
-        lit.put(module, now);
-        boolean has = configurable(module);
-        int controlY = y + PAD + ICON + 3;
-        int switchX = x + width - PAD - Theme.SWITCH_WIDTH;
-        int optionsWidth = switchX - GAP - (x + PAD);
-        // Os controles vêm antes do fundo: o primeiro registro sob o cursor é o que age.
-        hits.add(new Hit(switchX, controlY, Theme.SWITCH_WIDTH, CONTROL, b -> module.setEnabled(!module.isEnabled())));
-        if (has) {
-            hits.add(new Hit(x + PAD, controlY, optionsWidth, CONTROL, b -> {
-                selected = module;
-                offset = 0;
-            }));
-        }
-        hits.add(new Hit(x, y, width, CARD, b -> {
-            if (b == 0) {
-                module.setEnabled(!module.isEnabled());
-            } else if (b == 1 && has) {
-                selected = module;
-                offset = 0;
-            }
-        }));
-
+        boolean has = !listed(module).isEmpty();
         boolean hover = mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + CARD;
-        int base = hover ? Theme.SURFACE_HOVER : Theme.SURFACE;
-        if (now > 0.02F) {
-            Shapes.rounded(canvas, x, y, width, CARD, Theme.RADIUS, Shapes.mix(base, Theme.ACCENT, now));
-            Shapes.rounded(canvas, x + 1, y + 1, width - 2, CARD - 2, Theme.RADIUS - 1, base);
-        } else {
-            Shapes.rounded(canvas, x, y, width, CARD, Theme.RADIUS, base);
+        MenuBackground.panel(canvas, x, y, width, CARD, 8, split && module == focused || hover);
+        int switchX = x + width - 7 - Theme.SWITCH_WIDTH;
+        // A chave vem antes do cartão: o primeiro registro sob o cursor é o que age.
+        hits.add(new Hit(switchX, y + 6, Theme.SWITCH_WIDTH, CONTROL, b -> module.setEnabled(!module.isEnabled())));
+        hits.add(new Hit(x, y, width, CARD, b -> {
+            if (split) {
+                focused = module;
+                sideOffset = 0;
+            } else if (has) {
+                selected = module;
+                offset = 0;
+            } else {
+                module.setEnabled(!module.isEnabled());
+            }
+        }));
+        int textWidth = switchX - GAP - (x + 7);
+        canvas.text(fit(canvas, module.name(), textWidth), x + 7, y + 8, Theme.TEXT, false);
+        canvas.text(shortName(module.category()), x + 7, y + 19, Theme.TEXT_MUTED, false);
+        pill(canvas, switchX, y + 7, now);
+        canvas.fill(x + 7, y + 33, width - 14, 1, MenuBackground.BORDER);
+        String label = has ? "Config" : "Sem opções";
+        canvas.text(label, x + width - 7 - canvas.textWidth(label), y + 39,
+                hover && has ? Theme.TEXT : Theme.TEXT_MUTED, false);
+    }
+
+    /** Descrição e opções do módulo escolhido. */
+    private void drawSide(Canvas canvas, int x, int y, int width, int height, int mouseX, int mouseY) {
+        Shapes.rounded(canvas, x, y, width, height, 8, MenuBackground.BORDER);
+        Shapes.rounded(canvas, x + 1, y + 1, width - 2, height - 2, 7, Theme.SIDEBAR);
+        YinModule module = focused;
+        if (module == null) {
+            return;
         }
-        drawIcon(canvas, module.name(), x + PAD, y + PAD);
-        canvas.text(fit(canvas, module.name(), width - 3 * PAD - ICON), x + PAD + ICON + PAD, y + PAD + 4,
-                Theme.TEXT, false);
-        boolean overOptions = has && mouseX >= x + PAD && mouseX < x + PAD + optionsWidth && mouseY >= controlY
-                && mouseY < controlY + CONTROL;
-        Shapes.rounded(canvas, x + PAD, controlY, optionsWidth, CONTROL, Theme.RADIUS,
-                overOptions ? Theme.CONTROL_HOVER : Theme.CONTROL);
-        String label = has ? (canvas.textWidth("Opções") + 6 <= optionsWidth ? "Opções" : ">") : "Sem opções";
-        label = fit(canvas, label, optionsWidth - 4);
-        canvas.text(label, x + PAD + (optionsWidth - canvas.textWidth(label)) / 2, controlY + 3,
-                has ? Theme.TEXT : Theme.TEXT_MUTED, false);
-        pill(canvas, switchX, controlY + 1, now);
+        int inner = width - 2 * PAD;
+        canvas.text(shortName(module.category()).toUpperCase(java.util.Locale.ROOT), x + PAD, y + PAD, Theme.ACCENT, false);
+        canvas.text(fit(canvas, module.name(), inner), x + PAD, y + PAD + 11, Theme.TEXT, false);
+        int top = y + PAD + 24;
+        for (String line : wrap(canvas, ModuleInfo.of(module.name()), inner)) {
+            canvas.text(line, x + PAD, top, Theme.TEXT_MUTED, false);
+            top += 10;
+        }
+        top += 4;
+        sideRows = listed(module).size();
+        sideVisible = Math.max(1, (y + height - PAD - top + GAP) / ROW);
+        sideOffset = Math.max(0, Math.min(sideOffset, sideRows - sideVisible));
+        drawSettings(canvas, module, x + PAD, top, inner, sideOffset, sideVisible, mouseX, mouseY);
+    }
+
+    private static List<String> wrap(Canvas canvas, String text, int width) {
+        List<String> lines = new ArrayList<>();
+        StringBuilder line = new StringBuilder();
+        for (String word : text.split(" ")) {
+            if (line.length() > 0 && canvas.textWidth(line + " " + word) > width) {
+                lines.add(line.toString());
+                line.setLength(0);
+            }
+            line.append(line.length() > 0 ? " " : "").append(word);
+        }
+        if (line.length() > 0) {
+            lines.add(line.toString());
+        }
+        return lines;
     }
 
     private void drawProfiles(Canvas canvas, int x, int top, int width, int mouseX, int mouseY) {
@@ -539,18 +500,12 @@ public final class MenuView implements View {
         }
     }
 
-    private void drawSettings(Canvas canvas, int x, int top, int width, int mouseX, int mouseY) {
-        List<Setting<?>> settings = new ArrayList<>();
-        for (Setting<?> setting : selected.settings()) {
-            if (selected.listed(setting)) {
-                settings.add(setting);
-            }
-        }
-        rows = settings.size();
-        clampOffset();
-        for (int i = offset; i < rows && i < offset + visibleRows; i++) {
+    private void drawSettings(Canvas canvas, YinModule module, int x, int top, int width, int from, int visible,
+                              int mouseX, int mouseY) {
+        List<Setting<?>> settings = listed(module);
+        for (int i = from; i < settings.size() && i < from + visible; i++) {
             Setting<?> setting = settings.get(i);
-            int y = top + (i - offset) * ROW;
+            int y = top + (i - from) * ROW;
             boolean hover = mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + ROW - 2;
             Shapes.rounded(canvas, x, y, width, ROW - 2, Theme.RADIUS, hover ? Theme.SURFACE_HOVER : Theme.SURFACE);
             int right = x + width - 6;
@@ -565,14 +520,14 @@ public final class MenuView implements View {
                 hits.add(new Hit(x, y, width, ROW - 2, b -> editing = (StringSetting) setting));
                 continue;
             }
-            canvas.text(fit(canvas, setting.getName(), width - 112), x + 8, y + 6, Theme.TEXT, false);
+            canvas.text(fit(canvas, setting.getName(), setting instanceof BooleanSetting ? width - 40 : width - 96), x + 8, y + 6, Theme.TEXT, false);
             if (setting instanceof BooleanSetting) {
                 BooleanSetting flag = (BooleanSetting) setting;
                 pill(canvas, right - Theme.SWITCH_WIDTH, y + 4, flag.get() ? 1 : 0);
                 hits.add(new Hit(x, y, width, ROW - 2, b -> flag.toggle()));
             } else if (setting instanceof ModeSetting) {
                 ModeSetting mode = (ModeSetting) setting;
-                String value = fit(canvas, mode.get(), 96);
+                String value = fit(canvas, mode.get(), 84);
                 canvas.text(value, right - canvas.textWidth(value), y + 6, Theme.ACCENT, false);
                 hits.add(new Hit(x, y, width, ROW - 2, b -> mode.cycle()));
             } else if (setting instanceof NumberSetting) {
@@ -629,7 +584,8 @@ public final class MenuView implements View {
     /** Chave arredondada; {@code amount} vai de 0 (desligada) a 1 (ligada). */
     static void pill(Canvas canvas, int x, int y, float amount) {
         Shapes.rounded(canvas, x, y, Theme.SWITCH_WIDTH, 12, 6, Shapes.mix(Theme.CONTROL_HOVER, Theme.ACCENT, amount));
-        Shapes.circle(canvas, x + 6 + (Theme.SWITCH_WIDTH - 12) * amount, y + 6, 4, 0xFFFFFFFF);
+        Shapes.circle(canvas, x + 6 + (Theme.SWITCH_WIDTH - 12) * amount, y + 6, 4,
+                Shapes.mix(Theme.TEXT, Theme.ON_ACCENT, amount));
     }
 
     private void button(Canvas canvas, int x, int y, int width, int height, String label, boolean active, int mouseX,
@@ -735,6 +691,10 @@ public final class MenuView implements View {
 
     @Override
     public void scroll(int mouseX, int mouseY, int direction) {
+        if (mouseX / factor >= sideLeft) {
+            sideOffset = Math.max(0, Math.min(sideOffset - direction, sideRows - sideVisible));
+            return;
+        }
         offset -= direction;
         clampOffset();
     }

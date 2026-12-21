@@ -3,18 +3,18 @@
   import { api, type AccountView, type CosmeticsView, type InstanceView } from "../lib/bridge";
   import { errorText } from "../lib/util";
   import { go } from "../lib/nav";
+  import { chosenInstance } from "../lib/play";
   import { ACCOUNT_CAPES, defaultLook, lookFromSettings, OUTFITS, settingsFromLook, Slot, SLOTS, STYLES, type Look } from "../lib/skin/catalog";
   import { PALETTE } from "../lib/palette";
   import { skinFor } from "../lib/skin/view";
   import type { Skin } from "../lib/skin/render";
+  import { Shuffle, Trash2 } from "@lucide/svelte";
+  import Head from "../components/Head.svelte";
   import ColorPanel from "../components/ColorPanel.svelte";
   import CosmeticThumb from "../components/CosmeticThumb.svelte";
-  import Icon from "../components/Icon.svelte";
-  import PageHead from "../components/PageHead.svelte";
   import SkinViewer from "../components/SkinViewer.svelte";
-  import shot from "../assets/cosmeticos.jpg";
 
-  let { instanceId: initialInstance = "" }: { instanceId?: string } = $props();
+  const initialInstance = $chosenInstance;
   const MOTIONS = [["Parado", 0], ["Andando", 0.5], ["Correndo", 1]] as const;
 
   let instances = $state<InstanceView[] | null>(null);
@@ -25,6 +25,8 @@
   let saved = $state<Look>(defaultLook());
   let look = $state<Look>(defaultLook());
   let slot = $state(0);
+  /** -1 mostra os itens de todos os lugares, como o filtro "Todos" da grade. */
+  let shown = $state(-1);
   let swing = $state(0.5);
   let busy = $state(false);
   let error = $state<string | null>(null);
@@ -135,122 +137,85 @@
     colors: SLOTS.map(() => PALETTE[Math.floor(Math.random() * PALETTE.length)]!),
     effects: SLOTS.map(() => "Fixa" as const),
   });
+
+  const cards = $derived(SLOTS.flatMap((info, s) => (shown === -1 || shown === s ? info.options.map((name, item) => ({ s, item, name, title: info.title })).filter((c) => c.item > 0) : [])));
+
+  function equip(s: number, item: number): void {
+    slot = s;
+    set({ items: look.items.map((old, i) => (i === s ? (old === item ? 0 : item) : old)) });
+  }
+  const tab = (on: boolean) => `px-3 py-1.5 rounded-lg text-xs font-semibold ${on ? "accent-bg-soft border accent-border text-white" : "btn-ghost text-slate-300"}`;
 </script>
 
-<section class="stack">
-  <PageHead title="Cosméticos" text="Capas, asas e acessórios por instância. Salvos sozinhos." hue={320} seed={5} image={shot} />
-  {#if error}<p class="alert error">{error}</p>{/if}
+<section class="space-y-4">
+  <Head title="Cosméticos Yin" text="Capas, asas e acessórios por perfil, salvos sozinhos.">
+    <div class="flex items-center gap-1.5 flex-wrap">
+      <button type="button" class={tab(shown === -1)} onclick={() => (shown = -1)}>Todos</button>
+      {#each SLOTS as info, i (info.title)}<button type="button" class={tab(shown === i)} onclick={() => { shown = i; slot = i; }}>{info.title}</button>{/each}
+    </div>
+  </Head>
+  {#if error}<p class="notice notice-error">{error}</p>{/if}
+  {#if data?.suspended}<p class="notice notice-error">Os cosméticos estão suspensos nesta instalação.</p>{/if}
 
   {#if instances?.length === 0}
-    <div class="empty card">
-      <div class="empty-icon"><Icon name="box" /></div>
-      <h2>Crie uma instância primeiro</h2>
-      <p>Cada instância guarda o próprio visual.</p>
-      <button class="btn primary" onclick={() => go("new")}><Icon name="plus" /> Nova instância</button>
-    </div>
+    <p class="notice notice-info">Crie um perfil em <button type="button" class="underline" onclick={() => go("versions")}>Versões</button> para usar cosméticos.</p>
   {:else}
-    <div class="wardrobe">
-      <div class="card stage">
-        <div class="viewer"><SkinViewer {skin} {look} back label="Prévia dos cosméticos" {swing} /></div>
-        <div class="segmented" role="group" aria-label="Movimento na prévia">
-          {#each MOTIONS as [label, value] (label)}
-            <button type="button" aria-pressed={swing === value} onclick={() => (swing = value)}>{label}</button>
-          {/each}
-        </div>
-        <label class="field">Instância
-          <select value={instanceId} onchange={(e) => { pending?.(); instanceId = e.currentTarget.value; }}>
-            {#each instances ?? [] as i (i.id)}<option value={i.id}>{i.name} · {i.minecraftVersion}</option>{/each}
-          </select>
-        </label>
-        {#if accounts.length > 0}
-          <label class="field">Skin da conta
-            <select bind:value={accountUuid}>
-              {#each accounts as a (a.uuid)}<option value={a.uuid}>{a.username}</option>{/each}
-            </select>
-          </label>
-        {/if}
-        {#if data?.suspended}<p class="alert error">Os cosméticos estão suspensos nesta instalação.</p>{/if}
+    {#if yinOff}
+      <div class="notice notice-warn flex items-center justify-between gap-3">
+        <span>O Yin Client está desligado em <b>{instance!.name}</b>: os cosméticos não aparecem no jogo.</span>
+        <button type="button" class="btn-ghost px-3 py-1.5 rounded-lg text-xs font-semibold text-white shrink-0" onclick={() => void enableYin()}>Ligar o Yin Client</button>
+      </div>
+    {/if}
+    <div class="grid grid-cols-[minmax(0,1fr)_250px] gap-3.5 items-start">
+      <div class="grid grid-cols-2 lg:grid-cols-3 gap-3.5">
+        {#each cards as c (`${c.s}-${c.item}`)}
+          {@const on = look.items[c.s] === c.item}
+          <div class="glass-card rounded-2xl overflow-hidden flex flex-col" class:accent-border={on}>
+            <div class="h-32 bg-gradient-to-br from-slate-800/80 to-black flex items-center justify-center overflow-hidden">
+              <div class="w-28"><CosmeticThumb slot={c.s} item={c.item} style={look.styles[c.s]!} color={look.colors[c.s]!} detail={look.detail} {skin} /></div>
+            </div>
+            <div class="p-3.5 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-white truncate">{c.name}</div>
+                <div class="text-[10px] text-slate-400">{c.title}</div>
+              </div>
+              <button type="button" class="{on ? 'accent-bg-soft border accent-border accent-text' : 'btn-ghost text-white'} px-3 py-1.5 rounded-lg text-[11px] font-semibold shrink-0" aria-pressed={on} onclick={() => equip(c.s, c.item)}>{on ? "Equipado" : "Equipar"}</button>
+            </div>
+          </div>
+        {/each}
       </div>
 
-      <div class="card stack">
-        {#if yinOff}
-          <div class="alert warn">
-            <span class="grow">O Yin Client está desligado em <b>{instance!.name}</b>: os cosméticos não aparecem no jogo.</span>
-            <button type="button" class="btn sm" onclick={() => void enableYin()}>Ligar o Yin Client</button>
-          </div>
-        {:else}
-          <p class="xs muted" role="status">
-            {#if busy || (touched && dirty && !error)}<span class="spinner"></span> Salvando…
-            {:else}{touched && !error ? "✓ Salvo em" : "Mudanças são salvas sozinhas em"} {instance?.name ?? "…"}. Vale na próxima vez que o jogo abrir.{/if}
-          </p>
+      <div class="glass-card rounded-2xl p-4 space-y-3 sticky top-0 max-h-[calc(100vh-9rem)] overflow-y-auto">
+        <div class="h-56"><SkinViewer {skin} {look} back label="Prévia dos cosméticos" {swing} /></div>
+        <div class="flex gap-1.5">{#each MOTIONS as [label, value] (label)}<button type="button" class="flex-1 {tab(swing === value)} !px-1" onclick={() => (swing = value)}>{label}</button>{/each}</div>
+        <select class="field-input" aria-label="Perfil" value={instanceId} onchange={(e) => { pending?.(); instanceId = e.currentTarget.value; chosenInstance.set(instanceId); }}>
+          {#each instances ?? [] as i (i.id)}<option value={i.id}>{i.name} · {i.minecraftVersion}</option>{/each}
+        </select>
+        {#if accounts.length > 1}
+          <select class="field-input" aria-label="Skin da conta" bind:value={accountUuid}>{#each accounts as a (a.uuid)}<option value={a.uuid}>{a.username}</option>{/each}</select>
         {/if}
+        <p class="text-[11px] text-slate-500" role="status">{busy || (touched && dirty && !error) ? "Salvando..." : touched ? "Salvo. Vale na próxima vez que o jogo abrir." : "Mudanças são salvas sozinhas."}</p>
 
-        <div class="inline">
-          <span class="xs muted">Conjuntos</span>
-          {#each OUTFITS as o (o.title)}<button class="btn sm" onclick={() => wear(o.items, o.colors)}>{o.title}</button>{/each}
-          <button class="btn sm" onclick={shuffle}><Icon name="shuffle" /> Sortear</button>
-          <button class="btn sm ghost" onclick={() => set({ items: SLOTS.map(() => 0) })}><Icon name="trash" /> Tirar tudo</button>
-        </div>
-
-        <div class="segmented" role="tablist">
-          {#each SLOTS as s, i (s.title)}
-            <button role="tab" aria-selected={slot === i} onclick={() => (slot = i)}>{s.title}{#if look.items[i]}<span class="dot"></span>{/if}</button>
-          {/each}
-        </div>
-
+        <div class="border-t border-white/10 pt-3 text-[10px] uppercase tracking-widest accent-text font-semibold">{info.title}</div>
         {#if slot === Slot.CAPE}
-          <div class="row">
-            <span class="xs muted">Capa da Mojang</span>
-            <div class="segmented" role="group" aria-label="Capa da Mojang">
-              {#each ACCOUNT_CAPES as choice (choice)}
-                <button type="button" aria-pressed={look.accountCape === choice} onclick={() => set({ accountCape: choice })}>{choice}</button>
-              {/each}
-            </div>
-            <span class="xs faint">Com uma capa do client, ela nunca aparece.</span>
-          </div>
+          <div class="text-[11px] text-slate-400">Capa da Mojang</div>
+          <div class="flex gap-1.5">{#each ACCOUNT_CAPES as choice (choice)}<button type="button" class="flex-1 {tab(look.accountCape === choice)}" onclick={() => set({ accountCape: choice })}>{choice}</button>{/each}</div>
         {:else}
-          <div class="row">
-            <span class="xs muted">Estilo</span>
-            <div class="segmented" role="group" aria-label="Estilo do desenho">
-              {#each STYLES as style (style)}
-                <button type="button" aria-pressed={look.styles[slot] === style} onclick={() => set({ styles: at(look.styles, style) })}>{style}</button>
-              {/each}
-            </div>
-          </div>
+          <div class="flex gap-1.5">{#each STYLES as style (style)}<button type="button" class="flex-1 {tab(look.styles[slot] === style)}" onclick={() => set({ styles: at(look.styles, style) })}>{style}</button>{/each}</div>
         {/if}
-
         <ColorPanel {look} {slot} onchange={set} />
-
-        <label class="field">
-          {info.adjust.label}: {look.adjust[slot]}{info.adjust.max > 10 ? "%" : ""}
-          <input type="range" min={info.adjust.min} max={info.adjust.max} step={info.adjust.step} value={look.adjust[slot]} oninput={(e) => set({ adjust: at(look.adjust, Number(e.currentTarget.value)) })} />
-          {#if slot === 0}<span class="xs faint">Quanto a capa levanta e ondula quando você se mexe. Em 0% fica parada.</span>{/if}
+        <label class="block">
+          <span class="flex justify-between text-[11px] text-slate-300 mb-1.5"><span>{info.adjust.label}</span><span class="font-mono-num">{look.adjust[slot]}{info.adjust.max > 10 ? "%" : ""}</span></span>
+          <input type="range" class="yin-slider" min={info.adjust.min} max={info.adjust.max} step={info.adjust.step} value={look.adjust[slot]} oninput={(e) => set({ adjust: at(look.adjust, Number(e.currentTarget.value)) })} />
         </label>
 
-        <div class="items">
-          {#each info.options as option, i (option)}
-            <button class="item tile" class:selected={look.items[slot] === i} onclick={() => set({ items: at(look.items, i) })} aria-pressed={look.items[slot] === i}>
-              {#if i === 0}<span class="none" aria-hidden="true">∅</span>
-              {:else}<CosmeticThumb {slot} item={i} style={look.styles[slot]!} color={look.colors[slot]!} detail={look.detail} {skin} />{/if}
-              <span class="xs">{option}</span>
-            </button>
-          {/each}
+        <div class="border-t border-white/10 pt-3 text-[11px] text-slate-400">Conjuntos</div>
+        <div class="flex flex-wrap gap-1.5">
+          {#each OUTFITS as o (o.title)}<button type="button" class="btn-ghost px-2.5 py-1 rounded-lg text-[11px] text-white" onclick={() => wear(o.items, o.colors)}>{o.title}</button>{/each}
+          <button type="button" class="btn-ghost px-2.5 py-1 rounded-lg text-[11px] text-white flex items-center gap-1" onclick={shuffle}><Shuffle class="w-3 h-3" /> Sortear</button>
+          <button type="button" class="btn-ghost px-2.5 py-1 rounded-lg text-[11px] text-slate-300 flex items-center gap-1" onclick={() => set({ items: SLOTS.map(() => 0) })}><Trash2 class="w-3 h-3" /> Tirar tudo</button>
         </div>
       </div>
     </div>
   {/if}
 </section>
-
-<style>
-  .wardrobe { display: grid; grid-template-columns: minmax(14rem, 20rem) minmax(0, 1fr); gap: var(--s-3); align-items: start; }
-  .stage { position: sticky; top: 0; display: flex; flex-direction: column; align-items: stretch; gap: var(--s-3); }
-  .viewer { aspect-ratio: 4 / 5; border-radius: var(--r-md); background: radial-gradient(60% 55% at 50% 45%, var(--accent-soft), transparent); }
-  .stage .segmented { align-self: center; }
-  .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
-  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); margin-left: var(--s-1); display: inline-block; }
-  .items { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: var(--s-2); }
-  .item { display: flex; flex-direction: column; align-items: center; gap: var(--s-1); padding: var(--s-2); cursor: pointer; color: inherit; text-align: center; }
-  .item.selected { border-color: var(--accent); background: var(--accent-soft); }
-  .none { display: grid; place-items: center; width: 100%; aspect-ratio: 1; font-size: 2rem; color: var(--text-3); }
-  @media (max-width: 860px) { .wardrobe { grid-template-columns: 1fr; } .stage { position: static; } .viewer { max-height: 16rem; aspect-ratio: auto; height: 16rem; } }
-</style>

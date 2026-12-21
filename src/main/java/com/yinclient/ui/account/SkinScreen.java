@@ -98,7 +98,7 @@ public class SkinScreen extends GuiScreen {
         GlStateManager.pushMatrix();
         float factor = pixelScale / (float) gameScale;
         GlStateManager.scale(factor, factor, 1.0F);
-        MenuBackground.draw(screenWidth, screenHeight, mouseX, mouseY);
+        MenuBackground.draw(screenWidth, screenHeight);
         canvas.begin(mouseX, mouseY);
         RenderUtils.roundedRect(left, top, panelWidth, panelHeight, Theme.PANEL_RADIUS, 0xF4000000 | Theme.PANEL);
 

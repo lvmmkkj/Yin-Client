@@ -33,6 +33,8 @@ jobs:
       - name: Conferir a versão
         id: versao
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $version = (Select-String -Path gradle.properties -Pattern '^version=(.+)$').Matches[0].Groups[1].Value.Trim()
           $etiqueta = "v$version"
@@ -42,6 +44,8 @@ jobs:
             if ($LASTEXITCODE -eq 0) { throw "A etiqueta $etiqueta já existe: suba a versão no gradle.properties" }
             $global:LASTEXITCODE = 0
           }
+          $existe = gh release list --limit 20 --json tagName | ConvertFrom-Json | Where-Object tagName -eq $etiqueta
+          if ($existe) { throw "Já há uma versão (ou rascunho) $etiqueta: apague antes de publicar de novo" }
           if (-not (Test-Path "versoes/$version.md")) { throw "Falta escrever versoes/$version.md" }
           "VERSAO=$version" >> $env:GITHUB_ENV
           "ETIQUETA=$etiqueta" >> $env:GITHUB_ENV
@@ -55,6 +59,9 @@ jobs:
         run: |
           $env:JAVA_HOME = $env:JAVA_HOME_25_X64
           ./gradlew.bat build --console=plain --no-daemon
+      - name: Testar o servidor do chat
+        shell: pwsh
+        run: ./gradlew.bat testeChat --console=plain --no-daemon "-Porg.gradle.java.installations.fromEnv=JAVA_HOME_8_X64"
       - name: Compilar o instalador
         shell: pwsh
         run: ./instalador/compilar.ps1
@@ -69,17 +76,42 @@ jobs:
             "$($_.FullName)#Mod Fabric $jogo (só para instalar à mão)"
           }
           Get-Content .github/release-cabecalho.md, "versoes/$env:VERSAO.md" | Set-Content notas.md -Encoding utf8
-          # Pelo botão, a etiqueta nasce aqui, no commit que foi compilado.
-          gh release create $env:ETIQUETA --target $env:GITHUB_SHA `
+          # Sai como rascunho: só vai ao ar (tarefa "no-ar") com o instalador do launcher junto.
+          # Pelo botão, a etiqueta nasce ao publicar, no commit que foi compilado.
+          gh release create $env:ETIQUETA --draft --target $env:GITHUB_SHA `
             "build/libs/yinclient-$env:VERSAO.jar#Mod 1.8.9 Forge (só para instalar à mão)" `
             $novas `
             "instalador/saida/YinClient-Instalador.exe#Instalador do Yin 1.8.9 para o Minecraft Launcher" `
             --title "Yin Client $env:VERSAO" `
             --notes-file notas.md
 
-  # Depois da versão no ar, para uma falha aqui não segurar o client.
   yin-launcher:
     needs: publicar
     uses: ./.github/workflows/yin-launcher.yml
     with:
       etiqueta: ${{ needs.publicar.outputs.etiqueta }}
+
+  # Uma falha no launcher não segura o client: o instalador anterior é reaproveitado, com o mesmo
+  # rótulo, para o botão de baixar do site nunca ficar sem arquivo.
+  no-ar:
+    needs: [publicar, yin-launcher]
+    if: ${{ !cancelled() && needs.publicar.result == 'success' }}
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ETIQUETA: ${{ needs.publicar.outputs.etiqueta }}
+    steps:
+      - name: Publicar o rascunho
+        shell: pwsh
+        run: |
+          $nome = "YinLauncher-Instalador.exe"
+          $novo = (gh release view $env:ETIQUETA --json assets | ConvertFrom-Json).assets | Where-Object name -eq $nome
+          if (-not $novo) {
+            $antigo = (gh release view --json assets | ConvertFrom-Json).assets | Where-Object name -eq $nome
+            gh release download --pattern $nome
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            gh release upload $env:ETIQUETA "$nome#$($antigo.label)"
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          gh release edit $env:ETIQUETA --draft=false --latest

@@ -1,14 +1,12 @@
-//! "Jogar" no Rust. Cobre instâncias vanilla, com ou sem Yin-Client (Forge 1.8.9 ou Fabric com
-//! mods de desempenho), com conta offline ou Microsoft. O resto continua no núcleo Node: loaders
-//! que exigem processadores, NeoForge, Quilt, servidor favorito e prioridade de processo.
-//! `try_play` devolve `None` quando o pedido não se encaixa, ou quando não há Java instalado
-//! (aí o Node baixa o Temurin). Nada é alterado antes dessa decisão.
+//! "Jogar": conta, versão (vanilla ou com loader), arquivos, Yin-Client, Java e o processo do jogo.
 
 use crate::accounts;
 use crate::config::{self, Settings};
 use crate::downloader::Options;
 use crate::fabric;
 use crate::forge;
+use crate::loaders::{self, Log};
+use crate::servers;
 use crate::game_files;
 use crate::instances::{self, Instance};
 use crate::java;
@@ -23,10 +21,16 @@ use crate::yin;
 use crate::zip;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter};
 
-const LOADER_FIELDS: [&str; 4] = ["fabricLoaderVersion", "forgeVersionId", "neoforgeVersionId", "quiltLoaderVersion"];
+pub const LOADERS: [(&str, &str); 4] = [
+    ("fabric", "fabricLoaderVersion"),
+    ("forge", "forgeVersionId"),
+    ("neoforge", "neoforgeVersionId"),
+    ("quilt", "quiltLoaderVersion"),
+];
 
 fn now_ms() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
@@ -58,7 +62,7 @@ pub struct Player {
     pub microsoft: bool,
 }
 
-/// Conta pelo uuid: Microsoft primeiro (como o núcleo antigo), depois offline.
+/// Conta pelo uuid: Microsoft primeiro depois offline.
 /// Na Microsoft, o token é renovado e gravado antes de qualquer decisão: o refresh token gira a cada uso.
 async fn resolve_player(uuid: &str) -> Result<Option<Player>, String> {
     // Arquivo de contas Microsoft ilegível não pode travar uma conta offline: só falha se a escolhida for Microsoft.
@@ -85,76 +89,81 @@ async fn resolve_player(uuid: &str) -> Result<Option<Player>, String> {
         .map(|a| Player { username: a.username, uuid: a.uuid, token: String::new(), microsoft: false }))
 }
 
-/// Só entra aqui o que este caminho sabe fazer igual ao núcleo antigo.
-fn eligible(instance: &Instance, _settings: &Settings, _params: &Value) -> bool {
-    let loader_set = LOADER_FIELDS.iter().any(|k| instance.extra.get(*k).is_some_and(|v| !v.is_null()));
-    instance.loader == "vanilla" && !loader_set
+/// Loader que o próprio perfil instalou.
+fn own_loader(instance: &Instance) -> &'static str {
+    LOADERS
+        .iter()
+        .find(|(_, field)| instance.extra.get(*field).is_some_and(|v| v.as_str().is_some_and(|s| !s.is_empty())))
+        .map_or("vanilla", |(loader, _)| loader)
 }
 
-/// Servidor salvo pelo id: devolve host e porta e conta a entrada (playCount, lastPlayedAt).
-fn resolve_server(params: &Value) -> Result<Option<(String, i64)>, String> {
-    let Some(id) = params.get("serverId").and_then(Value::as_str).filter(|s| !s.is_empty()) else {
-        return Ok(None);
-    };
-    let file = config::data_dir().join("servers.json");
-    let mut list: Vec<Value> = match config::read_json(&file)? {
-        Some(Value::Array(items)) => items,
-        _ => Vec::new(),
-    };
-    let entry = list
-        .iter_mut()
-        .find(|s| s.get("id").and_then(Value::as_str) == Some(id))
-        .ok_or_else(|| "Servidor não encontrado.".to_string())?;
-    let host = entry.get("host").and_then(Value::as_str).unwrap_or("").to_string();
-    let port = entry.get("port").and_then(Value::as_i64).unwrap_or(25565);
-    let count = entry.get("playCount").and_then(Value::as_i64).unwrap_or(0) + 1;
-    entry["playCount"] = json!(count);
-    entry["lastPlayedAt"] = json!(now_ms());
-    config::write_json(&file, &list)?;
-    Ok(Some((host, port)))
+fn loader_value<'a>(instance: &'a Instance, field: &str) -> &'a str {
+    instance.extra.get(field).and_then(Value::as_str).unwrap_or("")
 }
 
-/// Responde ao `play` se der para fazer aqui; `None` manda o pedido para o Node.
-pub async fn try_play(app: &AppHandle, params: &Value) -> Option<Result<Value, String>> {
-    let instance_id = params.get("instanceId").and_then(Value::as_str)?.trim().to_string();
-    let account_uuid = params.get("accountUuid").and_then(Value::as_str)?.trim().to_string();
-    let settings = config::read_settings().ok()?;
-    let instance = instances::read_all(&instances_file()).ok()?.into_iter().find(|i| i.id == instance_id)?;
-    if !eligible(&instance, &settings, params) {
-        return None;
+/// Responde ao `play`.
+pub async fn play(app: &AppHandle, params: &Value) -> Result<Value, String> {
+    let text = |key: &str| params.get(key).and_then(Value::as_str).map(str::trim).unwrap_or("").to_string();
+    let instance_id = text("instanceId");
+    let account_uuid = text("accountUuid");
+    if instance_id.is_empty() {
+        return Err("Campo obrigatório ausente: instanceId".into());
     }
-    // Servidor favorito: a contagem de entradas sobe antes de tudo, como no núcleo antigo.
-    let server = match resolve_server(params) {
-        Ok(server) => server,
-        Err(message) => return Some(Err(message)),
-    };
-    if let Err(message) = runs::global().begin_start(&instance_id) {
-        return Some(Err(message));
+    if account_uuid.is_empty() {
+        return Err("Campo obrigatório ausente: accountUuid".into());
     }
-    let outcome = match resolve_player(&account_uuid).await {
-        Ok(Some(player)) => play_native(app, &instance, &settings, &player, server).await,
-        Ok(None) => Ok(None),
-        Err(message) => Err(message),
-    };
+    runs::global().begin_start(&instance_id)?;
+    let outcome = async {
+        let instance = instances::read_all(&instances_file())?
+            .into_iter()
+            .find(|i| i.id == instance_id)
+            .ok_or("Instância não encontrada.")?;
+        let server_id = text("serverId");
+        let server = if server_id.is_empty() { None } else { Some(servers::enter(&server_id, now_ms())?) };
+        let player = resolve_player(&account_uuid).await?.ok_or("Conta não encontrada.")?;
+        start(app, &instance, &config::read_settings()?, &player, server).await
+    }
+    .await;
     runs::global().end_start(&instance_id);
-    match outcome {
-        Ok(Some(notes)) => Some(Ok(json!({ "notes": notes }))),
-        Ok(None) => None,
-        Err(message) => Some(Err(message)),
-    }
+    outcome.map(|notes| json!({ "notes": notes }))
 }
 
-/// Carrega a versão que vai ser jogada: o Forge do Yin (1.8.9) ou o JSON vanilla, já com o pai resolvido.
-async fn load_version(data_dir: &Path, manifest: &versions::Manifest, instance: &Instance, with_yin: bool, opts: Options) -> Result<VersionJson, String> {
-    let entry = versions::find_version(manifest, &instance.minecraft_version)
+/// Forge 1.8.9 do Yin, instalado na primeira vez.
+async fn yin_forge(data_dir: &Path, mc: &str, opts: Options, log: Log) -> Result<VersionJson, String> {
+    if let Some(json) = forge::read_installed(data_dir, yin::YIN_FORGE_ID) {
+        return Ok(json);
+    }
+    log("Preparando o Forge que carrega o Yin-Client…");
+    let java = java::find_or_install(mc, 8, data_dir, opts, &|t| log(t)).await?;
+    let id = forge::install(data_dir, &java, mc, yin::YIN_FORGE_VERSION, opts, log).await?;
+    forge::read_installed(data_dir, &id).ok_or_else(|| "A versão do Forge não ficou instalada.".to_string())
+}
+
+/// Carrega a versão que vai ser jogada, já com o pai (`inheritsFrom`) resolvido.
+async fn load_version(
+    data_dir: &Path,
+    manifest: &versions::Manifest,
+    instance: &Instance,
+    underneath: Option<&yin::Edition>,
+    opts: Options,
+    log: Log,
+) -> Result<VersionJson, String> {
+    let mc = instance.minecraft_version.as_str();
+    let entry = versions::find_version(manifest, mc)
         .cloned()
-        .ok_or_else(|| format!("A versão {} não existe no manifesto oficial.", instance.minecraft_version))?;
-    let base = match yin::edition(&instance.minecraft_version) {
-        Some(ed) if with_yin && ed.loader == "fabric" => {
-            fabric::load_profile(data_dir, &instance.minecraft_version, yin::YIN_FABRIC_LOADER).await?
-        }
-        _ if with_yin => forge::ensure_legacy(data_dir, &instance.minecraft_version, yin::YIN_FORGE_VERSION, yin::YIN_FORGE_ID, opts).await?,
-        _ => versions::fetch_version_json(&entry, data_dir, opts).await?,
+        .ok_or_else(|| format!("A versão {mc} não existe no manifesto oficial."))?;
+    let installed = |id: &str| {
+        forge::read_installed(data_dir, id).ok_or_else(|| format!("A versão {id} não está instalada. Instale o loader de novo."))
+    };
+    let base = match (underneath, own_loader(instance)) {
+        // O client entra num perfil Vanilla: o launcher põe o loader por baixo.
+        (Some(edition), _) if edition.loader == "fabric" => fabric::load_profile(data_dir, mc, yin::YIN_FABRIC_LOADER).await?,
+        (Some(_), _) => yin_forge(data_dir, mc, opts, log).await?,
+        (None, "fabric") => fabric::load_profile(data_dir, mc, loader_value(instance, "fabricLoaderVersion")).await?,
+        (None, "quilt") => loaders::quilt_profile(data_dir, mc, loader_value(instance, "quiltLoaderVersion")).await?,
+        (None, "neoforge") => installed(loader_value(instance, "neoforgeVersionId"))?,
+        (None, "forge") => installed(loader_value(instance, "forgeVersionId"))?,
+        (None, _) => versions::fetch_version_json(&entry, data_dir, opts).await?,
     };
     match base.inherits_from.clone() {
         Some(parent_id) => {
@@ -168,14 +177,13 @@ async fn load_version(data_dir: &Path, manifest: &versions::Manifest, instance: 
     }
 }
 
-/// Ok(None): sem Java instalado para esta versão. Ok(Some(notas)): jogo iniciado.
-async fn play_native(
+async fn start(
     app: &AppHandle,
     instance: &Instance,
     settings: &Settings,
     player: &Player,
     server: Option<(String, i64)>,
-) -> Result<Option<Vec<String>>, String> {
+) -> Result<Vec<String>, String> {
     let data_dir = config::data_dir();
     let opts = Options {
         concurrency: settings.download_concurrency.clamp(1, 64) as usize,
@@ -183,16 +191,23 @@ async fn play_native(
         timeout: Duration::from_secs(settings.network_timeout_sec.clamp(5, 300) as u64),
     };
     let mc = instance.minecraft_version.as_str();
+    let log: Log = {
+        let app = app.clone();
+        Arc::new(move |text: &str| emit_log(&app, "launcher", text))
+    };
 
     let manifest = versions::fetch_manifest().await?;
     let install_yin = instance.use_yin.unwrap_or(settings.install_yin);
     let remove_yin = instance.use_yin == Some(false);
     let edition = yin::edition(mc);
-    let with_yin = install_yin && edition.is_some();
+    // O client só entra onde ele roda: sem loader (o launcher põe um por baixo) ou com o loader certo.
+    let own = own_loader(instance);
+    let with_yin = install_yin && edition.as_ref().is_some_and(|e| own == "vanilla" || own == e.loader);
+    let underneath = edition.as_ref().filter(|_| with_yin && own == "vanilla");
 
-    let json = load_version(&data_dir, &manifest, instance, with_yin, opts).await?;
+    let json = load_version(&data_dir, &manifest, instance, underneath, opts, log.clone()).await?;
 
-    // Java antes de baixar o restante: se não houver, o Node cuida (baixa o Temurin).
+    // O Java escolhido na instância vale mais que o do Modo Avançado.
     let java_path: PathBuf = if let Some(path) = instance.java_path.as_deref().filter(|p| !p.is_empty()) {
         PathBuf::from(path)
     } else if settings.advanced_mode && !settings.java_path.is_empty() {
@@ -202,11 +217,7 @@ async fn play_native(
         PathBuf::from(&settings.java_path)
     } else {
         let major = json.java_version.as_ref().map(|j| j.major_version).unwrap_or_else(|| java::required_major(mc));
-        let runtimes = tauri::async_runtime::spawn_blocking(java::detect).await.map_err(|e| e.to_string())?;
-        match java::pick(&runtimes, major) {
-            Some(runtime) => runtime.path,
-            None => return Ok(None),
-        }
+        java::find_or_install(mc, major, &data_dir, opts, &|t| log(t)).await?
     };
 
     let ctx = rules::current_context();
@@ -243,7 +254,13 @@ async fn play_native(
         }
     } else if install_yin {
         yin::remove_build(&game_dir, "")?;
-        notes.push(format!("O Yin-Client não existe para a {mc}. O jogo abriu sem o client."));
+        notes.push(match &edition {
+            Some(e) => format!(
+                "O Yin-Client na {mc} precisa de Vanilla ou {}. O jogo abriu sem o client.",
+                if e.loader == "forge" { "Forge" } else { "Fabric" }
+            ),
+            None => format!("O Yin-Client não existe para a {mc}. O jogo abriu sem o client."),
+        });
     } else if remove_yin {
         yin::remove_build(&game_dir, "")?;
     }
@@ -326,7 +343,7 @@ async fn play_native(
         emit_log(&app, "launcher", &format!("Jogo encerrado (código {code})."));
         emit(&app, "exited", json!({ "instanceId": id, "code": code }));
     });
-    Ok(Some(notes))
+    Ok(notes)
 }
 
 /// Copia `src` para `dst` sem sobrescrever o que já existe (como `fs.cp` com `force: false`).
@@ -351,49 +368,15 @@ fn copy_missing(src: &Path, dst: &Path) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    fn instance(extra: &str, mc: &str) -> Instance {
-        let value: Value = serde_json::from_str(&format!(
-            r#"{{"id":"i","name":"n","minecraftVersion":"{mc}","gameDir":"g","loader":"vanilla"{extra}}}"#
-        ))
-        .unwrap();
-        serde_json::from_value(value).unwrap()
-    }
-
-    fn settings(install_yin: bool) -> Settings {
-        Settings { install_yin, ..Settings::default() }
-    }
-
     #[test]
-    fn vanilla_sem_yin_e_sem_servidor_vai_para_o_rust() {
-        let params = json!({"instanceId": "i", "accountUuid": "u"});
-        assert!(eligible(&instance("", "1.21.4"), &settings(false), &params));
-    }
-
-    #[test]
-    fn yin_com_forge_ou_fabric_vai_para_o_rust() {
-        let params = json!({"instanceId": "i", "accountUuid": "u"});
-        assert!(eligible(&instance("", "1.8.9"), &settings(true), &params));
-        assert!(eligible(&instance("", "1.21.4"), &settings(true), &params));
-    }
-
-    #[test]
-    fn loader_vai_pelo_node_servidor_e_prioridade_nao() {
-        let params = json!({"instanceId": "i", "accountUuid": "u"});
-        assert!(!eligible(&instance(r#","fabricLoaderVersion":"0.15""#, "1.21.4"), &settings(false), &params));
-        assert!(!eligible(&instance(r#","loader":"fabric""#, "1.21.4"), &settings(false), &params));
-        let with_server = json!({"instanceId": "i", "accountUuid": "u", "serverId": "s1"});
-        assert!(eligible(&instance("", "1.21.4"), &settings(false), &with_server));
-        let mut s = settings(false);
-        s.advanced_mode = true;
-        s.process_priority = "high".into();
-        assert!(eligible(&instance("", "1.21.4"), &s, &params));
-    }
-
-    #[test]
-    fn useyin_da_instancia_tem_prioridade_sobre_o_padrao() {
-        let params = json!({"instanceId": "i", "accountUuid": "u"});
-        // Instância com Yin desligado: não precisa do Node mesmo que o padrão seja ligar.
-        assert!(eligible(&instance(r#","useYin":false"#, "1.8.9"), &settings(true), &params));
+    fn loader_vem_do_campo_instalado() {
+        let instance = |extra: &str| -> Instance {
+            serde_json::from_str(&format!(r#"{{"id":"i","name":"n","minecraftVersion":"1.21.4","gameDir":"g"{extra}}}"#)).unwrap()
+        };
+        assert_eq!(own_loader(&instance("")), "vanilla");
+        assert_eq!(own_loader(&instance(r#","fabricLoaderVersion":"0.16""#)), "fabric");
+        assert_eq!(own_loader(&instance(r#","neoforgeVersionId":"neoforge-21.4.1""#)), "neoforge");
+        assert_eq!(own_loader(&instance(r#","forgeVersionId":null"#)), "vanilla");
     }
 
     #[test]

@@ -225,10 +225,18 @@ pub fn spawn(java: &Path, args: &[String], cwd: &Path) -> Result<Child, String> 
 /// Lê uma saída linha a linha em uma thread e entrega cada linha (já redigida) a `on_line`.
 pub fn pipe<R: Read + Send + 'static>(stream: R, secrets: Vec<String>, on_line: impl Fn(String) + Send + 'static) {
     std::thread::spawn(move || {
-        for line in BufReader::new(stream).lines().map_while(Result::ok) {
-            on_line(redact(line.trim_end_matches('\r'), &secrets));
-        }
+        each_line(BufReader::new(stream), |line| on_line(redact(line, &secrets)));
     });
+}
+
+/// Lê linha a linha sem exigir UTF-8: o Java no Windows escreve acentos em outra codificação,
+/// e isso não pode encerrar o log.
+fn each_line(mut reader: impl BufRead, mut on_line: impl FnMut(&str)) {
+    let mut bytes = Vec::new();
+    while reader.read_until(b'\n', &mut bytes).is_ok_and(|n| n > 0) {
+        on_line(String::from_utf8_lossy(&bytes).trim_end_matches(['\r', '\n']));
+        bytes.clear();
+    }
 }
 
 /// Pasta do jogo com o caminho de natives, para o log e para o chamador.
@@ -239,6 +247,13 @@ pub fn natives_dir(data_dir: &Path, version_id: &str) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn log_continues_after_invalid_utf8() {
+        let mut lines = Vec::new();
+        each_line(&b"ol\xe1\r\nfim\n"[..], |line| lines.push(line.to_string()));
+        assert_eq!(lines, ["ol\u{fffd}", "fim"]);
+    }
     use crate::versions::VersionJson;
 
     fn ctx(os: &'static str) -> Context {

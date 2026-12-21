@@ -1,7 +1,7 @@
 //! Armazenamento das contas: offline (`accounts.json`) e Microsoft (`accounts-microsoft.json`).
 //!
-//! Os arquivos têm o mesmo formato do núcleo TypeScript. Os tokens Microsoft ficam
-//! cifrados no campo `secret`, e o núcleo Node continua lendo e gravando os mesmos arquivos.
+//! O formato é o das versões anteriores do launcher. Os tokens Microsoft ficam cifrados no
+//! campo `secret`.
 
 use crate::auth;
 use crate::config::{data_dir, read_json, write_json};
@@ -48,7 +48,7 @@ fn microsoft_file() -> std::path::PathBuf {
     data_dir().join("accounts-microsoft.json")
 }
 
-/// Trava as leituras-modificações-gravações, como a fila do núcleo TypeScript.
+/// Trava as leituras-modificações-gravações, uma de cada vez.
 fn lock() -> MutexGuard<'static, ()> {
     static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
     LOCK.get_or_init(|| Mutex::new(())).lock().unwrap_or_else(|e| e.into_inner())
@@ -156,6 +156,39 @@ pub fn upsert_microsoft(account: MicrosoftAccount) -> Result<(), String> {
         None => list.push(account),
     }
     write_microsoft(&list)
+}
+
+/// Remove a conta (offline ou Microsoft) pelo uuid.
+pub fn remove(uuid: &str) -> Result<(), String> {
+    let _guard = lock();
+    let mut offline = read_offline()?;
+    offline.retain(|a| a.uuid != uuid);
+    write_offline(&offline)?;
+    // Sem decifrar: um token ilegível não pode impedir a remoção da conta.
+    let mut records = read_microsoft_records()?;
+    let before = records.len();
+    records.retain(|r| r.get("uuid").and_then(Value::as_str) != Some(uuid));
+    if records.len() != before {
+        write_json(&microsoft_file(), &records)?;
+    }
+    Ok(())
+}
+
+/// Troca o nick de uma conta offline. O UUID muda junto, porque é derivado do nick.
+pub fn rename_offline(uuid: &str, username: &str) -> Result<OfflineAccount, String> {
+    if let Some(error) = auth::validate_offline_username(username) {
+        return Err(error.to_string());
+    }
+    let renamed = OfflineAccount { kind: "offline".into(), username: username.to_string(), uuid: auth::offline_uuid(username) };
+    let _guard = lock();
+    let mut list = read_offline()?;
+    let index = list.iter().position(|a| a.uuid == uuid).ok_or("Conta offline não encontrada.")?;
+    if list.iter().enumerate().any(|(i, a)| i != index && a.uuid == renamed.uuid) {
+        return Err("Já existe uma conta offline com esse nick.".into());
+    }
+    list[index] = renamed.clone();
+    write_offline(&list)?;
+    Ok(renamed)
 }
 
 /// Adiciona uma conta offline já validada. Recusa nick repetido (mesmo UUID).

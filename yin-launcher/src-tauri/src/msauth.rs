@@ -1,5 +1,5 @@
 //! Login Microsoft → Xbox Live → XSTS → Minecraft Services, pela página de login (PKCE)
-//! ou pelo código de dispositivo. Mesmo fluxo e mesmas mensagens do núcleo TypeScript.
+//! ou pelo código de dispositivo. Mesmo fluxo e mesmas mensagens das versões anteriores.
 //!
 //! client_id do app "Yin Client" registrado no Azure (contas Microsoft pessoais).
 

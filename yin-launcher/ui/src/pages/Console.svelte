@@ -1,62 +1,38 @@
 <script lang="ts">
+  import { Copy, Trash2 } from "@lucide/svelte";
   import type { LogEntry } from "../lib/bridge";
   import { clearLogs, logs } from "../lib/logs";
-  import Icon from "../components/Icon.svelte";
-  import PageHead from "../components/PageHead.svelte";
+  import { showToast } from "../lib/toast";
+  import Head from "../components/Head.svelte";
 
-  type Filter = "all" | LogEntry["source"];
-  let filter = $state<Filter>("all");
+  const FILTERS = [["all", "Tudo"], ["launcher", "Launcher"], ["game-out", "Jogo"], ["game-err", "Erros"]] as const;
+  let filter = $state<"all" | LogEntry["source"]>("all");
   let query = $state("");
-  let copied = $state(false);
-  let box: HTMLPreElement;
-  let follow = $state(true);
+  let box = $state<HTMLPreElement>();
+  let follow = true;
 
   const visible = $derived($logs.filter((l) => (filter === "all" || l.source === filter) && l.text.toLowerCase().includes(query.toLowerCase())));
 
   // Acompanha o fim do log enquanto a pessoa não rolar para cima.
   $effect(() => {
     void visible.length;
-    if (follow && box) queueMicrotask(() => (box.scrollTop = box.scrollHeight));
+    if (follow) queueMicrotask(() => box && (box.scrollTop = box.scrollHeight));
   });
 
-  async function copy(): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(visible.map((l) => l.text).join("\n"));
-      copied = true;
-      setTimeout(() => (copied = false), 1500);
-    } catch {
-      copied = false;
-    }
-  }
+  const copy = () => navigator.clipboard.writeText(visible.map((l) => l.text).join("\n")).then(() => showToast("Log copiado"), () => showToast("Não foi possível copiar"));
 </script>
 
-<section class="stack">
-  <PageHead title="Console" hue={235} seed={2} />
-  <div class="toolbar">
-    <select bind:value={filter} aria-label="Origem">
-      <option value="all">Tudo</option>
-      <option value="launcher">Launcher</option>
-      <option value="game-out">Jogo (saída)</option>
-      <option value="game-err">Jogo (erros)</option>
-    </select>
-    <input bind:value={query} placeholder="Buscar…" aria-label="Buscar no console" />
-    <button class="btn" onclick={() => void copy()} disabled={visible.length === 0}><Icon name="copy" /> {copied ? "Copiado" : "Copiar"}</button>
-    <button class="btn ghost" onclick={clearLogs} disabled={$logs.length === 0}><Icon name="trash" /> Limpar</button>
-  </div>
-  <span class="xs muted">{visible.length} de {$logs.length} linhas</span>
-  <pre class="console selectable" bind:this={box} aria-live="polite"
-    onscroll={() => (follow = box.scrollTop + box.clientHeight >= box.scrollHeight - 24)}>{#if visible.length === 0}<span class="faint">Nenhuma linha. Ao jogar, a saída do launcher e do Minecraft aparece aqui.</span>{:else}{#each visible as l, i (`${l.at}-${i}`)}<div class="log {l.source}">{l.text}</div>{/each}{/if}</pre>
+<section class="h-full flex flex-col gap-4">
+  <Head title="Console" text="Log do launcher e do jogo.">
+    <div class="flex items-center gap-1.5 flex-wrap">
+      {#each FILTERS as [id, label] (id)}
+        <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold {filter === id ? 'accent-bg-soft border accent-border text-white' : 'btn-ghost text-slate-300'}" onclick={() => (filter = id)}>{label}</button>
+      {/each}
+      <input bind:value={query} placeholder="Buscar..." class="field-input !w-36" />
+      <button type="button" class="btn-ghost p-2 rounded-lg text-white" aria-label="Copiar" onclick={copy}><Copy class="w-3.5 h-3.5" /></button>
+      <button type="button" class="btn-ghost p-2 rounded-lg text-white" aria-label="Limpar" onclick={clearLogs}><Trash2 class="w-3.5 h-3.5" /></button>
+    </div>
+  </Head>
+  <pre bind:this={box} class="flex-1 min-h-0 overflow-auto rounded-2xl border border-white/10 bg-black/40 p-4 text-[11px] leading-relaxed font-mono-num whitespace-pre-wrap select-text"
+    onscroll={() => { if (box) follow = box.scrollHeight - box.scrollTop - box.clientHeight < 40; }}>{#each visible as l}<div class={l.source === "game-err" ? "text-rose-300" : l.source === "launcher" ? "accent-text" : "text-slate-300"}>{l.text}</div>{:else}<div class="text-slate-500">Nada por aqui ainda.</div>{/each}</pre>
 </section>
-
-<style>
-  .toolbar { display: grid; grid-template-columns: 11rem minmax(0, 1fr) auto auto; gap: var(--s-2); }
-  .console {
-    margin: 0; height: max(18rem, calc(100vh - 20rem)); overflow: auto;
-    padding: var(--s-3) var(--s-4); border-radius: var(--r-lg);
-    background: var(--glass-strong); border: 1px solid var(--line);
-    font-family: var(--mono); font-size: var(--fs-xs); line-height: 1.6; white-space: pre-wrap; word-break: break-word;
-  }
-  .log.launcher { color: var(--accent); }
-  .log.game-err { color: var(--danger); }
-  @media (max-width: 700px) { .toolbar { grid-template-columns: 1fr 1fr; } }
-</style>

@@ -64,6 +64,18 @@ public final class SettingsView implements View {
         return module instanceof Previewable ? (Previewable) module : null;
     }
 
+    /** Só as linhas de configuração, sem cabeçalho: o painel lateral do menu já mostra nome e descrição. */
+    public int drawBody(Canvas canvas, int x, int y, int width) {
+        int offset = 0;
+        if (module.isVisible()) {
+            offset += keybind(canvas, module.getKeybind(), x, y, width) + Theme.GAP;
+        }
+        for (Setting<?> setting : module.getSettings()) {
+            offset += setting(canvas, setting, x, y + offset, width) + Theme.GAP;
+        }
+        return Math.max(0, offset - Theme.GAP);
+    }
+
     @Override
     public int draw(Canvas canvas, int x, int y, int width) {
         int backWidth = canvas.buttonWidth("<");

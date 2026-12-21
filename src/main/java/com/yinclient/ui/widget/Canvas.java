@@ -137,7 +137,7 @@ public final class Canvas {
         RenderUtils.roundedRect(x, top, width, height, height / 2, Motion.mix(off, Theme.ACCENT, progress));
         float knob = (height - 4) / 2.0F;
         float centerX = x + 2 + knob + progress * (width - height);
-        RenderUtils.circle(centerX, top + height / 2.0F, knob, Motion.mix(Theme.TEXT_MUTED, Theme.ON_ACCENT, progress));
+        RenderUtils.circle(centerX, top + height / 2.0F, knob, Motion.mix(Theme.TEXT, Theme.ON_ACCENT, progress));
         area(x, y, width, Theme.CONTROL_HEIGHT, click);
     }
 

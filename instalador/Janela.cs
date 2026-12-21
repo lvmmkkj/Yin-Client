@@ -15,9 +15,9 @@ namespace YinInstalador
 {
     public sealed class Janela : Form
     {
-        private static readonly Color Fundo = Color.FromArgb(18, 20, 28);
-        private static readonly Color Superficie = Color.FromArgb(34, 38, 51);
-        private static readonly Color Destaque = Color.FromArgb(108, 140, 255);
+        private static readonly Color Fundo = Color.FromArgb(10, 12, 18);
+        private static readonly Color Superficie = Color.FromArgb(27, 31, 43);
+        private static readonly Color Destaque = Color.FromArgb(226, 232, 240);
         private static readonly Color Texto = Color.FromArgb(236, 238, 244);
         private static readonly Color Apagado = Color.FromArgb(150, 156, 176);
 
@@ -73,7 +73,7 @@ namespace YinInstalador
             pasta.Text = Instalacao.PastaPadrao();
             pasta.TextChanged += delegate { Conferir(); };
             Controls.Add(pasta);
-            procurar = Botao("Procurar...", 406, 111, 90, Superficie, delegate { Procurar(); });
+            procurar = Botao("Procurar", 402, 111, 94, Superficie, delegate { Procurar(); });
             ComIcone(procurar, Icones.Pasta(Texto));
 
             forge.SetBounds(24, 148, 340, 40);
@@ -97,7 +97,9 @@ namespace YinInstalador
             }
             else
             {
-                prism.Text += " (nenhuma encontrada)";
+                // Sem instância, a opção desativada ficaria ilegível no fundo escuro.
+                prism.Visible = false;
+                instancias.Visible = false;
                 prism.Enabled = false;
             }
             instancias.SelectedIndexChanged += delegate { Conferir(); };

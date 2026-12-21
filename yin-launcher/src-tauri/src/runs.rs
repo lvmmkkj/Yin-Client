@@ -1,6 +1,4 @@
-//! Instâncias em abertura ou em execução. O launch ainda roda no núcleo Node, que avisa cada
-//! início (`started`) e cada fim (`exited`) pelo canal de eventos. O Rust mantém o mesmo registro
-//! para recusar remoção com o jogo aberto, sem depender do Node.
+//! Instâncias em abertura ou em execução, para não abrir duas vezes nem apagar com o jogo aberto.
 
 use serde_json::Value;
 use std::collections::BTreeSet;
@@ -40,7 +38,7 @@ impl Runs {
         self.lock().starting.remove(id);
     }
 
-    /// Aplica um evento do núcleo: `started` marca como aberta, `exited` libera.
+    /// Aplica um evento do jogo: `started` marca como aberta, `exited` libera.
     pub fn apply_event(&self, event: &str, data: &Value) {
         let Some(id) = data.get("instanceId").and_then(Value::as_str) else {
             return;
@@ -63,17 +61,10 @@ impl Runs {
         s.running.contains(id) || s.starting.contains(id)
     }
 
-    /// Ids em execução e em abertura (mesma ordem do núcleo antigo: abertas primeiro).
+    /// Ids em execução e em abertura, abertas primeiro.
     pub fn active(&self) -> Vec<String> {
         let s = self.lock();
         s.running.iter().chain(s.starting.iter()).cloned().collect()
-    }
-
-    /// Esquece tudo, usado quando o núcleo Node termina: nenhum jogo pode continuar marcado.
-    pub fn clear(&self) {
-        let mut s = self.lock();
-        s.starting.clear();
-        s.running.clear();
     }
 }
 
@@ -122,14 +113,5 @@ mod tests {
         r.apply_event("started", &json!({}));
         r.apply_event("log", &json!({"instanceId": "a"}));
         assert!(r.active().is_empty());
-    }
-
-    #[test]
-    fn clear_esquece_tudo() {
-        let r = Runs::default();
-        r.begin_start("a").unwrap();
-        r.apply_event("started", &json!({"instanceId": "a"}));
-        r.clear();
-        assert!(!r.is_busy("a"));
     }
 }

@@ -1,6 +1,6 @@
 //! Contas offline e proteção de segredos (tokens) em repouso.
 //!
-//! O formato dos segredos é o mesmo do núcleo TypeScript: `dpapi:<base64>` no Windows
+//! O formato dos segredos é o das versões anteriores: `dpapi:<base64>` no Windows
 //! (DPAPI, usuário atual) e `plain:<base64>` fora dele, para que contas já salvas
 //! continuem abrindo.
 

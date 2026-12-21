@@ -63,11 +63,6 @@ pub fn valid_version(id: &str) -> bool {
         && id.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
 }
 
-fn new_id(minecraft_version: &str) -> String {
-    let millis = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
-    format!("{}-{}", minecraft_version.replace('.', "-"), to_base36(millis as u64))
-}
-
 fn to_base36(mut n: u64) -> String {
     const DIGITS: &[u8] = b"0123456789abcdefghijklmnopqrstuvwxyz";
     if n == 0 {
@@ -142,6 +137,21 @@ pub fn update_stored(file: &Path, id: &str, change: impl FnOnce(&mut Instance)) 
         write_json(file, &list)?;
     }
     Ok(())
+}
+
+/// Acrescenta uma instância já montada (usado ao duplicar).
+pub fn push(file: &Path, instance: Instance) -> Result<(), String> {
+    let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _file_lock = StoreLock::acquire(file)?;
+    let mut list = read_all(file)?;
+    list.push(instance);
+    write_json(file, &list)
+}
+
+/// Id novo para uma versão do Minecraft.
+pub fn new_id(minecraft_version: &str) -> String {
+    let millis = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+    format!("{}-{}", minecraft_version.replace('.', "-"), to_base36(millis as u64))
 }
 
 /// Remove a instância da lista e apaga a pasta, mas só se ela estiver dentro de `<root>/instances`.

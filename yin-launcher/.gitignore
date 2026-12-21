@@ -3,4 +3,3 @@ dist/
 *.part
 target/
 src-tauri/gen/
-src-tauri/node/

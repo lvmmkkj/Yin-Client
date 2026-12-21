@@ -1,22 +1,22 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Yin Launcher",
-  "version": "0.1.7",
+  "version": "0.2.0",
   "identifier": "dev.yinclient.launcher",
   "build": {
-    "beforeDevCommand": "npm run build && node scripts/preparar-node.mjs && npm --prefix ui run dev",
+    "beforeDevCommand": "npm --prefix ui run dev",
     "devUrl": "http://localhost:5173",
-    "beforeBuildCommand": "npm run build && node scripts/preparar-node.mjs && npm --prefix ui run build",
+    "beforeBuildCommand": "npm --prefix ui run build",
     "frontendDist": "../ui/dist"
   },
   "app": {
     "windows": [
       {
         "title": "Yin Launcher",
-        "width": 1120,
-        "height": 720,
-        "minWidth": 720,
-        "minHeight": 520,
+        "width": 1220,
+        "height": 760,
+        "minWidth": 1040,
+        "minHeight": 660,
         "decorations": false
       }
     ],
@@ -32,14 +32,10 @@
       "nsis": {
         "installerIcon": "icons/icon.ico",
         "headerImage": "icons/installer-header.bmp",
-        "sidebarImage": "icons/installer-sidebar.bmp"
+        "sidebarImage": "icons/installer-sidebar.bmp",
+        "installerHooks": "installer.nsh",
+        "languages": ["PortugueseBR"]
       }
-    },
-    "resources": {
-      "../dist": "core/dist",
-      "../package.json": "core/package.json",
-      "node/node.exe": "core/node.exe",
-      "AVISO-NODE.txt": "core/AVISO-NODE.txt"
     }
   }
 }

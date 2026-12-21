@@ -15,6 +15,9 @@ import java.util.List;
  */
 public final class HudEditorView implements View {
 
+    /** Grade de apoio, lembrada enquanto o jogo está aberto. */
+    private static boolean grid = true;
+
     private static final int MARGIN = 4;
     private static final int PANEL_WIDTH = 176;
     private static final int PANEL_HEIGHT = 220;
@@ -123,6 +126,14 @@ public final class HudEditorView implements View {
         } else {
             canvas.fill(0, 0, width, height, Theme.OVERLAY);
         }
+        if (grid) {
+            for (int line = 16; line < width; line += 16) {
+                canvas.fill(line, 0, 1, height, 0x1CFFFFFF);
+            }
+            for (int line = 16; line < height; line += 16) {
+                canvas.fill(0, line, width, 1, 0x1CFFFFFF);
+            }
+        }
         if (dragged == null) {
             guideX = Snap.NONE;
             guideY = Snap.NONE;
@@ -188,14 +199,15 @@ public final class HudEditorView implements View {
         }
     }
 
-    /** Barra no meio da tela, região que os elementos do HUD costumam deixar livre. */
+    /** Barra de ferramentas na base da tela. */
     private void drawToolbar(int mouseX, int mouseY) {
         String snapping = snap ? "Alinhar: Sutil" : "Alinhar: Livre";
         int list = buttonWidth("Elementos");
         int align = buttonWidth(snapping);
         int tidy = buttonWidth("Organizar");
         int menu = buttonWidth("Voltar ao menu");
-        int barWidth = list + align + tidy + menu + 5 * Theme.GAP;
+        int lines = buttonWidth("Grade");
+        int barWidth = list + align + tidy + menu + lines + 6 * Theme.GAP;
         int screen = uiWidth();
         int x = (screen - barWidth) / 2;
         if (listing) {
@@ -203,7 +215,9 @@ public final class HudEditorView implements View {
             int free = screen - panelWidth() - 2 * MARGIN;
             x = Math.min(Math.max(MARGIN, (free - barWidth) / 2), screen - barWidth - MARGIN);
         }
-        int y = (uiHeight() - CONTROL) / 2 - Theme.GAP;
+        int bottom = uiHeight() - CONTROL - 2 * Theme.GAP - 6;
+        // Com um elemento atrás da barra, ela passa para o alto.
+        int y = covers(x, bottom, barWidth) ? 6 : bottom;
         Shapes.rounded(canvas, x, y, barWidth, CONTROL + 2 * Theme.GAP, Theme.RADIUS, 0xFF000000 | Theme.PANEL);
         hits.add(new Hit(x, y, barWidth, CONTROL + 2 * Theme.GAP, () -> { }));
         int at = x + Theme.GAP;
@@ -220,6 +234,24 @@ public final class HudEditorView implements View {
         at += tidy + Theme.GAP;
         button(at, y + Theme.GAP, menu, "Voltar ao menu", false, mouseX, mouseY,
                 () -> core.platform().open(new MenuView(core)));
+        at += menu + Theme.GAP;
+        button(at, y + Theme.GAP, lines, "Grade", grid, mouseX, mouseY, () -> grid = !grid);
+    }
+
+    /** Se algum elemento fica sob a barra quando ela está embaixo (medidas já na escala do menu). */
+    private boolean covers(int left, int top, int barWidth) {
+        for (Hud hud : shown()) {
+            try {
+                int x = hud.x(canvas, width);
+                if (hud.y(canvas, height) + hud.height(canvas) > top * factor && x < (left + barWidth) * factor
+                        && x + hud.width(canvas) > left * factor) {
+                    return true;
+                }
+            } catch (RuntimeException e) {
+                // Sem medida, não há o que cobrir.
+            }
+        }
+        return false;
     }
 
     /** Controles mais usados, ao lado do elemento e sem cobrir a tela. */

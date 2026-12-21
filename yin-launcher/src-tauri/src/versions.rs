@@ -53,13 +53,6 @@ pub struct CatalogEntry {
     pub popular: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum CatalogSource {
-    Remote,
-    Cache,
-    Fallback,
-}
-
 /// Baixa o manifesto oficial de versões (sem cache, como o launcher antigo).
 pub async fn fetch_manifest() -> Result<Manifest, String> {
     let client = reqwest::Client::builder()
@@ -199,8 +192,6 @@ pub struct AssetIndexRef {
     pub id: String,
     pub url: String,
     pub sha1: String,
-    #[serde(default)]
-    pub size: u64,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -238,7 +229,6 @@ pub struct VersionJson {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct JavaVersion {
-    pub component: String,
     pub major_version: u32,
 }
 
@@ -250,7 +240,9 @@ pub fn resolve(json: VersionJson, load: &dyn Fn(&str) -> Result<VersionJson, Str
     };
     let parent = resolve(load(&parent_id)?, load)?;
 
-    let mut libraries = parent.libraries.clone();
+    // A biblioteca que o loader traz substitui a do jogo: duas versões no classpath derrubam o Fabric.
+    let replaced = |p: &Library| json.libraries.iter().any(|c| c.natives.is_some() == p.natives.is_some() && artifact_key(&c.name) == artifact_key(&p.name));
+    let mut libraries: Vec<Library> = parent.libraries.iter().filter(|p| !replaced(p)).cloned().collect();
     libraries.extend(json.libraries.iter().cloned());
 
     let arguments = if parent.arguments.is_some() || json.arguments.is_some() {
@@ -277,6 +269,14 @@ pub fn resolve(json: VersionJson, load: &dyn Fn(&str) -> Result<VersionJson, Str
         inherits_from: json.inherits_from.clone(),
         java_version: json.java_version.clone().or(parent.java_version.clone()),
     })
+}
+
+/// "grupo:artefato[:classificador]", sem a versão.
+fn artifact_key(name: &str) -> (&str, &str, &str) {
+    let mut parts = name.split(':');
+    let group = parts.next().unwrap_or("");
+    let artifact = parts.next().unwrap_or("");
+    (group, artifact, parts.nth(1).unwrap_or(""))
 }
 
 /// Caminho Maven de "grupo:artefato:versão[:classificador]".
@@ -489,5 +489,15 @@ mod tests {
         assert!(!cat[1].popular);
         assert_eq!(find_version(&m, "15w14a").unwrap().kind, "snapshot");
         assert_eq!(fallback_catalog().len(), POPULAR_VERSIONS.len());
+    }
+
+    #[test]
+    fn a_biblioteca_do_loader_substitui_a_do_jogo() {
+        let version = |json: &str| -> VersionJson { serde_json::from_str(json).unwrap() };
+        let parent = version(r#"{"id":"1.21.4","libraries":[{"name":"org.ow2.asm:asm:9.6"},{"name":"org.lwjgl:lwjgl:3.3.3"},{"name":"org.lwjgl:lwjgl:3.3.3:natives-windows"}]}"#);
+        let child = version(r#"{"id":"fabric","inheritsFrom":"1.21.4","libraries":[{"name":"org.ow2.asm:asm:9.10.1"}]}"#);
+        let merged = resolve(child, &|_| Ok(parent.clone())).unwrap();
+        let names: Vec<&str> = merged.libraries.iter().map(|l| l.name.as_str()).collect();
+        assert_eq!(names, ["org.lwjgl:lwjgl:3.3.3", "org.lwjgl:lwjgl:3.3.3:natives-windows", "org.ow2.asm:asm:9.10.1"]);
     }
 }

@@ -89,11 +89,11 @@ async fn fetch_once(client: &Client, job: &Job, opts: Options) -> Result<(), Str
         tokio::fs::create_dir_all(parent).await.map_err(|e| e.to_string())?;
     }
     let part = PathBuf::from(format!("{}.part", job.dest.display()));
-    let mut res = client
-        .get(&job.url)
-        .timeout(opts.timeout)
-        .send()
+    // O limite vale para cada espera pela rede: um arquivo grande em internet lenta não é cortado.
+    let idle = || "a rede parou de responder".to_string();
+    let mut res = tokio::time::timeout(opts.timeout, client.get(&job.url).send())
         .await
+        .map_err(|_| idle())?
         .map_err(|e| e.to_string())?;
     if !res.status().is_success() {
         return Err(format!("HTTP {}", res.status().as_u16()));
@@ -104,7 +104,7 @@ async fn fetch_once(client: &Client, job: &Job, opts: Options) -> Result<(), Str
     let mut sha256 = job.sha256.as_ref().map(|_| Sha256::new());
     let mut sha512 = job.sha512.as_ref().map(|_| Sha512::new());
     let mut written: u64 = 0;
-    while let Some(chunk) = res.chunk().await.map_err(|e| e.to_string())? {
+    while let Some(chunk) = tokio::time::timeout(opts.timeout, res.chunk()).await.map_err(|_| idle())?.map_err(|e| e.to_string())? {
         if let Some(h) = sha1.as_mut() {
             h.update(&chunk);
         }

@@ -35,6 +35,7 @@ jobs:
               gh release create "$etiqueta" --verify-tag --latest=false --title "Yin Client $versao" --notes-file notas.md
             fi
           done
-          if gh release view "v$atual" > /dev/null 2>&1; then
+          # Um rascunho ainda está sendo publicado: não dá para marcá-lo como a última.
+          if [ "$(gh release view "v$atual" --json isDraft -q .isDraft 2>/dev/null)" = "false" ]; then
             gh release edit "v$atual" --latest
           fi

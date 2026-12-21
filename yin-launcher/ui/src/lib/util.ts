@@ -1,7 +1,7 @@
 import { launch } from "./running";
 import { api, type InstanceView } from "./bridge";
 
-/** Texto legível para qualquer erro lançado pelo núcleo ou pela ponte. */
+/** Texto legível para qualquer erro lançado pelo Rust ou pela ponte. */
 export function errorText(error: unknown): string {
   if (error instanceof Error) {
     return error.message;

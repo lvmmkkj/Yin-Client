@@ -2,7 +2,7 @@ import type { LoaderId } from "./bridge";
 import { api } from "./bridge";
 import { LOADER_LABEL } from "./util";
 
-/** Versões que o Yin Client suporta e o loader que cada uma usa (igual ao núcleo do launcher). */
+/** Versões que o Yin Client suporta e o loader que cada uma usa (igual ao `yin.rs`). */
 export const YIN_VERSIONS: Record<string, "forge" | "fabric"> = {
   "1.8.9": "forge",
   "1.20.1": "fabric",

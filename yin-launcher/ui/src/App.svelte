@@ -1,63 +1,70 @@
 <script lang="ts">
   import { onMount, type Component } from "svelte";
   import { getCurrentWindow } from "@tauri-apps/api/window";
-  import { api, applyLauncherUpdate, launcherUpdate, setMinimized, subscribeLauncherEvents } from "./lib/bridge";
-  import { applyAppearance } from "./lib/appearance";
+  import { House, Newspaper, UserRound, Layers, Blocks, Sparkles, Users, Settings as Cog, Minus, Square, X, ChevronsUpDown, FolderOpen, Terminal } from "@lucide/svelte";
+  import { api, applyLauncherUpdate, inTauri, launcherUpdate, setMinimized, subscribeLauncherEvents } from "./lib/bridge";
   import { startLogs } from "./lib/logs";
   import { startRunning } from "./lib/running";
-  import { progress, startProgress } from "./lib/progress";
+  import { startProgress } from "./lib/progress";
   import { go, nav as route, type Page } from "./lib/nav";
-  import { accounts, chosenAccount, refreshPlay } from "./lib/play";
-  import Icon, { type IconName } from "./components/Icon.svelte";
+  import { accounts, chosenAccount, chosenInstance, instances, refreshPlay } from "./lib/play";
+  import { loadSettings, patchSettings, settings } from "./lib/settings";
+  import { themeOf, THEMES } from "./lib/theme";
+  import { friends } from "./lib/friends";
+  import { showToast, toast } from "./lib/toast";
+  import { LOADER_LABEL } from "./lib/util";
+  import Logo from "./components/Logo.svelte";
   import Face from "./components/Face.svelte";
-  import YinMark from "./components/YinMark.svelte";
   import Home from "./pages/Home.svelte";
 
   // Só o Início entra na abertura; as outras telas são carregadas quando visitadas.
-  const LAZY: Partial<Record<Page, () => Promise<{ default: Component<any> }>>> = {
-    instances: () => import("./pages/Instances.svelte"),
-    instance: () => import("./pages/Instance.svelte"),
-    new: () => import("./pages/NewInstance.svelte"),
-    mods: () => import("./pages/Mods.svelte"),
+  const LAZY: Partial<Record<Page, () => Promise<{ default: Component }>>> = {
     news: () => import("./pages/News.svelte"),
+    profiles: () => import("./pages/Profiles.svelte"),
+    versions: () => import("./pages/Versions.svelte"),
+    addons: () => import("./pages/Addons.svelte"),
     cosmetics: () => import("./pages/Cosmetics.svelte"),
+    friends: () => import("./pages/Friends.svelte"),
+    settings: () => import("./pages/Settings.svelte"),
     accounts: () => import("./pages/Accounts.svelte"),
     console: () => import("./pages/Console.svelte"),
-    settings: () => import("./pages/Settings.svelte"),
   };
 
-  const MAIN: { id: Page; label: string; icon: IconName }[] = [
-    { id: "home", label: "Início", icon: "home" },
-    { id: "instances", label: "Versões", icon: "layers" },
-    { id: "accounts", label: "Contas", icon: "user" },
-    { id: "cosmetics", label: "Cosméticos", icon: "shirt" },
-    { id: "news", label: "Novidades", icon: "news" },
-  ];
-  const EXTRA: { id: Page; label: string; icon: IconName }[] = [
-    { id: "console", label: "Console", icon: "terminal" },
-    { id: "settings", label: "Configurações", icon: "gear" },
+  const TABS: { id: Page; label: string; icon: typeof House }[] = [
+    { id: "home", label: "Início", icon: House },
+    { id: "news", label: "Notícias", icon: Newspaper },
+    { id: "profiles", label: "Perfis", icon: UserRound },
+    { id: "versions", label: "Versões", icon: Layers },
+    { id: "addons", label: "Addons & Mods", icon: Blocks },
+    { id: "cosmetics", label: "Cosméticos", icon: Sparkles },
+    { id: "friends", label: "Amigos", icon: Users },
+    { id: "settings", label: "Configurações", icon: Cog },
   ];
 
-  // Nova instância e Configurar ficam dentro de Versões, então a aba continua marcada.
-  const active = $derived($route.page === "instance" || $route.page === "new" ? "instances" : $route.page);
   const me = $derived($accounts?.find((a) => a.uuid === $chosenAccount));
+  const selected = $derived($instances?.find((i) => i.id === $chosenInstance));
+  const theme = $derived(themeOf($settings?.accent ?? "mono"));
+  const ram = $derived(Math.round((selected?.maxMemoryMb ?? $settings?.defaultMemoryMb ?? 2048) / 102.4) / 10);
 
+  let online = $state<boolean | null>(null);
   let update = $state<{ version: string; busy: boolean; error?: string } | null>(null);
+
   function install(version: string): void {
     update = { version, busy: true };
     void applyLauncherUpdate().catch((e) => (update = { version, busy: false, error: String(e) }));
   }
 
-  // Botões da barra própria (a janela não tem a barra do Windows).
-  const win = () => getCurrentWindow();
-
+  const win = (action: "minimize" | "toggleMaximize" | "close") => {
+    if (inTauri) void getCurrentWindow()[action]();
+  };
 
   onMount(() => {
     startLogs();
     startRunning();
     startProgress();
-    void api.getSettings().then(applyAppearance).catch(() => undefined);
+    void loadSettings().catch(() => undefined);
     void refreshPlay().catch(() => undefined);
+    void api.yinOnline().then((o) => (online = o !== null)).catch(() => (online = false));
 
     // Atualização do próprio launcher: instala sozinho na abertura.
     void launcherUpdate().then((found) => {
@@ -66,7 +73,7 @@
       else update = { version: found.version, busy: false };
     }).catch(() => undefined);
 
-    // O que fazer com a janela quando o jogo abre e fecha (Configurações → Jogo).
+    // O que fazer com a janela quando o jogo abre e fecha (Configurações).
     let stop: () => void = () => undefined;
     let cancelled = false;
     let minimized = false;
@@ -90,172 +97,109 @@
   // Ao trocar de tela, instâncias e contas podem ter mudado.
   $effect(() => { void $route.page; void refreshPlay().catch(() => undefined); });
 
-  const percent = $derived($progress && $progress.total > 0 ? Math.min(100, Math.round(($progress.done / $progress.total) * 100)) : null);
+  function pickTheme(id: (typeof THEMES)[number]["id"], label: string): void {
+    void patchSettings({ accent: id }).then(() => showToast(`Tema aplicado: ${label}`)).catch((e: unknown) => showToast(String(e)));
+  }
 </script>
 
-<div class="backdrop" aria-hidden="true">
-  <div class="photo"></div>
-</div>
+<div class="h-full flex flex-col" style="background: rgba(10, 12, 18, 0.88)">
+  <header class="h-11 pl-4 pr-2 border-b border-white/[0.08] bg-[#080a0f]/90 flex items-center justify-between gap-3 shrink-0 select-none" data-tauri-drag-region>
+    <div class="flex items-center gap-2.5" data-tauri-drag-region>
+      <Logo />
+      <span class="text-xs font-extrabold tracking-[0.2em] uppercase text-white pointer-events-none">Yin Launcher</span>
+      <span class="text-[10px] font-mono-num px-1.5 py-0.5 rounded bg-white/10 text-slate-300">v{__APP_VERSION__}</span>
+      {#if online !== null}
+        <span class="hidden md:flex items-center gap-1.5 text-[11px] ml-2 {online ? 'text-emerald-400' : 'text-slate-500'}">
+          <span class="w-1.5 h-1.5 rounded-full {online ? 'bg-emerald-400' : 'bg-slate-500'}"></span>
+          <span>{online ? "Servidores online" : "Servidor do Yin fora do ar"}</span>
+        </span>
+      {/if}
+    </div>
 
-<div class="shell">
-  <header class="titlebar" data-tauri-drag-region>
-    <div class="brand" data-tauri-drag-region>
-      <YinMark size="1rem" /><span>Yin Launcher</span>
-      <span class="badge">v{__APP_VERSION__}</span>
-    </div>
-    <div class="right-bar">
-    <div class="window-controls">
-      <button class="wc" onclick={() => void win().minimize()} aria-label="Minimizar" title="Minimizar"><Icon name="minus" /></button>
-      <button class="wc" onclick={() => void win().toggleMaximize()} aria-label="Maximizar" title="Maximizar"><Icon name="square" /></button>
-      <button class="wc close" onclick={() => void win().close()} aria-label="Fechar" title="Fechar"><Icon name="x" /></button>
-    </div>
+    <div class="flex items-center gap-3">
+      <div class="flex items-center gap-1.5 pr-3 border-r border-white/10" title="Tema do Launcher">
+        {#each THEMES as t (t.id)}
+          <button type="button" class="w-3.5 h-3.5 rounded-full transition hover:scale-110 {theme.id === t.id ? 'ring-2 ring-white/80' : 'opacity-60 hover:opacity-100'}"
+            style="background:{t.accent}" title={t.label} aria-label={t.label} onclick={() => pickTheme(t.id, t.label)}></button>
+        {/each}
+      </div>
+      <div class="flex items-center gap-1">
+        <button type="button" class="w-7 h-7 rounded-md hover:bg-white/10 flex items-center justify-center text-slate-400 hover:text-white transition" aria-label="Minimizar" onclick={() => win("minimize")}><Minus class="w-3.5 h-3.5" /></button>
+        <button type="button" class="w-7 h-7 rounded-md hover:bg-white/10 flex items-center justify-center text-slate-400 hover:text-white transition" aria-label="Maximizar" onclick={() => win("toggleMaximize")}><Square class="w-3 h-3" /></button>
+        <button type="button" class="w-7 h-7 rounded-md hover:bg-rose-500/80 flex items-center justify-center text-slate-400 hover:text-white transition" aria-label="Fechar" onclick={() => win("close")}><X class="w-3.5 h-3.5" /></button>
+      </div>
     </div>
   </header>
 
-  <aside class="side" aria-label="Navegação">
-    <nav>
-      {#each MAIN as tab (tab.id)}
-        <button class="item" class:active={active === tab.id} aria-current={active === tab.id ? "page" : undefined} onclick={() => go(tab.id)}>
-          <Icon name={tab.icon} /><span>{tab.label}</span>
-        </button>
-      {/each}
-      <div class="sep" aria-hidden="true"></div>
-      {#each EXTRA as tab (tab.id)}
-        <button class="item" class:active={active === tab.id} aria-current={active === tab.id ? "page" : undefined} onclick={() => go(tab.id)}>
-          <Icon name={tab.icon} /><span>{tab.label}</span>
-        </button>
-      {/each}
-    </nav>
+  <div class="flex-1 flex min-h-0">
+    <aside class="w-[228px] bg-[#090b10]/85 border-r border-white/[0.08] p-3 flex flex-col justify-between gap-3 shrink-0" aria-label="Navegação">
+      <nav class="flex flex-col gap-1 min-h-0 overflow-y-auto">
+        <div class="px-2.5 pt-1 pb-2 text-[10px] font-mono-num uppercase tracking-widest text-slate-500">Navegação</div>
+        {#each TABS as tab (tab.id)}
+          <button type="button" class="sidebar-btn px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-300 flex items-center gap-2.5 whitespace-nowrap" class:active={$route.page === tab.id}
+            aria-current={$route.page === tab.id ? "page" : undefined} onclick={() => go(tab.id)}>
+            <tab.icon class="w-4 h-4 shrink-0" />
+            <span>{tab.label}</span>
+            {#if tab.id === "friends" && $friends.length > 0}<span class="ml-auto text-[10px] font-mono-num text-emerald-400">{$friends.length}</span>{/if}
+          </button>
+        {/each}
+      </nav>
 
-    <button class="account" class:active={active === "accounts"} onclick={() => go("accounts")} title={me ? `${me.username} · Contas` : "Contas"}>
-      {#if me}<Face uuid={me.uuid} revision={0} name={me.username} />{:else}<span class="avatar-empty"><Icon name="user" /></span>{/if}
-      <span class="who">
-        <b>{me ? me.username : "Entrar"}</b>
-        <small>{me ? "Conta ativa" : "Adicionar conta"}</small>
-      </span>
-    </button>
-  </aside>
-
-  <main class="content">
-    {#if update}
-      <div class="alert info update" role="status">
-        <span class="grow">
-          {update.busy ? `Atualizando o Yin Launcher para a ${update.version}… ele reabre sozinho.` : update.error ?? `O Yin Launcher ${update.version} está disponível.`}
-        </span>
-        {#if !update.busy}<button class="btn sm primary" onclick={() => install(update!.version)}>Atualizar agora</button>{/if}
+      <div class="flex flex-col gap-2 pt-3 border-t border-white/[0.08]">
+        <button type="button" class="glass-card rounded-xl p-2.5 flex items-center gap-2.5 text-left w-full" class:accent-border={$route.page === "accounts"} onclick={() => go("accounts")}>
+          <Face uuid={me?.uuid ?? ""} name={me?.username ?? "?"} />
+          <div class="min-w-0 flex-1 leading-tight">
+            <div class="text-xs font-bold text-white truncate">{me?.username ?? "Entrar"}</div>
+            <div class="text-[10px] text-slate-400 truncate">{me ? (me.kind === "microsoft" ? "Microsoft" : "Offline") : "Adicionar conta"}</div>
+          </div>
+          <ChevronsUpDown class="w-3.5 h-3.5 text-slate-400 shrink-0" />
+        </button>
+        <div class="flex items-center justify-between px-1 text-[10px] text-slate-500">
+          <span>RAM: <span class="font-mono-num text-slate-300">{ram} GB</span></span>
+          <span class="font-mono-num">{selected?.minecraftVersion === "1.8.9" ? "Java 8" : "Java auto"}</span>
+        </div>
       </div>
-    {/if}
+    </aside>
 
-    {#key $route}
-      <div class="page">
+    <main class="flex-1 overflow-y-auto p-6 min-h-0 min-w-0 relative">
+      {#if update}
+        <div class="notice notice-info mb-4 flex items-center justify-between gap-3" role="status">
+          <span>{update.busy ? `Atualizando o Yin Launcher para a ${update.version}… ele reabre sozinho.` : update.error ?? `O Yin Launcher ${update.version} está disponível.`}</span>
+          {#if !update.busy}<button type="button" class="btn-play px-3 py-1.5 rounded-lg text-xs font-bold" onclick={() => install(update!.version)}>Atualizar agora</button>{/if}
+        </div>
+      {/if}
+
+      {#key $route}
         {#if $route.page === "home"}
           <Home />
         {:else}
-          {#await LAZY[$route.page]!()}
-            <div class="loading"><div class="skeleton" style="height:4rem"></div><div class="skeleton" style="height:14rem"></div></div>
-          {:then mod}
-            <mod.default instanceId={$route.instanceId} />
+          {#await LAZY[$route.page]!() then mod}
+            <mod.default />
           {:catch e}
-            <p class="alert error">Não foi possível abrir esta tela: {String(e)}</p>
+            <p class="notice notice-error">Não foi possível abrir esta tela: {String(e)}</p>
           {/await}
         {/if}
-      </div>
-    {/key}
-  </main>
+      {/key}
+    </main>
+  </div>
 
+  <footer class="h-10 px-4 border-t border-white/[0.08] bg-[#07090d]/95 flex items-center justify-between gap-2 text-[11px] text-slate-400 shrink-0">
+    <span class="truncate">
+      {#if selected}
+        Selecionado: <strong class="text-white font-mono-num">{selected.minecraftVersion}</strong> ({LOADER_LABEL[selected.loader]} · {selected.name})
+      {:else}Nenhum perfil selecionado{/if}
+    </span>
+    <div class="flex items-center gap-3 shrink-0">
+      <button type="button" class="hover:text-white transition flex items-center gap-1" onclick={() => go("console")}><Terminal class="w-3.5 h-3.5" /> Console</button>
+      <span class="hidden sm:inline font-mono-num">%APPDATA%\YinLauncher</span>
+      <button type="button" class="hover:text-white transition flex items-center gap-1" onclick={() => void api.openDataFolder().catch((e: unknown) => showToast(String(e)))}><FolderOpen class="w-3.5 h-3.5" /> Abrir</button>
+    </div>
+  </footer>
 </div>
 
-{#if $progress}
-  <div class="progress" role="progressbar" aria-valuenow={percent ?? undefined} aria-valuemin="0" aria-valuemax="100" aria-label={$progress.stage}>
-    <div class="between small">
-      <span class="grow ellipsis">{$progress.stage}</span>
-      <span class="mono">{percent !== null ? `${percent}%` : "…"}</span>
-    </div>
-    <div class="bar"><div class="fill" class:indeterminate={percent === null} style:width={percent !== null ? `${percent}%` : undefined}></div></div>
+<div class="fixed bottom-14 right-5 z-50 pointer-events-none transition-all duration-200 {$toast.shown ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'}" role="status">
+  <div class="bg-[#0e111a]/95 border border-white/15 backdrop-blur-xl rounded-xl px-4 py-2.5 flex items-center gap-2.5 text-xs text-white shadow-2xl max-w-sm">
+    <span class="w-2 h-2 rounded-full shrink-0" style="background: var(--accent)"></span>
+    <span>{$toast.text}</span>
   </div>
-{/if}
-
-<style>
-  /* Fundo: o símbolo gigante girando devagar, quase invisível, e um grão leve */
-  .backdrop { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: var(--bg); }
-  .photo { position: absolute; inset: -40px; display: none; background: var(--bg-image) center / cover; filter: blur(26px); opacity: 0.4; }
-  :global(:root[data-bg="image"]) .photo { display: block; }
-
-  /* Grade: barra do título no topo, sidebar à esquerda, conteúdo ao lado */
-  .shell {
-    height: 100%; display: grid;
-    grid-template-columns: var(--sidebar) minmax(0, 1fr);
-    grid-template-rows: var(--titlebar) minmax(0, 1fr);
-    grid-template-areas: "title title" "side main";
-  }
-
-  /* Barra do título: arrastável, com os controles da janela */
-  .titlebar {
-    grid-area: title; display: flex; align-items: center; justify-content: space-between;
-    padding-left: var(--s-4); border-bottom: 1px solid var(--line); background: var(--bg-2);
-    -webkit-app-region: drag;
-  }
-  .brand { display: flex; align-items: center; gap: var(--s-2); font-size: var(--fs-sm); font-weight: 600; letter-spacing: 0.02em; color: var(--text-2); }
-  .badge { font-family: var(--mono); font-size: var(--fs-xs); padding: 0.1rem 0.4rem; border-radius: var(--r-sm); background: var(--layer-hover); color: var(--text-2); font-weight: 500; }
-  .right-bar { display: flex; align-items: center; height: 100%; gap: var(--s-3); -webkit-app-region: no-drag; }
-  .window-controls { display: flex; height: 100%; -webkit-app-region: no-drag; }
-  .wc { width: 2.9rem; height: 100%; display: grid; place-items: center; border: 0; background: none; color: var(--text-2); cursor: pointer; transition: background var(--t-fast), color var(--t-fast); }
-  .wc :global(svg) { width: 0.9rem; height: 0.9rem; }
-  .wc:hover { background: var(--layer-hover); color: var(--text); }
-  .wc.close:hover { background: var(--danger); color: #fff; }
-
-  /* Sidebar com ícone e rótulo; a ativa ganha o fundo de camada */
-  .side {
-    grid-area: side; display: flex; flex-direction: column; justify-content: space-between;
-    padding: var(--s-4) var(--s-3); border-right: 1px solid rgba(255, 255, 255, 0.08); background: #090b10; min-height: 0;
-  }
-  .side nav { display: flex; flex-direction: column; gap: var(--s-1); }
-  .item {
-    display: flex; align-items: center; gap: var(--s-3); height: 2.4rem; padding: 0 var(--s-3);
-    border: 0; border-radius: var(--r-md); background: none; color: var(--text-2); cursor: pointer;
-    font-size: var(--fs-sm); font-weight: 500; text-align: left; white-space: nowrap;
-    transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
-  }
-  .item :global(svg) { width: 1.05rem; height: 1.05rem; }
-  .item:hover { background: var(--layer-hover); color: var(--text); }
-  .item.active { background: var(--layer-active); color: var(--text); box-shadow: var(--highlight); }
-  .sep { height: 1px; margin: var(--s-2) var(--s-3); background: var(--line); }
-
-  /* Rodapé da sidebar: conta ativa */
-  .account {
-    display: flex; align-items: center; gap: var(--s-3); padding: var(--s-2); border: 1px solid var(--line);
-    border-radius: var(--r-lg); background: var(--layer); color: var(--text); cursor: pointer; text-align: left;
-    transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
-  }
-  .account:hover, .account.active { border-color: var(--line-strong); background: var(--layer-hover); }
-  .account :global(.face) { width: 32px; height: 32px; flex-shrink: 0; background-size: 256px auto; background-position: -160px -32px, -32px -32px; }
-  .avatar-empty { width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--r-md); background: var(--layer-hover); color: var(--text-2); flex-shrink: 0; }
-  .who { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
-  .who b { font-size: var(--fs-sm); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .who small { font-size: var(--fs-xs); color: var(--text-3); }
-
-  .content { grid-area: main; min-width: 0; min-height: 0; overflow-y: auto; padding: clamp(1rem, 2vw, 2rem); scrollbar-gutter: stable; }
-  .page { max-width: 92rem; margin: 0 auto; animation: rise var(--t-slow) var(--ease); padding-bottom: 6rem; }
-  .update { max-width: 92rem; margin: 0 auto var(--s-3); }
-  .loading { display: flex; flex-direction: column; gap: var(--s-3); }
-
-  .progress {
-    position: fixed; right: var(--s-5); bottom: var(--s-5); z-index: 40;
-    width: min(22rem, calc(100% - 2rem)); padding: var(--s-3) var(--s-4);
-    background: var(--ink); color: var(--ink-text); border-radius: var(--r-md);
-    box-shadow: var(--shadow); animation: rise var(--t-base) var(--ease);
-  }
-  .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .bar { height: 3px; margin-top: var(--s-2); border-radius: var(--r-pill); background: color-mix(in srgb, var(--ink-text) 15%, transparent); overflow: hidden; }
-  .fill { height: 100%; background: var(--accent); border-radius: inherit; transition: width var(--t-base) var(--ease); }
-  .fill.indeterminate { width: 35%; animation: slide 1.1s ease-in-out infinite; }
-  @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
-
-  /* Janela estreita: a sidebar vira só ícones */
-  @media (max-width: 960px) {
-    .shell { grid-template-columns: 4.2rem minmax(0, 1fr); }
-    .item span, .who, .brand span, .sep { display: none; }
-    .item { justify-content: center; padding: 0; }
-    .account { justify-content: center; padding: var(--s-1); }
-  }
-</style>
+</div>

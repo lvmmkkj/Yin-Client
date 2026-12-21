@@ -251,9 +251,7 @@ pub fn read_installed(game_dir: &Path) -> Result<Vec<InstalledMod>, String> {
 }
 
 pub fn write_installed(game_dir: &Path, mods: &[InstalledMod]) -> Result<(), String> {
-    std::fs::create_dir_all(game_dir).map_err(|e| e.to_string())?;
-    let text = serde_json::to_string_pretty(mods).map_err(|e| e.to_string())?;
-    std::fs::write(game_dir.join(MODS_RECORD), text).map_err(|e| e.to_string())
+    config::write_json(&game_dir.join(MODS_RECORD), &mods)
 }
 
 /// Jar da mesma mod já na pasta (mesmo nome ou mesmo começo), em qualquer versão ou estado.

@@ -1,4 +1,4 @@
-//! Trava entre processos para `instances.json`: o Rust e o núcleo Node gravam o mesmo arquivo.
+//! Trava entre processos para `instances.json`: duas janelas do launcher podem gravar o mesmo arquivo.
 //! Cria `<arquivo>.lock` com exclusividade; uma trava com mais de 30 s é de processo que caiu e é removida.
 //! Compatível com `src/core/fileLock.ts`, que usa o mesmo nome e a mesma regra.
 

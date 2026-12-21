@@ -78,7 +78,12 @@ public final class GameCanvas implements Canvas {
 
     @Override
     public void clip(int x, int y, int width, int height) {
-        graphics.enableScissor(x, y, x + width, y + height);
+        // Até a 1.21.1 o recorte ignora a escala do desenho: os cantos são convertidos aqui.
+        org.joml.Matrix4f pose = graphics.pose().last().pose();
+        org.joml.Vector3f from = pose.transformPosition(x, y, 0, new org.joml.Vector3f());
+        org.joml.Vector3f to = pose.transformPosition(x + width, y + height, 0, new org.joml.Vector3f());
+        graphics.enableScissor((int) Math.floor(from.x), (int) Math.floor(from.y), (int) Math.ceil(to.x),
+                (int) Math.ceil(to.y));
     }
 
     @Override

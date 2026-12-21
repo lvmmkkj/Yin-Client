@@ -6,9 +6,10 @@
   import { refreshPlay } from "../lib/play";
   import { skinFor } from "../lib/skin/view";
   import type { Skin } from "../lib/skin/render";
+  import { KeyRound, Plus, Upload, Trash2, Check, Sparkles } from "@lucide/svelte";
   import Face from "../components/Face.svelte";
-  import Icon from "../components/Icon.svelte";
-  import PageHead from "../components/PageHead.svelte";
+  import Head from "../components/Head.svelte";
+  import { chosenAccount } from "../lib/play";
   import SkinViewer from "../components/SkinViewer.svelte";
 
   const USERNAME_RE = /^[A-Za-z0-9_]{3,16}$/;
@@ -90,6 +91,7 @@
     accounts = await api.listAccounts();
     if (select) selectedUuid = select;
     revision += 1;
+    if (select) chosenAccount.set(select);
     void refreshPlay().catch(() => undefined);
   }
 
@@ -150,106 +152,80 @@
   });
 </script>
 
-<section class="stack">
-  <PageHead title="Contas" hue={190} seed={14} />
-  {#if error}<p class="alert error">{error}</p>{/if}
-  {#if status}<p class="alert info">{status}</p>{/if}
+<section class="space-y-4">
+  <Head title="Contas" text="Entre com a Microsoft ou use um nick offline." />
+  {#if error}<p class="notice notice-error select-text">{error}</p>{/if}
+  {#if status}<p class="notice notice-info">{status}</p>{/if}
 
-  <div class="layout">
-    <aside class="stack">
-      <div class="card stack">
-        <h2>Suas contas</h2>
-        {#if accounts.length === 0}<p class="muted small">Nenhuma conta ainda. Entre com a Microsoft ou crie uma pirata abaixo.</p>{/if}
-        {#each accounts as a (a.uuid)}
-          <button class="account tile" class:selected={a.uuid === selected?.uuid} onclick={() => { selectedUuid = a.uuid; removing = false; }}>
-            <Face uuid={a.uuid} {revision} name={a.username} />
-            <span class="grow"><strong>{a.username}</strong><small class="muted">{a.kind === "offline" ? "Pirata" : "Microsoft"}</small></span>
-            {#if a.uuid === selected?.uuid}<Icon name="check" />{/if}
-          </button>
-        {/each}
-      </div>
+  <div class="grid grid-cols-[minmax(0,300px)_minmax(0,1fr)] gap-4 items-start">
+    <div class="space-y-2.5">
+      {#each accounts as a (a.uuid)}
+        <button type="button" class="glass-card rounded-2xl p-3 w-full flex items-center gap-3 text-left" class:accent-border={a.uuid === selected?.uuid} class:accent-bg-soft={a.uuid === selected?.uuid}
+          onclick={() => { selectedUuid = a.uuid; chosenAccount.set(a.uuid); removing = false; }}>
+          <Face uuid={a.uuid} {revision} name={a.username} />
+          <span class="flex-1 min-w-0"><span class="block text-xs font-bold text-white truncate">{a.username}</span><span class="block text-[10px] text-slate-400">{a.kind === "offline" ? "Offline" : "Microsoft"}</span></span>
+          {#if a.uuid === selected?.uuid}<Check class="w-4 h-4 accent-text" />{/if}
+        </button>
+      {:else}
+        <p class="notice notice-info">Nenhuma conta ainda.</p>
+      {/each}
 
-      <div class="card stack">
-        <h2>Adicionar</h2>
+      <div class="glass-card rounded-2xl p-4 space-y-2.5">
+        <div class="text-xs font-bold text-white">Adicionar</div>
         {#if !hasMicrosoft}
           {#if login && "url" in login}
             {@const pageLogin = login}
-            <div class="stack">
-              <p class="small">Entre na janela da Microsoft.</p>
-              <button class="btn sm" onclick={() => void openLoginWindow(pageLogin.url).catch((e: unknown) => (error = errorText(e)))}><Icon name="key" /> Abrir a janela de novo</button>
-              <button class="btn ghost sm" disabled={starting} onclick={() => void signIn(true)}>Entrar com código</button>
-            </div>
+            <p class="text-xs text-slate-300">Entre na janela da Microsoft.</p>
+            <button type="button" class="btn-ghost w-full py-2 rounded-xl text-xs font-semibold text-white" onclick={() => void openLoginWindow(pageLogin.url).catch((e: unknown) => (error = errorText(e)))}>Abrir a janela de novo</button>
+            <button type="button" class="btn-ghost w-full py-2 rounded-xl text-xs text-slate-300" disabled={starting} onclick={() => void signIn(true)}>Entrar com código</button>
           {:else if login}
             {@const codeLogin = login}
-            <div class="stack">
-              <p class="small">{copied ? "Cole o código na janela da Microsoft (Ctrl+V):" : "Digite o código na janela da Microsoft:"}</p>
-              <p class="code mono selectable">{codeLogin.userCode}</p>
-              <button class="btn sm" onclick={() => void openMicrosoft(codeLogin.userCode)}><Icon name="key" /> Abrir a janela de novo</button>
-              <p class="muted xs"><span class="spinner"></span> Aguardando o login…</p>
-            </div>
+            <p class="text-xs text-slate-300">{copied ? "Cole o código na janela da Microsoft (Ctrl+V):" : "Digite o código na janela da Microsoft:"}</p>
+            <p class="font-mono-num text-xl tracking-[0.15em] text-center py-2 rounded-lg bg-black/40 select-text">{codeLogin.userCode}</p>
+            <button type="button" class="btn-ghost w-full py-2 rounded-xl text-xs font-semibold text-white" onclick={() => void openMicrosoft(codeLogin.userCode)}>Abrir a janela de novo</button>
+            <p class="text-[11px] text-slate-500">Aguardando o login...</p>
           {:else}
-            <button class="btn primary" disabled={starting} onclick={() => void signIn()}><Icon name="key" /> {starting ? "Abrindo…" : "Entrar com a Microsoft"}</button>
+            <button type="button" class="btn-play w-full py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2" disabled={starting} onclick={() => void signIn()}><KeyRound class="w-3.5 h-3.5" /> {starting ? "Abrindo..." : "Entrar com a Microsoft"}</button>
           {/if}
         {/if}
-        <div class="joined">
-          <input bind:value={nick} maxlength="16" onkeydown={(e) => { if (e.key === "Enter") void add(); }} placeholder="Nick de conta pirata" aria-label="Nick offline" />
-          <button class="btn icon" onclick={() => void add()} disabled={busy || !nick} aria-label="Adicionar conta pirata"><Icon name="plus" /></button>
+        <div class="flex gap-2">
+          <input bind:value={nick} maxlength="16" placeholder="Nick de conta offline" aria-label="Nick offline" class="field-input" onkeydown={(e) => { if (e.key === "Enter") void add(); }} />
+          <button type="button" class="btn-ghost px-3 rounded-xl text-white" aria-label="Adicionar conta offline" disabled={busy || !nick} onclick={() => void add()}><Plus class="w-4 h-4" /></button>
         </div>
       </div>
-    </aside>
+    </div>
 
-    <div class="card stage">
-      <div class="viewer"><SkinViewer {skin} label={selected ? `Skin de ${selected.username}` : "Personagem padrão"} /></div>
-      <div class="stack detail">
-        <div class="inline">
-          <h2 class="name">{selected?.username ?? "Sem conta"}</h2>
-          {#if selected}<span class="chip" class:ok={selected.kind === "microsoft"}>{selected.kind === "microsoft" ? "Original" : "Offline"}</span>{/if}
+    <div class="glass-card rounded-2xl p-5 grid grid-cols-2 gap-5 items-center">
+      <div class="h-80"><SkinViewer {skin} label={selected ? `Skin de ${selected.username}` : "Personagem padrão"} /></div>
+      <div class="space-y-2.5">
+        <div class="flex items-center gap-2">
+          <span class="text-lg font-bold text-white">{selected?.username ?? "Sem conta"}</span>
+          {#if selected}<span class="text-[10px] px-2 py-0.5 rounded-full border bg-white/5 text-slate-300 border-white/10">{selected.kind === "microsoft" ? "Original" : "Offline"}</span>{/if}
         </div>
-
-        <button class="btn" onclick={() => go("cosmetics")}><Icon name="shirt" /> Ver e editar cosméticos</button>
-
+        <button type="button" class="btn-ghost w-full py-2 rounded-xl text-xs font-semibold text-white flex items-center justify-center gap-2" onclick={() => go("cosmetics")}><Sparkles class="w-3.5 h-3.5" /> Ver cosméticos</button>
         {#if selected?.kind === "offline"}
           {@const offline = selected}
-          <label class="btn primary file">
-            <Icon name="upload" /> {busy ? "Aguarde…" : "Enviar skin (PNG)"}
-            <input type="file" accept="image/png" disabled={busy} onchange={(e) => { void upload(e.currentTarget.files?.[0]); e.currentTarget.value = ""; }} />
+          <label class="btn-play relative overflow-hidden w-full py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-2 cursor-pointer">
+            <Upload class="w-3.5 h-3.5" /> {busy ? "Aguarde..." : "Enviar skin (PNG 64x64 ou 64x32)"}
+            <input type="file" accept="image/png" class="absolute inset-0 opacity-0 cursor-pointer" disabled={busy} onchange={(e) => { void upload(e.currentTarget.files?.[0]); e.currentTarget.value = ""; }} />
           </label>
-          <button class="btn" disabled={busy} onclick={() => void run(async () => { await api.removeOfflineSkin(offline.uuid); revision += 1; })}>Voltar à skin padrão</button>
-          <p class="xs muted">PNG 64x64 ou 64x32</p>
-          <div class="joined">
-            <input bind:value={rename} maxlength="16" placeholder="Novo nick" aria-label="Novo nick" />
-            <button class="btn" onclick={() => void changeNick()} disabled={busy || !rename}>Trocar</button>
+          <button type="button" class="btn-ghost w-full py-2 rounded-xl text-xs text-slate-300" disabled={busy} onclick={() => void run(async () => { await api.removeOfflineSkin(offline.uuid); revision += 1; })}>Voltar à skin padrão</button>
+          <div class="flex gap-2">
+            <input bind:value={rename} maxlength="16" placeholder="Novo nick" aria-label="Novo nick" class="field-input" />
+            <button type="button" class="btn-ghost px-3 rounded-xl text-xs text-white" disabled={busy || !rename} onclick={() => void changeNick()}>Trocar</button>
           </div>
         {/if}
-
         {#if selected}
           {#if removing}
-            <div class="inline">
-              <button class="btn danger-solid" onclick={() => void remove()} disabled={busy}><Icon name="trash" /> Confirmar</button>
-              <button class="btn ghost" onclick={() => (removing = false)}>Cancelar</button>
+            <div class="flex gap-2">
+              <button type="button" class="flex-1 py-2 rounded-xl text-xs font-bold bg-rose-500/80 text-white" disabled={busy} onclick={() => void remove()}>Confirmar</button>
+              <button type="button" class="btn-ghost flex-1 py-2 rounded-xl text-xs text-slate-300" onclick={() => (removing = false)}>Cancelar</button>
             </div>
           {:else}
-            <button class="btn danger" onclick={() => (removing = true)}><Icon name="trash" /> {selected.kind === "microsoft" ? "Desconectar" : "Remover conta"}</button>
+            <button type="button" class="btn-ghost w-full py-2 rounded-xl text-xs font-semibold text-rose-300 flex items-center justify-center gap-2" onclick={() => (removing = true)}><Trash2 class="w-3.5 h-3.5" /> {selected.kind === "microsoft" ? "Desconectar" : "Remover conta"}</button>
           {/if}
         {/if}
       </div>
     </div>
   </div>
 </section>
-
-<style>
-  .layout { display: grid; grid-template-columns: minmax(15rem, 20rem) minmax(0, 1fr); gap: var(--s-3); align-items: start; }
-  .account { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-2) var(--s-3); cursor: pointer; text-align: left; color: inherit; }
-  .account span { display: flex; flex-direction: column; min-width: 0; }
-  .account.selected { border-color: var(--accent); background: var(--accent-soft); }
-  .account :global(svg) { width: 1rem; height: 1rem; color: var(--accent); }
-  .code { font-size: var(--fs-xl); letter-spacing: 0.15em; text-align: center; padding: var(--s-2); border-radius: var(--r-sm); background: var(--layer); }
-  .joined { display: flex; gap: var(--s-2); }
-  .stage { display: grid; grid-template-columns: minmax(10rem, 1fr) minmax(0, 1.2fr); gap: var(--s-4); align-items: center; }
-  .viewer { aspect-ratio: 3 / 4; max-height: 24rem; }
-  .detail { align-items: stretch; }
-  .name { font-size: var(--fs-xl); }
-  .file { position: relative; overflow: hidden; }
-  .file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-  @media (max-width: 860px) { .layout, .stage { grid-template-columns: 1fr; } .viewer { max-height: 16rem; } }
-</style>

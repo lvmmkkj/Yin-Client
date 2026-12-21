@@ -1,7 +1,8 @@
 //! Java: versão exigida pela versão do Minecraft, detecção dos runtimes instalados e escolha.
-//! Porta de `java.ts`. O download do Temurin continua no Node por enquanto.
+//! Se não houver Java que sirva, baixa o Temurin (Adoptium) para `<dados>/runtimes/<versão>`.
 
-use std::path::PathBuf;
+use crate::downloader::{self, Job, Options};
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -139,6 +140,66 @@ pub fn detect() -> Vec<Runtime> {
     let mut runtimes: Vec<Runtime> = candidate_paths().iter().filter_map(probe).collect();
     runtimes.sort_by_key(|r| r.major);
     runtimes
+}
+
+/// Executável dentro de uma pasta extraída (na raiz ou um nível abaixo).
+fn find_in(dir: &Path) -> Option<PathBuf> {
+    let direct = dir.join("bin").join(EXE);
+    if direct.is_file() {
+        return Some(direct);
+    }
+    std::fs::read_dir(dir).ok()?.flatten().map(|e| e.path().join("bin").join(EXE)).find(|p| p.is_file())
+}
+
+/// Baixa o Temurin da versão pedida, conferido pelo sha256 da própria API. Só Windows.
+async fn install(major: u32, data_dir: &Path, opts: Options) -> Result<PathBuf, String> {
+    let runtime_dir = data_dir.join("runtimes").join(major.to_string());
+    if let Some(existing) = find_in(&runtime_dir) {
+        return Ok(existing);
+    }
+    if !cfg!(windows) {
+        return Err(format!("Instale o Java {major} e escolha o caminho na instância."));
+    }
+    let arch = if cfg!(target_arch = "aarch64") { "aarch64" } else { "x64" };
+    let url = format!("https://api.adoptium.net/v3/assets/latest/{major}/hotspot?architecture={arch}&image_type=jdk&os=windows&vendor=eclipse");
+    let assets: serde_json::Value = crate::loaders::get(&url)
+        .await
+        .map_err(|_| "Não foi possível consultar o Adoptium para baixar o Java. Verifique a conexão.".to_string())?
+        .json()
+        .await
+        .map_err(|e| e.to_string())?;
+    let package = &assets[0]["binary"]["package"];
+    let text = |key: &str| package[key].as_str().map(String::from).ok_or_else(|| format!("O Adoptium não devolveu um pacote para o Java {major}."));
+    let name = text("name")?;
+    if name.contains(['/', '\\']) || name.contains("..") {
+        return Err("Nome de pacote do Java recusado.".into());
+    }
+    let archive = data_dir.join("cache").join("downloads").join(&name);
+    let job = Job { url: text("link")?, dest: archive.clone(), sha1: None, sha256: Some(text("checksum")?), sha512: None, size: package["size"].as_u64() };
+    downloader::run("Java", vec![job], opts, |_| {}).await?;
+
+    let target = runtime_dir.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let _ = std::fs::remove_dir_all(&target);
+        crate::zip::extract_natives(&archive, &target, &[])
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    find_in(&runtime_dir).ok_or_else(|| format!("O pacote do Java {major} foi extraído, mas o java não foi encontrado."))
+}
+
+/// Java instalado que serve para a versão pedida; se não houver, baixa o Temurin.
+pub async fn find_or_install(minecraft_version: &str, major: u32, data_dir: &Path, opts: Options, log: &(dyn Fn(&str) + Send + Sync)) -> Result<PathBuf, String> {
+    let runtimes = tauri::async_runtime::spawn_blocking(detect).await.map_err(|e| e.to_string())?;
+    if let Some(runtime) = pick(&runtimes, major) {
+        return Ok(runtime.path);
+    }
+    log(&format!("Java {major} não encontrado. Baixando o Temurin {major}…"));
+    let path = install(major, data_dir, opts)
+        .await
+        .map_err(|e| format!("Java {major} é necessário para {minecraft_version}. {e}"))?;
+    log(&format!("Java {major} instalado em {}", path.display()));
+    Ok(path)
 }
 
 #[cfg(test)]
