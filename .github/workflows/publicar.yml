@@ -45,7 +45,7 @@ jobs:
             $global:LASTEXITCODE = 0
           }
           $existe = gh release list --limit 20 --json tagName | ConvertFrom-Json | Where-Object tagName -eq $etiqueta
-          if ($existe) { throw "Já há uma versão (ou rascunho) $etiqueta: apague antes de publicar de novo" }
+          if ($existe) { throw "Já há uma versão (ou rascunho) ${etiqueta}: apague antes de publicar de novo" }
           if (-not (Test-Path "versoes/$version.md")) { throw "Falta escrever versoes/$version.md" }
           "VERSAO=$version" >> $env:GITHUB_ENV
           "ETIQUETA=$etiqueta" >> $env:GITHUB_ENV
