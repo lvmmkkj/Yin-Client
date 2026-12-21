@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Search, Trash2, Download } from "@lucide/svelte";
   import { api, type InstalledModView, type ModHit, type ModVersionView } from "../lib/bridge";
-  import { errorText } from "../lib/util";
+  import { errorText, instanceLabel } from "../lib/util";
   import { chosenInstance, instances } from "../lib/play";
   import { instanceLoader, LOADER_NAME, YIN_VERSIONS } from "../lib/yin";
   import { settings } from "../lib/settings";
@@ -101,7 +101,7 @@
       <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold {tab === 'catalog' ? 'accent-bg-soft border accent-border text-white' : 'btn-ghost text-slate-300'}" onclick={() => (tab = "catalog")}>Buscar novos</button>
     </div>
     <select bind:value={$chosenInstance} class="field-input !w-64" aria-label="Perfil">
-      {#each $instances ?? [] as i (i.id)}<option value={i.id}>{i.name} · {i.minecraftVersion}</option>{/each}
+      {#each $instances ?? [] as i (i.id)}<option value={i.id}>{instanceLabel(i)}</option>{/each}
     </select>
   </div>
 

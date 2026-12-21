@@ -44,6 +44,11 @@ export const LOADER_LABEL: Record<InstanceView["loader"], string> = {
   quilt: "Quilt",
 };
 
+/** Nome do perfil nas listas; a versão só entra se o nome ainda não a disser. */
+export function instanceLabel(i: InstanceView): string {
+  return i.name.includes(i.minecraftVersion) ? i.name : `${i.name} (${i.minecraftVersion})`;
+}
+
 /** Cor estável por versão, para cada uma ter identidade própria. */
 export function versionHue(version: string): number {
   let hash = 0;

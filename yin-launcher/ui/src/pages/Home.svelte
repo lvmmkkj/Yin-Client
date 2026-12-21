@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { Play, ChevronDown, ArrowRight, Layers, Heart } from "@lucide/svelte";
   import { api, type InstalledModView, type ReleaseItem, type YinStatusView } from "../lib/bridge";
-  import { errorText, formatPlaytime, LOADER_LABEL } from "../lib/util";
+  import { errorText, formatPlaytime, LOADER_LABEL, instanceLabel } from "../lib/util";
   import { go } from "../lib/nav";
   import { accounts, chosenAccount, chosenInstance, instances, playChosen, refreshPlay } from "../lib/play";
   import { running } from "../lib/running";
@@ -110,7 +110,7 @@
         <div class="relative">
           <select aria-label="Perfil" bind:value={$chosenInstance} disabled={!$instances?.length}
             class="w-full appearance-none bg-[#0b0e16]/90 border border-white/15 hover:border-white/30 rounded-xl px-3.5 py-2.5 pr-9 text-xs font-semibold text-white outline-none cursor-pointer transition">
-            {#each $instances ?? [] as i (i.id)}<option value={i.id}>Minecraft {i.minecraftVersion} — {i.name}</option>{/each}
+            {#each $instances ?? [] as i (i.id)}<option value={i.id}>{instanceLabel(i)}</option>{/each}
             {#if $instances?.length === 0}<option value="">Nenhum perfil ainda</option>{/if}
           </select>
           <ChevronDown class="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />

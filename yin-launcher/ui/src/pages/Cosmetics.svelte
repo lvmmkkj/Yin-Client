@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api, type AccountView, type CosmeticsView, type InstanceView } from "../lib/bridge";
-  import { errorText } from "../lib/util";
+  import { errorText, instanceLabel } from "../lib/util";
   import { go } from "../lib/nav";
   import { chosenInstance } from "../lib/play";
   import { ACCOUNT_CAPES, defaultLook, lookFromSettings, OUTFITS, settingsFromLook, Slot, SLOTS, STYLES, type Look } from "../lib/skin/catalog";
@@ -189,7 +189,7 @@
         <div class="h-56"><SkinViewer {skin} {look} back label="Prévia dos cosméticos" {swing} /></div>
         <div class="flex gap-1.5">{#each MOTIONS as [label, value] (label)}<button type="button" class="flex-1 {tab(swing === value)} !px-1" onclick={() => (swing = value)}>{label}</button>{/each}</div>
         <select class="field-input" aria-label="Perfil" value={instanceId} onchange={(e) => { pending?.(); instanceId = e.currentTarget.value; chosenInstance.set(instanceId); }}>
-          {#each instances ?? [] as i (i.id)}<option value={i.id}>{i.name} · {i.minecraftVersion}</option>{/each}
+          {#each instances ?? [] as i (i.id)}<option value={i.id}>{instanceLabel(i)}</option>{/each}
         </select>
         {#if accounts.length > 1}
           <select class="field-input" aria-label="Skin da conta" bind:value={accountUuid}>{#each accounts as a (a.uuid)}<option value={a.uuid}>{a.username}</option>{/each}</select>
