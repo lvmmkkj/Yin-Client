@@ -6,6 +6,8 @@ import com.yinclient.render.PlayerPreview;
 import com.yinclient.render.RenderUtils;
 import com.yinclient.render.NameBadge;
 import com.yinclient.render.RoleBadge;
+import com.yinclient.render.SmoothIcon;
+import com.yinclient.render.Wordmark;
 import com.yinclient.render.Theme;
 import com.yinclient.ui.MenuScale;
 import com.yinclient.ui.Motion;
@@ -37,6 +39,7 @@ import java.io.IOException;
 public class MainMenuScreen extends GuiScreen {
 
     private static final String COPYRIGHT = "Copyright Mojang AB. Do not distribute!";
+    private static final SmoothIcon WORDMARK = new SmoothIcon(g -> Wordmark.paint(g, SmoothIcon.GRID));
     private final SocialLinks social = SocialLinks.load();
     private Canvas canvas;
     private ServerList servers;
@@ -47,6 +50,8 @@ public class MainMenuScreen extends GuiScreen {
         canvas = new Canvas(fontRendererObj, new Focus());
         servers = new ServerList(mc);
         servers.loadServerList();
+        // Sem isto o Forge quebra ao entrar direto num servidor, sem passar pela lista do jogo.
+        FMLClientHandler.instance().setupServerList();
     }
 
     @Override
@@ -121,7 +126,7 @@ public class MainMenuScreen extends GuiScreen {
         boolean quickJoin = servers.countServers() > 0;
         // Em telas baixas o emblema encolhe e depois some, sem empurrar os botões para fora.
         int buttons = 24 + 5 + 24 + 5 + 20 + (quickJoin ? 26 : 0);
-        int title = 46;
+        int title = 36;
         int emblem = Math.min(52, screenHeight - buttons - title - 80);
         if (emblem < 24) {
             emblem = 0;
@@ -134,9 +139,8 @@ public class MainMenuScreen extends GuiScreen {
             MenuBackground.logo(centerX, y + emblem / 2 + bob, emblem / 2.0F);
             y += emblem + 10;
         }
-        Glass.title(fontRendererObj, "YIN", centerX, y, 2, 4.0F, Theme.TEXT);
-        Glass.spaced(fontRendererObj, "CLIENT EDITION",
-                centerX - Glass.spacedWidth(fontRendererObj, "CLIENT EDITION", 2) / 2, y + 34, 2, Theme.TEXT_MUTED);
+        int wide = Math.min(190, screenWidth - 16);
+        WORDMARK.draw(centerX - wide / 2.0F, y + 13 - wide / 2.0F, wide, Theme.TEXT);
         y += title;
 
         int buttonWidth = Math.min(180, screenWidth - 16);
@@ -213,13 +217,22 @@ public class MainMenuScreen extends GuiScreen {
 
         int linkX = 8;
         for (SocialLinks.Link item : social.links()) {
-            boolean hovered = canvas.hovered(linkX, screenHeight - 26, fontRendererObj.getStringWidth(item.name), 10);
-            fontRendererObj.drawString(item.name, linkX, screenHeight - 25, hovered ? Theme.TEXT : Theme.TEXT_MUTED);
-            canvas.area(linkX, screenHeight - 26, fontRendererObj.getStringWidth(item.name), 10, (mx, b) -> {
+            // O apoio por Pix é o primeiro e ganha uma moldura na cor dele.
+            boolean support = item.name.startsWith("Apoie");
+            int wide = fontRendererObj.getStringWidth(item.name) + (support ? 14 : 0);
+            boolean hovered = canvas.hovered(linkX, screenHeight - 31, wide, 15);
+            if (support) {
+                int tint = item.color & 0x00FFFFFF;
+                RenderUtils.roundedRect(linkX, screenHeight - 31, wide, 15, 7, tint | (hovered ? 0x48000000 : 0x28000000));
+                RenderUtils.roundedBorder(linkX, screenHeight - 31, wide, 15, 7, tint | 0xB0000000);
+            }
+            fontRendererObj.drawString(item.name, linkX + (support ? 7 : 0), screenHeight - 27,
+                    support ? item.color : hovered ? Theme.TEXT : Theme.TEXT_MUTED);
+            canvas.area(linkX, screenHeight - 31, wide, 15, (mx, b) -> {
                 click();
                 Desktops.browse(item.address);
             });
-            linkX += fontRendererObj.getStringWidth(item.name) + 8;
+            linkX += wide + 8;
         }
         fontRendererObj.drawString(COPYRIGHT, screenWidth - 8 - fontRendererObj.getStringWidth(COPYRIGHT),
                 screenHeight - 35, Theme.TEXT_MUTED);

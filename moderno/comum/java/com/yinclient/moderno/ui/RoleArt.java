@@ -45,7 +45,30 @@ public final class RoleArt {
     }
 
     public static byte[] client(int color, int pixels) throws IOException {
-        return png(pixels, color, RoleArt::client);
+        return mark(color, pixels);
+    }
+
+    /** O yin-yang na cor dada, sem placa: no tamanho do Tab a placa deixava o símbolo embolado. */
+    private static byte[] mark(int color, int pixels) throws IOException {
+        BufferedImage image = new BufferedImage(pixels, pixels, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        g.scale(pixels / 16.0, pixels / 16.0);
+        g.setColor(new Color(color | 0xFF000000));
+        g.fill(circle(8, 8, 8));
+        g.setColor(Color.WHITE);
+        Area light = new Area(circle(8, 8, 8));
+        light.intersect(new Area(new Rectangle2D.Double(0, 0, 8, 16)));
+        light.add(new Area(circle(8, 4, 4)));
+        light.subtract(new Area(circle(8, 12, 4)));
+        light.subtract(new Area(circle(8, 4, 1.4)));
+        light.add(new Area(circle(8, 12, 1.4)));
+        g.fill(light);
+        g.dispose();
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ImageIO.write(image, "png", out);
+        return out.toByteArray();
     }
 
     public static byte[] suspended(int pixels) throws IOException {
@@ -139,20 +162,5 @@ public final class RoleArt {
                 break;
             }
         }
-    }
-
-    /** O símbolo do client em uma cor só: um aro com a metade clara preenchida. */
-    private static void client(Graphics2D g) {
-        Area ring = new Area(circle(8, 8, 5.8));
-        ring.subtract(new Area(circle(8, 8, 4.8)));
-        double radius = 5.4;
-        Area light = new Area(circle(8, 8, radius));
-        light.intersect(new Area(new Rectangle2D.Double(8 - radius, 8 - radius, radius, radius * 2)));
-        light.add(new Area(circle(8, 8 - radius / 2, radius / 2)));
-        light.subtract(new Area(circle(8, 8 + radius / 2, radius / 2)));
-        light.subtract(new Area(circle(8, 8 - radius / 2, radius * 0.17)));
-        light.add(new Area(circle(8, 8 + radius / 2, radius * 0.17)));
-        ring.add(light);
-        g.fill(ring);
     }
 }

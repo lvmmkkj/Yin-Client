@@ -57,6 +57,8 @@ public class YinServersScreen extends GuiScreen {
 
     @Override
     public void initGui() {
+        // Sem isto o Forge quebra ao entrar direto num servidor, sem passar pela lista do jogo.
+        FMLClientHandler.instance().setupServerList();
         Keyboard.enableRepeatEvents(true);
         canvas = new Canvas(fontRendererObj, focus);
         servers = new ServerList(mc);

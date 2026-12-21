@@ -29,7 +29,8 @@ public final class SmoothIcon {
     /** Resolução usada dentro do mundo, onde o tamanho na tela muda com a distância. */
     private static final int WORLD_PIXELS = 64;
     private static final int MIN_PIXELS = 8;
-    private static final int MAX_PIXELS = 128;
+    /** Alto o bastante para o nome da tela inicial; os ícones pequenos ficam bem abaixo disso. */
+    private static final int MAX_PIXELS = 1024;
 
     private static final FloatBuffer MATRIX = BufferUtils.createFloatBuffer(16);
 

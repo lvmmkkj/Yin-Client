@@ -1,6 +1,6 @@
 {
   "name": "yin-launcher",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "Yin Launcher: launcher de Minecraft Java com integração ao Yin-Client",
   "scripts": {

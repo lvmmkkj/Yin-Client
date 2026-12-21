@@ -105,18 +105,18 @@ public final class MainMenuView implements View {
         int centerX = menuWidth / 2;
         // Em janelas baixas o símbolo encolhe e depois some, sem empurrar os botões para fora.
         int buttons = 24 + 5 + 24 + 5 + 20;
-        int emblem = Math.min(52, menuHeight - buttons - 46 - 80);
+        int emblem = Math.min(52, menuHeight - buttons - 36 - 80);
         if (emblem < 24) {
             emblem = 0;
         }
-        int y = Math.max(40, (menuHeight - buttons - 46 - emblem - 10) / 2);
+        int y = Math.max(40, (menuHeight - buttons - 36 - emblem - 10) / 2);
         if (emblem > 0) {
             MenuBackground.logo(platform, canvas, centerX, y + emblem / 2, emblem / 2);
             y += emblem + 10;
         }
-        MenuBackground.title(canvas, "YIN", centerX, y, 2, 4, Theme.TEXT);
-        MenuBackground.title(canvas, "CLIENT EDITION", centerX, y + 34, 2, 1, Theme.TEXT_MUTED);
-        y += 46;
+        MenuBackground.wordmark(platform, canvas, centerX, y + 13, Math.min(190, menuWidth - 16),
+                Math.max(1, Math.round(platform.guiScale())));
+        y += 36;
 
         int width = Math.min(180, menuWidth - 16);
         int x = centerX - width / 2;
@@ -167,10 +167,19 @@ public final class MainMenuView implements View {
         pill(canvas, x - 4, menuHeight - 23, "Idioma", () -> platform.openGame(Menus.Destination.LANGUAGE));
         int linkX = 8;
         for (SocialLinks.Link item : social.links()) {
-            int wide = canvas.textWidth(item.name);
-            canvas.text(item.name, linkX, menuHeight - 25, over(linkX, menuHeight - 27, wide, 11)
-                    ? Theme.TEXT : Theme.TEXT_MUTED, false);
-            hits.add(new Hit(linkX, menuHeight - 27, wide, 11, () -> platform.openLink(item.address.toString())));
+            // O apoio por Pix é o primeiro e ganha uma moldura na cor dele.
+            boolean support = item.name.startsWith("Apoie");
+            int wide = canvas.textWidth(item.name) + (support ? 14 : 0);
+            boolean hovered = over(linkX, menuHeight - 31, wide, 15);
+            if (support) {
+                int tint = item.color & 0x00FFFFFF;
+                Shapes.rounded(canvas, linkX, menuHeight - 31, wide, 15, 7, tint | 0xB0000000);
+                Shapes.rounded(canvas, linkX + 1, menuHeight - 30, wide - 2, 13, 6,
+                        Shapes.mix(0xFF0C0E14, item.color, hovered ? 0.3F : 0.16F));
+            }
+            canvas.text(item.name, linkX + (support ? 7 : 0), menuHeight - 27,
+                    support ? item.color : hovered ? Theme.TEXT : Theme.TEXT_MUTED, false);
+            hits.add(new Hit(linkX, menuHeight - 31, wide, 15, () -> platform.openLink(item.address.toString())));
             linkX += wide + 8;
         }
         canvas.text(COPYRIGHT, menuWidth - 8 - canvas.textWidth(COPYRIGHT), menuHeight - 36, Theme.TEXT_MUTED, false);

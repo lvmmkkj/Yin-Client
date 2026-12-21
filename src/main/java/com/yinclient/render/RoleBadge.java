@@ -140,14 +140,21 @@ public final class RoleBadge {
         GlStateManager.disableBlend();
     }
 
+    /** O yin-yang na cor dada, sem placa: a 8 unidades a placa deixava o símbolo embolado. */
+    private static void mark(int x, int y, int color) {
+        YinMark.DISC.draw(x, y, SIZE, color | 0xFF000000);
+        YinMark.LIGHT.draw(x, y, SIZE, WHITE);
+        GlStateManager.disableBlend();
+    }
+
     /** O selo de um cargo, em {@link #SIZE} unidades a partir de (x, y). */
     public static void draw(Role role, int x, int y) {
-        badge(x, y, color(role), CLIENT);
+        mark(x, y, color(role));
     }
 
     /** O selo de quem usa o Yin Client, na cor escolhida pelo usuário. */
     public static void drawClient(int x, int y, int color) {
-        badge(x, y, color, CLIENT);
+        mark(x, y, color);
     }
 
     /** O X de quem perdeu o acesso aos cosméticos por mau uso. */

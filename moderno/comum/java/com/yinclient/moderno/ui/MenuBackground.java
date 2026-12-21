@@ -4,6 +4,7 @@ import com.yinclient.moderno.core.Canvas;
 import com.yinclient.moderno.core.Picture;
 import com.yinclient.moderno.core.Platform;
 import com.yinclient.render.Theme;
+import com.yinclient.render.Wordmark;
 
 import javax.imageio.ImageIO;
 import java.awt.Graphics2D;
@@ -27,6 +28,8 @@ public final class MenuBackground {
     private static boolean landscapeFailed;
     private static Picture mark;
     private static int markAccent;
+    private static Picture name;
+    private static int nameSize;
 
     private MenuBackground() {
     }
@@ -113,15 +116,28 @@ public final class MenuBackground {
     }
 
     /** Texto ampliado, com espaço entre as letras, centrado em {@code centerX}. */
-    static void title(Canvas canvas, String text, int centerX, int y, int spacing, float scale, int color) {
-        int width = canvas.textWidth(text) + spacing * (text.length() - 1);
-        canvas.push(centerX, y, scale);
-        int at = -width / 2;
-        for (int i = 0; i < text.length(); i++) {
-            String letter = String.valueOf(text.charAt(i));
-            canvas.text(letter, at, 0, color, false);
-            at += canvas.textWidth(letter) + spacing;
+
+    /** O nome do client, pintado no tamanho em que aparece; {@code scale} é pixels por unidade. */
+    static void wordmark(Platform platform, Canvas canvas, int centerX, int centerY, int wide, int scale) {
+        int pixels = Math.min(1024, wide * scale);
+        if (name == null || nameSize != pixels) {
+            BufferedImage image = new BufferedImage(pixels, pixels, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g = image.createGraphics();
+            g.setColor(java.awt.Color.WHITE);
+            Wordmark.paint(g, pixels);
+            g.dispose();
+            try {
+                Picture fresh = platform.picture(png(image));
+                if (name != null) {
+                    name.release();
+                }
+                name = fresh;
+                nameSize = pixels;
+            } catch (IOException | RuntimeException e) {
+                System.err.println("[Yin Client] Não foi possível desenhar o nome: " + e.getMessage());
+                return;
+            }
         }
-        canvas.pop();
+        canvas.picture(name, centerX - wide / 2, centerY - wide / 2, wide, wide);
     }
 }

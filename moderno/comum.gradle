@@ -66,6 +66,7 @@ sourceSets.main {
         include 'com/yinclient/module/hud/HudPosition.java'
         include 'com/yinclient/module/hud/TextFormat.java'
         include 'com/yinclient/render/Theme.java'
+        include 'com/yinclient/render/Wordmark.java'
         include 'com/yinclient/module/impl/performance/Occlusion.java'
         include 'com/yinclient/module/impl/performance/OptionOverride.java'
         include 'com/yinclient/module/impl/visual/ZoomLevel.java'
@@ -115,6 +116,8 @@ processResources {
         include 'yinclient-equipe.properties'
         include 'assets/yinclient/icons/logo.png'
         include 'assets/yinclient/textures/menu.jpg'
+        include 'assets/yinclient/font/Poppins-SemiBold.ttf'
+        include 'assets/yinclient/font/Poppins-OFL.txt'
     }
     def values = [version: project.version, minecraft: minecraft_version, java: java_version]
     inputs.properties values
