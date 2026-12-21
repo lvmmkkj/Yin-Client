@@ -1,11 +1,18 @@
+<script lang="ts" module>
+  // Cabeça e rosto aparecem sempre no personagem padrão: o cabelo de algumas skins esconde o item.
+  let mannequin: Promise<import("../lib/skin/render").Skin> | undefined;
+</script>
+
 <script lang="ts">
   import type { Style } from "../lib/skin/catalog";
-  import { drawScene, type Skin } from "../lib/skin/render";
+  import { drawScene, loadSkin, type Skin } from "../lib/skin/render";
   import { dress, thumbLook, thumbnailCamera } from "../lib/skin/view";
 
-  let { slot, item, style, color, detail, skin }: {
-    slot: number; item: number; style: Style; color: string; detail: string; skin: Skin | null;
+  let { slot, item, style, color, detail }: {
+    slot: number; item: number; style: Style; color: string; detail: string;
   } = $props();
+  let skin = $state.raw<Skin | null>(null);
+  void (mannequin ??= loadSkin(null)).then((loaded) => (skin = loaded));
   let canvas: HTMLCanvasElement;
 
   $effect(() => {

@@ -19,6 +19,8 @@ export interface Camera {
   centerY: number;
   spanY: number;
   spanX: number;
+  /** Ignora os três valores acima e enquadra exatamente o que for desenhado (miniaturas). */
+  fit?: boolean;
 }
 
 const FLOATS = 9; // x y z, u v, r g b a
@@ -267,15 +269,38 @@ class Renderer {
 
     // Modelo (y para baixo, frente em -z) para a tela: meia volta em x, depois o giro e a inclinação.
     const cy = Math.cos(camera.yaw), sy = Math.sin(camera.yaw), cp = Math.cos(camera.pitch), sp = Math.sin(camera.pitch);
-    const half = Math.max(camera.spanY / 2, (camera.spanX / 2) * (height / width));
-    const kx = (1 / half) * (height / width), ky = 1 / half, kz = -1 / 80;
-    const turn = (x: number, y: number, z: number): [number, number, number] => {
+    const rotate = (x: number, y: number, z: number): [number, number, number] => {
       const fy = -y, fz = -z;
       const rx = cy * x + sy * fz, rz = -sy * x + cy * fz;
-      return [rx * kx, (cp * fy - sp * rz) * ky, (sp * fy + cp * rz) * kz];
+      return [rx, cp * fy - sp * rz, sp * fy + cp * rz];
+    };
+    let half = Math.max(camera.spanY / 2, (camera.spanX / 2) * (height / width));
+    let [midX, midY] = rotate(0, camera.centerY, 0);
+    if (camera.fit) {
+      let left = Infinity, right = -Infinity, low = Infinity, high = -Infinity;
+      for (const data of [solid, glass]) {
+        for (let i = 0; i < data.length; i += FLOATS) {
+          const [px, py] = rotate(data[i]!, data[i + 1]!, data[i + 2]!);
+          left = Math.min(left, px);
+          right = Math.max(right, px);
+          low = Math.min(low, py);
+          high = Math.max(high, py);
+        }
+      }
+      if (left <= right) {
+        midX = (left + right) / 2;
+        midY = (low + high) / 2;
+        // Uma folga para nada encostar na borda.
+        half = (Math.max(high - low, (right - left) * (height / width)) / 2) * 1.12;
+      }
+    }
+    const kx = (1 / half) * (height / width), ky = 1 / half, kz = -1 / 80;
+    const turn = (x: number, y: number, z: number): [number, number, number] => {
+      const [rx, ry, rz] = rotate(x, y, z);
+      return [rx * kx, ry * ky, rz * kz];
     };
     gl.uniformMatrix4fv(this.matrix, false, new Float32Array([
-      ...turn(1, 0, 0), 0, ...turn(0, 1, 0), 0, ...turn(0, 0, 1), 0, ...turn(0, -camera.centerY, 0), 1,
+      ...turn(1, 0, 0), 0, ...turn(0, 1, 0), 0, ...turn(0, 0, 1), 0, -midX * kx, -midY * ky, 0, 1,
     ]));
 
     if (skin && this.uploaded !== skin.version) {

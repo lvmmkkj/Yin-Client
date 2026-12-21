@@ -232,6 +232,13 @@ h3 { margin: 0 0 .4em; font-size: 1.08rem; }
 .notes li { margin: .2em 0; }
 .notes li b, .notes p b { color: var(--text); }
 .notes p { color: var(--muted); margin: .3em 0; }
+.notes h2 { margin: .2em 0 .4em; font-size: 1.1rem; }
+.notes h3 { margin: .9em 0 .3em; font-size: .96rem; color: var(--accent-2); }
+.notes table { display: block; overflow-x: auto; border-collapse: collapse; margin: .5em 0; color: var(--muted); }
+.notes th, .notes td { border: 1px solid rgba(255,255,255,.1); padding: .35em .7em; text-align: left; }
+.notes th, .notes td b, .notes td strong, .notes li strong, .notes p strong { color: var(--text); }
+.notes hr { border: 0; border-top: 1px solid rgba(255,255,255,.1); margin: 1em 0; }
+.notes summary { cursor: pointer; margin: .4em 0; color: var(--accent-2); }
 .loading { text-align: center; color: var(--muted); }
 
 /* Ajuda */

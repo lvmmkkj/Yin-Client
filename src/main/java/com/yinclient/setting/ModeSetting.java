@@ -41,7 +41,9 @@ public class ModeSetting extends Setting<String> {
     @Override
     public void fromJson(JsonElement json) {
         if (json.isJsonPrimitive() && json.getAsJsonPrimitive().isString()) {
-            set(json.getAsString());
+            // Perfis antigos guardam o nome que o item tinha antes.
+            String value = json.getAsString();
+            set("Óculos escuros".equals(value) ? "Thug Life" : value);
         }
     }
 }

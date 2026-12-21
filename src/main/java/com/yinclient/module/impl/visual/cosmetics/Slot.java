@@ -11,7 +11,7 @@ public enum Slot {
     HEAD("Cabeça", "Nenhum", "Auréola", "Coroa", "Cartola", "Chifres", "Orelhas de gato", "Boné",
             "Gorro de Natal", "Chapéu de bruxo", "Headset", "Orelhas de coelho", "Laço", "Tiara de flores",
             "Antenas"),
-    FACE("Rosto", "Nenhum", "Óculos", "Óculos escuros", "Visor", "Máscara", "Monóculo", "Bigode"),
+    FACE("Rosto", "Nenhum", "Óculos", "Thug Life", "Visor", "Máscara", "Monóculo", "Bigode"),
     BODY("Corpo", "Nenhum", "Mochila", "Katana", "Escudo", "Cachecol", "Gravata", "Cauda"),
     AURA("Auras", "Nenhuma", "Orbes", "Anel", "Neve", "Corações", "Chamas", "Estrelas", "Espiral", "Bolhas");
 

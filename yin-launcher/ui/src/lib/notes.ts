@@ -15,8 +15,10 @@ export function blocks(body: string): Block[] {
     if (items.length) out.push({ kind: "ul", items });
     items = [];
   };
+  // O guia de download do começo da release (tabela) não faz sentido dentro do launcher.
+  const notes = body.replace(/\r/g, "").replace(/^## Qual arquivo baixar\?[\s\S]*?\n---\n/, "");
   // Linhas quebradas à mão dentro de um item voltam a ser uma só.
-  for (const line of body.replace(/\r/g, "").replace(/\n[ \t]+(?=[^\s*-])/g, " ").split("\n")) {
+  for (const line of notes.replace(/\n[ \t]+(?=[^\s*-])/g, " ").split("\n")) {
     const item = /^\s*[-*]\s+(.*)/.exec(line);
     const heading = /^#{1,6}\s*(.*)/.exec(line);
     if (item) {

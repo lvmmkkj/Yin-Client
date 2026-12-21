@@ -41,7 +41,8 @@ final class CosmeticRenderer {
                 scaleAround(0, -4, 0, loadout.headSize);
                 head(loadout, age);
                 GlStateManager.popMatrix();
-                GlStateManager.translate(0, -loadout.faceLift * 0.0625F, 0);
+// Um pouco à frente da camada de cabelo da skin, que cobriria o item.
+                GlStateManager.translate(0, -loadout.faceLift * 0.0625F, -0.015625F);
                 face(loadout, age);
                 GlStateManager.popMatrix();
             }
@@ -990,15 +991,28 @@ final class CosmeticRenderer {
         return p;
     }
 
+    /** Os óculos "Thug Life": desenhados em quadradinhos, à frente do cabelo, com o brilho em diagonal. */
+    private static void thugLife(int color) {
+        for (int[] run : new int[][]{{0, 18, 0}, {1, 7, 1}, {10, 7, 1}, {2, 6, 2}, {11, 6, 2}, {3, 4, 3}, {12, 4, 3}}) {
+            Mesh.box(color, -4.5 + run[0] * 0.5, -4.9 + run[2] * 0.5, -4.8, run[1] * 0.5, 0.5, 0.3);
+        }
+        for (int[] glint : new int[][]{{2, 1}, {4, 1}, {3, 2}, {5, 2}, {11, 1}, {13, 1}, {12, 2}, {14, 2}}) {
+            Mesh.box(0xFFFFFFFF, -4.5 + glint[0] * 0.5, -4.9 + glint[1] * 0.5, -4.85, 0.5, 0.5, 0.05);
+        }
+        Mesh.box(color, -4.85, -4.9, -4.8, 0.35, 0.5, 4.8);
+        Mesh.box(color, 4.5, -4.9, -4.8, 0.35, 0.5, 4.8);
+    }
+
     private static void faceReal(Loadout loadout, float age) {
         int color = loadout.color(Slot.FACE);
         switch (loadout.item(Slot.FACE)) {
-            case 1:
-            case 2: {
-                boolean dark = loadout.item(Slot.FACE) == 2;
+            case 2:
+                thugLife(color);
+                break;
+            case 1: {
                 for (int side = -1; side <= 1; side += 2) {
-                    double[] lens = oval(side * 2.1, -4.1, 1.65, 1.25, dark ? 0.65 : 1);
-                    shape(dark ? 0xF0121319 : 0x48A9D8FF, lens, -4.42);
+                    double[] lens = oval(side * 2.1, -4.1, 1.65, 1.25, 1);
+                    shape(0x48A9D8FF, lens, -4.42);
                     loop(color, lens, -4.5, 0.22);
                     stroke(0x70FFFFFF, side * 2.1 - 1, -4.2, side * 2.1 - 0.2, -4.9, 0.3, 0.2, -4.52);
                     rod(color, 5, side * 3.7, -4.5, -4.5, side * 4.35, -4.7, -4.1, 0.2, 0.2);
@@ -1496,17 +1510,13 @@ final class CosmeticRenderer {
         }
         int color = loadout.color(Slot.FACE);
         switch (loadout.item(Slot.FACE)) {
-            case 1:
-            case 2: {
-                boolean dark = loadout.item(Slot.FACE) == 2;
+            case 2:
+                thugLife(color);
+                break;
+            case 1: {
                 for (int side = -1; side <= 1; side += 2) {
                     double left = side * 2.1 - 1.5;
-                    if (dark) {
-                        Mesh.box(0xF0121319, left, -4.9, -4.35, 3, 1.9, 0.2);
-                        Mesh.box(0x60FFFFFF, left + 0.3, -4.7, -4.4, 0.7, 0.4, 0.05);
-                    } else {
-                        Mesh.box(0x50A9D8FF, left + 0.3, -4.8, -4.3, 2.4, 1.7, 0.1);
-                    }
+                    Mesh.box(0x50A9D8FF, left + 0.3, -4.8, -4.3, 2.4, 1.7, 0.1);
                     Mesh.box(color, left, -5.2, -4.5, 3, 0.35, 0.35);
                     Mesh.box(color, left, -3.1, -4.5, 3, 0.35, 0.35);
                     Mesh.box(color, left, -5.2, -4.5, 0.35, 2.4, 0.35);

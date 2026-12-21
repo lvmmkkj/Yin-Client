@@ -32,7 +32,7 @@ export const SLOTS: SlotInfo[] = [
   },
   {
     title: "Rosto", setting: "Rosto", colorSetting: "Cor do rosto", initialItem: 0, initialColor: "#23252E",
-    options: ["Nenhum", "Óculos", "Óculos escuros", "Visor", "Máscara", "Monóculo", "Bigode"],
+    options: ["Nenhum", "Óculos", "Thug Life", "Visor", "Máscara", "Monóculo", "Bigode"],
     adjust: { setting: "Altura do item do rosto", label: "Altura", min: -2, max: 2, step: 0.5, initial: 0 },
   },
   {
@@ -168,7 +168,7 @@ export function lookFromSettings(settings: Record<string, string | number | bool
     return match ? `#${match[1]!.toUpperCase()}` : fallback;
   };
   SLOTS.forEach((slot, i) => {
-    const index = slot.options.indexOf(String(settings[slot.setting] ?? ""));
+    const index = slot.options.indexOf(String(settings[slot.setting] ?? "").replace("Óculos escuros", "Thug Life"));
     if (index >= 0) look.items[i] = index;
     look.colors[i] = color(slot.colorSetting, look.colors[i]!);
     const adjust = Number(settings[slot.adjust.setting]);

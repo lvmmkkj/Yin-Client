@@ -144,31 +144,6 @@
 
   // ---------- Versões (GitHub) ----------
   const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const inline = (s) => esc(s)
-    .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
-    .replace(/`(.+?)`/g, "<code>$1</code>")
-    .replace(/\[(.+?)\]\((https?:[^)]+)\)/g, '<a href="$2">$1</a>');
-
-  function markdown(md) {
-    let html = "", inList = false;
-    for (const raw of md.replace(/\r/g, "").split("\n")) {
-      const line = raw.trimEnd();
-      const cont = /^\s{2,}\S/.test(raw) && inList;
-      if (cont) { html = html.replace(/<\/li>$/, " " + inline(line.trim()) + "</li>"); continue; }
-      if (/^\s*-\s+/.test(line)) {
-        if (!inList) { html += "<ul>"; inList = true; }
-        html += "<li>" + inline(line.replace(/^\s*-\s+/, "")) + "</li>";
-        continue;
-      }
-      if (inList) { html += "</ul>"; inList = false; }
-      if (/^###\s+/.test(line)) html += "<h5>" + inline(line.replace(/^###\s+/, "")) + "</h5>";
-      else if (/^##\s+/.test(line)) html += "<h4>" + inline(line.replace(/^##\s+/, "")) + "</h4>";
-      else if (line.trim()) html += "<p>" + inline(line) + "</p>";
-    }
-    if (inList) html += "</ul>";
-    return html;
-  }
-
   // ---------- Contador: jogadores online e downloads ----------
   const mostrar = (id, valor) => {
     const item = document.getElementById(id);
@@ -191,7 +166,8 @@
     .catch(() => {});
 
   const timeline = document.getElementById("timeline");
-  fetch(`https://api.github.com/repos/${REPO}/releases?per_page=8`)
+  // O GitHub devolve as notas já formatadas e sem código perigoso (tabelas, listas, "details").
+  fetch(`https://api.github.com/repos/${REPO}/releases?per_page=8`, { headers: { Accept: "application/vnd.github.html+json" } })
     .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
     .then((releases) => {
       releases = releases.filter((r) => !r.draft && !r.prerelease);
@@ -203,7 +179,7 @@
         item.className = "release card" + (i === 0 ? " latest" : "");
         item.innerHTML =
           `<header><span class="ver">${esc(r.tag_name)}</span>${i === 0 ? '<span class="badge">Nova!</span>' : ""}<time>${data}</time></header>` +
-          `<div class="notes">${markdown(r.body || "")}</div>`;
+          `<div class="notes">${r.body_html || ""}</div>`;
         timeline.appendChild(item);
       });
       const v = releases[0].tag_name.replace(/^v/, "");

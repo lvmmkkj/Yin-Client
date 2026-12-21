@@ -172,7 +172,7 @@
           {@const on = look.items[c.s] === c.item}
           <div class="glass-card rounded-2xl overflow-hidden flex flex-col" class:accent-border={on}>
             <div class="h-32 bg-gradient-to-br from-slate-800/80 to-black flex items-center justify-center overflow-hidden">
-              <div class="w-28"><CosmeticThumb slot={c.s} item={c.item} style={look.styles[c.s]!} color={look.colors[c.s]!} detail={look.detail} {skin} /></div>
+              <div class="w-28"><CosmeticThumb slot={c.s} item={c.item} style={look.styles[c.s]!} color={look.colors[c.s]!} detail={look.detail} /></div>
             </div>
             <div class="p-3.5 flex items-center justify-between gap-2">
               <div class="min-w-0">

@@ -21,22 +21,14 @@ export function dress(look: Look | null, age: number, swing = 0) {
   return recorder.quads;
 }
 
-/** Enquadramento da miniatura de cada lugar. */
+/** Ângulo da miniatura de cada lugar; o enquadramento é calculado pelo que for desenhado. */
 export function thumbnailCamera(slot: number, item: number): Camera {
   const deg = (v: number) => (v * Math.PI) / 180;
-  // Cabeça e rosto aparecem vestidos em uma cabeça; chapéus altos pedem mais espaço.
-  if (slot === 2) {
-    const tall = [3, 7, 8, 10, 13].includes(item);
-    return { yaw: deg(28), pitch: deg(16), centerY: tall ? -9 : item === 1 ? -7 : -6.5, spanY: tall ? 21 : 16, spanX: 15 };
-  }
-  if (slot === 3) {
-    return { yaw: deg(22), pitch: deg(6), centerY: -4, spanY: 11.5, spanX: 11.5 };
-  }
-  const views = [[8, 19, 13], [1, 30, 40], [0, 0, 0], [0, 0, 0], [6, 17, 17], [7, 36, 30]] as const;
-  const [centerY, spanY, spanX] = views[slot]!;
-  const front = slot === 4 && (item === 4 || item === 5);
-  const yaw = front ? deg(25) : slot === 4 && item === 6 ? deg(115) : slot === 5 ? deg(20) : deg(165);
-  return { yaw, pitch: deg(10), centerY, spanY, spanX };
+  // Cabeça e rosto quase de frente; asas bem de costas, para os dois lados ficarem iguais.
+  const [yaw, pitch] = slot === 2 ? [20, 12] : slot === 3 ? [12, 4]
+    : slot === 4 ? [item === 4 || item === 5 ? 25 : item === 6 ? 115 : 165, 10]
+    : slot === 5 ? [20, 10] : slot === 1 ? [180, 6] : [165, 10];
+  return { yaw: deg(yaw), pitch: deg(pitch), centerY: 0, spanY: 1, spanX: 1, fit: true };
 }
 
 export function thumbLook(slot: number, item: number, style: Style, color: string, detail: string): Look {

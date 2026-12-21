@@ -140,7 +140,8 @@ export function drawCosmetics(recorder: Recorder, loadout: Loadout, sneaking: bo
             scaleAround(0, -4, 0, loadout.headSize);
             head(loadout, age);
             sink.pop();
-            sink.translate(0, -loadout.faceLift * 0.0625, 0);
+// Um pouco à frente da camada de cabelo da skin, que cobriria o item.
+            sink.translate(0, -loadout.faceLift * 0.0625, -0.015625);
             face(loadout, age);
             sink.pop();
         }
@@ -1004,12 +1005,13 @@ function oval(cx: number, cy: number, rx: number, ry: number, power: number) {
 function faceReal(loadout: Loadout, age: number) {
     let color = loadout.color(Slot.FACE);
     switch (loadout.item(Slot.FACE)) {
-        case 1:
-        case 2: {
-            let dark = loadout.item(Slot.FACE) == 2;
+        case 2:
+            thugLife(color);
+            break;
+        case 1: {
             for (let side = -1; side <= 1; side += 2) {
-                let lens = oval(side * 2.1, -4.1, 1.65, 1.25, dark ? 0.65 : 1);
-                shape(dark ? 0xF0121319 : 0x48A9D8FF, lens, -4.42);
+                let lens = oval(side * 2.1, -4.1, 1.65, 1.25, 1);
+                shape(0x48A9D8FF, lens, -4.42);
                 loop(color, lens, -4.5, 0.22);
                 stroke(0x70FFFFFF, side * 2.1 - 1, -4.2, side * 2.1 - 0.2, -4.9, 0.3, 0.2, -4.52);
                 rod(color, 5, side * 3.7, -4.5, -4.5, side * 4.35, -4.7, -4.1, 0.2, 0.2);
@@ -1499,6 +1501,18 @@ function headBlocks(loadout: Loadout, age: number) {
     }
 }
 
+/** Os óculos "Thug Life": desenhados em quadradinhos, à frente do cabelo, com o brilho em diagonal. */
+function thugLife(color: number) {
+    for (const [column, length, row] of [[0, 18, 0], [1, 7, 1], [10, 7, 1], [2, 6, 2], [11, 6, 2], [3, 4, 3], [12, 4, 3]] as const) {
+        Solid.box(color, -4.5 + column * 0.5, -4.9 + row * 0.5, -4.8, length * 0.5, 0.5, 0.3);
+    }
+    for (const [column, row] of [[2, 1], [4, 1], [3, 2], [5, 2], [11, 1], [13, 1], [12, 2], [14, 2]] as const) {
+        Solid.box(0xFFFFFFFF, -4.5 + column * 0.5, -4.9 + row * 0.5, -4.85, 0.5, 0.5, 0.05);
+    }
+    Solid.box(color, -4.85, -4.9, -4.8, 0.35, 0.5, 4.8);
+    Solid.box(color, 4.5, -4.9, -4.8, 0.35, 0.5, 4.8);
+}
+
 /** Itens presos à frente do rosto, que fica em z = -4. */
 function face(loadout: Loadout, age: number) {
     if (!loadout.pixel(Slot.FACE)) {
@@ -1507,17 +1521,13 @@ function face(loadout: Loadout, age: number) {
     }
     let color = loadout.color(Slot.FACE);
     switch (loadout.item(Slot.FACE)) {
-        case 1:
-        case 2: {
-            let dark = loadout.item(Slot.FACE) == 2;
+        case 2:
+            thugLife(color);
+            break;
+        case 1: {
             for (let side = -1; side <= 1; side += 2) {
                 let left = side * 2.1 - 1.5;
-                if (dark) {
-                    Solid.box(0xF0121319, left, -4.9, -4.35, 3, 1.9, 0.2);
-                    Solid.box(0x60FFFFFF, left + 0.3, -4.7, -4.4, 0.7, 0.4, 0.05);
-                } else {
-                    Solid.box(0x50A9D8FF, left + 0.3, -4.8, -4.3, 2.4, 1.7, 0.1);
-                }
+                Solid.box(0x50A9D8FF, left + 0.3, -4.8, -4.3, 2.4, 1.7, 0.1);
                 Solid.box(color, left, -5.2, -4.5, 3, 0.35, 0.35);
                 Solid.box(color, left, -3.1, -4.5, 3, 0.35, 0.35);
                 Solid.box(color, left, -5.2, -4.5, 0.35, 2.4, 0.35);
