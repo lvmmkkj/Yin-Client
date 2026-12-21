@@ -152,9 +152,15 @@ public final class EventRouter {
                 event.setCanceled(true);
             }
         } else if (event.type == RenderGameOverlayEvent.ElementType.BOSSHEALTH
-                && core.getModules().hidesBossBar()) {
+                && (core.getModules().hidesBossBar() || playerListOpen())) {
             event.setCanceled(true);
         }
+    }
+
+    /** A lista do Tab ocupa o alto da tela: a barra do chefe sai para não embolar com ela. */
+    private static boolean playerListOpen() {
+        Minecraft mc = Minecraft.getMinecraft();
+        return mc.gameSettings.keyBindPlayerList.isKeyDown() && !mc.isIntegratedServerRunning();
     }
 
     @SubscribeEvent

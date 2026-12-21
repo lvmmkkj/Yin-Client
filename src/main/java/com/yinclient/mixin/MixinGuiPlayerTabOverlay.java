@@ -1,7 +1,9 @@
 package com.yinclient.mixin;
 
 import com.yinclient.core.ClientCore;
+import com.yinclient.module.impl.pvp.TabEditor;
 import com.yinclient.render.NameBadge;
+import com.yinclient.render.RoleBadge;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.gui.GuiPlayerTabOverlay;
@@ -22,7 +24,7 @@ public abstract class MixinGuiPlayerTabOverlay {
     @Inject(method = "getPlayerName", at = @At("RETURN"), cancellable = true)
     private void yinclient$tabName(NetworkPlayerInfo info, CallbackInfoReturnable<String> callback) {
         // Espaço para o ícone, desenhado junto com o ping.
-        String room = ClientCore.getInstance().tabBadge(info) == null ? "" : "   ";
+        String room = ClientCore.getInstance().tabBadge(info) == null ? "" : TabEditor.room(RoleBadge.SIZE + 2);
         String suffix = ClientCore.getInstance().getModules().tabSuffix(info);
         if (!room.isEmpty() || !suffix.isEmpty()) {
             callback.setReturnValue(room + callback.getReturnValue() + suffix);

@@ -14,7 +14,8 @@ import java.util.function.Predicate;
 /** Lista do Tab: o símbolo do client ao lado de quem também usa o Yin Client, e ping em números. */
 public class TabEditor extends Module {
 
-    private static final String PING_ROOM = "   ";
+    /** Largura que o número do ping precisa além das barrinhas. */
+    private static final int PING_ROOM = 12;
 
     private final BooleanSetting icon = register(new BooleanSetting("Ícone do Yin Client", true));
     private final BooleanSetting share = register(new BooleanSetting("Mostrar meu ícone aos outros", true));
@@ -50,9 +51,18 @@ public class TabEditor extends Module {
         return iconColor.current();
     }
 
+    /** Espaços que somam pelo menos essa largura: a do espaço muda com a fonte em uso. */
+    public static String room(int width) {
+        StringBuilder spaces = new StringBuilder(" ");
+        while (spaces.length() < 16 && Minecraft.getMinecraft().fontRendererObj.getStringWidth(spaces.toString()) < width) {
+            spaces.append(' ');
+        }
+        return spaces.toString();
+    }
+
     @Override
     protected String tabSuffix(NetworkPlayerInfo info) {
-        return pingNumbers.get() ? PING_ROOM : "";
+        return pingNumbers.get() ? room(PING_ROOM) : "";
     }
 
     @Override
