@@ -2,6 +2,7 @@
 // Origem no pescoço, y para baixo, costas em +z; medidas em pixels do modelo.
 import { Slot, type Loadout } from "./catalog";
 import { Recorder, Solid } from "./recorder";
+import { auraExtra, bodyExtra, faceExtra, headExtra, wingExtra } from "./extras";
 
 let sink: Recorder;
 
@@ -84,6 +85,72 @@ function panoColor(style: number, base: number, detail: number, column: number, 
             return column == 0 || column == COLUMNS - 1 || row == 0 || row == ROWS - 1 ? detail : base;
         case 17:
             return stamp(STAR, column, row, 3) ? detail : base;
+        case 18:
+            return column % 3 == 1 && row % 3 == 1 ? detail : base;
+        case 19:
+            return row % 4 == 0 || (column + Math.floor(row / 4) % 2 * 2) % 5 == 0 ? Solid.shade(base, 0.45) : base;
+        case 20:
+            return floorMod(column - row, 6) < 3 ? detail : base;
+        case 21:
+            return Math.hypot(column - 4.5, row - 7) < 4.4 && Math.hypot(column - 6.5, row - 5.5) >= 3.4
+                    ? detail : Solid.shade(base, 0.25);
+        case 22: {
+            let drop = (row - age * 0.25 + column * 5.3) % 8;
+            return Solid.shade(base, 0.15 + (drop + 8) % 8 / 8);
+        }
+        case 23:
+            return row == 9 ? detail : row > 9 ? Solid.shade(base, 0.35) : Solid.blend(0xFF14151C, base, row / 9);
+        case 24: {
+            let cloud = Math.sin(column * 0.7 + age * 0.05) + Math.sin(row * 0.45 - age * 0.04);
+            return (column * 37 + row * 91) % 23 == 0 ? 0xFFFFFFFF
+                    : Solid.blend(0xFF1B1040, base, 0.5 + cloud / 4);
+        }
+        case 25: {
+            let shine = floorMod(column + row - Math.trunc(age * 0.35), 22) < 3;
+            return shine ? 0xFFFFF8DC : Solid.blend(0xFFB8860B, 0xFFFFD700, 1 - row / ROWS);
+        }
+        case 26: {
+            let facet = (Math.floor((column + row) / 3) + Math.floor(floorMod(column - row, 16) / 3)) % 4;
+            let glint = (column * 7 + row * 13 + Math.trunc(age * 0.15)) % 29 == 0;
+            return glint ? 0xFFFFFFFF : Solid.blend(0xFF4CC9F0, 0xFFE0FBFF, facet / 3);
+        }
+        case 27: {
+            let edge = column == 0 || column == COLUMNS - 1 || row == 0 || row == ROWS - 1
+                    || column + row == 12 || column - row == -3;
+            return edge ? Solid.hue(((column + row) / 26 + age * 0.01) % 1) : 0xFF0D0E14;
+        }
+        case 28:
+            return (column + row) % 4 == 0 || floorMod(column - row, 4) == 0 ? detail : base;
+        case 29: {
+            let scale = Math.hypot((column + Math.floor(row / 4) % 2 * 2) % 4 - 1.5, row % 4);
+            return scale > 1.7 && scale < 3 ? Solid.shade(base, 0.45) : base;
+        }
+        case 30: {
+            let spot = Math.sin(column * 1.3 + row * 0.4) + Math.sin(row * 0.9 - column * 0.6);
+            return spot > 0.6 ? Solid.shade(base, 0.4) : spot < -0.6 ? Solid.blend(base, detail, 0.35) : base;
+        }
+        case 31:
+            if (row >= 13) {
+                return row == 13 ? 0xFFF2F3F7 : 0xFF2F8A4A;
+            }
+            return column % 3 == 1 && row % 4 == 2 ? 0xFF14151C : 0xFFE5484D;
+        case 32:
+            return floorMod(Math.floor(row + Math.sin(column * 0.9) * 2), 4) < 2 ? 0xFF14151C : 0xFFF2F3F7;
+        case 33: {
+            let swell = row + Math.sin(column * 0.7 + age * 0.1) * 1.6;
+            return floorMod(Math.floor(swell), 4) == 0 ? 0xFFE0FBFF
+                    : Solid.blend(base, 0xFF06213F, (swell / ROWS));
+        }
+        case 34: {
+            let heat = (Math.sin(column * 0.8 + age * 0.06) + Math.sin(row * 0.6 - age * 0.09)
+                    + Math.sin((column + row) * 0.5));
+            return heat > 0.8 ? 0xFFFFE27A : heat > -0.4 ? 0xFFF0631F : 0xFF3A0D08;
+        }
+        case 35: {
+            let scan = floorMod(row - Math.trunc(age * 0.3), 5) == 0;
+            let tone = Solid.hue((column / 20.0 + age * 0.008));
+            return scan ? 0xFFFFFFFF : Solid.shade(tone, (column + row) % 2 == 0 ? 1.0 : 0.7);
+        }
         default:
             return base;
     }
@@ -172,6 +239,12 @@ function back(sneaking: boolean) {
 
 function cape(loadout: Loadout, swing: number, sneaking: boolean, age: number) {
     sink.translate(0, 0, 0.145);
+    // Com item nas costas, a capa sai dos ombros por cima dele e cai por trás.
+    let over = loadout.backDepth() - 2;
+    if (over > 0) {
+        Solid.quad(Solid.shade(loadout.color(Slot.CAPE), 0.85), -5, 0, 0, 5, 0, 0, 5, 0, over, -5, 0, over);
+        sink.translate(0, 0, over * 0.0625);
+    }
     let lift = 6 + (Math.min(1.0, swing) * 55 + Math.sin(age * 0.08) * 2) * loadout.capeFlow / 100;
     sink.rotate(sneaking ? lift * 0.5 : lift, 1, 0, 0);
     let columns = COLUMNS;
@@ -359,6 +432,9 @@ const FENIX = [
 ];
 
 function wing(loadout: Loadout, age: number) {
+    if (wingExtra(loadout.item(Slot.WINGS), loadout.color(Slot.WINGS), age)) {
+        return;
+    }
     if (!loadout.pixel(Slot.WINGS)) {
         wingReal(loadout, age);
         return;
@@ -541,6 +617,9 @@ function prism(color: number, p: number[], z0: number, z1: number) {
 }
 
 function head(loadout: Loadout, age: number) {
+    if (headExtra(loadout.item(Slot.HEAD), loadout.color(Slot.HEAD), age)) {
+        return;
+    }
     if (loadout.pixel(Slot.HEAD)) {
         headBlocks(loadout, age);
         return;
@@ -1515,6 +1594,9 @@ function thugLife(color: number) {
 
 /** Itens presos à frente do rosto, que fica em z = -4. */
 function face(loadout: Loadout, age: number) {
+    if (faceExtra(loadout.item(Slot.FACE), loadout.color(Slot.FACE), age)) {
+        return;
+    }
     if (!loadout.pixel(Slot.FACE)) {
         faceReal(loadout, age);
         return;
@@ -1577,6 +1659,9 @@ function face(loadout: Loadout, age: number) {
 
 /** Itens do tronco: a frente fica em z = -2 e as costas em z = +2. */
 function body(loadout: Loadout, swing: number, age: number) {
+    if (bodyExtra(loadout.item(Slot.BODY), loadout.color(Slot.BODY), age)) {
+        return;
+    }
     if (!loadout.pixel(Slot.BODY)) {
         bodyReal(loadout, swing, age);
         return;
@@ -1649,6 +1734,9 @@ function fanShield(color: number, half: number, z: number) {
 }
 
 function aura(loadout: Loadout, age: number) {
+    if (auraExtra(loadout.item(Slot.AURA), loadout.color(Slot.AURA), age)) {
+        return;
+    }
     if (!loadout.pixel(Slot.AURA)) {
         auraReal(loadout, age);
         return;

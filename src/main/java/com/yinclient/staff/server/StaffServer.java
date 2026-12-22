@@ -49,6 +49,8 @@ public final class StaffServer {
     private final AccountStore store;
     private final IdentityCheck identity;
     private final RoleSource roles;
+    /** Cosméticos exclusivos; {@code null} sem o bot do Discord. */
+    volatile DiscordPerks perks;
     private final SkinRegistry skins;
     private final NickCheck nicks;
     /** Nicks da YIN_EQUIPE, em minúsculas: o cargo deles só muda pela variável. */
@@ -929,6 +931,7 @@ public final class StaffServer {
                         list(user);
                     }
                     chat.ready(this);
+                    perks(user);
                     autoStaff(user);
                     return;
                 }
@@ -939,6 +942,22 @@ public final class StaffServer {
                 admitOffline(user);
             }
             send(Wire.packet("unlisted"));
+        }
+
+        /** Só chega aqui quem a Mojang confirmou; o Discord é o vinculado pelo próprio dono do nick. */
+        private void perks(String user) {
+            DiscordPerks source = perks;
+            String discord = chat.discordOf(user);
+            if (source == null || discord == null) {
+                return;
+            }
+            try {
+                if (source.supporter(discord)) {
+                    send(Wire.packet("perks"));
+                }
+            } catch (IOException e) {
+                System.err.println("Falha ao consultar o apoio: " + e.getMessage());
+            }
         }
 
         private void chatNote(String text) {
@@ -1139,6 +1158,7 @@ public final class StaffServer {
                 list(user);
             }
             chat.ready(this);
+            perks(user);
             Account account;
             synchronized (lock) {
                 account = store.find(user);

@@ -17,6 +17,18 @@ public final class CosmeticAccess {
             + "alguém são proibidas. Quem agir de má-fé perde para sempre o acesso a todos os cosméticos e passa "
             + "a aparecer com um ícone de X ao lado do nick.";
 
+    /** Vem do servidor do client a cada conexão; nunca é gravado. */
+    private static volatile boolean supporter;
+
+    public static void supporter(boolean value) {
+        supporter = value;
+    }
+
+    /** Itens terminados em VIP são de quem impulsiona o Discord ou apoia o client. */
+    public static boolean unlocked(String option) {
+        return supporter || !option.endsWith(" VIP");
+    }
+
     private final File suspension;
     private final File acceptance;
     private boolean suspended;

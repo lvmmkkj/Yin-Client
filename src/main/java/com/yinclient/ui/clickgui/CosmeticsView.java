@@ -21,6 +21,7 @@ import org.apache.logging.log4j.LogManager;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -40,6 +41,8 @@ final class CosmeticsView implements View {
     /** Uma chave por arquivo da pasta de capas. */
     private final Map<String, Object> imageKeys = new HashMap<String, Object>();
     private Slot slot = Slot.CAPE;
+    /** Filtro da lista: 0 tudo, 1 só os normais, 2 só os Pixel. */
+    private int filter;
     /** O resultado do último envio de imagem. */
     private String imageStatus = "";
     private boolean choosing;
@@ -78,15 +81,35 @@ final class CosmeticsView implements View {
 
         int columns = Math.max(1, (width + Theme.GAP) / (MIN_CARD + Theme.GAP));
         int card = (width - (columns - 1) * Theme.GAP) / columns;
-        for (int first = 0; first < slot.count(); first += columns) {
-            int last = Math.min(slot.count(), first + columns);
+        List<Integer> shown = new ArrayList<Integer>();
+        for (int i = 0; i < slot.count(); i++) {
+            if (i == 0 || slot == Slot.CAPE || filter == 0 || slot.pixel(i) == (filter == 2)) {
+                shown.add(i);
+            }
+        }
+        if (slot != Slot.CAPE) {
+            String[] filters = {"Todos", "Normais", "Pixel"};
+            int left = x;
+            for (int i = 0; i < filters.length; i++) {
+                final int chosen = i;
+                int button = canvas.buttonWidth(filters[i]) + 8;
+                canvas.button(left, y + offset, button, filters[i], filter == i, (mx, b) -> {
+                    filter = chosen;
+                    resetScroll.run();
+                });
+                left += button + Theme.GAP;
+            }
+            offset += Theme.CONTROL_HEIGHT + Theme.PADDING;
+        }
+        for (int first = 0; first < shown.size(); first += columns) {
+            int last = Math.min(shown.size(), first + columns);
             int lines = 1;
             for (int i = first; i < last; i++) {
-                lines = Math.max(lines, canvas.wrap(slot.option(i), card - 4).size());
+                lines = Math.max(lines, canvas.wrap(slot.option(shown.get(i)), card - 4).size());
             }
             int height = THUMB + lines * Canvas.LINE + 6;
             for (int i = first; i < last; i++) {
-                drawCard(canvas, i, x + (i - first) * (card + Theme.GAP), y + offset, card, height);
+                drawCard(canvas, shown.get(i), x + (i - first) * (card + Theme.GAP), y + offset, card, height);
             }
             offset += height + Theme.GAP;
         }

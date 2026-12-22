@@ -3,6 +3,7 @@ package com.yinclient.staff.client;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.yinclient.module.impl.visual.cosmetics.CosmeticAccess;
 import com.yinclient.staff.common.Channel;
 import com.yinclient.staff.common.LineChannel;
 import com.yinclient.staff.common.Role;
@@ -291,6 +292,7 @@ public final class StaffService implements SkinShare.Server {
         link = null;
         retryIn = 0;
         self = null;
+        CosmeticAccess.supporter(false);
         members = Collections.emptyMap();
         users.clear();
         if (current != null) {
@@ -308,7 +310,9 @@ public final class StaffService implements SkinShare.Server {
             answered = source;
             sessions++;
         }
-        if (type.startsWith("skin")) {
+        if ("perks".equals(type)) {
+            CosmeticAccess.supporter(true);
+        } else if (type.startsWith("skin")) {
             skinPackets.accept(packet);
         } else if (type.startsWith("chat_")) {
             chatPackets.accept(packet);

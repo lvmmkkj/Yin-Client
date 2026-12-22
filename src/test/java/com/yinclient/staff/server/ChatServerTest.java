@@ -37,6 +37,7 @@ public final class ChatServerTest {
 
     public static void main(String[] args) throws Exception {
         data = Files.createTempDirectory("yin-chat-teste").toFile();
+        exclusiveCosmetics();
         start();
         String mod = server.add("Moderador1", Role.MODERADOR, "");
         String helper = server.add("Ajudante1", Role.AJUDANTE, "");
@@ -434,6 +435,22 @@ public final class ChatServerTest {
                         && !name.toLowerCase(java.util.Locale.ROOT).startsWith("fake"));
         server.relaxLimitsForTests();
         port = server.start(ServerSocketFactory.getDefault(), InetAddress.getLoopbackAddress(), 0);
+    }
+
+    private static void exclusiveCosmetics() {
+        assertTrue(perks("{\"premium_since\":\"2026-01-01\",\"roles\":[]}"), "booster libera");
+        assertTrue(perks("{\"premium_since\":null,\"roles\":[\"1\"]}"), "cargo de apoiador libera");
+        assertTrue(!perks("{\"premium_since\":null,\"roles\":[\"2\"]}"), "outro cargo não libera");
+        assertTrue(!com.yinclient.module.impl.visual.cosmetics.CosmeticAccess.unlocked("Ouro VIP"), "VIP bloqueado");
+        com.google.gson.JsonObject old = new com.google.gson.JsonParser()
+                .parse("{\"Asas\":\"Anjo\",\"Estilo: asas\":\"Pixel\"}").getAsJsonObject();
+        com.yinclient.module.impl.visual.cosmetics.Slot.migrateStyles(old);
+        assertTrue("Anjo Pixel".equals(old.get("Asas").getAsString()), "estilo Pixel antigo mantido");
+        check("cosméticos exclusivos só para booster e apoiador");
+    }
+
+    private static boolean perks(String member) {
+        return DiscordPerks.supporter(new com.google.gson.JsonParser().parse(member).getAsJsonObject(), "1");
     }
 
     private static void check(String name) {

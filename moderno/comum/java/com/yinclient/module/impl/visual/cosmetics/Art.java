@@ -71,6 +71,12 @@ public final class Art {
 
     private static void cape(Loadout loadout, float swing, boolean sneaking, float age) {
         Solid.sink.translate(0, 0, 0.145F);
+        // Com item nas costas, a capa sai dos ombros por cima dele e cai por trás.
+        float over = loadout.backDepth() - 2.0F;
+        if (over > 0) {
+            Solid.quad(Solid.shade(loadout.color(Slot.CAPE), 0.85F), -5, 0, 0, 5, 0, 0, 5, 0, over, -5, 0, over);
+            Solid.sink.translate(0, 0, over * 0.0625F);
+        }
         float lift = 6 + (Math.min(1.0F, swing) * 55 + (float) Math.sin(age * 0.08F) * 2) * loadout.capeFlow / 100;
         Solid.sink.rotate(sneaking ? lift * 0.5F : lift, 1, 0, 0);
         int columns = Pano.COLUMNS;
@@ -259,6 +265,9 @@ public final class Art {
     };
 
     private static void wing(Loadout loadout, float age) {
+        if (Adornos.wing(loadout.item(Slot.WINGS), loadout.color(Slot.WINGS), age)) {
+            return;
+        }
         if (!loadout.pixel(Slot.WINGS)) {
             wingReal(loadout, age);
             return;
@@ -442,6 +451,9 @@ public final class Art {
     }
 
     private static void head(Loadout loadout, float age) {
+        if (Adornos.head(loadout.item(Slot.HEAD), loadout.color(Slot.HEAD), age)) {
+            return;
+        }
         if (loadout.pixel(Slot.HEAD)) {
             headBlocks(loadout, age);
             return;
@@ -1418,6 +1430,9 @@ public final class Art {
 
     /** Itens presos à frente do rosto, que fica em z = -4. */
     private static void face(Loadout loadout, float age) {
+        if (Adornos.face(loadout.item(Slot.FACE), loadout.color(Slot.FACE), age)) {
+            return;
+        }
         if (!loadout.pixel(Slot.FACE)) {
             faceReal(loadout, age);
             return;
@@ -1480,6 +1495,9 @@ public final class Art {
 
     /** Itens do tronco: a frente fica em z = -2 e as costas em z = +2. */
     private static void body(Loadout loadout, float swing, float age) {
+        if (Adornos.body(loadout.item(Slot.BODY), loadout.color(Slot.BODY), age)) {
+            return;
+        }
         if (!loadout.pixel(Slot.BODY)) {
             bodyReal(loadout, swing, age);
             return;
@@ -1552,6 +1570,9 @@ public final class Art {
     }
 
     private static void aura(Loadout loadout, float age) {
+        if (Adornos.aura(loadout.item(Slot.AURA), loadout.color(Slot.AURA), age)) {
+            return;
+        }
         if (!loadout.pixel(Slot.AURA)) {
             auraReal(loadout, age);
             return;

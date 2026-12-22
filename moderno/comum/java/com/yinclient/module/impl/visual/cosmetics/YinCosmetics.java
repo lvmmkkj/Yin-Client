@@ -22,7 +22,6 @@ public final class YinCosmetics extends YinModule {
     private final Map<Slot, ColorSetting> colors = new EnumMap<>(Slot.class);
     private final Map<Slot, ModeSetting> effects = new EnumMap<>(Slot.class);
     private final Map<Slot, ColorSetting> seconds = new EnumMap<>(Slot.class);
-    private final Map<Slot, ModeSetting> styles = new EnumMap<>(Slot.class);
     private final ModeSetting outfit;
     private final BooleanSetting shuffle = new BooleanSetting("Sortear um visual", false);
     private final ColorSetting capeDetail;
@@ -68,8 +67,8 @@ public final class YinCosmetics extends YinModule {
         wingFlap = register(new NumberSetting("Batida das asas (%)", 100, 0, 250, 10));
         wingSpread = register(new NumberSetting("Abertura das asas (%)", 100, 50, 150, 10));
         headSize = register(new NumberSetting("Tamanho do acessório (%)", 100, 70, 150, 5));
-        headLift = register(new NumberSetting("Altura do acessório", 0, -2, 4, 0.5));
-        faceLift = register(new NumberSetting("Altura do item do rosto", 0, -2, 2, 0.5));
+        headLift = register(new NumberSetting("Altura do acessório", 0, -3, 5, 0.5));
+        faceLift = register(new NumberSetting("Altura do item do rosto", 0, -3, 3, 0.5));
         bodySize = register(new NumberSetting("Tamanho do item do corpo (%)", 100, 70, 140, 5));
         auraSize = register(new NumberSetting("Tamanho da aura (%)", 100, 60, 160, 10));
         auraSpeed = register(new NumberSetting("Velocidade da aura (%)", 100, 20, 250, 10));
@@ -78,10 +77,6 @@ public final class YinCosmetics extends YinModule {
             effects.put(slot, register(new ModeSetting("Efeito da cor: " + title, Efeito.FIXED,
                     Efeito.FIXED, Efeito.PULSE, Efeito.TWO)));
             seconds.put(slot, register(new ColorSetting("Segunda cor: " + title, 0xFF4CD3F0)));
-            if (slot != Slot.CAPE) {
-                styles.put(slot, register(new ModeSetting("Estilo: " + title, Loadout.REAL, Loadout.REAL,
-                        Loadout.PIXEL)));
-            }
         }
     }
 
@@ -114,16 +109,6 @@ public final class YinCosmetics extends YinModule {
         return effects.get(slot);
     }
 
-    /** Realista ou Pixel; nulo para as capas, que têm um desenho só. */
-    public ModeSetting style(Slot slot) {
-        return styles.get(slot);
-    }
-
-    private String drawing(Slot slot) {
-        ModeSetting chosen = styles.get(slot);
-        return chosen == null ? Loadout.REAL : chosen.get();
-    }
-
     /** O ajuste de tamanho, altura ou balanço do lugar. */
     public NumberSetting adjust(Slot slot) {
         switch (slot) {
@@ -142,6 +127,11 @@ public final class YinCosmetics extends YinModule {
         }
     }
 
+    /** Altura do acessório da cabeça; o rosto usa o ajuste principal. */
+    public NumberSetting headLift() {
+        return headLift;
+    }
+
     /** Mostrar ou esconder a capa da conta quando não há capa do client. */
     public ModeSetting accountCape() {
         return accountCape;
@@ -149,7 +139,7 @@ public final class YinCosmetics extends YinModule {
 
     @Override
     public boolean hidesCape() {
-        return !access.isSuspended() && (selected(Slot.CAPE) != 0 || "Escondida".equals(accountCape.get()));
+        return !access.isSuspended() && (worn(Slot.CAPE) != 0 || "Escondida".equals(accountCape.get()));
     }
 
     /** Tira tudo o que está vestido. */
@@ -160,7 +150,14 @@ public final class YinCosmetics extends YinModule {
     }
 
     public void choose(Slot slot, int index) {
-        choices.get(slot).set(slot.option(index));
+        if (CosmeticAccess.unlocked(slot.option(index))) {
+            choices.get(slot).set(slot.option(index));
+        }
+    }
+
+    /** O item desenhado: um exclusivo sem apoio ativo não aparece, mas a escolha fica salva. */
+    private int worn(Slot slot) {
+        return CosmeticAccess.unlocked(slot.option(selected(slot))) ? selected(slot) : 0;
     }
 
     public ColorSetting paint(Slot slot) {
@@ -175,7 +172,7 @@ public final class YinCosmetics extends YinModule {
     /** Só um item, na cor dada, para a miniatura do catálogo. */
     public Recorder thumbnail(Slot slot, int index, int argb) {
         Recorder recorder = new Recorder();
-        Art.draw(recorder, new Loadout().wear(slot, index, argb).style(slot, drawing(slot)), false, 0, 0, 0, 0);
+        Art.draw(recorder, new Loadout().wear(slot, index, argb), false, 0, 0, 0, 0);
         return recorder;
     }
 
@@ -199,7 +196,11 @@ public final class YinCosmetics extends YinModule {
     public void roll() {
         for (Slot slot : Slot.values()) {
             boolean empty = slot != Slot.CAPE && random.nextInt(100) < 35;
-            choices.get(slot).set(slot.option(empty ? 0 : 1 + random.nextInt(slot.count() - 1)));
+            String pick = slot.option(empty ? 0 : 1 + random.nextInt(slot.count() - 1));
+            while (!CosmeticAccess.unlocked(pick)) {
+                pick = slot.option(1 + random.nextInt(slot.count() - 1));
+            }
+            choices.get(slot).set(pick);
             colors.get(slot).setRainbow(false);
             colors.get(slot).set(0xFF000000 | java.awt.Color.HSBtoRGB(random.nextFloat(),
                     0.35F + 0.5F * random.nextFloat(), 0.75F + 0.25F * random.nextFloat()));
@@ -232,7 +233,7 @@ public final class YinCosmetics extends YinModule {
     private Loadout own() {
         Loadout loadout = new Loadout();
         for (Slot slot : Slot.values()) {
-            loadout.wear(slot, selected(slot), tone(slot)).style(slot, drawing(slot));
+            loadout.wear(slot, worn(slot), tone(slot));
         }
         loadout.capeDetail(capeDetail.current()).wingSize(wingSize.get().intValue());
         loadout.capeFlow = capeFlow.get().intValue();

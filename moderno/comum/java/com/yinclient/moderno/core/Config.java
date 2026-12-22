@@ -65,6 +65,7 @@ public final class Config {
         if (enabled != null && enabled.isJsonPrimitive()) {
             module.setEnabled(enabled.getAsBoolean());
         }
+        com.yinclient.module.impl.visual.cosmetics.Slot.migrateStyles(entry);
         for (Setting<?> setting : module.settings()) {
             JsonElement value = entry.get(setting.getName());
             if (value != null) {

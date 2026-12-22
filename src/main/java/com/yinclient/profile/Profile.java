@@ -119,6 +119,7 @@ public final class Profile {
             JsonObject entry = object(saved);
             JsonObject settings = object(entry.get("settings"));
 
+            com.yinclient.module.impl.visual.cosmetics.Slot.migrateStyles(settings);
             restore(module.getKeybind(), entry.get("keybind"));
             for (Setting<?> setting : module.getSettings()) {
                 restore(setting, settings.get(setting.getName()));

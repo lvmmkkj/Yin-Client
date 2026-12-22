@@ -83,6 +83,72 @@ final class CapeArt {
                 return column == 0 || column == COLUMNS - 1 || row == 0 || row == ROWS - 1 ? detail : base;
             case 17:
                 return stamp(STAR, column, row, 3) ? detail : base;
+            case 18:
+                return column % 3 == 1 && row % 3 == 1 ? detail : base;
+            case 19:
+                return row % 4 == 0 || (column + row / 4 % 2 * 2) % 5 == 0 ? Mesh.shade(base, 0.45F) : base;
+            case 20:
+                return Math.floorMod(column - row, 6) < 3 ? detail : base;
+            case 21:
+                return Math.hypot(column - 4.5, row - 7) < 4.4 && Math.hypot(column - 6.5, row - 5.5) >= 3.4
+                        ? detail : Mesh.shade(base, 0.25F);
+            case 22: {
+                float drop = (row - age * 0.25F + column * 5.3F) % 8.0F;
+                return Mesh.shade(base, 0.15F + (drop + 8) % 8 / 8.0F);
+            }
+            case 23:
+                return row == 9 ? detail : row > 9 ? Mesh.shade(base, 0.35F) : Mesh.blend(0xFF14151C, base, row / 9.0F);
+            case 24: {
+                float cloud = (float) (Math.sin(column * 0.7F + age * 0.05F) + Math.sin(row * 0.45F - age * 0.04F));
+                return (column * 37 + row * 91) % 23 == 0 ? 0xFFFFFFFF
+                        : Mesh.blend(0xFF1B1040, base, 0.5F + cloud / 4);
+            }
+            case 25: {
+                boolean shine = Math.floorMod(column + row - (int) (age * 0.35F), 22) < 3;
+                return shine ? 0xFFFFF8DC : Mesh.blend(0xFFB8860B, 0xFFFFD700, 1 - row / (float) ROWS);
+            }
+            case 26: {
+                int facet = ((column + row) / 3 + Math.floorMod(column - row, 16) / 3) % 4;
+                boolean glint = (column * 7 + row * 13 + (int) (age * 0.15F)) % 29 == 0;
+                return glint ? 0xFFFFFFFF : Mesh.blend(0xFF4CC9F0, 0xFFE0FBFF, facet / 3.0F);
+            }
+            case 27: {
+                boolean edge = column == 0 || column == COLUMNS - 1 || row == 0 || row == ROWS - 1
+                        || column + row == 12 || column - row == -3;
+                return edge ? Mesh.hue(((column + row) / 26.0F + age * 0.01F) % 1.0F) : 0xFF0D0E14;
+            }
+            case 28:
+                return (column + row) % 4 == 0 || Math.floorMod(column - row, 4) == 0 ? detail : base;
+            case 29: {
+                double scale = Math.hypot((column + row / 4 % 2 * 2) % 4 - 1.5, row % 4);
+                return scale > 1.7 && scale < 3 ? Mesh.shade(base, 0.45F) : base;
+            }
+            case 30: {
+                double spot = Math.sin(column * 1.3 + row * 0.4) + Math.sin(row * 0.9 - column * 0.6);
+                return spot > 0.6 ? Mesh.shade(base, 0.4F) : spot < -0.6 ? Mesh.blend(base, detail, 0.35F) : base;
+            }
+            case 31:
+                if (row >= 13) {
+                    return row == 13 ? 0xFFF2F3F7 : 0xFF2F8A4A;
+                }
+                return column % 3 == 1 && row % 4 == 2 ? 0xFF14151C : 0xFFE5484D;
+            case 32:
+                return Math.floorMod((int) Math.floor(row + Math.sin(column * 0.9) * 2), 4) < 2 ? 0xFF14151C : 0xFFF2F3F7;
+            case 33: {
+                double swell = row + Math.sin(column * 0.7 + age * 0.1) * 1.6;
+                return Math.floorMod((int) Math.floor(swell), 4) == 0 ? 0xFFE0FBFF
+                        : Mesh.blend(base, 0xFF06213F, (float) (swell / ROWS));
+            }
+            case 34: {
+                float heat = (float) (Math.sin(column * 0.8 + age * 0.06) + Math.sin(row * 0.6 - age * 0.09)
+                        + Math.sin((column + row) * 0.5));
+                return heat > 0.8F ? 0xFFFFE27A : heat > -0.4F ? 0xFFF0631F : 0xFF3A0D08;
+            }
+            case 35: {
+                boolean scan = Math.floorMod(row - (int) (age * 0.3F), 5) == 0;
+                int tone = Mesh.hue((float) (column / 20.0 + age * 0.008));
+                return scan ? 0xFFFFFFFF : Mesh.shade(tone, (column + row) % 2 == 0 ? 1.0F : 0.7F);
+            }
             default:
                 return base;
         }

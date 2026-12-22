@@ -3,7 +3,6 @@ package com.yinclient.moderno.ui;
 import com.yinclient.moderno.core.Canvas;
 import com.yinclient.moderno.core.Picture;
 import com.yinclient.moderno.core.Platform;
-import com.yinclient.module.impl.visual.cosmetics.Loadout;
 import com.yinclient.module.impl.visual.cosmetics.Outfit;
 import com.yinclient.module.impl.visual.cosmetics.Recorder;
 import com.yinclient.module.impl.visual.cosmetics.Slot;
@@ -48,6 +47,8 @@ public final class CosmeticsView implements View {
     private float factor = 1;
     private int lastX;
     private int scroll;
+    /** Filtro da lista: 0 tudo, 1 só os normais, 2 só os Pixel. */
+    private int filter;
     private int maxScroll;
     private int clipTop;
     private int clipBottom;
@@ -221,11 +222,6 @@ public final class CosmeticsView implements View {
             drawSwatches(canvas, x, y, width, mouseX, mouseY);
             y += 12 + GAP * 2;
         }
-        ModeSetting style = cosmetics.style(slot);
-        if (style != null) {
-            button(canvas, x, y, width, ROW, "Estilo: " + style.get(), false, mouseX, mouseY, style::cycle);
-            y += ROW + GAP;
-        }
         if (slot == Slot.CAPE) {
             ModeSetting account = cosmetics.accountCape();
             button(canvas, x, y, width, ROW, "Capa da Mojang: " + account.get(), false, mouseX, mouseY,
@@ -239,16 +235,21 @@ public final class CosmeticsView implements View {
         button(canvas, x + half + GAP, y, width - half - GAP, ROW, "Arco-íris", paint.isRainbow(), mouseX, mouseY,
                 () -> paint.setRainbow(!paint.isRainbow()));
         y += ROW + GAP;
-        NumberSetting adjust = cosmetics.adjust(slot);
-        int step = 22;
-        button(canvas, x, y, step, ROW, "-", false, mouseX, mouseY, () -> nudge(adjust, -1));
-        button(canvas, x + width - step, y, step, ROW, "+", false, mouseX, mouseY, () -> nudge(adjust, 1));
-        String label = adjust.getName().replace(" (%)", "");
-        int middle = width - 2 * step - 2 * GAP;
-        String shown = MenuView.fit(canvas, label + " " + format(adjust.get()), middle);
-        canvas.text(shown, x + step + GAP + (middle - canvas.textWidth(shown)) / 2, y + 3, Theme.TEXT_MUTED, false);
-        y += ROW + GAP * 2;
+        y = drawAdjust(canvas, cosmetics.adjust(slot), x, y, width, mouseX, mouseY);
+        if (slot == Slot.HEAD) {
+            y = drawAdjust(canvas, cosmetics.headLift(), x, y - GAP, width, mouseX, mouseY);
+        }
 
+        if (slot != Slot.CAPE) {
+            String[] filters = {"Todos", "Normais", "Pixel"};
+            int part = (width - 2 * GAP) / 3;
+            for (int i = 0; i < filters.length; i++) {
+                int chosen = i;
+                button(canvas, x + i * (part + GAP), y, part, ROW, filters[i], filter == i, mouseX, mouseY,
+                        () -> filter = chosen);
+            }
+            y += ROW + GAP * 2;
+        }
         y = drawCards(canvas, x, y, width, mouseX, mouseY);
         canvas.unclip();
 
@@ -295,16 +296,22 @@ public final class CosmeticsView implements View {
     private int drawCards(Canvas canvas, int x, int y, int width, int mouseX, int mouseY) {
         int columns = Math.max(1, (width + GAP) / (MIN_CARD + GAP));
         int card = (width - (columns - 1) * GAP) / columns;
-        int count = slot.count();
+        List<Integer> shown = new ArrayList<>();
+        for (int i = 0; i < slot.count(); i++) {
+            if (i == 0 || slot == Slot.CAPE || filter == 0 || slot.pixel(i) == (filter == 2)) {
+                shown.add(i);
+            }
+        }
+        int count = shown.size();
         for (int first = 0; first < count; first += columns) {
             int last = Math.min(count, first + columns);
             int lines = 1;
             for (int i = first; i < last; i++) {
-                lines = Math.max(lines, wrap(canvas, slot.option(i), card - 4).size());
+                lines = Math.max(lines, wrap(canvas, slot.option(shown.get(i)), card - 4).size());
             }
             int height = THUMB + lines * LINE + 6;
             for (int i = first; i < last; i++) {
-                drawCard(canvas, i, x + (i - first) * (card + GAP), y, card, height, mouseX, mouseY);
+                drawCard(canvas, shown.get(i), x + (i - first) * (card + GAP), y, card, height, mouseX, mouseY);
             }
             y += height + GAP;
         }
@@ -367,14 +374,24 @@ public final class CosmeticsView implements View {
         return lines;
     }
 
+    /** Um ajuste numérico com botões de menos e mais; devolve o y seguinte. */
+    private int drawAdjust(Canvas canvas, NumberSetting adjust, int x, int y, int width, int mouseX, int mouseY) {
+        int step = 22;
+        button(canvas, x, y, step, ROW, "-", false, mouseX, mouseY, () -> nudge(adjust, -1));
+        button(canvas, x + width - step, y, step, ROW, "+", false, mouseX, mouseY, () -> nudge(adjust, 1));
+        String label = adjust.getName().replace(" (%)", "");
+        int middle = width - 2 * step - 2 * GAP;
+        String shown = MenuView.fit(canvas, label + " " + format(adjust.get()), middle);
+        canvas.text(shown, x + step + GAP + (middle - canvas.textWidth(shown)) / 2, y + 3, Theme.TEXT_MUTED, false);
+        return y + ROW + GAP * 2;
+    }
+
     /** A miniatura de um item, no mesmo enquadramento do launcher; refeita só quando a cor ou a escala muda. */
     private Picture thumbnail(Slot slot, int index, int side) {
         ColorSetting paint = cosmetics.paint(slot);
         int color = paint.isRainbow() ? 0xFFFFFFFF : paint.get();
-        ModeSetting style = cosmetics.style(slot);
         int pixels = Math.max(16, Math.round(side * pixelsPerUnit()));
-        // Cada estilo guarda a própria miniatura.
-        int key = slot.ordinal() * 64 + index + (style != null && Loadout.PIXEL.equals(style.get()) ? 1024 : 0);
+        int key = slot.ordinal() * 64 + index;
         Thumb thumb = thumbs.get(key);
         if (thumb != null && thumb.color == color && thumb.pixels == pixels && thumb.skin == skinVersion) {
             return thumb.picture;
@@ -392,10 +409,11 @@ public final class CosmeticsView implements View {
                 addFigure(quads, colors, true);
             }
             collect(cosmetics.thumbnail(slot, index, color), quads, colors);
-            float unit = Math.min(pixels / camera[4], pixels / camera[3]) * 0.94F;
-            float scale = unit * 16;
+            // O enquadramento sai do que foi desenhado, para nenhum item aparecer cortado.
+            float[] box = bounds(quads, camera[0], camera[1]);
+            float scale = Math.min(pixels * 0.9F / Math.max(box[1] - box[0], box[3] - box[2]), pixels);
             byte[] png = SoftFigure.render(quads, colors, camera[0], camera[1], pixels, pixels, scale,
-                    pixels / 2.0F, pixels / 2.0F - camera[2] * unit, 3);
+                    pixels / 2.0F - (box[0] + box[1]) / 2 * scale, pixels / 2.0F - (box[2] + box[3]) / 2 * scale, 3);
             picture = platform.picture(png);
         } catch (IOException | RuntimeException e) {
             System.err.println("[Yin Client] Não foi possível desenhar a miniatura: " + e.getMessage());
@@ -409,29 +427,42 @@ public final class CosmeticsView implements View {
         return Math.max(1, factor * platform.guiScale());
     }
 
-    /**
-     * A câmera das miniaturas do launcher: giro e inclinação em graus (giro na convenção do jogo),
-     * centro vertical e altura e largura que precisam caber, em pixels do modelo.
-     */
+    /** O ângulo das miniaturas do launcher: giro (na convenção do jogo) e inclinação, em graus. */
     private static float[] camera(Slot slot, int index) {
         switch (slot) {
-            case HEAD: {
-                boolean tall = index == 3 || index == 7 || index == 8 || index == 10 || index == 13;
-                return new float[]{180 - 28, 16, tall ? -9 : index == 1 ? -7 : -6.5F, tall ? 21 : 16, 15};
-            }
+            case HEAD:
+                return new float[]{180 - 28, 16};
             case FACE:
-                return new float[]{180 - 22, 6, -4, 11.5F, 11.5F};
-            case CAPE:
-                return new float[]{180 - 165, 10, 8, 19, 13};
-            case WINGS:
-                return new float[]{180 - 165, 10, 1, 30, 40};
+                return new float[]{180 - 22, 6};
             case BODY: {
-                float yaw = index == 4 || index == 5 ? 25 : index == 6 ? 115 : 165;
-                return new float[]{180 - yaw, 10, 6, 17, 17};
+                int item = slot.drawn(index);
+                float yaw = item == 4 || item == 5 ? 25 : item == 6 ? 115 : 165;
+                return new float[]{180 - yaw, 10};
             }
+            case AURA:
+                return new float[]{180 - 20, 10};
             default:
-                return new float[]{180 - 20, 10, 7, 36, 30};
+                return new float[]{180 - 165, 10};
         }
+    }
+
+    /** Menor e maior x e y na tela, com o mesmo giro do {@link SoftFigure}. */
+    private static float[] bounds(List<float[]> quads, float yaw, float pitch) {
+        double turn = Math.toRadians(yaw);
+        double tilt = Math.toRadians(pitch);
+        float[] box = {Float.MAX_VALUE, -Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE};
+        for (float[] quad : quads) {
+            for (int v = 0; v < 12; v += 3) {
+                double x = quad[v] * Math.cos(turn) + quad[v + 2] * Math.sin(turn);
+                double depth = -quad[v] * Math.sin(turn) + quad[v + 2] * Math.cos(turn);
+                double y = quad[v + 1] * Math.cos(tilt) - depth * Math.sin(tilt);
+                box[0] = (float) Math.min(box[0], x);
+                box[1] = (float) Math.max(box[1], x);
+                box[2] = (float) Math.min(box[2], y);
+                box[3] = (float) Math.max(box[3], y);
+            }
+        }
+        return box;
     }
 
     private void drawPreview(Canvas canvas, int x, int y, int width, int height) {

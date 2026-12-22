@@ -1,5 +1,5 @@
 import { drawCosmetics } from "./art";
-import { Loadout, SLOTS, defaultLook, toneAt, type Look, type Style } from "./catalog";
+import { Loadout, SLOTS, drawnItem, defaultLook, toneAt, type Look } from "./catalog";
 import { Recorder } from "./recorder";
 import type { Camera, Skin } from "./render";
 import { loadSkin } from "./render";
@@ -22,7 +22,8 @@ export function dress(look: Look | null, age: number, swing = 0) {
 }
 
 /** Ângulo da miniatura de cada lugar; o enquadramento é calculado pelo que for desenhado. */
-export function thumbnailCamera(slot: number, item: number): Camera {
+export function thumbnailCamera(slot: number, index: number): Camera {
+  const item = drawnItem(slot, index);
   const deg = (v: number) => (v * Math.PI) / 180;
   // Cabeça e rosto quase de frente; asas bem de costas, para os dois lados ficarem iguais.
   const [yaw, pitch] = slot === 2 ? [20, 12] : slot === 3 ? [12, 4]
@@ -31,12 +32,11 @@ export function thumbnailCamera(slot: number, item: number): Camera {
   return { yaw: deg(yaw), pitch: deg(pitch), centerY: 0, spanY: 1, spanX: 1, fit: true };
 }
 
-export function thumbLook(slot: number, item: number, style: Style, color: string, detail: string): Look {
+export function thumbLook(slot: number, item: number, color: string, detail: string): Look {
   return {
     ...defaultLook(),
     items: SLOTS.map((_, i) => (i === slot ? item : 0)),
     colors: SLOTS.map(() => color),
-    styles: SLOTS.map(() => style),
     detail,
   };
 }
