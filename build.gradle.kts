@@ -181,3 +181,8 @@ tasks.shadowJar {
 }
 
 tasks.assemble.get().dependsOn(tasks.remapJar)
+
+// O atualizador compara YinClient.VERSION com a release: diferente do build, baixa para sempre.
+require(file("src/main/java/com/yinclient/YinClient.java").readText().contains("VERSION = \"$version\"")) {
+    "YinClient.VERSION precisa ser $version, como no gradle.properties."
+}
