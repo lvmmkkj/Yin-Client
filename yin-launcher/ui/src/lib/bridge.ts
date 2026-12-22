@@ -236,7 +236,7 @@ export interface LauncherApi {
   /** Endereço da página de login, para abrir na janela. */
   startMicrosoftPageLogin(): Promise<{ url: string }>;
   removeAccount(uuid: string): Promise<void>;
-  play(instanceId: string, accountUuid: string, serverId?: string): Promise<{ notes: string[] }>;
+  play(instanceId: string, accountUuid: string, serverId?: string, repair?: boolean): Promise<{ notes: string[] }>;
   /** Instâncias com o jogo aberto ou abrindo agora. */
   runningInstances(): Promise<string[]>;
   availableVersions(): Promise<string[]>;
@@ -257,6 +257,7 @@ export interface LauncherApi {
   installedMods(instanceId: string): Promise<InstalledModView[]>;
   installMod(instanceId: string, projectId: string, versionId?: string): Promise<InstalledModView[]>;
   removeMod(instanceId: string, projectId: string): Promise<InstalledModView[]>;
+  updateMods(instanceId: string): Promise<InstalledModView[]>;
   setModEnabled(instanceId: string, projectId: string, enabled: boolean): Promise<InstalledModView[]>;
   getOfflineSkin(uuid: string): Promise<SkinView | null>;
   setOfflineSkin(uuid: string, dataBase64: string): Promise<SkinView>;
@@ -304,8 +305,8 @@ class TauriApi implements LauncherApi {
   startMicrosoftLogin() { return rpc<MsLoginStart>("ms_login_start"); }
   startMicrosoftPageLogin() { return rpc<{ url: string }>("ms_browser_start"); }
   removeAccount(uuid: string) { return rpc<null>("remove_account", { uuid }).then(() => undefined); }
-  play(instanceId: string, accountUuid: string, serverId?: string) {
-    return rpc<{ notes: string[] }>("play", { instanceId, accountUuid, serverId });
+  play(instanceId: string, accountUuid: string, serverId?: string, repair?: boolean) {
+    return rpc<{ notes: string[] }>("play", { instanceId, accountUuid, serverId, repair });
   }
   runningInstances() { return rpc<string[]>("running_instances"); }
   availableVersions() { return rpc<string[]>("available_versions"); }
@@ -330,6 +331,7 @@ class TauriApi implements LauncherApi {
     return rpc<InstalledModView[]>("mods_install", { instanceId, projectId, versionId });
   }
   removeMod(instanceId: string, projectId: string) { return rpc<InstalledModView[]>("mods_remove", { instanceId, projectId }); }
+  updateMods(instanceId: string) { return rpc<InstalledModView[]>("mods_update", { instanceId }); }
   setModEnabled(instanceId: string, projectId: string, enabled: boolean) {
     return rpc<InstalledModView[]>("mods_set_enabled", { instanceId, projectId, enabled });
   }
@@ -536,6 +538,7 @@ class PreviewApi implements LauncherApi {
     this.mods[instanceId] = (this.mods[instanceId] ?? []).map((m) => (m.projectId === projectId ? { ...m, enabled } : m));
     return this.mods[instanceId];
   }
+  async updateMods(instanceId: string): Promise<InstalledModView[]> { return this.installedMods(instanceId); }
   async removeMod(instanceId: string, projectId: string): Promise<InstalledModView[]> {
     this.mods[instanceId] = (this.mods[instanceId] ?? []).filter((m) => m.projectId !== projectId);
     return this.mods[instanceId];

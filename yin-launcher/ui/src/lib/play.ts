@@ -19,9 +19,9 @@ export async function refreshPlay(): Promise<void> {
 }
 
 /** Abre o jogo e devolve os avisos do launcher. */
-export async function playChosen(instanceId = get(chosenInstance), serverId?: string): Promise<string[]> {
+export async function playChosen(instanceId = get(chosenInstance), serverId?: string, repair?: boolean): Promise<string[]> {
   const account = get(chosenAccount);
-  const result = await launch(instanceId, () => api.play(instanceId, account, serverId));
+  const result = await launch(instanceId, () => api.play(instanceId, account, serverId, repair));
   void refreshPlay().catch(() => undefined);
   return result.notes;
 }

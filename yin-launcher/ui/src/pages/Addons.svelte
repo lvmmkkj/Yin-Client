@@ -112,6 +112,12 @@
   {:else if !loader}
     <p class="notice notice-info">O perfil {instance.name} não tem loader de mods. Instale um em <button type="button" class="underline" onclick={() => go("profiles")}>Perfis</button>.</p>
   {:else if tab === "installed"}
+    {#if installed.length}
+      <div class="flex justify-end">
+        <button type="button" class="btn-ghost px-3 py-1.5 rounded-lg text-xs font-semibold text-white" disabled={pending !== null}
+          onclick={() => void run("*", () => api.updateMods(instance!.id), "Mods atualizados")}>{pending === "*" ? "Atualizando..." : "Atualizar todos"}</button>
+      </div>
+    {/if}
     <div class="grid grid-cols-2 gap-3">
       {#each mine as m (m.projectId)}
         <div class="glass-card rounded-2xl p-4 flex items-center justify-between gap-3">

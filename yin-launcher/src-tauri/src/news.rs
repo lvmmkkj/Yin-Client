@@ -14,9 +14,9 @@ static NEWS: Cache = Mutex::new(None);
 static RELEASES: Cache = Mutex::new(None);
 
 async fn fetch(url: &str) -> Result<Value, String> {
-    let client = reqwest::Client::builder().timeout(Duration::from_secs(8)).build().map_err(|e| e.to_string())?;
+    let client = crate::downloader::client();
     let res = client
-        .get(url)
+        .get(url).timeout(Duration::from_secs(8))
         .header("Accept", "application/vnd.github+json")
         .header("User-Agent", "YinLauncher")
         .send()

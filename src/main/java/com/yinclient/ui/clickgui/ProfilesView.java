@@ -288,7 +288,8 @@ final class ProfilesView implements View {
             return canvas.wrap(deleteQuestion(name), width - 2 * Theme.PADDING).size() * Canvas.LINE
                     + Theme.CONTROL_HEIGHT + Theme.GAP + 2 * Theme.PADDING;
         }
-        return Theme.CONTROL_HEIGHT + 2 * Theme.PADDING;
+        int rows = ClientCore.currentServer() == null ? 1 : 2;
+        return rows * Theme.CONTROL_HEIGHT + (rows - 1) * Theme.GAP + 2 * Theme.PADDING;
     }
 
     private static String deleteQuestion(String name) {
@@ -317,7 +318,21 @@ final class ProfilesView implements View {
                 canvas.button(x + i * (each + Theme.GAP), y, each, label, false,
                         label.equals("Excluir") ? Theme.DANGER : Theme.TEXT, (mx, b) -> choose(canvas, name, label));
             }
+            serverButton(canvas, name, x, y + Theme.CONTROL_HEIGHT + Theme.GAP, width);
         }
+    }
+
+    private void serverButton(Canvas canvas, String name, int x, int y, int width) {
+        String server = ClientCore.currentServer();
+        if (server == null) {
+            return;
+        }
+        boolean bound = name.equals(profiles.profileFor(server));
+        String label = bound ? "Não usar mais neste servidor" : "Usar sempre neste servidor";
+        canvas.button(x, y, width, label, bound, (mx, b) -> attempt(() -> {
+            profiles.bindServer(server, bound ? null : name);
+            report.accept(bound ? "Sem perfil fixo em " + server : title(name) + " entra sozinho em " + server);
+        }));
     }
 
     private void pair(Canvas canvas, int x, int y, int width, String confirm, boolean danger, Runnable action) {

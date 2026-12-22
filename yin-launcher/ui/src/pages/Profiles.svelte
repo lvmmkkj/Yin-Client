@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { Plus, Copy, Trash2, FolderOpen, Save } from "@lucide/svelte";
+  import { Plus, Copy, Trash2, FolderOpen, Save, Wrench } from "@lucide/svelte";
   import { api, type InstanceView, type LoaderId, type LoaderVersionsView } from "../lib/bridge";
   import { errorText, formatLastPlayed, formatPlaytime, LOADER_LABEL } from "../lib/util";
-  import { chosenInstance, instances, refreshPlay } from "../lib/play";
+  import { chosenAccount, chosenInstance, instances, playChosen, refreshPlay } from "../lib/play";
   import { settings } from "../lib/settings";
   import { installLoader, instanceLoader, LOADER_IDS, LOADER_NAME, yinHint } from "../lib/yin";
   import { showToast } from "../lib/toast";
@@ -11,7 +11,7 @@
   import Toggle from "../components/Toggle.svelte";
 
   const MEMORY = [1024, 2048, 3072, 4096, 6144, 8192, 12288, 16384];
-  const FOLDERS = [["", "Pasta do jogo"], ["mods", "Mods"], ["saves", "Mundos"], ["screenshots", "Capturas"], ["resourcepacks", "Texturas"]] as const;
+  const FOLDERS = [["", "Pasta do jogo"], ["mods", "Mods"], ["saves", "Mundos"], ["screenshots", "Capturas"], ["resourcepacks", "Texturas"], ["backups-yin", "Backups"]] as const;
 
   let openId = $state("");
   let name = $state("");
@@ -96,6 +96,12 @@
     openId = (await api.cloneInstance(source.id, `${source.name} (cópia)`)).id;
   }, "Perfil duplicado");
 
+  const repair = (id: string) => run("repair", async () => {
+    if (!$chosenAccount) throw new Error("Adicione uma conta antes de reparar.");
+    const notes = await playChosen(id, undefined, true);
+    showToast(notes.join(" ") || "Arquivos conferidos. O jogo está abrindo.");
+  });
+
   const remove = () => run("delete", async () => {
     await api.deleteInstance(open!.id);
     openId = "";
@@ -179,6 +185,7 @@
 
           <div class="border-t border-white/10 pt-4 flex flex-wrap justify-end gap-2">
             <button type="button" class="btn-ghost px-3 py-2 rounded-lg text-xs font-semibold text-white flex items-center gap-1.5" disabled={busy !== null} onclick={() => void clone(open!)}><Copy class="w-3.5 h-3.5" /> Duplicar</button>
+            <button type="button" class="btn-ghost px-3 py-2 rounded-lg text-xs font-semibold text-white flex items-center gap-1.5" disabled={busy !== null} title="Relê os arquivos do jogo, baixa de novo os que estiverem errados e abre o jogo" onclick={() => void repair(open!.id)}><Wrench class="w-3.5 h-3.5" /> Reparar e jogar</button>
             {#if confirming}
               <!-- "Cancelar" fica onde estava o "Excluir": um clique duplo nunca apaga o perfil. -->
               <button type="button" class="px-3 py-2 rounded-lg text-xs font-bold bg-rose-500/80 text-white" disabled={busy !== null} onclick={() => void remove()}>Excluir com mundos e mods</button>

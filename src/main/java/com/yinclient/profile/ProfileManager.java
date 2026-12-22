@@ -2,6 +2,7 @@ package com.yinclient.profile;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.yinclient.module.ModuleManager;
@@ -16,7 +17,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Pattern;
@@ -49,6 +54,8 @@ public class ProfileManager {
     private final Path sharedDir;
     private final ModuleManager modules;
     private String activeName = DEFAULT_PROFILE;
+    /** Endereço do servidor para o perfil que entra sozinho nele. */
+    private final Map<String, String> servers = new HashMap<String, String>();
     /** Falso até o perfil ativo ser lido, para nunca sobrescrever o que não foi carregado. */
     private boolean writable;
     private boolean applying;
@@ -81,6 +88,27 @@ public class ProfileManager {
             LOGGER.error("Não foi possível carregar o perfil " + activeName
                     + "; as alterações desta sessão não serão salvas nele", e);
         }
+    }
+
+    /** O perfil que entra sozinho neste servidor, ou {@code null}. */
+    public String profileFor(String address) {
+        return servers.get(serverKey(address));
+    }
+
+    /** @param name perfil a usar no servidor, ou {@code null} para desfazer. */
+    public void bindServer(String address, String name) throws IOException {
+        String key = serverKey(address);
+        if (name == null) {
+            servers.remove(key);
+        } else {
+            servers.put(key, require(name));
+        }
+        writeState();
+    }
+
+    /** "Host", "host" e "host:25565" são o mesmo servidor. */
+    private static String serverKey(String address) {
+        return address.trim().toLowerCase(Locale.ROOT).replaceFirst(":25565$", "");
     }
 
     public String getActiveName() {
@@ -202,8 +230,13 @@ public class ProfileManager {
         renameFile(backup(file(source)), backup(file(target)));
         if (active) {
             activeName = target;
-            writeState();
         }
+        for (Map.Entry<String, String> server : servers.entrySet()) {
+            if (server.getValue().equals(source)) {
+                server.setValue(target);
+            }
+        }
+        writeState();
     }
 
     public void delete(String name) throws IOException {
@@ -213,6 +246,9 @@ public class ProfileManager {
         }
         Files.deleteIfExists(file(target));
         Files.deleteIfExists(backup(file(target)));
+        if (servers.values().removeAll(Collections.singleton(target))) {
+            writeState();
+        }
     }
 
     public void exportProfile(String name, File destination) throws IOException {
@@ -371,7 +407,13 @@ public class ProfileManager {
         }
         try {
             String text = new String(Files.readAllBytes(stateFile), UTF_8);
-            return new JsonParser().parse(text).getAsJsonObject().get("activeProfile").getAsString();
+            JsonObject state = new JsonParser().parse(text).getAsJsonObject();
+            if (state.has("servers")) {
+                for (Map.Entry<String, JsonElement> server : state.getAsJsonObject("servers").entrySet()) {
+                    servers.put(server.getKey(), server.getValue().getAsString());
+                }
+            }
+            return state.get("activeProfile").getAsString();
         } catch (IOException | RuntimeException e) {
             LOGGER.warn("client.json ilegível; usando o perfil padrão", e);
             return null;
@@ -382,6 +424,7 @@ public class ProfileManager {
     private void writeState() {
         JsonObject state = new JsonObject();
         state.addProperty("activeProfile", activeName);
+        state.add("servers", GSON.toJsonTree(servers));
         try {
             writeAtomically(stateFile, GSON.toJson(state));
         } catch (IOException e) {

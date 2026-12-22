@@ -55,12 +55,9 @@ pub struct CatalogEntry {
 
 /// Baixa o manifesto oficial de versões (sem cache, como o launcher antigo).
 pub async fn fetch_manifest() -> Result<Manifest, String> {
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(20))
-        .build()
-        .map_err(|e| e.to_string())?;
+    let client = crate::downloader::client();
     let res = client
-        .get(MOJANG_MANIFEST_URL)
+        .get(MOJANG_MANIFEST_URL).timeout(std::time::Duration::from_secs(20))
         .send()
         .await
         .map_err(|e| format!("Não foi possível consultar o manifesto de versões: {e}"))?;

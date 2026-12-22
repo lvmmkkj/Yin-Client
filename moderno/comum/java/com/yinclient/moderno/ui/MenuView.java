@@ -470,11 +470,24 @@ public final class MenuView implements View {
 
     private void drawProfiles(Canvas canvas, int x, int top, int width, int mouseX, int mouseY) {
         Preset[] presets = Preset.values();
-        rows = presets.length + 1;
+        boolean online = core.currentServer() != null;
+        // A última linha, só em servidor, fixa o perfil em uso nele.
+        rows = presets.length + (online ? 2 : 1);
         clampOffset();
         String hint = warning;
         profileHint = "";
         for (int i = offset; i < rows && i < offset + visibleRows; i++) {
+            if (i > presets.length) {
+                int rowY = top + (i - offset) * ROW;
+                Hit bind = new Hit(x, rowY, width, ROW - 2, b -> core.toggleServerProfile());
+                Shapes.rounded(canvas, x, rowY, width, ROW - 2, Theme.RADIUS,
+                        bind.contains(mouseX, mouseY) ? Theme.SURFACE_HOVER : Theme.SURFACE);
+                String label = core.boundHere() ? "Não usar mais neste servidor" : "Usar sempre neste servidor";
+                canvas.text(fit(canvas, label, width - 16), x + 8, rowY + 6,
+                        core.boundHere() ? Theme.ACCENT : Theme.TEXT, false);
+                hits.add(bind);
+                continue;
+            }
             Preset preset = i == 0 ? null : presets[i - 1];
             String name = preset == null ? YinCore.STANDARD : preset.title();
             boolean active = name.equals(core.profile());

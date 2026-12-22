@@ -20,8 +20,8 @@ pub type Log = Arc<dyn Fn(&str) + Send + Sync>;
 
 /// GET com o nome do launcher; o chamador confere o status.
 async fn request(url: &str) -> Result<reqwest::Response, String> {
-    let client = reqwest::Client::builder().timeout(Duration::from_secs(30)).build().map_err(|e| e.to_string())?;
-    client.get(url).header("User-Agent", "YinLauncher/0.1.0").send().await.map_err(|e| format!("Sem conexão com o servidor de loaders: {e}"))
+    let client = crate::downloader::client();
+    client.get(url).timeout(Duration::from_secs(30)).header("User-Agent", "YinLauncher/0.1.0").send().await.map_err(|e| format!("Sem conexão com o servidor de loaders: {e}"))
 }
 
 /// GET que só devolve respostas de sucesso.

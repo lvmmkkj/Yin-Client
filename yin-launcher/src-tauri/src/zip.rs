@@ -123,7 +123,12 @@ pub fn extract_natives(jar: &Path, dest: &Path, exclude: &[&str]) -> Result<usiz
         if let Some(parent) = target.parent() {
             std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
-        std::fs::write(&target, data).map_err(|e| e.to_string())?;
+        if let Err(e) = std::fs::write(&target, &data) {
+            // Outra instância aberta segura a DLL; se o conteúdo é o mesmo, serve.
+            if std::fs::read(&target).ok().as_ref() != Some(&data) {
+                return Err(e.to_string());
+            }
+        }
         written += 1;
     }
     Ok(written)

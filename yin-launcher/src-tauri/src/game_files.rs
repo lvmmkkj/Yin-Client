@@ -125,6 +125,7 @@ pub fn copy_by_name(index: &AssetIndex, assets_dir: &Path, target: &Path) -> Res
 pub async fn download(
     plan: &Plan,
     opts: Options,
+    repair: bool,
     mut progress: impl FnMut(Progress),
 ) -> Result<Option<LegacyAssets>, String> {
     downloader::run("Cliente", vec![plan.client_job.clone()], opts, &mut progress).await?;
@@ -133,7 +134,12 @@ pub async fn download(
 
     let raw = std::fs::read(&plan.index_file).map_err(|e| e.to_string())?;
     let index: AssetIndex = serde_json::from_slice(&raw).map_err(|e| format!("Índice de assets inválido: {e}"))?;
-    downloader::run("Assets", asset_jobs(&index, &plan.assets_dir), opts, &mut progress).await?;
+    let mut assets = asset_jobs(&index, &plan.assets_dir);
+    if repair {
+        // Sem o tamanho, o atalho do downloader não vale e o SHA-1 de cada asset é relido.
+        assets.iter_mut().for_each(|job| job.size = None);
+    }
+    downloader::run("Assets", assets, opts, &mut progress).await?;
 
     if !index.is_virtual && !index.map_to_resources {
         return Ok(None);

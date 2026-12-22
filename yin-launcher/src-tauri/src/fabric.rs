@@ -19,9 +19,9 @@ pub async fn load_profile(data_dir: &Path, minecraft_version: &str, loader_versi
         encode_uri_component(minecraft_version),
         encode_uri_component(loader_version)
     );
-    let client = reqwest::Client::builder().timeout(std::time::Duration::from_secs(30)).build().map_err(|e| e.to_string())?;
+    let client = crate::downloader::client();
     let res = client
-        .get(&url)
+        .get(&url).timeout(std::time::Duration::from_secs(30))
         .header("User-Agent", "YinLauncher/0.1.0")
         .header("Accept", "application/json")
         .send()

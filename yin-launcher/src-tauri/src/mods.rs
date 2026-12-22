@@ -68,6 +68,11 @@ pub struct ModVersion {
 }
 
 /// Arquivo principal de uma versão: o marcado como primary, ou o primeiro.
+/// O nome vem da rede: só um nome de .jar simples pode ser gravado em mods/.
+fn is_safe_jar_name(name: &str) -> bool {
+    name.to_lowercase().ends_with(".jar") && !name.contains(['/', '\\', ':'])
+}
+
 pub fn pick_file(version: &ModVersion) -> Option<&ModFile> {
     version.files.iter().find(|f| f.primary).or_else(|| version.files.first())
 }
@@ -149,9 +154,9 @@ pub fn search_url(query: &str, o: &SearchOptions) -> Result<String, String> {
 }
 
 async fn get_json(url: &str) -> Result<Value, String> {
-    let client = reqwest::Client::builder().timeout(Duration::from_secs(20)).build().map_err(|e| e.to_string())?;
+    let client = crate::downloader::client();
     let res = client
-        .get(url)
+        .get(url).timeout(Duration::from_secs(20))
         .header("User-Agent", USER_AGENT)
         .header("Accept", "application/json")
         .send()
@@ -353,6 +358,9 @@ pub async fn install(
                 let loader_label = if loader == "fabric" { "Fabric" } else { "Forge" };
                 return Err(format!("Não há versão de {id} para o Minecraft {mc} com {loader_label}."));
             };
+            if !is_safe_jar_name(&file.file_name) {
+                return Err(format!("A Modrinth enviou um nome de arquivo inválido: {}", file.file_name));
+            }
             if let Some(same) = find_same_file(game_dir, &file.file_name) {
                 if dependency {
                     continue;
@@ -393,6 +401,92 @@ pub async fn install(
         return Err(message);
     }
     write_installed(game_dir, &installed)?;
+    Ok(installed)
+}
+
+/// Da resposta da Modrinth (`sha1 atual -> versão mais nova`), o arquivo que ainda não se tem.
+fn newer_file(response: &Value, sha1: &str, project_id: &str) -> Option<(ModVersion, ModFile)> {
+    let version = parse_version(response.get(sha1)?)?;
+    let file = pick_file(&version)?.clone();
+    let changed = version.project_id == project_id && !file.sha1.is_empty() && file.sha1 != sha1;
+    (changed && is_safe_jar_name(&file.file_name)).then_some((version, file))
+}
+
+async fn latest_versions(api: &str, hashes: &[&str], mc: &str, loader: &str) -> Result<Value, String> {
+    let body = json!({ "hashes": hashes, "algorithm": "sha1", "loaders": [loader], "game_versions": [mc] });
+    let res = downloader::client()
+        .post(format!("{api}/version_files/update"))
+        .timeout(Duration::from_secs(20))
+        .header("User-Agent", USER_AGENT)
+        .json(&body)
+        .send()
+        .await
+        .map_err(|e| format!("Não foi possível falar com a Modrinth: {e}"))?;
+    if !res.status().is_success() {
+        return Err(format!("Modrinth respondeu {}.", res.status()));
+    }
+    res.json().await.map_err(|e| format!("Resposta inesperada da Modrinth: {e}"))
+}
+
+/// Troca os arquivos dos mods que têm versão nova. Devolve a lista e as dependências que faltam.
+async fn replace_outdated(api: &str, game_dir: &Path, mc: &str, loader: &str, opts: Options) -> Result<(Vec<InstalledMod>, Vec<String>), String> {
+    let _guard = mods_lock().lock().await;
+    let mut installed = read_installed(game_dir)?;
+    let mut missing: Vec<String> = Vec::new();
+    let mods = game_dir.join("mods");
+    let hashes: Vec<(usize, String)> = installed
+        .iter()
+        .enumerate()
+        .filter_map(|(i, m)| std::fs::read(mods.join(installed_file_name(m))).ok().map(|d| (i, downloader::sha1_hex(&d))))
+        .collect();
+    if hashes.is_empty() {
+        return Ok((installed, missing));
+    }
+    let list: Vec<&str> = hashes.iter().map(|h| h.1.as_str()).collect();
+    let response = latest_versions(api, &list, mc, loader).await?;
+    for (index, sha1) in &hashes {
+        let old = installed[*index].clone();
+        let Some((version, file)) = newer_file(&response, sha1, &old.project_id) else { continue };
+        let updated = InstalledMod { version_number: version.version_number, file_name: file.file_name.clone(), ..old.clone() };
+        let dest = mods.join(installed_file_name(&updated));
+        let job = Job { url: file.url, dest, sha1: Some(file.sha1), sha256: None, sha512: None, size: Some(file.size) };
+        downloader::run("Mods", vec![job], opts, |_| {}).await?;
+        // O antigo só sai depois que o novo foi baixado e conferido.
+        if !old.file_name.eq_ignore_ascii_case(&updated.file_name) {
+            remove_file(game_dir, &old.file_name)?;
+        }
+        installed[*index] = updated;
+        write_installed(game_dir, &installed)?;
+        for dep in version.dependencies {
+            if let Some(id) = dep.project_id.filter(|_| dep.dependency_type == "required") {
+                if !installed.iter().any(|m| m.project_id == id) && !missing.contains(&id) {
+                    missing.push(id);
+                }
+            }
+        }
+    }
+    Ok((installed, missing))
+}
+
+/// Atualiza de uma vez os mods instalados pelo launcher, com as dependências novas.
+/// Quem estava desligado continua desligado.
+pub async fn update_all(game_dir: &Path, mc: &str, loader: &str, opts: Options) -> Result<Vec<InstalledMod>, String> {
+    let (mut installed, missing) = replace_outdated(MODRINTH_API, game_dir, mc, loader, opts).await?;
+    for id in missing {
+        match install(game_dir, mc, loader, &id, None, opts).await {
+            Ok(mut list) => {
+                let _guard = mods_lock().lock().await;
+                if let Some(added) = list.iter_mut().find(|m| m.project_id == id) {
+                    added.dependency = true;
+                }
+                write_installed(game_dir, &list)?;
+                installed = list;
+            }
+            // Já instalada à mão: está atendida.
+            Err(e) if e.starts_with("Este mod já") => {}
+            Err(e) => return Err(format!("Os mods foram atualizados, mas faltou uma dependência: {e}")),
+        }
+    }
     Ok(installed)
 }
 
@@ -507,5 +601,82 @@ mod tests {
         assert_eq!(list[0].extra.get("extra"), Some(&json!(1)));
         let back = serde_json::to_string(&list).unwrap();
         assert!(back.contains("\"extra\":1"));
+    }
+
+    #[test]
+    fn so_atualiza_quando_o_arquivo_mudou_e_e_do_mesmo_mod() {
+        let response = json!({"aaa": {"id": "v2", "project_id": "P", "version_number": "2",
+            "files": [{"filename": "m-2.jar", "url": "u", "hashes": {"sha1": "bbb"}, "size": 1, "primary": true}]}});
+        assert_eq!(newer_file(&response, "aaa", "P").unwrap().1.file_name, "m-2.jar");
+        assert!(newer_file(&response, "aaa", "outro").is_none());
+        assert!(newer_file(&response, "zzz", "P").is_none());
+    }
+
+    #[test]
+    fn recusa_nome_de_arquivo_que_sai_da_pasta() {
+        assert!(is_safe_jar_name("sodium-0.5.jar"));
+        assert!(!is_safe_jar_name("../x.jar"));
+        assert!(!is_safe_jar_name("C:x.jar"));
+        assert!(!is_safe_jar_name("x.exe"));
+    }
+
+    /// Modrinth de mentira: responde a atualização e entrega o jar novo.
+    async fn fake_modrinth(new_jar: &'static [u8]) -> String {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let (url, old_sha) = (base.clone(), downloader::sha1_hex(b"velho"));
+        tokio::spawn(async move {
+            while let Ok((mut stream, _)) = listener.accept().await {
+                let mut buf = vec![0u8; 8192];
+                let n = stream.read(&mut buf).await.unwrap_or(0);
+                let body = if buf[..n].starts_with(b"POST") {
+                    let file = json!({"filename": "m-2.jar", "url": format!("{url}/m-2.jar"),
+                        "hashes": {"sha1": downloader::sha1_hex(new_jar)}, "size": new_jar.len(), "primary": true});
+                    let mut answer = Map::new();
+                    answer.insert(old_sha.clone(), json!({"id": "v2", "project_id": "P", "version_number": "2", "files": [file],
+                        "dependencies": [{"project_id": "DEP", "dependency_type": "required"}]}));
+                    Value::Object(answer).to_string().into_bytes()
+                } else {
+                    new_jar.to_vec()
+                };
+                let head = format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
+                let _ = stream.write_all(head.as_bytes()).await;
+                let _ = stream.write_all(&body).await;
+            }
+        });
+        base
+    }
+
+    #[tokio::test]
+    async fn atualiza_o_jar_mantem_desligado_e_aponta_a_dependencia() {
+        let api = fake_modrinth(b"novo").await;
+        let dir = std::env::temp_dir().join(format!("yin-upd-{}", rand::random::<u64>()));
+        std::fs::create_dir_all(dir.join("mods")).unwrap();
+        std::fs::write(dir.join("mods").join("m-1.jar.disabled"), "velho").unwrap();
+        let old = InstalledMod { project_id: "P".into(), title: "M".into(), version_number: "1".into(), file_name: "m-1.jar".into(),
+            dependency: false, icon_url: None, enabled: Some(false), extra: Map::new() };
+        write_installed(&dir, &[old]).unwrap();
+        let opts = Options { concurrency: 1, retries: 0, timeout: Duration::from_secs(5) };
+        let (list, missing) = replace_outdated(&api, &dir, "1.21.1", "fabric", opts).await.unwrap();
+        assert_eq!((list[0].file_name.as_str(), list[0].version_number.as_str()), ("m-2.jar", "2"));
+        assert_eq!(missing, vec!["DEP".to_string()]);
+        assert_eq!(std::fs::read(dir.join("mods").join("m-2.jar.disabled")).unwrap(), b"novo");
+        assert!(!dir.join("mods").join("m-1.jar.disabled").exists());
+        assert_eq!(read_installed(&dir).unwrap()[0].file_name, "m-2.jar");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// Fala com a Modrinth de verdade (só consultas, nada é baixado): `cargo test -- --ignored`.
+    #[tokio::test]
+    #[ignore]
+    async fn modrinth_de_verdade_aceita_o_pedido() {
+        let list = list_versions("AANobbMI", "1.21.1", "fabric").await.unwrap();
+        let oldest = fetch_version(str_field(list.last().unwrap(), "id")).await.unwrap();
+        let sha1 = pick_file(&oldest).unwrap().sha1.clone();
+        let response = latest_versions(MODRINTH_API, &[&sha1], "1.21.1", "fabric").await.unwrap();
+        let (version, file) = newer_file(&response, &sha1, &oldest.project_id).expect("há versão mais nova");
+        assert_ne!(version.id, oldest.id);
+        assert!(file.url.starts_with("https://cdn.modrinth.com/"), "{}", file.url);
     }
 }

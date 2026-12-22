@@ -45,10 +45,10 @@ fn find_installed_id(data_dir: &Path, minecraft_version: &str, forge_version: &s
 
 /// Baixa o instalador e instala. Devolve o id da versão criada.
 pub async fn install(data_dir: &Path, java: &Path, minecraft_version: &str, forge_version: &str, opts: Options, log: Log) -> Result<String, String> {
-    let client = reqwest::Client::builder().timeout(std::time::Duration::from_secs(20)).build().map_err(|e| e.to_string())?;
+    let client = crate::downloader::client();
     let mut url = None;
     for candidate in installer_urls(minecraft_version, forge_version) {
-        if client.head(&candidate).header("User-Agent", UA).send().await.is_ok_and(|r| r.status().is_success()) {
+        if client.head(&candidate).timeout(std::time::Duration::from_secs(20)).header("User-Agent", UA).send().await.is_ok_and(|r| r.status().is_success()) {
             url = Some(candidate);
             break;
         }

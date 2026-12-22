@@ -442,7 +442,8 @@ public final class StaffServer {
                 recheck();
             } catch (InterruptedException e) {
                 return;
-            } catch (IOException e) {
+            } catch (IOException | RuntimeException e) {
+                // Uma falha inesperada não pode matar a revisão: quem perdeu o cargo ficaria com ele.
                 System.err.println("Falha ao revisar cargos: " + e.getMessage());
             }
         }

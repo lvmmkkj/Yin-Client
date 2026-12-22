@@ -89,9 +89,9 @@ pub async fn fetch_mojang(uuid: &str) -> Option<Value> {
     if id.len() != 32 || !id.chars().all(|c| c.is_ascii_hexdigit()) {
         return None;
     }
-    let client = reqwest::Client::builder().timeout(Duration::from_secs(8)).build().ok()?;
+    let client = crate::downloader::client();
     let profile = client
-        .get(format!("https://sessionserver.mojang.com/session/minecraft/profile/{id}"))
+        .get(format!("https://sessionserver.mojang.com/session/minecraft/profile/{id}")).timeout(Duration::from_secs(8))
         .send()
         .await
         .ok()?;
@@ -108,7 +108,7 @@ pub async fn fetch_mojang(uuid: &str) -> Option<Value> {
         return None;
     }
     url.set_scheme("https").ok()?;
-    let image = client.get(url).send().await.ok()?;
+    let image = client.get(url).timeout(Duration::from_secs(8)).send().await.ok()?;
     if !image.status().is_success() {
         return None;
     }

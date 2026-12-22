@@ -112,6 +112,20 @@ tasks.register<JavaExec>("testeChat") {
     jvmArgs("-Dfile.encoding=UTF-8")
 }
 
+tasks.register<JavaExec>("testePerfis") {
+    group = "yin"
+    description = "Testa o perfil automático por servidor."
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("com.yinclient.profile.ServerProfileTest")
+    javaLauncher.set(javaToolchains.launcherFor(java.toolchain))
+    jvmArgs("-Dfile.encoding=UTF-8")
+}
+
+// Sem JUnit, estes são os testes do projeto: rodam junto do `build`.
+tasks.named("check") {
+    dependsOn("testeChat", "testePerfis")
+}
+
 // Pacote do servidor para uma hospedagem de sites (Discloud): só o servidor e o Gson.
 val servidorJar = tasks.register<org.gradle.jvm.tasks.Jar>("servidorJar") {
     group = "yin"

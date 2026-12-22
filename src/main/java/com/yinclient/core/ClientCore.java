@@ -125,6 +125,7 @@ public final class ClientCore {
     private final MicrosoftLogin microsoft = new MicrosoftLogin();
     /** Avisos da equipe esperando o jogador entrar em um mundo. */
     private final List<String> notices = new ArrayList<String>();
+    private String lastServer;
     private boolean askPassword;
     private ProfileManager profiles;
     private boolean started;
@@ -384,8 +385,33 @@ public final class ClientCore {
         modules.register(appearance);
     }
 
+    /** Endereço do servidor conectado, ou {@code null} fora do multiplayer. */
+    public static String currentServer() {
+        Minecraft mc = Minecraft.getMinecraft();
+        return mc.getCurrentServerData() != null && mc.getNetHandler() != null && !mc.isSingleplayer()
+                ? mc.getCurrentServerData().serverIP : null;
+    }
+
+    /** Troca o perfil só ao entrar: o que for escolhido depois, à mão, fica. */
+    private void followServer() {
+        String server = currentServer();
+        if (server != null && !server.equals(lastServer)) {
+            String profile = profiles.profileFor(server);
+            if (profile != null && !profile.equals(profiles.getActiveName())) {
+                try {
+                    profiles.switchTo(profile);
+                    notices.add("Perfil deste servidor: " + profile);
+                } catch (IOException | IllegalArgumentException e) {
+                    logger.warn("Não foi possível usar o perfil " + profile + " neste servidor", e);
+                }
+            }
+        }
+        lastServer = server;
+    }
+
     /** Todo tick, inclusive nos menus. */
     public void onClientTick() {
+        followServer();
         customFont.apply();
         staff.setListed(tabEditor.sharesPresence());
         staff.tick();

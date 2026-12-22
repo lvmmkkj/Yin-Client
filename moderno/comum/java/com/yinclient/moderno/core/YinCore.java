@@ -33,11 +33,14 @@ public final class YinCore {
     private final List<YinModule> modules;
     private boolean menuKeyWasDown;
     private int saveIn = -1;
+    private final ServerProfiles servers;
+    private String lastServer;
 
     public YinCore(Platform platform) {
         this.platform = platform;
         com.yinclient.moderno.ui.Shapes.use(platform);
         directory = platform.configDirectory().resolve("yinclient");
+        servers = new ServerProfiles(directory);
         profile = activeProfile();
         config = configOf(profile);
         modules = Collections.unmodifiableList(Modules.create(platform));
@@ -131,6 +134,47 @@ public final class YinCore {
         return true;
     }
 
+    /** O servidor em que se está jogando, ou {@code null}. */
+    public String currentServer() {
+        return platform.inWorld() ? platform.serverAddress() : null;
+    }
+
+    public boolean boundHere() {
+        String server = currentServer();
+        return server != null && profile.equals(servers.profileFor(server));
+    }
+
+    /** Fixa o perfil em uso neste servidor, ou desfaz. */
+    public void toggleServerProfile() {
+        String server = currentServer();
+        if (server != null) {
+            servers.bind(server, boundHere() ? null : profile);
+        }
+    }
+
+    /** Troca o perfil só ao entrar: o que for escolhido depois, à mão, fica. */
+    private void followServer() {
+        String server = platform.serverAddress();
+        if (server == null || platform.titleOpen()) {
+            lastServer = null;
+        } else if (platform.inWorld() && !server.equals(lastServer)) {
+            lastServer = server;
+            String wanted = servers.profileFor(server);
+            if (wanted == null) {
+                return;
+            }
+            Preset preset = null;
+            for (Preset each : Preset.values()) {
+                if (each.title().equals(wanted)) {
+                    preset = each;
+                }
+            }
+            if (preset != null || STANDARD.equals(wanted)) {
+                useProfile(preset);
+            }
+        }
+    }
+
     /** Aplica as cores escolhidas na Aparência, depois de carregar um perfil. */
     private void applyAppearance() {
         for (YinModule module : modules) {
@@ -179,6 +223,7 @@ public final class YinCore {
         if (platform.titleOpen()) {
             openTitle();
         }
+        followServer();
         boolean down = platform.menuKeyDown();
         if (down && !menuKeyWasDown && platform.inWorld() && !platform.screenOpen()) {
             platform.open(new MenuView(this));

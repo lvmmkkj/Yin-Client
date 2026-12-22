@@ -39,13 +39,18 @@ pub struct Progress {
     pub total: usize,
 }
 
-fn client() -> &'static Client {
+/// Um só cliente HTTP no launcher inteiro, para reaproveitar conexões.
+pub fn client() -> &'static Client {
     static CLIENT: OnceLock<Client> = OnceLock::new();
     CLIENT.get_or_init(|| Client::builder().build().unwrap_or_else(|_| Client::new()))
 }
 
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+pub fn sha1_hex(data: &[u8]) -> String {
+    hex(&Sha1::digest(data))
 }
 
 /// Hash de um arquivo em blocos de 64 KiB, sem carregar tudo na memória.
@@ -70,6 +75,12 @@ pub async fn matches(job: &Job) -> bool {
     };
     if !meta.is_file() {
         return false;
+    }
+    // Assets têm o próprio SHA-1 como nome e só ganham esse nome depois de conferidos.
+    // shortcut: corrupção que mantém o tamanho passa; reler o hash se surgir um botão "reparar".
+    let named_by_hash = job.sha1.as_deref().is_some_and(|h| job.dest.file_name().is_some_and(|n| n == h));
+    if named_by_hash && job.size == Some(meta.len()) {
+        return true;
     }
     if let Some(want) = &job.sha1 {
         return file_digest::<Sha1>(&job.dest).await.is_ok_and(|h| h.eq_ignore_ascii_case(want));
@@ -157,7 +168,10 @@ async fn fetch_one(client: &Client, job: &Job, opts: Options) -> Result<(), Stri
 
 /// Roda todos os jobs com no máximo `opts.concurrency` ao mesmo tempo. `on_progress` é
 /// chamado uma vez no início e depois a cada job que termina. Falhas são juntadas no erro final.
-pub async fn run(stage: &str, jobs: Vec<Job>, opts: Options, mut on_progress: impl FnMut(Progress)) -> Result<(), String> {
+pub async fn run(stage: &str, mut jobs: Vec<Job>, opts: Options, mut on_progress: impl FnMut(Progress)) -> Result<(), String> {
+    // Destino repetido (assets com o mesmo conteúdo) faria duas tarefas gravarem o mesmo .part.
+    let mut seen = std::collections::HashSet::new();
+    jobs.retain(|job| seen.insert(job.dest.clone()));
     let total = jobs.len();
     let mut done = 0;
     on_progress(Progress { stage: stage.to_string(), done, total });
@@ -304,6 +318,16 @@ mod tests {
         let last = last.unwrap();
         assert_eq!((last.done, last.total), (20, 20));
         assert!((0..20).all(|i| dir.join(format!("f{i}.txt")).exists()));
+    }
+
+    #[tokio::test]
+    async fn destino_repetido_baixa_uma_vez_so() {
+        let base = spawn_server().await;
+        let dest = temp_dir().join("r.txt");
+        let job = Job { url: format!("{base}/ok"), dest, sha1: Some(SHA1_HELLO.into()), sha256: None, sha512: None, size: None };
+        let mut total = 0;
+        run("repetido", vec![job.clone(), job], opts(0), |p| total = p.total).await.unwrap();
+        assert_eq!(total, 1);
     }
 
     #[tokio::test]

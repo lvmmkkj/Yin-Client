@@ -36,9 +36,9 @@ fn from_release(release: &Value, current: &str) -> Option<Update> {
 }
 
 async fn find() -> Result<Option<Update>, String> {
-    let client = reqwest::Client::builder().timeout(Duration::from_secs(10)).build().map_err(|e| e.to_string())?;
+    let client = crate::downloader::client();
     let res = client
-        .get(LATEST)
+        .get(LATEST).timeout(Duration::from_secs(10))
         .header("Accept", "application/vnd.github+json")
         .header("User-Agent", "YinLauncher")
         .send()

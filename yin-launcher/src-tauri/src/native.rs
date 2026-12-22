@@ -233,6 +233,15 @@ async fn mods_install(params: &Value) -> Result<Value, String> {
     to_json(installed)
 }
 
+async fn mods_update(params: &Value) -> Result<Value, String> {
+    let (instance, loader) = modded_instance(params)?;
+    if runs::global().is_busy(&instance.id) {
+        return Err("Feche o Minecraft desta instância antes de fazer isso.".into());
+    }
+    let dir = Path::new(&instance.game_dir);
+    to_json(mods::update_all(dir, &instance.minecraft_version, loader, mods::net_options()).await?)
+}
+
 async fn mods_installed(params: &Value) -> Result<Value, String> {
     let instance = find_instance(params)?;
     let _guard = mods::mods_lock().lock().await;
@@ -408,6 +417,7 @@ pub async fn handle(app: &AppHandle, method: &str, params: &Value) -> Result<Val
         "mods_install" => mods_install(params).await,
         "mods_set_enabled" => mods_set_enabled(params).await,
         "mods_remove" => mods_remove(params).await,
+        "mods_update" => mods_update(params).await,
         "ms_login_start" => ms_login_start(app).await,
         "ms_browser_start" => ms_browser_start(app).await,
         _ => Err(format!("Método desconhecido: {method}")),

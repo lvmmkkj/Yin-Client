@@ -150,12 +150,9 @@ pub fn manifest_from_release(release: &Value) -> Option<Manifest> {
 
 /// Lê a última release com timeout curto. Falha vira motivo em português.
 pub async fn fetch_manifest() -> Result<Manifest, String> {
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(8))
-        .build()
-        .map_err(|e| e.to_string())?;
+    let client = crate::downloader::client();
     let res = client
-        .get(YIN_RELEASE_URL)
+        .get(YIN_RELEASE_URL).timeout(std::time::Duration::from_secs(8))
         .header("Accept", "application/vnd.github+json")
         .header("User-Agent", "YinLauncher/0.1.0")
         .send()
@@ -203,7 +200,9 @@ pub fn remove_build(game_dir: &Path, keep: &str) -> Result<(), String> {
 pub fn file_name_from_url(url: &str) -> String {
     let path = url.split(['?', '#']).next().unwrap_or(url);
     let last = path.rsplit('/').next().unwrap_or("");
-    percent_decode(last)
+    // Decodifica antes de cortar: um %2F ou %5C não pode levar o arquivo para fora de mods/.
+    let name = percent_decode(last);
+    name.rsplit(['/', '\\']).next().unwrap_or("").to_string()
 }
 
 fn percent_decode(text: &str) -> String {
@@ -326,6 +325,7 @@ mod tests {
     #[test]
     fn nome_do_arquivo_decodifica_mais() {
         assert_eq!(file_name_from_url("https://x/y/fabric-api-0.92.13%2B1.20.1.jar?t=1"), "fabric-api-0.92.13+1.20.1.jar");
+        assert_eq!(file_name_from_url("https://x/..%2F..%5Cmau.jar"), "mau.jar");
     }
 
     #[test]

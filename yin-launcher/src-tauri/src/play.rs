@@ -121,7 +121,8 @@ pub async fn play(app: &AppHandle, params: &Value) -> Result<Value, String> {
         let server_id = text("serverId");
         let server = if server_id.is_empty() { None } else { Some(servers::enter(&server_id, now_ms())?) };
         let player = resolve_player(&account_uuid).await?.ok_or("Conta não encontrada.")?;
-        start(app, &instance, &config::read_settings()?, &player, server).await
+        let repair = params.get("repair").and_then(Value::as_bool) == Some(true);
+        start(app, &instance, &config::read_settings()?, &player, server, repair).await
     }
     .await;
     runs::global().end_start(&instance_id);
@@ -183,6 +184,7 @@ async fn start(
     settings: &Settings,
     player: &Player,
     server: Option<(String, i64)>,
+    repair: bool,
 ) -> Result<Vec<String>, String> {
     let data_dir = config::data_dir();
     let opts = Options {
@@ -222,7 +224,7 @@ async fn start(
 
     let ctx = rules::current_context();
     let plan = game_files::plan(&json, &data_dir, &ctx)?;
-    let legacy = game_files::download(&plan, opts, |p| {
+    let legacy = game_files::download(&plan, opts, repair, |p| {
         emit(app, "progress", json!({ "stage": p.stage, "done": p.done, "total": p.total }));
     })
     .await?;
@@ -239,8 +241,16 @@ async fn start(
     let game_dir = PathBuf::from(&instance.game_dir);
     std::fs::create_dir_all(&game_dir).map_err(|e| e.to_string())?;
 
-    // Yin-Client: instala, ou tira o jar antigo quando não deve haver client.
     let mut notes = Vec::new();
+    let (folder, now) = (game_dir.clone(), now_ms());
+    match tauri::async_runtime::spawn_blocking(move || backup_saves(&folder, now)).await {
+        Ok(Ok(true)) => notes.push("Cópia de segurança dos mundos feita.".to_string()),
+        Ok(Ok(false)) => {}
+        Ok(Err(reason)) => notes.push(format!("Os mundos não foram copiados: {reason}")),
+        Err(e) => notes.push(format!("Os mundos não foram copiados: {e}")),
+    }
+
+    // Yin-Client: instala, ou tira o jar antigo quando não deve haver client.
     if with_yin {
         match yin::fetch_manifest().await {
             Err(reason) => notes.push(format!("Yin-Client não foi atualizado: {reason}")),
@@ -346,6 +356,40 @@ async fn start(
     Ok(notes)
 }
 
+const KEEP_BACKUPS: usize = 3;
+
+/// Copia saves/ para backups-yin/<milissegundos> quando algum mundo mudou desde a última cópia,
+/// guardando só as mais novas. Devolve se copiou.
+fn backup_saves(game_dir: &Path, now: i64) -> Result<bool, String> {
+    let saves = game_dir.join("saves");
+    let Ok(worlds) = std::fs::read_dir(&saves) else { return Ok(false) };
+    let changed = worlds
+        .flatten()
+        .filter_map(|w| std::fs::metadata(w.path().join("level.dat")).and_then(|m| m.modified()).ok())
+        .filter_map(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_millis() as i64)
+        .max();
+    let Some(changed) = changed else { return Ok(false) };
+    let root = game_dir.join("backups-yin");
+    let mut kept: Vec<i64> = std::fs::read_dir(&root)
+        .map(|rd| rd.flatten().filter_map(|e| e.file_name().to_string_lossy().parse().ok()).collect())
+        .unwrap_or_default();
+    kept.sort_unstable();
+    if kept.last().is_some_and(|last| changed <= *last) {
+        return Ok(false);
+    }
+    // Só ganha o nome numérico quando completa: uma cópia pela metade nunca conta.
+    let partial = root.join("parcial");
+    let _ = std::fs::remove_dir_all(&partial);
+    copy_missing(&saves, &partial)?;
+    std::fs::rename(&partial, root.join(now.to_string())).map_err(|e| e.to_string())?;
+    kept.push(now);
+    for old in kept.iter().take(kept.len().saturating_sub(KEEP_BACKUPS)) {
+        std::fs::remove_dir_all(root.join(old.to_string())).map_err(|e| e.to_string())?;
+    }
+    Ok(true)
+}
+
 /// Copia `src` para `dst` sem sobrescrever o que já existe (como `fs.cp` com `force: false`).
 fn copy_missing(src: &Path, dst: &Path) -> Result<(), String> {
     std::fs::create_dir_all(dst).map_err(|e| e.to_string())?;
@@ -377,6 +421,27 @@ mod tests {
         assert_eq!(own_loader(&instance(r#","fabricLoaderVersion":"0.16""#)), "fabric");
         assert_eq!(own_loader(&instance(r#","neoforgeVersionId":"neoforge-21.4.1""#)), "neoforge");
         assert_eq!(own_loader(&instance(r#","forgeVersionId":null"#)), "vanilla");
+    }
+
+    #[test]
+    fn backup_so_quando_muda_e_guarda_tres() {
+        let dir = std::env::temp_dir().join(format!("yin-bkp-{}", rand::random::<u64>()));
+        assert!(!backup_saves(&dir, 1).unwrap(), "sem mundos não há o que copiar");
+        std::fs::create_dir_all(dir.join("saves").join("m")).unwrap();
+        std::fs::write(dir.join("saves").join("m").join("level.dat"), "x").unwrap();
+        let later = now_ms() + 60_000;
+        assert!(backup_saves(&dir, later).unwrap());
+        assert!(!backup_saves(&dir, later + 1).unwrap(), "nada mudou");
+        // Cópias antigas fazem o mundo parecer novo outra vez.
+        std::fs::remove_dir_all(dir.join("backups-yin")).unwrap();
+        for stamp in [1, 2, 3] {
+            std::fs::create_dir_all(dir.join("backups-yin").join(stamp.to_string())).unwrap();
+        }
+        assert!(backup_saves(&dir, later).unwrap());
+        let root = dir.join("backups-yin");
+        assert!(!root.join("1").exists() && root.join("2").exists());
+        assert!(root.join(later.to_string()).join("m").join("level.dat").is_file());
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

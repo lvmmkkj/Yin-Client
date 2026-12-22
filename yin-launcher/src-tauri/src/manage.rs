@@ -17,7 +17,7 @@ const SUPPORT_URL: &str = "https://livepix.gg/lvmmkkj";
 /// Jogadores do Yin online agora, contados pelo servidor do client.
 const ONLINE_URL: &str = "https://yinclient.discloud.dev/status";
 /// Ao duplicar, mundos e registros ficam para trás.
-const CLONE_SKIP: [&str; 4] = ["saves", "logs", "crash-reports", "screenshots"];
+const CLONE_SKIP: [&str; 5] = ["saves", "logs", "crash-reports", "screenshots", "backups-yin"];
 
 pub async fn yin_status() -> Value {
     match yin::fetch_manifest().await {
@@ -63,8 +63,8 @@ pub async fn available_versions() -> Value {
 
 pub async fn yin_online() -> Value {
     let fetch = async {
-        let client = reqwest::Client::builder().timeout(Duration::from_secs(6)).build().ok()?;
-        let res = client.get(ONLINE_URL).header("User-Agent", "YinLauncher").send().await.ok()?;
+        let client = crate::downloader::client();
+        let res = client.get(ONLINE_URL).timeout(Duration::from_secs(6)).header("User-Agent", "YinLauncher").send().await.ok()?;
         res.status().is_success().then_some(())?;
         res.json::<Value>().await.ok()
     };
@@ -94,7 +94,7 @@ pub fn open_data_folder() -> Result<Value, String> {
 }
 
 pub fn open_instance_folder(instance: &Instance, sub: &str) -> Result<Value, String> {
-    if !["", "mods", "saves", "screenshots", "resourcepacks"].contains(&sub) {
+    if !["", "mods", "saves", "screenshots", "resourcepacks", "backups-yin"].contains(&sub) {
         return Err("Pasta desconhecida.".into());
     }
     open_folder(&Path::new(&instance.game_dir).join(sub)).map(|_| Value::Null)
@@ -115,7 +115,7 @@ pub fn storage_usage() -> Value {
     let mut items: Vec<(String, u64)> = std::fs::read_dir(&dir)
         .map(|rd| rd.flatten().map(|e| (e.file_name().to_string_lossy().into_owned(), size_of(&e.path()))).collect())
         .unwrap_or_default();
-    items.sort_by(|a, b| b.1.cmp(&a.1));
+    items.sort_by_key(|item| std::cmp::Reverse(item.1));
     let total: u64 = items.iter().map(|i| i.1).sum();
     let label = |name: &str| match name {
         "instances" => "Instâncias (mundos, configs e mods)",
