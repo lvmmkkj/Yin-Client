@@ -205,10 +205,21 @@ public final class MenuView implements View {
             YinModule module = selected;
             int back = canvas.textWidth("Voltar") + 12;
             int reset = canvas.textWidth("Restaurar") + 12;
-            button(canvas, right - reset, y, reset, CONTROL, "Restaurar", false, mouseX, mouseY,
-                    b -> module.resetSettings());
+            boolean confirm = module == confirmingReset;
+            if (confirm) {
+                reset = canvas.textWidth("Confirmar") + 12;
+            }
+            // Segundo clique confirma, pois apaga todas as opções do módulo.
+            button(canvas, right - reset, y, reset, CONTROL, confirm ? "Confirmar" : "Restaurar", confirm, mouseX,
+                    mouseY, b -> {
+                        if (module == confirmingReset) {
+                            module.resetSettings();
+                        }
+                        confirmingReset = module == confirmingReset ? null : module;
+                    });
             button(canvas, right - reset - GAP - back, y, back, CONTROL, "Voltar", false, mouseX, mouseY, b -> {
                 selected = null;
+                confirmingReset = null;
                 offset = 0;
             });
             int room = right - reset - back - 3 * GAP - (left + PAD + 90);
@@ -573,6 +584,9 @@ public final class MenuView implements View {
             }
         }
     }
+
+    /** Módulo cujo "Restaurar" espera o segundo clique. */
+    private YinModule confirmingReset;
 
     /** Botão esquerdo troca a cor, mantendo a opacidade; o direito liga o modo RGB. */
     private static void nextColor(ColorSetting color, int button) {

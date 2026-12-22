@@ -19,6 +19,8 @@ import com.yinclient.ui.menu.MenuBackground;
 import com.yinclient.ui.widget.Canvas;
 import com.yinclient.ui.widget.Focus;
 import com.yinclient.ui.widget.SettingsView;
+import com.google.gson.JsonElement;
+import com.yinclient.setting.Setting;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.GlStateManager;
@@ -27,7 +29,9 @@ import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 
 import java.io.IOException;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -82,6 +86,11 @@ public class HudEditorScreen extends GuiScreen implements HudPreview {
     private int guideY = Snap.NONE;
     /** Segundo clique confirma, pois a cópia substitui o visual dos outros. */
     private boolean confirmCopy;
+    private boolean confirmReset;
+    private static final int UNDO_LIMIT = 50;
+    /** Estados anteriores dos elementos, para o Ctrl+Z; {@code current} é o último registrado. */
+    private final Deque<List<Object>> undo = new ArrayDeque<List<Object>>();
+    private List<Object> current;
     private boolean listing;
     /** Grade de apoio do editor, lembrada enquanto o jogo está aberto. */
     private static boolean grid = true;
@@ -101,6 +110,56 @@ public class HudEditorScreen extends GuiScreen implements HudPreview {
     public void initGui() {
         Keyboard.enableRepeatEvents(true);
         canvas = new Canvas(fontRendererObj, focus);
+        if (current == null) {
+            current = snapshot();
+        }
+    }
+
+    /** Ligado e valores de cada elemento, na ordem de {@link #elements()}. */
+    private List<Object> snapshot() {
+        List<Object> state = new ArrayList<Object>();
+        for (HudModule element : elements()) {
+            state.add(element.isEnabled());
+            for (Setting<?> setting : element.getSettings()) {
+                state.add(setting.toJson());
+            }
+        }
+        return state;
+    }
+
+    private void record() {
+        List<Object> now = snapshot();
+        if (!now.equals(current)) {
+            undo.push(current);
+            if (undo.size() > UNDO_LIMIT) {
+                undo.removeLast();
+            }
+            current = now;
+        }
+    }
+
+    private void undo() {
+        record();
+        if (undo.isEmpty()) {
+            return;
+        }
+        current = undo.pop();
+        int i = 0;
+        for (HudModule element : elements()) {
+            element.setEnabled((Boolean) current.get(i++));
+            for (Setting<?> setting : element.getSettings()) {
+                setting.fromJson((JsonElement) current.get(i++));
+            }
+        }
+        placePanel();
+    }
+
+    /** Um arrasto inteiro vira um passo só: nada é registrado com o botão apertado. */
+    @Override
+    public void updateScreen() {
+        if (!Mouse.isButtonDown(0)) {
+            record();
+        }
     }
 
     @Override
@@ -166,6 +225,7 @@ public class HudEditorScreen extends GuiScreen implements HudPreview {
                 listing = false;
             }
             confirmCopy = false;
+            confirmReset = false;
             contentUsed = PANEL_HEIGHT;
         }
         placePanel();
@@ -388,7 +448,8 @@ public class HudEditorScreen extends GuiScreen implements HudPreview {
         int tidy = canvas.buttonWidth("Organizar");
         int lines = canvas.buttonWidth("Grade");
         int mods = canvas.buttonWidth("Mods");
-        int width = list + lines + snap + tidy + mods + menu + 7 * Theme.GAP;
+        int back = canvas.buttonWidth("Desfazer");
+        int width = list + lines + snap + tidy + mods + menu + back + 8 * Theme.GAP;
         int x = (panelScreenWidth() - width) / 2;
         if (panelOpen()) {
             // Com o painel aberto, a barra se centraliza no espaço que sobra.
@@ -409,6 +470,8 @@ public class HudEditorScreen extends GuiScreen implements HudPreview {
         canvas.button(gridX, y + Theme.GAP, lines, "Grade", grid, (mx, b) -> grid = !grid);
         canvas.button(gridX + lines + Theme.GAP, y + Theme.GAP, mods, "Mods", false,
                 (mx, b) -> mc.displayGuiScreen(new ClickGuiScreen(modules, profiles, parent)));
+        canvas.button(gridX + lines + mods + 2 * Theme.GAP, y + Theme.GAP, back, "Desfazer", false,
+                (mx, b) -> undo());
         canvas.button(x + Theme.GAP, y + Theme.GAP, list, "Elementos", listing && selected == null, (mx, b) -> {
             boolean open = selected != null || !listing;
             select(null);
@@ -574,7 +637,13 @@ public class HudEditorScreen extends GuiScreen implements HudPreview {
         if (SECTIONS[tab] == SettingsView.Section.PLACEMENT) {
             used += drawAnchors(element, x, y + used, width) + Theme.PADDING;
         }
-        canvas.button(x, y + used, width, "Redefinir aparência e posição", false, (mx, b) -> element.resetSettings());
+        canvas.button(x, y + used, width, confirmReset ? "Confirmar redefinição" : "Redefinir aparência e posição",
+                confirmReset, (mx, b) -> {
+                    if (confirmReset) {
+                        element.resetSettings();
+                    }
+                    confirmReset = !confirmReset;
+                });
         used += Theme.CONTROL_HEIGHT + Theme.GAP;
         canvas.button(x, y + used, width, confirmCopy ? "Confirmar cópia" : "Copiar visual para todos", confirmCopy,
                 (mx, b) -> copyStyle(element));
@@ -690,6 +759,8 @@ public class HudEditorScreen extends GuiScreen implements HudPreview {
             }
         } else if (focus.input != null) {
             focus.input.keyTyped(character, key);
+        } else if (key == Keyboard.KEY_Z && isCtrlKeyDown()) {
+            undo();
         } else if (selected != null) {
             nudge(key);
         }

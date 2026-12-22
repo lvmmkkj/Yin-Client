@@ -25,6 +25,9 @@ public final class SettingsView implements View {
 
     private static final String[] CHANNELS = {"Opacidade", "Vermelho", "Verde", "Azul"};
     private static final int[] SHIFTS = {24, 16, 8, 0};
+    /** Cores prontas: branco, cinza, vermelho, laranja, amarelo, verde, ciano, azul, roxo, rosa. */
+    private static final int[] PRESETS = {0xFFFFFF, 0x9AA0AA, 0xFF5555, 0xFF9F43, 0xFFE14D,
+            0x55E07A, 0x22D3EE, 0x4C8DFF, 0xA675FF, 0xFF6FBF};
     private static final List<String> PLACEMENT = Arrays.asList("Escala", "Largura (%)", "Alinhamento", "X", "Y");
 
     /** Parte das configurações mostrada; o HUD Editor separa um elemento em abas. */
@@ -207,7 +210,7 @@ public final class SettingsView implements View {
         }
         // No modo RGB só a opacidade continua ajustável.
         int channels = color.isRainbow() ? 1 : CHANNELS.length;
-        int height = 2 * Theme.PADDING + (channels + 2) * row - Theme.GAP;
+        int height = 2 * Theme.PADDING + (channels + 3) * row - Theme.GAP;
         RenderUtils.roundedRect(x, y, width, height, Theme.RADIUS, Theme.SURFACE);
         canvas.font.drawString(color.getName(), x + Theme.PADDING, y + Theme.PADDING + 3, Theme.TEXT);
         int right = x + width - Theme.PADDING;
@@ -231,6 +234,18 @@ public final class SettingsView implements View {
             canvas.slider(sliderX, rowY, sliderWidth, (color.get() >>> shift & 0xFF) / 255.0,
                     fraction -> color.set(color.get() & ~(0xFF << shift)
                             | (int) Math.round(fraction * 255) << shift));
+        }
+        int presetY = y + Theme.PADDING + (channels + 2) * row;
+        int cell = (width - 2 * Theme.PADDING) / PRESETS.length;
+        for (int i = 0; i < PRESETS.length; i++) {
+            int rgb = PRESETS[i];
+            int cellX = x + Theme.PADDING + i * cell;
+            RenderUtils.rect(cellX, presetY, cell - 2, Theme.CONTROL_HEIGHT, 0xFF000000 | rgb);
+            // A opacidade escolhida continua; o modo RGB sai, senão a cor não apareceria.
+            canvas.area(cellX, presetY, cell - 2, Theme.CONTROL_HEIGHT, (mx, b) -> {
+                color.setRainbow(false);
+                color.set(color.get() & 0xFF000000 | rgb);
+            });
         }
         return height;
     }

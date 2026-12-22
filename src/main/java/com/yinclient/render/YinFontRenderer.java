@@ -88,6 +88,8 @@ public final class YinFontRenderer extends FontRenderer {
         if ((color & 0xFC000000) == 0) {
             color |= 0xFF000000;
         }
+        // Como a fonte do jogo: telas como a lista de poções do inventário contam com o alfa religado aqui.
+        GlStateManager.enableAlpha();
         boolean blend = GL11.glIsEnabled(GL11.GL_BLEND);
         GlStateManager.enableBlend();
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);

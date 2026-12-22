@@ -152,7 +152,8 @@ public abstract class HudModule extends Module {
 
     /** Volta aparência e posição ao padrão, sem alterar o atalho nem o estado. */
     public void resetSettings() {
-        for (com.yinclient.setting.Setting<?> setting : getSettings()) {
+        // As opções do módulo ficam: só o que é comum a todo elemento volta ao padrão.
+        for (com.yinclient.setting.Setting<?> setting : getSettings().subList(0, commonCount)) {
             setting.reset();
         }
     }

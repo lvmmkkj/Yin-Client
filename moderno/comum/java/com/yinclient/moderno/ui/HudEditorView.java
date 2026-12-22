@@ -5,8 +5,11 @@ import com.yinclient.moderno.core.YinCore;
 import com.yinclient.moderno.module.Hud;
 import com.yinclient.moderno.module.YinModule;
 import com.yinclient.render.Theme;
+import com.yinclient.setting.Setting;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
 
 /**
@@ -55,11 +58,55 @@ public final class HudEditorView implements View {
     private boolean snap = true;
     private int scroll;
     private int maxScroll;
+    private static final int UNDO_LIMIT = 50;
+    /** GLFW_KEY_Z. */
+    private static final int KEY_Z = 90;
+    /** Estados anteriores dos elementos, para o Ctrl+Z; {@code current} é o último registrado. */
+    private final Deque<List<Object>> undo = new ArrayDeque<>();
+    private List<Object> current;
     private int guideX = Snap.NONE;
     private int guideY = Snap.NONE;
 
     public HudEditorView(YinCore core) {
         this.core = core;
+    }
+
+    /** Ligado e valores de cada elemento, na ordem de {@link #elements()}. */
+    private List<Object> snapshot() {
+        List<Object> state = new ArrayList<>();
+        for (Hud hud : elements()) {
+            state.add(hud.isEnabled());
+            for (Setting<?> setting : hud.settings()) {
+                state.add(setting.toJson());
+            }
+        }
+        return state;
+    }
+
+    private void record() {
+        List<Object> now = snapshot();
+        if (current != null && !now.equals(current)) {
+            undo.push(current);
+            if (undo.size() > UNDO_LIMIT) {
+                undo.removeLast();
+            }
+        }
+        current = now;
+    }
+
+    private void undo() {
+        record();
+        if (undo.isEmpty()) {
+            return;
+        }
+        current = undo.pop();
+        int i = 0;
+        for (Hud hud : elements()) {
+            hud.setEnabled((Boolean) current.get(i++));
+            for (Setting<?> setting : hud.settings()) {
+                setting.fromJson((com.google.gson.JsonElement) current.get(i++));
+            }
+        }
     }
 
     private List<Hud> elements() {
@@ -121,6 +168,10 @@ public final class HudEditorView implements View {
         this.height = height;
         factor = Scale.factor(core.platform());
         hits.clear();
+        // Um arrasto inteiro vira um passo só: nada é registrado antes de o botão soltar.
+        if (dragged == null && resized == null) {
+            record();
+        }
         if (!core.platform().inWorld()) {
             MenuBackground.draw(core.platform(), canvas, width, height, mouseX, mouseY);
         } else {
@@ -207,7 +258,8 @@ public final class HudEditorView implements View {
         int tidy = buttonWidth("Organizar");
         int menu = buttonWidth("Voltar ao menu");
         int lines = buttonWidth("Grade");
-        int barWidth = list + align + tidy + menu + lines + 6 * Theme.GAP;
+        int back = buttonWidth("Desfazer");
+        int barWidth = list + align + tidy + menu + lines + back + 7 * Theme.GAP;
         int screen = uiWidth();
         int x = (screen - barWidth) / 2;
         if (listing) {
@@ -236,6 +288,8 @@ public final class HudEditorView implements View {
                 () -> core.platform().open(new MenuView(core)));
         at += menu + Theme.GAP;
         button(at, y + Theme.GAP, lines, "Grade", grid, mouseX, mouseY, () -> grid = !grid);
+        at += lines + Theme.GAP;
+        button(at, y + Theme.GAP, back, "Desfazer", false, mouseX, mouseY, this::undo);
     }
 
     /** Se algum elemento fica sob a barra quando ela está embaixo (medidas já na escala do menu). */
@@ -608,6 +662,10 @@ public final class HudEditorView implements View {
     /** As setas movem o escolhido um pixel por vez, para o ajuste fino. */
     @Override
     public boolean key(int code, Key kind) {
+        if (code == KEY_Z && core.platform().controlDown()) {
+            undo();
+            return true;
+        }
         if (selected == null || canvas == null) {
             return false;
         }
