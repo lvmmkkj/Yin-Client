@@ -1,0 +1,105 @@
+name: Yin Launcher no Mac e no Linux
+
+# Compila, abre o launcher e o jogo de verdade e, com uma etiqueta, anexa os instaladores à versão.
+on:
+  workflow_call:
+    inputs:
+      etiqueta:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      etiqueta:
+        description: Versão que recebe os instaladores (vazio só testa)
+        type: string
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  testar:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            args: --target universal-apple-darwin
+            bin: target/universal-apple-darwin/release/yin-launcher
+          - os: ubuntu-22.04
+            args: ""
+            bin: target/release/yin-launcher
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Preparar o Rust e as bibliotecas do sistema
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            sudo apt-get update
+            sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev patchelf \
+              xvfb imagemagick x11-xserver-utils libgl1-mesa-dri
+          else
+            rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          fi
+      - name: Instalar dependências
+        working-directory: yin-launcher
+        run: npm ci && npm --prefix ui ci
+      - name: Compilar o instalador
+        working-directory: yin-launcher
+        run: npm run tauri -- build ${{ matrix.args }}
+      - name: Testar o launcher (Rust)
+        working-directory: yin-launcher/src-tauri
+        run: cargo test --release
+      - name: Abrir o launcher
+        working-directory: yin-launcher/src-tauri
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/telas"
+          cat > abrir.sh <<'FIM'
+          "$1" & pid=$!
+          sleep 25
+          if [ "$RUNNER_OS" = "macOS" ]; then screencapture -x "$2"; else import -window root "$2"; fi
+          kill -0 $pid || exit 1
+          kill $pid
+          FIM
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            xvfb-run -a -s "-screen 0 1280x800x24" bash abrir.sh ${{ matrix.bin }} "$GITHUB_WORKSPACE/telas/launcher.png"
+          else
+            bash abrir.sh ${{ matrix.bin }} "$GITHUB_WORKSPACE/telas/launcher.png"
+          fi
+      - name: Abrir o jogo pelo launcher
+        working-directory: yin-launcher/src-tauri
+        env:
+          YIN_TEST_SHOT: ${{ github.workspace }}/telas/jogo.png
+        run: |
+          comando="cargo test --release abre_o_jogo_de_verdade -- --ignored --nocapture"
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            xvfb-run -a -s "-screen 0 1280x800x24" $comando
+          else
+            $comando
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: telas-${{ matrix.os }}
+          path: telas
+          if-no-files-found: ignore
+      - name: Anexar à versão
+        if: inputs.etiqueta != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ETIQUETA: ${{ inputs.etiqueta }}
+        run: |
+          find yin-launcher/src-tauri/target -path '*/bundle/*' -type f \( -name '*.dmg' -o -name '*.AppImage' -o -name '*.deb' \) |
+          while read -r feito; do
+            case "$feito" in
+              *.dmg) nome=YinLauncher-Mac.dmg ;;
+              *.AppImage) nome=YinLauncher-Linux.AppImage ;;
+              *) nome=YinLauncher-Linux.deb ;;
+            esac
+            cp "$feito" "$nome"
+            gh release upload "$ETIQUETA" "$nome" --clobber
+          done

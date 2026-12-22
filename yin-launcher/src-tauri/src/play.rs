@@ -23,7 +23,7 @@ use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Runtime};
 
 pub const LOADERS: [(&str, &str); 4] = [
     ("fabric", "fabricLoaderVersion"),
@@ -36,7 +36,7 @@ fn now_ms() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
 }
 
-fn emit(app: &AppHandle, event: &str, data: Value) {
+fn emit<R: Runtime>(app: &AppHandle<R>, event: &str, data: Value) {
     match event {
         "log" => {
             let source = data.get("source").and_then(Value::as_str).unwrap_or("jogo");
@@ -49,7 +49,7 @@ fn emit(app: &AppHandle, event: &str, data: Value) {
     let _ = app.emit("launcher-event", json!({ "event": event, "data": data }));
 }
 
-fn emit_log(app: &AppHandle, source: &str, text: &str) {
+fn emit_log<R: Runtime>(app: &AppHandle<R>, source: &str, text: &str) {
     emit(app, "log", json!({ "source": source, "text": text, "at": now_ms() }));
 }
 
@@ -102,7 +102,7 @@ fn loader_value<'a>(instance: &'a Instance, field: &str) -> &'a str {
 }
 
 /// Responde ao `play`.
-pub async fn play(app: &AppHandle, params: &Value) -> Result<Value, String> {
+pub async fn play<R: Runtime>(app: &AppHandle<R>, params: &Value) -> Result<Value, String> {
     let text = |key: &str| params.get(key).and_then(Value::as_str).map(str::trim).unwrap_or("").to_string();
     let instance_id = text("instanceId");
     let account_uuid = text("accountUuid");
@@ -178,8 +178,8 @@ async fn load_version(
     }
 }
 
-async fn start(
-    app: &AppHandle,
+async fn start<R: Runtime>(
+    app: &AppHandle<R>,
     instance: &Instance,
     settings: &Settings,
     player: &Player,
@@ -458,5 +458,52 @@ mod tests {
         assert_eq!(std::fs::read_to_string(dst.join("a.txt")).unwrap(), "antigo");
         assert_eq!(std::fs::read_to_string(dst.join("sub").join("b.txt")).unwrap(), "b");
         std::fs::remove_dir_all(&root).ok();
+    }
+}
+
+/// Abre o 1.8.9 com o Yin-Client de verdade, pelo mesmo caminho do botão Jogar. Baixa tudo, por isso
+/// só roda a pedido (é o teste do Mac e do Linux no CI):
+/// `cargo test abre_o_jogo_de_verdade -- --ignored --nocapture`.
+#[cfg(test)]
+mod de_verdade {
+    use super::*;
+    use std::sync::mpsc;
+    use tauri::Listener;
+
+    #[test]
+    #[ignore]
+    fn abre_o_jogo_de_verdade() {
+        let dir = std::env::temp_dir().join(format!("yin-de-verdade-{}", now_ms()));
+        std::env::set_var("YIN_DATA_DIR", &dir);
+        let app = tauri::test::mock_app();
+        let handle = app.handle().clone();
+        let (send, lines) = mpsc::channel::<String>();
+        handle.listen_any("launcher-event", move |event| {
+            let _ = send.send(event.payload().to_string());
+        });
+
+        let account = accounts::add_offline("Testador").unwrap();
+        let instance = instances::create(&instances_file(), &dir.join("instances"), "teste", "1.8.9", 1536).unwrap();
+        let params = json!({ "instanceId": instance.id, "accountUuid": account.uuid });
+        let notes = tauri::async_runtime::block_on(play(&handle, &params)).unwrap();
+        println!("{notes}");
+
+        let limit = std::time::Instant::now() + Duration::from_secs(600);
+        loop {
+            let line = lines.recv_timeout(limit.saturating_duration_since(std::time::Instant::now())).expect("o jogo não abriu a tempo");
+            if !line.contains("\"progress\"") {
+                println!("{line}");
+            }
+            assert!(!line.contains("\"exited\""), "o jogo fechou antes de abrir");
+            if line.contains("Yin Client iniciado") {
+                break;
+            }
+        }
+        std::thread::sleep(Duration::from_secs(30));
+        assert!(lines.try_iter().all(|line| !line.contains("\"exited\"")), "o jogo fechou depois de abrir");
+        if let Ok(shot) = std::env::var("YIN_TEST_SHOT") {
+            let (tool, args): (&str, &[&str]) = if cfg!(target_os = "macos") { ("screencapture", &["-x"]) } else { ("import", &["-window", "root"]) };
+            let _ = std::process::Command::new(tool).args(args).arg(shot).status();
+        }
     }
 }

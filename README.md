@@ -88,6 +88,11 @@ Executar assim mesmo**. Para instalar à mão, coloque o `yinclient-<versão>.ja
 
 </details>
 
+**Mac e Linux:** o Yin Launcher sai como `YinLauncher-Mac.dmg`, `YinLauncher-Linux.AppImage` e
+`YinLauncher-Linux.deb`. É preciso ter o Java instalado; em Mac com chip Apple, o 1.8.9 pede o **Java 8 Intel
+(x64)**. O app não é assinado (no Mac, abra em Ajustes → Privacidade e Segurança) e o launcher não se atualiza
+sozinho nesses sistemas. Os arquivos `.jar` também podem ser colocados à mão na pasta `mods`.
+
 O client **se atualiza sozinho**: baixa a versão nova ao abrir e faz a troca quando o jogo fecha. Dá para
 desligar em **Aparência**.
 

@@ -12,17 +12,21 @@ use std::path::{Path, PathBuf};
 pub const HOME_SECTIONS: [&str; 4] = ["stats", "news", "recent", "servers"];
 const ACCENTS: [&str; 8] = ["violet", "mono", "ember", "jade", "sky", "rose", "ruby", "custom"];
 
-/// Pasta de dados: `YIN_DATA_DIR` se existir, senão `%APPDATA%\YinLauncher`.
+/// Pasta de dados: `YIN_DATA_DIR` se existir, senão a pasta de aplicativos do sistema
+/// (`%APPDATA%`, `~/Library/Application Support` ou `~/.local/share`) + `YinLauncher`.
 pub fn data_dir() -> PathBuf {
     if let Ok(dir) = std::env::var("YIN_DATA_DIR") {
         return PathBuf::from(dir);
     }
-    let base = std::env::var("APPDATA")
-        .or_else(|_| std::env::var("USERPROFILE"))
-        .or_else(|_| std::env::var("HOME"))
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from("."));
-    base.join("YinLauncher")
+    let var = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty()).map(PathBuf::from);
+    let base = if cfg!(windows) {
+        var("APPDATA").or_else(|| var("USERPROFILE"))
+    } else if cfg!(target_os = "macos") {
+        var("HOME").map(|home| home.join("Library/Application Support"))
+    } else {
+        var("XDG_DATA_HOME").or_else(|| var("HOME").map(|home| home.join(".local/share")))
+    };
+    base.unwrap_or_else(|| PathBuf::from(".")).join("YinLauncher")
 }
 
 /// Lê um JSON. Arquivo inexistente devolve `None`; JSON quebrado é erro.
@@ -44,6 +48,12 @@ pub fn write_json(file: &Path, value: &impl Serialize) -> Result<(), String> {
     let text = serde_json::to_string_pretty(value).map_err(|e| e.to_string())?;
     let tmp = PathBuf::from(format!("{}.tmp", file.display()));
     fs::write(&tmp, text).map_err(|e| e.to_string())?;
+    // No Mac e no Linux não há DPAPI: o arquivo de contas fica legível só para o próprio usuário.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&tmp, fs::Permissions::from_mode(0o600)).map_err(|e| e.to_string())?;
+    }
     fs::rename(&tmp, file).map_err(|e| e.to_string())
 }
 

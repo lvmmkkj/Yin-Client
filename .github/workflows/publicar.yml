@@ -93,6 +93,13 @@ jobs:
 
   # Uma falha no launcher não segura o client: o instalador anterior é reaproveitado, com o mesmo
   # rótulo, para o botão de baixar do site nunca ficar sem arquivo.
+  # Não segura a versão: os instaladores do Mac e do Linux entram quando ficarem prontos.
+  mac-linux:
+    needs: publicar
+    uses: ./.github/workflows/yin-mac-linux.yml
+    with:
+      etiqueta: ${{ needs.publicar.outputs.etiqueta }}
+
   no-ar:
     needs: [publicar, yin-launcher]
     if: ${{ !cancelled() && needs.publicar.result == 'success' }}

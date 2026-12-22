@@ -57,6 +57,10 @@ fn attempt_file() -> PathBuf {
 
 /// `{ version, auto }`; `auto` é falso se esta versão já foi tentada e não ficou.
 pub async fn check() -> Value {
+    // shortcut: a atualização automática só troca o instalador do Windows; no Mac e no Linux baixa-se à mão.
+    if !cfg!(windows) {
+        return Value::Null;
+    }
     let Ok(Some(update)) = find().await else {
         return Value::Null;
     };

@@ -142,26 +142,30 @@ pub fn detect() -> Vec<Runtime> {
     runtimes
 }
 
-/// Executável dentro de uma pasta extraída (na raiz ou um nível abaixo).
+/// Executável dentro de uma pasta extraída (na raiz ou um nível abaixo; no Mac, em `Contents/Home`).
 fn find_in(dir: &Path) -> Option<PathBuf> {
     let direct = dir.join("bin").join(EXE);
     if direct.is_file() {
         return Some(direct);
     }
-    std::fs::read_dir(dir).ok()?.flatten().map(|e| e.path().join("bin").join(EXE)).find(|p| p.is_file())
+    std::fs::read_dir(dir)
+        .ok()?
+        .flatten()
+        .flat_map(|e| [e.path().join("bin").join(EXE), e.path().join("Contents/Home/bin").join(EXE)])
+        .find(|p| p.is_file())
 }
 
-/// Baixa o Temurin da versão pedida, conferido pelo sha256 da própria API. Só Windows.
+/// Baixa o Temurin da versão pedida, conferido pelo sha256 da própria API.
 async fn install(major: u32, data_dir: &Path, opts: Options) -> Result<PathBuf, String> {
     let runtime_dir = data_dir.join("runtimes").join(major.to_string());
     if let Some(existing) = find_in(&runtime_dir) {
         return Ok(existing);
     }
-    if !cfg!(windows) {
-        return Err(format!("Instale o Java {major} e escolha o caminho na instância."));
-    }
-    let arch = if cfg!(target_arch = "aarch64") { "aarch64" } else { "x64" };
-    let url = format!("https://api.adoptium.net/v3/assets/latest/{major}/hotspot?architecture={arch}&image_type=jdk&os=windows&vendor=eclipse");
+    let os = if cfg!(windows) { "windows" } else if cfg!(target_os = "macos") { "mac" } else { "linux" };
+    // Mac com chip Apple: os jogos antigos (LWJGL 2) só têm bibliotecas Intel, que rodam pelo Rosetta.
+    let intel = cfg!(target_os = "macos") && major < 17;
+    let arch = if cfg!(target_arch = "aarch64") && !intel { "aarch64" } else { "x64" };
+    let url = format!("https://api.adoptium.net/v3/assets/latest/{major}/hotspot?architecture={arch}&image_type=jdk&os={os}&vendor=eclipse");
     let assets: serde_json::Value = crate::loaders::get(&url)
         .await
         .map_err(|_| "Não foi possível consultar o Adoptium para baixar o Java. Verifique a conexão.".to_string())?
@@ -181,7 +185,15 @@ async fn install(major: u32, data_dir: &Path, opts: Options) -> Result<PathBuf, 
     let target = runtime_dir.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let _ = std::fs::remove_dir_all(&target);
-        crate::zip::extract_natives(&archive, &target, &[])
+        if cfg!(windows) {
+            return crate::zip::extract_natives(&archive, &target, &[]).map(|_| ());
+        }
+        // Fora do Windows o Temurin vem em .tar.gz; o `tar` do sistema mantém as permissões.
+        std::fs::create_dir_all(&target).map_err(|e| e.to_string())?;
+        match Command::new("tar").arg("-xzf").arg(&archive).arg("-C").arg(&target).status() {
+            Ok(status) if status.success() => Ok(()),
+            _ => Err("Não foi possível extrair o Java baixado.".to_string()),
+        }
     })
     .await
     .map_err(|e| e.to_string())??;

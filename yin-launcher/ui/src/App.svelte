@@ -191,7 +191,7 @@
     </span>
     <div class="flex items-center gap-3 shrink-0">
       <button type="button" class="hover:text-white transition flex items-center gap-1" onclick={() => go("console")}><Terminal class="w-3.5 h-3.5" /> Console</button>
-      <span class="hidden sm:inline font-mono-num">%APPDATA%\YinLauncher</span>
+      <span class="hidden sm:inline">Pasta do launcher</span>
       <button type="button" class="hover:text-white transition flex items-center gap-1" onclick={() => void api.openDataFolder().catch((e: unknown) => showToast(String(e)))}><FolderOpen class="w-3.5 h-3.5" /> Abrir</button>
     </div>
   </footer>
