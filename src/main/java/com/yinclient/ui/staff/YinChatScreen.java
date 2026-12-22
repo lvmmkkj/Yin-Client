@@ -90,7 +90,7 @@ public class YinChatScreen extends GuiScreen {
 
     /** Topo das abas: logo acima da caixa de texto, longe do HUD e das linhas do chat. */
     public static int tabTop(int screenHeight) {
-        return screenHeight - 18 - TAB_HEIGHT - 2;
+        return screenHeight - 14 - TAB_HEIGHT;
     }
 
     public static void drawTabs(FontRenderer font, String current, int mouseX, int mouseY, int screenHeight) {
@@ -153,7 +153,7 @@ public class YinChatScreen extends GuiScreen {
     @Override
     public void initGui() {
         Keyboard.enableRepeatEvents(true);
-        input = new GuiTextField(0, fontRendererObj, LEFT + PAD, height - 13, width - 2 * (LEFT + PAD), 12);
+        input = new GuiTextField(0, fontRendererObj, LEFT + PAD, height - 11, width - 2 * (LEFT + PAD), 10);
         input.setMaxStringLength(300);
         input.setEnableBackgroundDrawing(false);
         input.setFocused(true);
@@ -191,12 +191,12 @@ public class YinChatScreen extends GuiScreen {
         GlobalChat chat = chat();
         ClientCore.getInstance().getAppearance().applyTheme();
         int accent = accent(tab);
-        RenderUtils.roundedRect(LEFT, height - 18, width - 2 * LEFT, 16, 6, 0xE0000000 | Theme.PANEL & 0xFFFFFF);
-        RenderUtils.roundedBorder(LEFT, height - 18, width - 2 * LEFT, 16, 6, accent & 0x00FFFFFF | 0x90000000);
+        RenderUtils.roundedRect(LEFT, height - 14, width - 2 * LEFT, 12, 6, 0xE0000000 | Theme.PANEL & 0xFFFFFF);
+        RenderUtils.roundedBorder(LEFT, height - 14, width - 2 * LEFT, 12, 6, accent & 0x00FFFFFF | 0x90000000);
         input.drawTextBox();
         if (input.getText().isEmpty()) {
             fontRendererObj.drawString(GlobalChat.STAFF.equals(tab) ? "Mensagem para a equipe... (/ajuda)"
-                    : "Mensagem para o Global... (/ajuda)", LEFT + PAD + 2, height - 13, Theme.TEXT_MUTED);
+                    : "Mensagem para o Global... (/ajuda)", LEFT + PAD + 2, height - 11, Theme.TEXT_MUTED);
         }
         int panel = panelWidth();
         int chatWidth = panel - 2 * PAD;
