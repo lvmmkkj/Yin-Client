@@ -60,11 +60,18 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/telas"
           cat > abrir.sh <<'FIM'
           "$1" & pid=$!
-          sleep 25
-          if [ "$RUNNER_OS" = "macOS" ]; then screencapture -x "$2"; else import -window root "$2"; fi
+          # Espera a janela desenhar: a primeira abertura do WebKit passa de 25 s sem placa de vídeo.
+          for espera in $(seq 10); do
+            sleep 10
+            if [ "$RUNNER_OS" = "macOS" ]; then screencapture -x "$2"; break; fi
+            import -window root "$2"
+            cores=$(identify -format %k "$2")
+            echo "$((espera * 10))s: $cores cores"
+            [ "$cores" -ge 50 ] && break
+          done
           kill -0 $pid || exit 1
           # Janela preta não conta como aberta.
-          if [ "$RUNNER_OS" = "Linux" ] && [ "$(identify -format %k "$2")" -lt 50 ]; then echo "Tela vazia"; exit 1; fi
+          if [ "$RUNNER_OS" = "Linux" ] && [ "$cores" -lt 50 ]; then echo "Tela vazia"; exit 1; fi
           kill $pid
           FIM
           if [ "$RUNNER_OS" = "Linux" ]; then
