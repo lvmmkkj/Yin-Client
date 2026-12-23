@@ -120,7 +120,7 @@ pub async fn play<R: Runtime>(app: &AppHandle<R>, params: &Value) -> Result<Valu
             .ok_or("Instância não encontrada.")?;
         let server_id = text("serverId");
         let server = if server_id.is_empty() { None } else { Some(servers::enter(&server_id, now_ms())?) };
-        let player = resolve_player(&account_uuid).await?.ok_or("Conta não encontrada.")?;
+        let player = resolve_player(&account_uuid).await?.ok_or("Conta não encontrada. Se for Microsoft, entre com ela de novo.")?;
         let repair = params.get("repair").and_then(Value::as_bool) == Some(true);
         start(app, &instance, &config::read_settings()?, &player, server, repair).await
     }

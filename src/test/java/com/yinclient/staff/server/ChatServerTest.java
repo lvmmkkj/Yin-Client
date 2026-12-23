@@ -227,6 +227,11 @@ public final class ChatServerTest {
         autoHelper.expect("staff_auto", p -> "AJUDANTE".equals(Wire.text(p, "role")));
         check("conta original da equipe entra sem senha");
 
+        OTHER_ID.add("Ajudante2");
+        Client.member("Ajudante2").expectNothing("staff_auto");
+        OTHER_ID.remove("Ajudante2");
+        check("nick antigo da equipe em outra conta não herda o cargo");
+
         moderator.send(promote("Novato", "moderador", true));
         moderator.expectNote("Só o Administrador");
         ownerClient.send(promote("Pirata9", "moderador", true));
@@ -428,9 +433,13 @@ public final class ChatServerTest {
         System.exit(0);
     }
 
+    /** Nicks que passaram a pertencer a outra conta na Mojang. */
+    private static final java.util.Set<String> OTHER_ID = new java.util.HashSet<String>();
+
     private static void start() throws IOException {
         server = new StaffServer(data,
-                (name, proof) -> !PIRATES.contains(name.toLowerCase(java.util.Locale.ROOT)),
+                (name, proof) -> PIRATES.contains(name.toLowerCase(java.util.Locale.ROOT)) ? null
+                        : OTHER_ID.contains(name) ? "outra-conta" : "id-" + name.toLowerCase(java.util.Locale.ROOT),
                 RoleSource.CONSOLE, name -> !name.toLowerCase(java.util.Locale.ROOT).startsWith("pirata")
                         && !name.toLowerCase(java.util.Locale.ROOT).startsWith("fake"));
         server.relaxLimitsForTests();

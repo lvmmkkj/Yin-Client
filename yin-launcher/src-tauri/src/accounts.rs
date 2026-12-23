@@ -102,8 +102,9 @@ pub fn read_microsoft() -> Result<Vec<MicrosoftAccount>, String> {
     let mut accounts = Vec::new();
     for r in read_microsoft_records()? {
         if let Some(secret) = r.get("secret").and_then(Value::as_str) {
-            let plain = auth::unprotect_secret(secret)?;
-            let tokens: Value = serde_json::from_str(&plain).map_err(|e| e.to_string())?;
+            // Segredo de outro PC ou usuário: pula só esta conta, que pede login de novo.
+            let Ok(plain) = auth::unprotect_secret(secret) else { continue };
+            let Ok(tokens) = serde_json::from_str::<Value>(&plain) else { continue };
             accounts.push(MicrosoftAccount {
                 username: text_field(&r, "username"),
                 uuid: text_field(&r, "uuid"),
@@ -130,32 +131,31 @@ fn text_field(v: &Value, key: &str) -> String {
     v.get(key).and_then(Value::as_str).unwrap_or("").to_string()
 }
 
-/// Cifra os tokens de cada conta e grava o arquivo.
-fn write_microsoft(accounts: &[MicrosoftAccount]) -> Result<(), String> {
-    let mut records = Vec::new();
-    for a in accounts {
-        let plain = json!({ "accessToken": a.access_token, "refreshToken": a.refresh_token }).to_string();
-        records.push(StoredMsAccount {
-            kind: "microsoft".into(),
-            username: a.username.clone(),
-            uuid: a.uuid.clone(),
-            owns_game: a.owns_game,
-            expires_at: a.expires_at,
-            secret: auth::protect_secret(&plain)?,
-        });
-    }
-    write_json(&microsoft_file(), &records)
+/// Cifra os tokens de uma conta no formato gravado.
+fn record(a: &MicrosoftAccount) -> Result<Value, String> {
+    let plain = json!({ "accessToken": a.access_token, "refreshToken": a.refresh_token }).to_string();
+    serde_json::to_value(StoredMsAccount {
+        kind: "microsoft".into(),
+        username: a.username.clone(),
+        uuid: a.uuid.clone(),
+        owns_game: a.owns_game,
+        expires_at: a.expires_at,
+        secret: auth::protect_secret(&plain)?,
+    })
+    .map_err(|e| e.to_string())
 }
 
-/// Grava ou troca uma conta Microsoft (pelo UUID), com a fila de gravação travada.
+/// Grava ou troca uma conta Microsoft (pelo UUID), com a fila de gravação travada. As outras ficam
+/// como estão no arquivo, mesmo as que este computador não consegue decifrar.
 pub fn upsert_microsoft(account: MicrosoftAccount) -> Result<(), String> {
     let _guard = lock();
-    let mut list = read_microsoft()?;
-    match list.iter().position(|a| a.uuid == account.uuid) {
-        Some(i) => list[i] = account,
-        None => list.push(account),
+    let mut records = read_microsoft_records()?;
+    let new = record(&account)?;
+    match records.iter().position(|r| r.get("uuid").and_then(Value::as_str) == Some(account.uuid.as_str())) {
+        Some(i) => records[i] = new,
+        None => records.push(new),
     }
-    write_microsoft(&list)
+    write_json(&microsoft_file(), &records)
 }
 
 /// Remove a conta (offline ou Microsoft) pelo uuid.

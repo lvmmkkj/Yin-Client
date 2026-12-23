@@ -182,18 +182,22 @@ async fn install(major: u32, data_dir: &Path, opts: Options) -> Result<PathBuf, 
     let job = Job { url: text("link")?, dest: archive.clone(), sha1: None, sha256: Some(text("checksum")?), sha512: None, size: package["size"].as_u64() };
     downloader::run("Java", vec![job], opts, |_| {}).await?;
 
-    let target = runtime_dir.clone();
+    // Extrai ao lado e só renomeia no fim: fechar no meio não deixa um Java pela metade.
+    let target = runtime_dir.with_extension("part");
+    let done = runtime_dir.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let _ = std::fs::remove_dir_all(&target);
         if cfg!(windows) {
-            return crate::zip::extract_natives(&archive, &target, &[]).map(|_| ());
+            crate::zip::extract_natives(&archive, &target, &[])?;
+        } else {
+            // Fora do Windows o Temurin vem em .tar.gz; o `tar` do sistema mantém as permissões.
+            std::fs::create_dir_all(&target).map_err(|e| e.to_string())?;
+            if !Command::new("tar").arg("-xzf").arg(&archive).arg("-C").arg(&target).status().is_ok_and(|s| s.success()) {
+                return Err("Não foi possível extrair o Java baixado.".to_string());
+            }
         }
-        // Fora do Windows o Temurin vem em .tar.gz; o `tar` do sistema mantém as permissões.
-        std::fs::create_dir_all(&target).map_err(|e| e.to_string())?;
-        match Command::new("tar").arg("-xzf").arg(&archive).arg("-C").arg(&target).status() {
-            Ok(status) if status.success() => Ok(()),
-            _ => Err("Não foi possível extrair o Java baixado.".to_string()),
-        }
+        let _ = std::fs::remove_dir_all(&done);
+        std::fs::rename(&target, &done).map_err(|e| e.to_string())
     })
     .await
     .map_err(|e| e.to_string())??;

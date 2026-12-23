@@ -6,6 +6,8 @@ import com.yinclient.staff.common.Role;
 final class Account {
 
     String name;
+    /** Id fixo da conta na Mojang, gravado na primeira entrada: o nick pode trocar de dono, o id não. */
+    String uuid = "";
     String password;
     Role role = Role.MEMBRO;
     /** Identificador numérico da conta do Discord vinculada, ou vazio. */

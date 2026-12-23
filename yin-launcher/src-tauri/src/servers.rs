@@ -220,8 +220,11 @@ fn resolve_srv(name: &str) -> Option<(String, u16)> {
 }
 
 #[cfg(not(windows))]
-fn resolve_srv(_name: &str) -> Option<(String, u16)> {
-    None
+fn resolve_srv(name: &str) -> Option<(String, u16)> {
+    let resolver = hickory_resolver::Resolver::from_system_conf().ok()?;
+    let records = resolver.srv_lookup(name).ok()?;
+    let srv = records.iter().next()?;
+    Some((srv.target().to_utf8().trim_end_matches('.').to_string(), srv.port()))
 }
 
 #[cfg(test)]

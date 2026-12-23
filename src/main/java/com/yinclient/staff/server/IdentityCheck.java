@@ -13,12 +13,13 @@ import java.net.URLEncoder;
 /** Confirma que quem se conectou controla a conta do Minecraft com aquele nome. */
 public interface IdentityCheck {
 
-    boolean confirms(String name, String proofId) throws IOException;
+    /** @return o id fixo da conta, ou {@code null} se não confirmou */
+    String confirms(String name, String proofId) throws IOException;
 
     /** Mesma consulta que os servidores de jogo originais fazem à Mojang. */
     IdentityCheck MOJANG = new IdentityCheck() {
         @Override
-        public boolean confirms(String name, String proofId) throws IOException {
+        public String confirms(String name, String proofId) throws IOException {
             URL url = new URL("https://sessionserver.mojang.com/session/minecraft/hasJoined?username="
                     + URLEncoder.encode(name, "UTF-8") + "&serverId=" + proofId);
             HttpURLConnection connection = (HttpURLConnection) url.openConnection();
@@ -26,7 +27,7 @@ public interface IdentityCheck {
             connection.setReadTimeout(8000);
             try {
                 if (connection.getResponseCode() != 200) {
-                    return false;
+                    return null;
                 }
                 StringBuilder body = new StringBuilder();
                 try (BufferedReader in = new BufferedReader(
@@ -37,7 +38,8 @@ public interface IdentityCheck {
                     }
                 }
                 JsonObject profile = Wire.parse(body.toString());
-                return profile != null && Wire.text(profile, "name").equalsIgnoreCase(name);
+                return profile != null && Wire.text(profile, "name").equalsIgnoreCase(name)
+                        && !Wire.text(profile, "id").isEmpty() ? Wire.text(profile, "id") : null;
             } finally {
                 connection.disconnect();
             }
@@ -47,8 +49,8 @@ public interface IdentityCheck {
     /** Só para testes no próprio computador, onde o jogo roda sem conta original. */
     IdentityCheck LOCAL_TEST = new IdentityCheck() {
         @Override
-        public boolean confirms(String name, String proofId) {
-            return true;
+        public String confirms(String name, String proofId) {
+            return "local-" + name.toLowerCase(java.util.Locale.ROOT);
         }
     };
 }

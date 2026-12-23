@@ -67,7 +67,7 @@ public final class Loadout {
         float[] blocks = {0, 6.4F, 3.5F, 2.9F, 0, 0, 0};
         int item = items[Slot.BODY.ordinal()];
         float[] depths = pixels[Slot.BODY.ordinal()] ? blocks : plain;
-        float depth = depths[item];
+        float depth = item < depths.length ? depths[item] : 0;
         return depth == 0 ? 0 : 2 + (depth - 2) * bodySize / 100.0F;
     }
 

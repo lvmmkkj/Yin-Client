@@ -122,3 +122,5 @@ jobs:
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
           }
           gh release edit $env:ETIQUETA --draft=false --latest
+          # A versão sai mesmo assim, mas a publicação fica vermelha para ninguém achar que o launcher é novo.
+          if (-not $novo) { Write-Output "::error::O instalador novo do launcher falhou; saiu o da versão anterior."; exit 1 }

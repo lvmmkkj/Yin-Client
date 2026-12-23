@@ -545,6 +545,8 @@ public final class StaffServer {
         private String nonce;
         /** Nick confirmado na Mojang nesta conexão, para o chat global; {@code null} sem prova. */
         private volatile String verified;
+        /** Id na Mojang da conta comprovada nesta conexão. */
+        private volatile String uuid;
         /** Conta pirata aceita no chat global (nick sem prova na Mojang). */
         private volatile boolean offline;
         private volatile String chatChannel;
@@ -923,7 +925,9 @@ public final class StaffServer {
                 return;
             }
             try {
-                if (identity.confirms(user, Wire.proofId(serverNonce, clientNonce))) {
+                String id = identity.confirms(user, Wire.proofId(serverNonce, clientNonce));
+                if (id != null) {
+                    uuid = id;
                     offline = false;
                     verified = user;
                     // Clients antigos sempre pediam para aparecer; os novos podem querer só o chat.
@@ -964,13 +968,32 @@ public final class StaffServer {
             send(Wire.packet("chat_note", "text", text));
         }
 
+        /** O cargo é da conta, não do nick: a primeira entrada fixa o id e outra conta é recusada. */
+        private boolean owns(Account account) {
+            synchronized (lock) {
+                try {
+                    if (account.uuid == null || account.uuid.isEmpty()) {
+                        account.uuid = uuid;
+                        store.save();
+                    }
+                    if (account.uuid.equals(uuid)) {
+                        return true;
+                    }
+                    store.audit("recusado: o nick " + account.name + " agora é de outra conta");
+                } catch (IOException e) {
+                    System.err.println("Falha ao gravar a equipe: " + e.getMessage());
+                }
+                return false;
+            }
+        }
+
         /** Conta original da equipe entra como equipe sem senha: a Mojang já provou quem é. */
         private void autoStaff(String user) {
             Account account;
             synchronized (lock) {
                 account = store.find(user);
             }
-            if (account == null) {
+            if (account == null || !owns(account)) {
                 return;
             }
             Role current;
@@ -1144,7 +1167,8 @@ public final class StaffServer {
             }
             // Primeiro a identidade: só o dono da conta do jogo chega a testar a senha.
             try {
-                if (!identity.confirms(user, Wire.proofId(serverNonce, clientNonce))) {
+                uuid = identity.confirms(user, Wire.proofId(serverNonce, clientNonce));
+                if (uuid == null) {
                     error("Não foi possível confirmar sua conta do Minecraft.");
                     return;
                 }
@@ -1164,7 +1188,7 @@ public final class StaffServer {
                 account = store.find(user);
             }
             String refusal = "Acesso de equipe recusado.";
-            if (account == null) {
+            if (account == null || !owns(account)) {
                 error(refusal);
                 return;
             }
