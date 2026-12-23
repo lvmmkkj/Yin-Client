@@ -283,6 +283,13 @@ async fn start<R: Runtime>(
         }
     }
 
+    // Linux: a tela de carregamento do Forge 1.8.9 desenha em outra thread e às vezes derruba o X11.
+    // Só cria o arquivo; quem já escolheu fica como está.
+    let splash = game_dir.join("config").join("splash.properties");
+    if cfg!(target_os = "linux") && mc == "1.8.9" && !splash.exists() {
+        let _ = std::fs::create_dir_all(game_dir.join("config")).and_then(|_| std::fs::write(&splash, "enabled=false\n"));
+    }
+
     if let Some(legacy) = legacy.as_ref().filter(|l| l.map_to_resources) {
         copy_missing(&legacy.dir, &game_dir.join("resources"))?;
     }

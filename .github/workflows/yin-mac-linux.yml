@@ -23,7 +23,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-14
+          - os: macos-15-intel
             args: --target universal-apple-darwin
             bin: target/universal-apple-darwin/release/yin-launcher
           - os: ubuntu-22.04
