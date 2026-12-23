@@ -6,7 +6,7 @@ final class Solid {
 
     private static final double UNIT = 0.0625;
 
-    static Recorder sink;
+    static Pen sink;
 
     private Solid() {
     }

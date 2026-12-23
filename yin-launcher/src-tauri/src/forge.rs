@@ -60,10 +60,7 @@ pub async fn install(data_dir: &Path, java: &Path, minecraft_version: &str, forg
     let installer = forge_dir.join(format!("forge-{minecraft_version}-{forge_version}-installer.jar"));
     // O instalador é executado: confere com o .sha1 que o repositório publica ao lado.
     // shortcut: versão sem .sha1 publicado segue sem conferir; exigir se todas passarem a ter.
-    let sha1 = match client.get(format!("{url}.sha1")).header("User-Agent", UA).send().await {
-        Ok(r) if r.status().is_success() => r.text().await.ok().map(|t| t.trim().to_string()).filter(|t| t.len() == 40),
-        _ => None,
-    };
+    let sha1 = loaders::published_sha1(&url).await;
     let job = Job { url, dest: installer.clone(), sha1, sha256: None, sha512: None, size: None };
     downloader::run("Forge", vec![job], opts, |_| {}).await?;
     loaders::ensure_profiles_file(data_dir)?;

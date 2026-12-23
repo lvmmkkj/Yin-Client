@@ -103,6 +103,8 @@ final class ChatHub {
         }
     };
     private static final long LINK_MILLIS = 10 * 60000L;
+    // O vínculo dá a quem o confirma os poderes de equipe daquele nick: o código não pode ser adivinhado.
+    private final Throttle linkGuesses = new Throttle(5, LINK_MILLIS);
 
     private volatile DiscordSide discord = NO_DISCORD;
     /** Punição vinda do Discord: não volta para lá. */
@@ -168,6 +170,11 @@ final class ChatHub {
             if (other != member && user.equalsIgnoreCase(other.chatName())) {
                 return "Já tem alguém com o nick " + user + " no chat global.";
             }
+        }
+        // A moderação acha a pessoa pelo apelido: outra com o mesmo nick ficaria inalcançável.
+        String aliased = store.realOf(user);
+        if (aliased != null && !aliased.equalsIgnoreCase(user)) {
+            return "O nick " + user + " está em uso no chat; escolha outro para o chat global.";
         }
         ChatStore.Penalty ban = store.ban(user, member.chatAddress(), now());
         if (ban != null) {
@@ -373,6 +380,9 @@ final class ChatHub {
 
     /** @return o nick vinculado, ou {@code null} se o código não vale */
     synchronized String confirmLink(String code, String discordId, String discordName) throws IOException {
+        if (!linkGuesses.allow(discordId, now())) {
+            return null;
+        }
         String[] entry = pendingLinks.remove(code);
         if (entry == null || Long.parseLong(entry[1]) < now()) {
             return null;
@@ -811,6 +821,10 @@ final class ChatHub {
         for (Deque<JsonObject> kept : history.values()) {
             for (Iterator<JsonObject> i = kept.descendingIterator(); i.hasNext(); ) {
                 JsonObject message = i.next();
+                // Avisos, como o de promoção, citam o nick mas não são mensagem.
+                if (Wire.text(message, "id").isEmpty()) {
+                    continue;
+                }
                 if (user.equalsIgnoreCase(Wire.text(message, "user"))) {
                     if (found == null || Long.parseLong(Wire.text(message, "id")) > Long.parseLong(Wire.text(found, "id"))) {
                         found = message;

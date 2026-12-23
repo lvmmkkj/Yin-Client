@@ -10,7 +10,7 @@ import java.util.Arrays;
  * Guarda as peças de um cosmético já posicionadas, no espaço da camada que as desenha. Assim o
  * desenho é o mesmo em todas as versões e cada uma só precisa enviar os vértices ao jogo.
  */
-public final class Recorder {
+public final class Recorder implements Pen {
 
     private final ArrayDeque<Matrix4f> stack = new ArrayDeque<>();
     private final Vector3f point = new Vector3f();

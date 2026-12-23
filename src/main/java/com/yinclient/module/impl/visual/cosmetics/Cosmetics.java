@@ -87,8 +87,8 @@ public class Cosmetics extends Module {
         auraSpeed = register(new NumberSetting("Velocidade da aura (%)", 100, 20, 250, 10));
         for (Slot slot : Slot.values()) {
             String title = slot.title().toLowerCase(Locale.ROOT);
-            effects.put(slot, register(new ModeSetting("Efeito da cor: " + title, ColorEffect.FIXED,
-                    ColorEffect.FIXED, ColorEffect.PULSE, ColorEffect.TWO)));
+            effects.put(slot, register(new ModeSetting("Efeito da cor: " + title, Efeito.FIXED,
+                    Efeito.FIXED, Efeito.PULSE, Efeito.TWO)));
             seconds.put(slot, register(new ColorSetting("Segunda cor: " + title, 0xFF4CD3F0)));
         }
         capeImage = register(new StringSetting("Imagem da capa", "", 120));
@@ -142,7 +142,7 @@ public class Cosmetics extends Module {
             if (outfit.item(slot) != 0) {
                 colors.get(slot).setRainbow(false);
                 colors.get(slot).set(outfit.color(slot));
-                effects.get(slot).set(ColorEffect.FIXED);
+                effects.get(slot).set(Efeito.FIXED);
             }
         }
         setEnabled(true);
@@ -217,7 +217,7 @@ public class Cosmetics extends Module {
     public List<Setting<?>> extras(Slot slot) {
         List<Setting<?>> result = new ArrayList<Setting<?>>();
         result.add(effects.get(slot));
-        if (ColorEffect.TWO.equals(effects.get(slot).get())) {
+        if (Efeito.TWO.equals(effects.get(slot).get())) {
             result.add(seconds.get(slot));
         }
         switch (slot) {
@@ -252,7 +252,7 @@ public class Cosmetics extends Module {
 
     /** Cor de um lugar neste instante, com o efeito escolhido. */
     private int tone(Slot slot) {
-        return ColorEffect.apply(effects.get(slot).get(), colors.get(slot).current(), seconds.get(slot).current(),
+        return Efeito.apply(effects.get(slot).get(), colors.get(slot).current(), seconds.get(slot).current(),
                 System.currentTimeMillis());
     }
 

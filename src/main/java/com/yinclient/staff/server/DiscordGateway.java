@@ -10,6 +10,8 @@ import com.yinclient.staff.common.WebSocket;
 
 import java.io.IOException;
 import java.net.Socket;
+import javax.net.ssl.SSLParameters;
+import javax.net.ssl.SSLSocket;
 import javax.net.ssl.SSLSocketFactory;
 
 /**
@@ -70,8 +72,10 @@ final class DiscordGateway {
 
     private JsonObject presence() {
         JsonObject game = new JsonObject();
-        game.addProperty("name", activity);
-        game.addProperty("type", 0);
+        // Status personalizado (tipo 4): aparece o texto puro, sem "Jogando" na frente.
+        game.addProperty("name", "Custom Status");
+        game.addProperty("state", activity);
+        game.addProperty("type", 4);
         JsonArray activities = new JsonArray();
         activities.add(game);
         JsonObject presence = new JsonObject();
@@ -99,7 +103,13 @@ final class DiscordGateway {
     }
 
     private void session() throws IOException {
-        Socket opened = SSLSocketFactory.getDefault().createSocket(HOST, 443);
+        SSLSocket opened = (SSLSocket) SSLSocketFactory.getDefault().createSocket(HOST, 443);
+        // Sem isto o Java aceita o certificado válido de qualquer site, e o token do bot iria junto.
+        SSLParameters parameters = opened.getSSLParameters();
+        parameters.setEndpointIdentificationAlgorithm("HTTPS");
+        opened.setSSLParameters(parameters);
+        // O batimento é a cada 41 s: um silêncio bem maior é conexão morta.
+        opened.setSoTimeout(90000);
         raw = opened;
         WebSocket ws = WebSocket.connect(opened, HOST, "/?v=10&encoding=json");
         JsonObject hello = parse(ws.read(READ_LIMIT));

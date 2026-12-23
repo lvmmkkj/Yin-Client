@@ -8,6 +8,10 @@ import com.yinclient.staff.common.Wire;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.regex.Pattern;
 
 /**
@@ -24,7 +28,7 @@ final class DiscordBot implements DiscordGateway.Listener {
     private static final String RELEASES = "https://github.com/" + REPO + "/releases";
     private static final String INSTALLER = RELEASES + "/latest/download/YinLauncher-Instalador.exe";
     private static final long RELEASE_MILLIS = 10 * 60 * 1000L;
-    private static final long ROTATE_MILLIS = 60 * 1000L;
+    private static final long ROTATE_MILLIS = 20 * 1000L;
     private static final int COLOR = 0x9B7BFF;
     private static final int EPHEMERAL = 64;
     /** Castigar membros: os comandos de moderação só aparecem para quem tem essa permissão. */
@@ -80,19 +84,44 @@ final class DiscordBot implements DiscordGateway.Listener {
 
     private void backgroundLoop() {
         long nextRelease = 0;
-        boolean showVersion = true;
+        int step = 0;
+        // shortcut: o pico do dia recomeça quando o servidor reinicia; gravar em disco se isso incomodar.
+        int peak = 0;
+        LocalDate day = null;
         while (true) {
             if (System.currentTimeMillis() >= nextRelease) {
                 nextRelease = System.currentTimeMillis() + RELEASE_MILLIS;
                 checkRelease();
             }
-            JsonObject release = latest;
+            LocalDate today = LocalDate.now(ZoneId.of("America/Sao_Paulo"));
             int online = hub.onlineCount();
-            gateway.activity(showVersion && release != null ? "Yin Client " + version(release)
-                    : online + (online == 1 ? " jogador" : " jogadores") + " no Yin");
-            showVersion = !showVersion;
+            peak = today.equals(day) ? Math.max(peak, online) : online;
+            day = today;
+            JsonObject release = latest;
+            gateway.activity(presence(step++, online, peak, release == null ? null : version(release)));
             DiscordRest.sleep(ROTATE_MILLIS);
         }
+    }
+
+    /** O status da vez: os jogadores online um sim, um não, e entre eles o resto. */
+    static String presence(int step, int online, int peak, String version) {
+        if (step % 2 == 0) {
+            return online == 0 ? "💤 Ninguém online agora" : "🟢 " + players(online) + " online";
+        }
+        List<String> extras = new ArrayList<String>();
+        if (peak > online) {
+            extras.add("📈 Pico de hoje: " + players(peak));
+        }
+        if (version != null) {
+            extras.add("🚀 Versão " + version + " disponível");
+        }
+        extras.add("📥 Baixe com /download");
+        extras.add("🔗 Ligue sua conta com /vincular");
+        return extras.get(step / 2 % extras.size());
+    }
+
+    private static String players(int count) {
+        return count + (count == 1 ? " jogador" : " jogadores");
     }
 
     private void checkRelease() {

@@ -1,4 +1,4 @@
-// Gerado a partir de Extras.java do client: o mesmo desenho do jogo.
+// Gerado a partir de Adornos.java do client: o mesmo desenho do jogo.
 import { Solid } from "./recorder";
 
 export function headExtra(item: number, color: number, age: number): boolean {

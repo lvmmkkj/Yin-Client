@@ -30,5 +30,8 @@ public class MixinMinecraft {
     @Inject(method = "shutdownMinecraftApplet", at = @At("HEAD"))
     private void yinclient$onShutdown(CallbackInfo ci) {
         ClientCore.getInstance().onShutdown();
+        // Com a janela já fechada, a tela "salvando" lança um erro que o jogo engole, e ele sai sem esperar o
+        // servidor interno: dois desligamentos ao mesmo tempo. Sem a tela, a espera acontece.
+        ((Minecraft) (Object) this).loadingScreen = null;
     }
 }

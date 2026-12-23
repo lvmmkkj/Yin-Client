@@ -134,6 +134,12 @@ pub async fn quilt_profile(data_dir: &Path, minecraft_version: &str, loader_vers
     Ok(json)
 }
 
+/// A soma que o repositório Maven publica ao lado do arquivo.
+pub async fn published_sha1(url: &str) -> Option<String> {
+    let res = get(&format!("{url}.sha1")).await.ok().filter(|r| r.status().is_success())?;
+    res.text().await.ok().map(|t| t.trim().to_string()).filter(|t| t.len() == 40)
+}
+
 /// Os instaladores do Forge e do NeoForge exigem este arquivo na pasta de destino.
 pub fn ensure_profiles_file(data_dir: &Path) -> Result<(), String> {
     let file = data_dir.join("launcher_profiles.json");
@@ -147,7 +153,9 @@ pub fn ensure_profiles_file(data_dir: &Path) -> Result<(), String> {
 pub async fn install_neoforge(data_dir: &Path, java: &Path, version: &str, opts: Options, log: Log) -> Result<String, String> {
     let installer = data_dir.join("neoforge").join(format!("neoforge-{version}-installer.jar"));
     let url = format!("{NEOFORGE_MAVEN}/{version}/neoforge-{version}-installer.jar");
-    let job = Job { url, dest: installer.clone(), sha1: None, sha256: None, sha512: None, size: None };
+    // O instalador é executado: confere com o .sha1 publicado.
+    let sha1 = published_sha1(&url).await;
+    let job = Job { url, dest: installer.clone(), sha1, sha256: None, sha512: None, size: None };
     downloader::run("NeoForge", vec![job], opts, |_| {}).await?;
     ensure_profiles_file(data_dir)?;
     run_installer(java, &installer, data_dir, log).await?;

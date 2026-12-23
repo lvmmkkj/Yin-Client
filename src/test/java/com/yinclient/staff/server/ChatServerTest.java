@@ -33,7 +33,7 @@ public final class ChatServerTest {
     private static int port;
     /** Nicks cuja prova na Mojang falha: contas piratas. */
     private static final java.util.Set<String> PIRATES = new java.util.HashSet<String>(
-            java.util.Arrays.asList("pirata1", "pirata2", "pirata9", "notch", "fakestaff"));
+            java.util.Arrays.asList("pirata1", "pirata2", "pirata9", "notch", "fakestaff", "fakealice"));
 
     public static void main(String[] args) throws Exception {
         data = Files.createTempDirectory("yin-chat-teste").toFile();
@@ -279,6 +279,7 @@ public final class ChatServerTest {
         moderator.expectNote("Alice silenciado");
         moderator.send(mod("unmute", "Alice", "", ""));
         moderator.expectNote("pode falar de novo");
+        Client.pirate("FakeAlice").expectNote("em uso");
         moderator.send(nick("Alice", "off"));
         moderator.expectNote("voltou ao nick verdadeiro");
         check("/nick troca o nick de outro e a moderação acha pelo apelido");
@@ -287,6 +288,12 @@ public final class ChatServerTest {
         alice.expectNote("Denúncia registrada");
         moderator.expectNote("Denúncia: ");
         check("denúncia avisa a equipe online");
+        bob.send(packet("chat_send", "text", "prova antes da promocao"));
+        bob.expect("chat_msg", p -> "prova antes da promocao".equals(Wire.text(p, "text")));
+        server.chat().announcePromotion("Bob", Role.AJUDANTE);
+        alice.send(packet("chat_report", "user", "Bob"));
+        moderator.expectNote("prova antes da promocao");
+        check("aviso de promoção não esconde a mensagem denunciada");
 
         moderator.send(packet("chat_logs"));
         JsonObject logs = moderator.expect("chat_logs", p -> true);
@@ -342,6 +349,15 @@ public final class ChatServerTest {
         check("ban de pirata vale para o computador, não só o nick");
 
         // ---------- Discord ----------
+        assertTrue(DiscordBot.presence(0, 1, 1, null).contains("1 jogador online"), "um jogador");
+        assertTrue(DiscordBot.presence(2, 0, 3, null).contains("Ninguém"), "servidor vazio");
+        assertTrue(DiscordBot.presence(1, 2, 5, "1.0").contains("Pico de hoje: 5 jogadores"), "pico");
+        assertTrue(DiscordBot.presence(1, 5, 5, "1.0").contains("Versão 1.0"), "sem pico repetido");
+        for (int step = 1; step < 20; step += 2) {
+            assertTrue(!DiscordBot.presence(step, 0, 0, null).isEmpty(), "sem versão também alterna");
+        }
+        check("status do bot alterna jogadores e novidades");
+
         final java.util.List<String> discord = java.util.Collections.synchronizedList(new java.util.ArrayList<String>());
         server.chat().discord(new ChatHub.DiscordSide() {
             @Override
@@ -376,6 +392,15 @@ public final class ChatServerTest {
                 "código certo vincula");
         ivan.expectNote("Discord vinculado");
         check("vínculo do nick com o Discord por código");
+        ivan.send(packet("chat_link"));
+        code = java.util.regex.Pattern.compile("(\\d{6})").matcher(Wire.text(ivan.expectNote("!vincular"), "text"));
+        assertTrue(code.find(), "segundo código");
+        for (int i = 0; i < 5; i++) {
+            server.chat().confirmLink("000000".equals(code.group(1)) ? "999999" : "000000", "333333333333333333", "x");
+        }
+        assertTrue(server.chat().confirmLink(code.group(1), "333333333333333333", "x") == null,
+                "depois de cinco erros nem o código certo passa");
+        check("adivinhar o código do vínculo é limitado");
 
         moderator.send(mod("mute", "Ivan", "10m", "teste"));
         moderator.expectNote("silenciado");
@@ -458,6 +483,8 @@ public final class ChatServerTest {
         assertTrue(said.size() == 1, "aviso de cargo uma vez só, veio " + said);
         check("reconectar não repete o aviso de cargo");
 
+        skinsAndSession();
+
         server.stop();
         System.out.println("\nTODOS OS " + passed + " TESTES PASSARAM");
         System.exit(0);
@@ -474,6 +501,63 @@ public final class ChatServerTest {
                         && !name.toLowerCase(java.util.Locale.ROOT).startsWith("fake"));
         server.relaxLimitsForTests();
         port = server.start(ServerSocketFactory.getDefault(), InetAddress.getLoopbackAddress(), 0);
+    }
+
+    /** Os pedidos de skin e a vida de uma sessão de equipe: entrar, etiqueta, voltar e sair. */
+    private static void skinsAndSession() throws Exception {
+        String password = server.add("FakeMod", Role.MODERADOR, "");
+        Client staff = Client.staff("FakeMod", password);
+        String token = Wire.text(staff.expect("auth_ok", p -> true), "token");
+
+        java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(64, 64,
+                java.awt.image.BufferedImage.TYPE_INT_ARGB), "png", png);
+        Client owner = Client.member("FakeSkin");
+        JsonObject set = packet("skin_set", "user", "FakeSkin");
+        set.addProperty("key", nonce() + nonce());
+        set.addProperty("png", java.util.Base64.getEncoder().encodeToString(png.toByteArray()));
+        owner.send(set);
+        owner.expect("skin_ok", p -> true);
+        owner.send(packet("skin_find", "names", "FakeSkin"));
+        JsonArray found = owner.expect("skins", p -> true).get("list").getAsJsonArray();
+        assertTrue(found.size() == 1, "skin publicada é encontrada: " + found);
+        owner.send(packet("skin_get", "hash", Wire.text(found.get(0).getAsJsonObject(), "hash")));
+        owner.expect("skin", p -> !Wire.text(p, "png").isEmpty());
+        check("skin é publicada, encontrada e baixada");
+
+        owner.send(packet("skin_report", "user", "FakeSkin"));
+        owner.expect("skin_note", p -> Wire.text(p, "text").contains("registrada"));
+        staff.expect("skin_note", p -> Wire.text(p, "text").contains("denunciada"));
+        owner.send(packet("skin_remove", "user", "FakeSkin"));
+        owner.expect("skin_note", p -> Wire.text(p, "text").contains("moderadores"));
+        staff.send(packet("skin_remove", "user", "FakeSkin"));
+        staff.expect("skin_note", p -> Wire.text(p, "text").contains("removida"));
+        check("denúncia avisa a equipe e só moderador remove skin");
+
+        staff.send(packet("tag", "text", "Guarda"));
+        staff.expect("role", p -> "Guarda".equals(Wire.text(p, "tag")));
+        check("equipe muda a própria etiqueta");
+
+        Client back = resume("FakeMod", token);
+        back.expect("auth_ok", p -> "Guarda".equals(Wire.text(p, "tag")));
+        check("sessão volta pelo token, sem senha");
+
+        Client again = Client.staff("FakeMod", password);
+        String renewed = Wire.text(again.expect("auth_ok", p -> true), "token");
+        again.send(packet("logout"));
+        again.send(packet("ping"));
+        again.expect("pong", p -> true);
+        resume("FakeMod", renewed).expect("expired", p -> true);
+        check("sair invalida o token");
+    }
+
+    private static Client resume(String name, String token) throws IOException {
+        Client client = new Client();
+        client.hello(name);
+        JsonObject resume = packet("resume", "token", token);
+        resume.addProperty("nonce", nonce());
+        client.send(resume);
+        return client;
     }
 
     private static void exclusiveCosmetics() {

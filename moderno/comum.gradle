@@ -89,6 +89,7 @@ sourceSets.main {
         include 'com/yinclient/module/impl/visual/cosmetics/Efeito.java'
         include 'com/yinclient/module/impl/visual/cosmetics/Pano.java'
         include 'com/yinclient/module/impl/visual/cosmetics/Art.java'
+        include 'com/yinclient/module/impl/visual/cosmetics/Pen.java'
         include 'com/yinclient/module/impl/visual/cosmetics/Adornos.java'
         include 'com/yinclient/module/impl/visual/cosmetics/Solid.java'
         include 'com/yinclient/module/impl/visual/cosmetics/Recorder.java'

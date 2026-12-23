@@ -7,7 +7,7 @@ public final class Art {
     private Art() {
     }
 
-    public static void draw(Recorder sink, Loadout loadout, boolean sneaking, float swing, float headYaw, float headPitch, float age) {
+    public static void draw(Pen sink, Loadout loadout, boolean sneaking, float swing, float headYaw, float headPitch, float age) {
         Solid.sink = sink;
         try {
             if (loadout.item(Slot.CAPE) != 0) {
@@ -52,6 +52,43 @@ public final class Art {
         }
     }
 
+    /**
+     * Um único item sobre uma silhueta discreta, para o catálogo do menu. A matriz já deve
+     * estar posicionada na origem do modelo, em unidades de bloco.
+     */
+    static void showcase(Pen sink, Slot slot, Loadout loadout, float age) {
+        Solid.sink = sink;
+        try {
+            switch (slot) {
+                case CAPE:
+                    cape(loadout, 0, false, age);
+                    break;
+                case WINGS:
+                    wings(loadout, age);
+                    break;
+                case HEAD:
+                    Solid.box(0xFF4A5064, -4, -8, -4, 8, 8, 8);
+                    head(loadout, age);
+                    break;
+                case FACE:
+                    Solid.box(0xFF6A7087, -4, -8, -4, 8, 8, 8);
+                    face(loadout, age);
+                    break;
+                case BODY:
+                    Solid.box(0xFF4A5064, -4, 0, -2, 8, 12, 4);
+                    body(loadout, 0, age);
+                    break;
+                default:
+                    Solid.box(0xFF4A5064, -4, -8, -4, 8, 8, 8);
+                    Solid.box(0xFF4A5064, -4, 0, -2, 8, 22, 4);
+                    aura(loadout, age);
+                    break;
+            }
+        } finally {
+            Solid.sink = null;
+        }
+    }
+
     /** Aumenta ou diminui o que vier depois, mantendo parado o ponto dado em pixels do modelo. */
     private static void scaleAround(float x, float y, float z, int percent) {
         float factor = percent / 100.0F;
@@ -79,6 +116,9 @@ public final class Art {
         }
         float lift = 6 + (Math.min(1.0F, swing) * 55 + (float) Math.sin(age * 0.08F) * 2) * loadout.capeFlow / 100;
         Solid.sink.rotate(sneaking ? lift * 0.5F : lift, 1, 0, 0);
+        if (loadout.capeTexture >= 0 && Solid.sink.picture(loadout.capeTexture, swing, age, loadout.capeFlow)) {
+            return;
+        }
         int columns = Pano.COLUMNS;
         int rows = Pano.ROWS;
         double width = 10.0 / columns;
@@ -97,7 +137,7 @@ public final class Art {
     }
 
     /** Onda que desce pela capa: leve parado, mais forte correndo. Zero no ombro. */
-    private static double ripple(int row, float swing, float age, int flow) {
+    static double ripple(int row, float swing, float age, int flow) {
         return Math.sin(age * 0.25 - row * 0.45) * (0.15 + Math.min(1.0F, swing) * 0.9) * (flow / 100.0)
                 * row / Pano.ROWS;
     }

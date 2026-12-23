@@ -321,7 +321,7 @@ pub async fn complete_minecraft_login(access_token: &str, refresh_token: &str) -
     let mc_token = mc.get("access_token").and_then(Value::as_str).ok_or_else(|| err("UNKNOWN"))?.to_string();
     let expires_in = mc.get("expires_in").and_then(Value::as_i64).unwrap_or(0);
 
-    let owns_game = check_ownership(&mc_token).await;
+    let owns_game = check_ownership(MC_ENTITLEMENTS, &mc_token).await?;
     let (uuid, username) = fetch_profile(&mc_token).await?;
     Ok(MicrosoftAccount {
         username,
@@ -380,24 +380,21 @@ async fn xsts_authorize(xbl_token: &str) -> Result<(String, String), AuthError> 
 }
 
 /// Falha de rede ou resposta estranha conta como "não possui o jogo".
-async fn check_ownership(mc_token: &str) -> bool {
-    let Ok(res) = http().get(MC_ENTITLEMENTS).bearer_auth(mc_token).send().await else {
-        return false;
-    };
+/// Falha de rede é erro, não "sem o jogo": o falso ficaria gravado até o token vencer.
+async fn check_ownership(url: &str, mc_token: &str) -> Result<bool, AuthError> {
+    let res = http().get(url).bearer_auth(mc_token).send().await.map_err(|_| err("NETWORK"))?;
     if !res.status().is_success() {
-        return false;
+        return Err(err("NETWORK"));
     }
-    let Ok(data) = res.json::<Value>().await else {
-        return false;
-    };
-    data.get("items")
+    let data: Value = res.json().await.map_err(|_| err("NETWORK"))?;
+    Ok(data.get("items")
         .and_then(Value::as_array)
         .map(|items| {
             items.iter().any(|item| {
                 matches!(item.get("name").and_then(Value::as_str), Some("product_minecraft" | "game_minecraft"))
             })
         })
-        .unwrap_or(false)
+        .unwrap_or(false))
 }
 
 async fn fetch_profile(mc_token: &str) -> Result<(String, String), AuthError> {
@@ -417,6 +414,33 @@ async fn fetch_profile(mc_token: &str) -> Result<(String, String), AuthError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Servidor local que responde uma única vez com o que o teste mandar.
+    async fn answering(status: &'static str, body: &'static str) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let _ = stream.read(&mut [0u8; 4096]).await;
+            let reply = format!("HTTP/1.1 {status}\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{body}", body.len());
+            let _ = stream.write_all(reply.as_bytes()).await;
+            let _ = stream.shutdown().await;
+        });
+        url
+    }
+
+    #[tokio::test]
+    async fn falha_de_rede_na_posse_nao_vira_conta_sem_o_jogo() {
+        for (status, body) in [("500 Internal Server Error", ""), ("200 OK", "<html>portal do wifi</html>")] {
+            let url = answering(status, body).await;
+            assert_eq!(check_ownership(&url, "t").await.unwrap_err().code, "NETWORK", "{status}");
+        }
+        assert_eq!(check_ownership("http://127.0.0.1:1", "t").await.unwrap_err().code, "NETWORK");
+        let url = answering("200 OK", r#"{"items":[{"name":"game_minecraft"}]}"#).await;
+        assert!(check_ownership(&url, "t").await.unwrap());
+        let url = answering("200 OK", r#"{"items":[]}"#).await;
+        assert!(!check_ownership(&url, "t").await.unwrap());
+    }
 
     #[test]
     fn uuid_com_hifens_a_partir_do_id_da_api() {

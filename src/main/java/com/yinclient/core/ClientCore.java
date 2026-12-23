@@ -2,11 +2,8 @@ package com.yinclient.core;
 
 import com.yinclient.YinClient;
 import com.yinclient.render.NameBadge;
-import com.yinclient.render.RoleBadge;
 import com.yinclient.staff.common.Role;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.EntityPlayer;
-import java.util.UUID;
 import com.yinclient.account.AccountList;
 import com.yinclient.account.MicrosoftLogin;
 import com.yinclient.account.SessionSwitcher;
@@ -114,6 +111,7 @@ public final class ClientCore {
     private final CustomFont customFont = new CustomFont();
     private final List<ChatWindow> chatWindows = new ArrayList<ChatWindow>();
     private StaffService staff;
+    private Badges badges;
     private GlobalChat globalChat;
     /** Linhas do chat global esperando o jogador entrar em um mundo. */
     private TeamList team;
@@ -190,76 +188,20 @@ public final class ClientCore {
         return profiles;
     }
 
-    /** Cargo da própria conta, ou {@code null} para quem não é da equipe. */
-    public Role ownRole() {
-        if (staff == null) {
-            return null;
-        }
-        StaffService.Member member = staff.getSelf();
-        if (member == null) {
-            member = team.find(Minecraft.getMinecraft().getSession().getProfile().getId());
-        }
-        return member == null ? null : member.role;
-    }
-
     /** O ícone de um jogador na lista do Tab, ou {@code null}. */
     public NameBadge.Icon tabBadge(NetworkPlayerInfo info) {
-        return badge(info.getGameProfile().getName(), info.getGameProfile().getId());
+        return badges == null ? null : badges.tabBadge(info);
     }
 
     /** O ícone da própria conta, ou {@code null}. */
     public NameBadge.Icon ownBadge() {
-        net.minecraft.util.Session session = Minecraft.getMinecraft().getSession();
-        return badge(session.getUsername(), session.getProfile().getId());
-    }
-
-    /** A suspensão vem antes do cargo, e o cargo antes do ícone de quem usa o client. */
-    private NameBadge.Icon badge(String name, UUID id) {
-        if (staff == null) {
-            return null;
-        }
-        boolean own = name.equalsIgnoreCase(Minecraft.getMinecraft().getSession().getUsername());
-        if (team.isBlocked(name, id) || own && access.isSuspended()) {
-            return RoleBadge::drawSuspended;
-        }
-        final Role role = role(name, id);
-        if (role != null) {
-            return (x, y) -> RoleBadge.draw(role, x, y);
-        }
-        if (tabEditor.showsIcon(name)) {
-            return (x, y) -> RoleBadge.drawClient(x, y, tabEditor.iconTint());
-        }
-        return null;
-    }
-
-    private Role role(String name, UUID id) {
-        if (staff == null) {
-            return null;
-        }
-        if (name.equalsIgnoreCase(Minecraft.getMinecraft().getSession().getUsername()) && staff.getSelf() != null) {
-            return staff.getSelf().role;
-        }
-        StaffService.Member member = staff.find(name);
-        if (member == null) {
-            member = team.find(id);
-        }
-        return member == null ? null : member.role;
+        return badges == null ? null : badges.ownBadge();
     }
 
     /** Depois de o jogo desenhar um nome: acrescenta o ícone do jogador. */
     public void onNameLabel(Entity entity, String text, double x, double y, double z, int maxDistance) {
-        if (!started || !(entity instanceof EntityPlayer)
-                || !text.equals(entity.getDisplayName().getFormattedText())) {
-            return;
-        }
-        Entity viewer = Minecraft.getMinecraft().getRenderManager().livingPlayer;
-        if (viewer == null || entity.getDistanceSqToEntity(viewer) > (double) maxDistance * maxDistance) {
-            return;
-        }
-        EntityPlayer player = (EntityPlayer) entity;
-        NameBadge.Icon icon = badge(player.getName(), player.getUniqueID());
-        if (icon != null) {
-            NameBadge.draw(entity, text, x, y, z, icon);
+        if (started) {
+            badges.onNameLabel(entity, text, x, y, z, maxDistance);
         }
     }
 
@@ -293,6 +235,7 @@ public final class ClientCore {
         skins = new OfflineSkins(new File(Minecraft.getMinecraft().mcDataDir, "yinclient"), access::isSuspended);
         staff = new StaffService(new File(Minecraft.getMinecraft().mcDataDir, "yinclient"), staffSetting("servidor"),
                 new MinecraftGame(), notices::add, tabEditor.sharesPresence());
+        badges = new Badges(staff, team, access, tabEditor);
         skinShare = new SkinShare(new File(Minecraft.getMinecraft().mcDataDir, "yinclient"), staff, notices::add);
         staff.onSkinPackets(skinShare::receive);
         globalChat = new GlobalChat(staff, new GlobalChat.View() {

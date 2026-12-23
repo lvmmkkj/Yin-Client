@@ -1,4 +1,4 @@
-// Gerado a partir de Art.java e Pano.java do client (versões novas): o mesmo desenho do jogo.
+// Gerado a partir de Art.java e Pano.java do client: o mesmo desenho do jogo.
 // Origem no pescoço, y para baixo, costas em +z; medidas em pixels do modelo.
 import { Slot, type Loadout } from "./catalog";
 import { Recorder, Solid } from "./recorder";
