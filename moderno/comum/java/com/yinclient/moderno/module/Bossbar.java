@@ -4,8 +4,10 @@ import com.yinclient.moderno.core.Canvas;
 import com.yinclient.moderno.core.Platform;
 import com.yinclient.moderno.core.Scene.Boss;
 import com.yinclient.module.Category;
+import com.yinclient.module.hud.TextFormat;
 import com.yinclient.setting.BooleanSetting;
 import com.yinclient.setting.ColorSetting;
+import com.yinclient.setting.StringSetting;
 
 import java.util.List;
 
@@ -20,6 +22,7 @@ final class Bossbar extends Hud {
 
     private final BooleanSetting hidden = register(new BooleanSetting("Ocultar", false));
     private final BooleanSetting bossColor = register(new BooleanSetting("Cor do chefe", true));
+    private final StringSetting customName = register(new StringSetting("Nome (& = cor)", "", 64));
     private final ColorSetting barColor = register(new ColorSetting("Cor da barra", 0xFFB45CE0));
 
     private final Platform platform;
@@ -49,7 +52,8 @@ final class Bossbar extends Hud {
         }
         int widest = BAR_WIDTH;
         for (int i = 0; i < Math.min(rows, bosses.size()); i++) {
-            widest = Math.max(widest, canvas.richWidth(bosses.get(i).name));
+            widest = Math.max(widest, customName.get().isEmpty() ? canvas.richWidth(bosses.get(i).name)
+                    : canvas.textWidth(TextFormat.colorize(customName.get())));
         }
         return widest + 2 * PADDING;
     }
@@ -82,7 +86,9 @@ final class Bossbar extends Hud {
         for (int i = 0; i < rows; i++) {
             Boss boss = i < bosses.size() ? bosses.get(i) : null;
             int y = PADDING + i * ROW;
-            if (boss == null) {
+            if (!customName.get().isEmpty()) {
+                centered(canvas, TextFormat.colorize(customName.get()), 0, y, width);
+            } else if (boss == null) {
                 centered(canvas, "Chefe de exemplo", 0, y, width);
             } else {
                 rich(canvas, boss.name, (width - canvas.richWidth(boss.name)) / 2, y);

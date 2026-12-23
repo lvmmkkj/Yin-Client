@@ -89,6 +89,8 @@ public final class Modules {
         modules.add(new DiscordRpc(platform));
         modules.add(new SpotifyHud(platform));
         modules.add(new Screenshots(platform));
+        // No fim, para o atalho ficar depois das opções de cada módulo.
+        modules.forEach(YinModule::addShortcut);
         return modules;
     }
 

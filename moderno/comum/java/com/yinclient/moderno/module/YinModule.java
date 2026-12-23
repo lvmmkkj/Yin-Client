@@ -2,6 +2,8 @@ package com.yinclient.moderno.module;
 
 import com.yinclient.moderno.core.Canvas;
 import com.yinclient.moderno.core.WorldPainter;
+import com.yinclient.moderno.core.KeySetting;
+import com.yinclient.moderno.core.Platform;
 import com.yinclient.module.Category;
 import com.yinclient.setting.Setting;
 
@@ -17,10 +19,28 @@ public abstract class YinModule {
     private final List<Setting<?>> settings = new ArrayList<>();
     private Runnable changeListener;
     private boolean enabled;
+    private final KeyWatch toggleEdge = new KeyWatch();
+    private KeySetting shortcut;
 
     protected YinModule(String name, Category category) {
         this.name = name;
         this.category = category;
+    }
+
+    /** Todo módulo do menu ganha uma tecla para ligar e desligar, como no 1.8.9. */
+    final void addShortcut() {
+        if (shortcut == null && !hidden()) {
+            shortcut = register(new KeySetting("Atalho para ligar", KeySetting.NONE));
+        }
+    }
+
+    /** Verdadeiro quando o atalho acabou de ligar ou desligar o módulo. */
+    public final boolean pollShortcut(Platform platform) {
+        if (shortcut == null || shortcut.get() == KeySetting.NONE || !toggleEdge.pressed(platform, shortcut.get())) {
+            return false;
+        }
+        setEnabled(!enabled);
+        return true;
     }
 
     protected final <S extends Setting<?>> S register(S setting) {
@@ -78,6 +98,11 @@ public abstract class YinModule {
     }
 
     protected void disable() {
+    }
+
+    /** @return falso para não desenhar este bloco com desenho próprio (baú, placa, cabeça). */
+    public boolean rendersBlock(Object block, double[] box, double cameraX, double cameraY, double cameraZ) {
+        return true;
     }
 
     /** Falso para não desenhar a entidade, vista de uma câmera no ponto dado. */

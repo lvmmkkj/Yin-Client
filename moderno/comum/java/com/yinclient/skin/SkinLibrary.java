@@ -162,6 +162,12 @@ public final class SkinLibrary {
         return texture == null ? null : new Look(texture, choice.thin);
     }
 
+    /** O PNG da skin escolhida para o nome, ou {@code null} se ele usa a do jogo. */
+    public byte[] chosenPng(String name) {
+        SkinShare.Own own = outgoing(name);
+        return own == null ? null : own.png();
+    }
+
     /** A skin que outro usuário do client compartilhou para esse nick, ou {@code null}. */
     public Look shared(String name) {
         SkinShare.Remote remote = share == null || name == null ? null : share.find(name);

@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -22,6 +23,7 @@ public final class YinCore {
 
     /** Espera, em ticks, depois da última mudança antes de gravar. */
     private static final int SAVE_DELAY = 20;
+    private static final String CUSTOM = "perfil-custom-";
 
     private final Platform platform;
     /** O perfil de sempre; os demais são os prontos. */
@@ -34,6 +36,8 @@ public final class YinCore {
     private boolean menuKeyWasDown;
     private int saveIn = -1;
     private final ServerProfiles servers;
+    private boolean iconSet;
+    private final com.yinclient.moderno.ui.Toasts toasts = new com.yinclient.moderno.ui.Toasts();
     private String lastServer;
 
     public YinCore(Platform platform) {
@@ -76,7 +80,83 @@ public final class YinCore {
                 return new Config(directory, "perfil-" + preset.name().toLowerCase(Locale.ROOT));
             }
         }
-        return new Config(directory, "perfil");
+        return new Config(directory, STANDARD.equals(name) ? "perfil" : CUSTOM + name);
+    }
+
+    /** Os perfis criados pelo jogador, em ordem alfabética. */
+    public List<String> customProfiles() {
+        List<String> names = new ArrayList<>();
+        String[] files = directory.toFile().list();
+        for (String file : files == null ? new String[0] : files) {
+            if (file.startsWith(CUSTOM) && file.endsWith(".json") && !file.endsWith(".backup.json")) {
+                names.add(file.substring(CUSTOM.length(), file.length() - ".json".length()));
+            }
+        }
+        Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
+        return names;
+    }
+
+    /** O nome pronto para virar arquivo, ou {@code null} se está vazio ou já é de outro perfil. */
+    private String freeName(String typed) {
+        String name = typed.replaceAll("[\\\\/:*?\"<>|.\\p{Cntrl}]", "").trim();
+        if (name.isEmpty() || name.equalsIgnoreCase(STANDARD)) {
+            return null;
+        }
+        for (Preset preset : Preset.values()) {
+            if (preset.title().equalsIgnoreCase(name)) {
+                return null;
+            }
+        }
+        for (String other : customProfiles()) {
+            if (other.equalsIgnoreCase(name)) {
+                return null;
+            }
+        }
+        return name;
+    }
+
+    /** Cria um perfil com tudo como está agora e passa a usá-lo. */
+    public boolean createProfile(String typed) {
+        String name = freeName(typed);
+        if (name == null || !config.save(modules)) {
+            return false;
+        }
+        Config next = configOf(name);
+        if (!next.save(modules)) {
+            return false;
+        }
+        config = next;
+        profile = name;
+        remember(name);
+        return true;
+    }
+
+    /** Muda o nome do perfil em uso; só os criados pelo jogador. */
+    public boolean renameProfile(String typed) {
+        String old = profile;
+        if (!customProfiles().contains(old) || !createProfile(typed)) {
+            return false;
+        }
+        configOf(old).delete();
+        return true;
+    }
+
+    /** Apaga o perfil em uso e volta ao padrão; o padrão e os prontos ficam. */
+    public boolean deleteProfile() {
+        String old = profile;
+        if (!customProfiles().contains(old) || !useProfile(STANDARD)) {
+            return false;
+        }
+        configOf(old).delete();
+        return true;
+    }
+
+    private void remember(String name) {
+        try {
+            Files.write(directory.resolve("ativo.txt"), name.getBytes(StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            System.err.println("[Yin Client] Não foi possível lembrar o perfil: " + e.getMessage());
+        }
     }
 
     private String activeProfile() {
@@ -87,6 +167,9 @@ public final class YinCore {
                 if (preset.title().equals(name)) {
                     return name;
                 }
+            }
+            if (customProfiles().contains(name)) {
+                return name;
             }
         } catch (IOException e) {
             // Sem escolha gravada, vale o perfil padrão.
@@ -102,7 +185,17 @@ public final class YinCore {
      * @return falso quando o perfil atual não pôde ser gravado e a troca foi cancelada.
      */
     public boolean useProfile(Preset preset) {
-        String name = preset == null ? STANDARD : preset.title();
+        return useProfile(preset == null ? STANDARD : preset.title());
+    }
+
+    /** Como {@link #useProfile(Preset)}, também para os perfis criados pelo jogador. */
+    public boolean useProfile(String name) {
+        Preset preset = null;
+        for (Preset each : Preset.values()) {
+            if (each.title().equals(name)) {
+                preset = each;
+            }
+        }
         if (name.equals(profile)) {
             return true;
         }
@@ -126,11 +219,7 @@ public final class YinCore {
         config = next;
         profile = name;
         save();
-        try {
-            Files.write(directory.resolve("ativo.txt"), name.getBytes(StandardCharsets.UTF_8));
-        } catch (IOException e) {
-            System.err.println("[Yin Client] Não foi possível lembrar o perfil: " + e.getMessage());
-        }
+        remember(name);
         return true;
     }
 
@@ -163,14 +252,12 @@ public final class YinCore {
             if (wanted == null) {
                 return;
             }
-            Preset preset = null;
+            boolean known = STANDARD.equals(wanted) || customProfiles().contains(wanted);
             for (Preset each : Preset.values()) {
-                if (each.title().equals(wanted)) {
-                    preset = each;
-                }
+                known |= each.title().equals(wanted);
             }
-            if (preset != null || STANDARD.equals(wanted)) {
-                useProfile(preset);
+            if (known) {
+                useProfile(wanted);
             }
         }
     }
@@ -220,6 +307,11 @@ public final class YinCore {
     }
 
     public void tick() {
+        // No primeiro tick, depois de o jogo já ter posto o ícone dele.
+        if (!iconSet) {
+            iconSet = true;
+            WindowIcon.apply();
+        }
         if (platform.titleOpen()) {
             openTitle();
         }
@@ -230,6 +322,9 @@ public final class YinCore {
         }
         menuKeyWasDown = down;
         for (YinModule module : modules) {
+            if (module.pollShortcut(platform) && toastsOn()) {
+                toasts.add(module.name(), module.isEnabled());
+            }
             if (module.isEnabled()) {
                 module.tick();
             }
@@ -263,6 +358,20 @@ public final class YinCore {
         saveIn = config.save(modules) ? -1 : SAVE_DELAY * 10;
     }
 
+    private boolean toastsOn() {
+        for (YinModule module : modules) {
+            if (module instanceof AppearanceModule) {
+                return ((AppearanceModule) module).showToasts();
+            }
+        }
+        return false;
+    }
+
+    /** O botão do menu de pausa. */
+    public void openMenu() {
+        platform.open(new MenuView(this));
+    }
+
     /** Chamado a cada quadro do HUD. */
     public void renderHud(Canvas canvas, int width, int height) {
         boolean visible = platform.inWorld() && !platform.hudHidden();
@@ -276,6 +385,9 @@ public final class YinCore {
                     ((Hud) module).draw(canvas, width, height);
                 }
             }
+        }
+        if (visible) {
+            toasts.draw(canvas, width, height);
         }
     }
 }

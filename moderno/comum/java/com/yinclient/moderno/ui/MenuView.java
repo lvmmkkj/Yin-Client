@@ -56,12 +56,19 @@ public final class MenuView implements View {
     private float factor = 1;
     private int rows;
     private int visibleRows = 1;
+    private static final String NAME = "Nome do novo perfil...";
+    private static final String CREATE = "Criar a partir do atual";
+    private static final String RENAME = "Renomear o atual";
+    private static final String DELETE = "Excluir o atual";
+    private static final String CONFIRM = "Clique de novo para excluir";
     private boolean profiles;
     private String profileHint = "";
     private String warning = "";
     private long lastFrame;
     /** Opção de texto recebendo digitação, ou de tecla esperando uma. */
     private StringSetting editing;
+    private final StringSetting profileName = new StringSetting("Nome do perfil", "", 24);
+    private boolean deleteAsked;
     private KeySetting capturing;
 
     public MenuView(YinCore core) {
@@ -481,30 +488,56 @@ public final class MenuView implements View {
 
     private void drawProfiles(Canvas canvas, int x, int top, int width, int mouseX, int mouseY) {
         Preset[] presets = Preset.values();
-        boolean online = core.currentServer() != null;
-        // A última linha, só em servidor, fixa o perfil em uso nele.
-        rows = presets.length + (online ? 2 : 1);
+        List<String> names = new ArrayList<>();
+        names.add(YinCore.STANDARD);
+        for (Preset preset : presets) {
+            names.add(preset.title());
+        }
+        List<String> custom = core.customProfiles();
+        names.addAll(custom);
+        boolean own = custom.contains(core.profile());
+        // Depois da lista: o nome, criar, renomear e excluir (só nos seus) e o perfil do servidor.
+        List<String> actions = new ArrayList<>();
+        actions.add(NAME);
+        actions.add(CREATE);
+        if (own) {
+            actions.add(RENAME);
+            actions.add(deleteAsked ? CONFIRM : DELETE);
+        }
+        if (core.currentServer() != null) {
+            actions.add(core.boundHere() ? "Não usar mais neste servidor" : "Usar sempre neste servidor");
+        }
+        rows = names.size() + actions.size();
         clampOffset();
         String hint = warning;
         profileHint = "";
         for (int i = offset; i < rows && i < offset + visibleRows; i++) {
-            if (i > presets.length) {
-                int rowY = top + (i - offset) * ROW;
-                Hit bind = new Hit(x, rowY, width, ROW - 2, b -> core.toggleServerProfile());
-                Shapes.rounded(canvas, x, rowY, width, ROW - 2, Theme.RADIUS,
-                        bind.contains(mouseX, mouseY) ? Theme.SURFACE_HOVER : Theme.SURFACE);
-                String label = core.boundHere() ? "Não usar mais neste servidor" : "Usar sempre neste servidor";
-                canvas.text(fit(canvas, label, width - 16), x + 8, rowY + 6,
-                        core.boundHere() ? Theme.ACCENT : Theme.TEXT, false);
-                hits.add(bind);
+            int y = top + (i - offset) * ROW;
+            if (i >= names.size()) {
+                String action = actions.get(i - names.size());
+                Hit hit = new Hit(x, y, width, ROW - 2, b -> profileAction(action));
+                Shapes.rounded(canvas, x, y, width, ROW - 2, Theme.RADIUS,
+                        hit.contains(mouseX, mouseY) ? Theme.SURFACE_HOVER : Theme.SURFACE);
+                String label = action;
+                if (action.equals(NAME)) {
+                    boolean typing = editing == profileName;
+                    String typed = typing ? profileName.get() + "_" : profileName.get();
+                    label = typed.isEmpty() ? NAME : typed;
+                    if (typing) {
+                        canvas.fill(x + 4, y + ROW - 4, width - 8, 1, Theme.ACCENT);
+                    }
+                }
+                canvas.text(fit(canvas, label, width - 16), x + 8, y + 6,
+                        action.equals(CONFIRM) ? Theme.ACCENT : Theme.TEXT, false);
+                hits.add(hit);
                 continue;
             }
-            Preset preset = i == 0 ? null : presets[i - 1];
-            String name = preset == null ? YinCore.STANDARD : preset.title();
+            String name = names.get(i);
             boolean active = name.equals(core.profile());
-            int y = top + (i - offset) * ROW;
-            Hit hit = new Hit(x, y, width, ROW - 2, b -> warning = core.useProfile(preset) ? ""
-                    : "O perfil atual não pôde ser salvo.");
+            Hit hit = new Hit(x, y, width, ROW - 2, b -> {
+                deleteAsked = false;
+                warning = core.useProfile(name) ? "" : "O perfil atual não pôde ser salvo.";
+            });
             boolean hover = hit.contains(mouseX, mouseY);
             Shapes.rounded(canvas, x, y, width, ROW - 2, Theme.RADIUS, hover ? Theme.SURFACE_HOVER : Theme.SURFACE);
             if (active) {
@@ -514,13 +547,38 @@ public final class MenuView implements View {
             String state = active ? "Em uso" : "Usar";
             canvas.text(state, x + width - 6 - canvas.textWidth(state), y + 6, Theme.TEXT_MUTED, false);
             if (hint.isEmpty() && hover) {
-                hint = preset == null ? "Os seus módulos e posições." : preset.summary();
+                hint = i == 0 ? "Os seus módulos e posições."
+                        : i <= presets.length ? presets[i - 1].summary() : "Perfil criado por você.";
             }
             hits.add(hit);
         }
         if (warning.isEmpty()) {
             // Fica no rodapé, para não cair em cima da lista.
             profileHint = hint;
+        }
+    }
+
+    private void profileAction(String action) {
+        boolean confirmed = action.equals(CONFIRM);
+        deleteAsked = action.equals(DELETE);
+        if (action.equals(NAME)) {
+            editing = profileName;
+            return;
+        }
+        editing = null;
+        warning = "";
+        if (action.equals(CREATE) || action.equals(RENAME)) {
+            boolean done = action.equals(CREATE) ? core.createProfile(profileName.get())
+                    : core.renameProfile(profileName.get());
+            if (done) {
+                profileName.set("");
+            } else {
+                warning = "Digite um nome que nenhum perfil use.";
+            }
+        } else if (confirmed) {
+            warning = core.deleteProfile() ? "" : "O perfil não pôde ser excluído.";
+        } else if (!action.equals(DELETE)) {
+            core.toggleServerProfile();
         }
     }
 

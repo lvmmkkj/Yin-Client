@@ -40,11 +40,17 @@ public final class YinCosmetics extends YinModule {
     private final NumberSetting auraSpeed;
     private final Random random = new Random();
     private final CosmeticAccess access;
+    private final java.io.File capes;
+    private final com.yinclient.setting.StringSetting capeImage;
+    private String loadedName = "";
+    private long loadedStamp;
+    private int[] loaded;
 
     /** @param directory a pasta de dados do client, onde fica a decisão de acesso */
     public YinCosmetics(java.io.File directory) {
         super("Cosmetics", Category.VISUAL);
         access = new CosmeticAccess(directory);
+        capes = new java.io.File(directory, "capas");
         String[] outfits = new String[Outfit.values().length + 1];
         outfits[0] = NONE;
         for (int i = 0; i < Outfit.values().length; i++) {
@@ -55,6 +61,7 @@ public final class YinCosmetics extends YinModule {
         // Os nomes das configurações são os do client 1.8.9, para os perfis valerem nas duas edições.
         add(Slot.CAPE, "Capa", 4, "Cor da capa", 0xFF8B7BFF);
         capeDetail = register(new ColorSetting("Cor do desenho da capa", 0xFFF2F3F7));
+        capeImage = register(new com.yinclient.setting.StringSetting("Imagem da capa", "", 120));
         accountCape = register(new ModeSetting("Capa da Mojang", "Escondida", "Escondida", "Visível"));
         add(Slot.WINGS, "Asas", 0, "Cor das asas", 0xFFECEEF4);
         wingSize = register(new NumberSetting("Tamanho das asas (%)", 100, Loadout.MIN_WINGS, Loadout.MAX_WINGS, 10));
@@ -142,8 +149,91 @@ public final class YinCosmetics extends YinModule {
         return !access.isSuspended() && (worn(Slot.CAPE) != 0 || "Escondida".equals(accountCape.get()));
     }
 
+    public String capeImage() {
+        return capeImage.get();
+    }
+
+    /** A pasta das imagens de capa, criada na primeira vez que for pedida. */
+    public java.io.File capeFolder() {
+        if (!capes.isDirectory() && !capes.mkdirs()) {
+            System.err.println("[Yin Client] Não foi possível criar a pasta de capas");
+        }
+        return capes;
+    }
+
+    /** Passa para a próxima imagem da pasta; depois da última, volta à capa desenhada. */
+    public void nextImage() {
+        if (access.isSuspended() || !access.acceptedRules()) {
+            return;
+        }
+        String[] files = capeFolder().list((folder, name) -> name.toLowerCase(java.util.Locale.ROOT)
+                .matches(".*\\.(png|jpe?g|gif|bmp)"));
+        if (files == null || files.length == 0) {
+            capeImage.set("");
+            return;
+        }
+        java.util.Arrays.sort(files, String.CASE_INSENSITIVE_ORDER);
+        int next = java.util.Arrays.asList(files).indexOf(capeImage.get()) + 1;
+        capeImage.set(next < files.length ? files[next] : "");
+        if (!capeImage.get().isEmpty() && selected(Slot.CAPE) == 0) {
+            choices.get(Slot.CAPE).set(Slot.CAPE.option(1));
+        }
+    }
+
+    /** A imagem escolhida reduzida à grade da capa, ou {@code null}; relida quando o arquivo muda. */
+    private int[] image() {
+        String name = capeImage.get();
+        if (name.isEmpty() || !access.acceptedRules() || !new java.io.File(name).getName().equals(name)) {
+            return null;
+        }
+        java.io.File file = new java.io.File(capes, name);
+        long stamp = file.lastModified();
+        if (!name.equals(loadedName) || stamp != loadedStamp) {
+            loadedName = name;
+            loadedStamp = stamp;
+            loaded = shrink(file);
+        }
+        return loaded;
+    }
+
+    /** Recorta no meio em 10 x 16 e reduz; {@code null} se o arquivo não der para ler. */
+    static int[] shrink(java.io.File file) {
+        if (!file.isFile() || file.length() > 20 * 1024 * 1024) {
+            return null;
+        }
+        try (javax.imageio.stream.ImageInputStream in = javax.imageio.ImageIO.createImageInputStream(file)) {
+            java.util.Iterator<javax.imageio.ImageReader> readers = javax.imageio.ImageIO.getImageReaders(in);
+            if (!readers.hasNext()) {
+                return null;
+            }
+            javax.imageio.ImageReader reader = readers.next();
+            reader.setInput(in);
+            // Imagem gigante nem é aberta: estouraria a memória do jogo.
+            if (reader.getWidth(0) > 12000 || reader.getHeight(0) > 12000) {
+                return null;
+            }
+            java.awt.image.BufferedImage source = reader.read(0);
+            double scale = Math.max(Recorder.IMAGE_COLUMNS / (double) source.getWidth(),
+                    Recorder.IMAGE_ROWS / (double) source.getHeight());
+            int width = (int) Math.ceil(source.getWidth() * scale);
+            int height = (int) Math.ceil(source.getHeight() * scale);
+            java.awt.image.BufferedImage small = new java.awt.image.BufferedImage(Recorder.IMAGE_COLUMNS,
+                    Recorder.IMAGE_ROWS, java.awt.image.BufferedImage.TYPE_INT_RGB);
+            java.awt.Graphics2D graphics = small.createGraphics();
+            graphics.drawImage(source.getScaledInstance(width, height, java.awt.Image.SCALE_AREA_AVERAGING),
+                    (Recorder.IMAGE_COLUMNS - width) / 2, (Recorder.IMAGE_ROWS - height) / 2, null);
+            graphics.dispose();
+            return small.getRGB(0, 0, Recorder.IMAGE_COLUMNS, Recorder.IMAGE_ROWS, null, 0,
+                    Recorder.IMAGE_COLUMNS);
+        } catch (java.io.IOException | RuntimeException e) {
+            System.err.println("[Yin Client] Imagem de capa ilegível: " + e.getMessage());
+            return null;
+        }
+    }
+
     /** Tira tudo o que está vestido. */
     public void clear() {
+        capeImage.set("");
         for (Slot slot : Slot.values()) {
             choices.get(slot).set(slot.option(0));
         }
@@ -182,6 +272,7 @@ public final class YinCosmetics extends YinModule {
 
     /** Veste um conjunto pronto. */
     public void wear(Outfit set) {
+        capeImage.set("");
         for (Slot slot : Slot.values()) {
             choices.get(slot).set(slot.option(set.item(slot)));
             if (set.item(slot) != 0) {
@@ -194,6 +285,7 @@ public final class YinCosmetics extends YinModule {
 
     /** Sorteia um item e uma cor para cada lugar; alguns ficam vazios. */
     public void roll() {
+        capeImage.set("");
         for (Slot slot : Slot.values()) {
             boolean empty = slot != Slot.CAPE && random.nextInt(100) < 35;
             String pick = slot.option(empty ? 0 : 1 + random.nextInt(slot.count() - 1));
@@ -258,6 +350,10 @@ public final class YinCosmetics extends YinModule {
             return null;
         }
         Recorder recorder = new Recorder();
+        recorder.cape = image();
+        if (recorder.cape != null) {
+            loadout.capeTexture = 0;
+        }
         Art.draw(recorder, loadout, sneaking, swing, headYaw, headPitch, age * animation.getFloat() / 100.0F);
         return recorder;
     }

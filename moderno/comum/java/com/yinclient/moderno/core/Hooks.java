@@ -25,6 +25,32 @@ public final class Hooks {
         return Math.max(limit, mc.options.framerateLimit().get());
     }
 
+    /** Só baús, placas e cabeças entram na conta, como no 1.8.9. */
+    public static boolean drawsBlock(net.minecraft.world.level.block.entity.BlockEntity block) {
+        net.minecraft.world.entity.player.Player player = net.minecraft.client.Minecraft.getInstance().player;
+        if (core == null || player == null || !(block instanceof net.minecraft.world.level.block.entity.ChestBlockEntity
+                || block instanceof net.minecraft.world.level.block.entity.EnderChestBlockEntity
+                || block instanceof net.minecraft.world.level.block.entity.SignBlockEntity
+                || block instanceof net.minecraft.world.level.block.entity.SkullBlockEntity)) {
+            return true;
+        }
+        net.minecraft.world.phys.Vec3 eye = player.getEyePosition();
+        net.minecraft.core.BlockPos at = block.getBlockPos();
+        double[] box = {at.getX(), at.getY(), at.getZ(), at.getX() + 1, at.getY() + 1, at.getZ() + 1};
+        for (YinModule module : core.modules()) {
+            if (module.isEnabled() && !module.rendersBlock(block, box, eye.x, eye.y, eye.z)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public static void openMenu() {
+        if (core != null) {
+            core.openMenu();
+        }
+    }
+
     static void attach(YinCore attached) {
         core = attached;
         entityDeciders = null;
@@ -527,7 +553,7 @@ public final class Hooks {
     public static volatile boolean ownMessage;
 
     /** O que foi digitado no chat; verdadeiro se um módulo ficou com ele e nada vai ao servidor. */
-    public static boolean typed(String message) {
+    public static boolean chatCommand(String message) {
         if (core != null && message != null) {
             for (YinModule module : core.modules()) {
                 if (module.typed(message, ownMessage)) {

@@ -227,6 +227,7 @@ public final class CosmeticsView implements View {
             button(canvas, x, y, width, ROW, "Capa da Mojang: " + account.get(), false, mouseX, mouseY,
                     account::cycle);
             y += ROW + GAP;
+            y = drawImage(canvas, x, y, width, mouseX, mouseY);
         }
         ColorSetting paint = cosmetics.paint(slot);
         int half = (width - GAP) / 2;
@@ -293,6 +294,36 @@ public final class CosmeticsView implements View {
     }
 
     /** A grade de itens; devolve a coordenada de baixo do que foi desenhado. */
+    /** Imagem própria na capa, liberada depois do aceite das regras. */
+    private int drawImage(Canvas canvas, int x, int y, int width, int mouseX, int mouseY) {
+        com.yinclient.module.impl.visual.cosmetics.CosmeticAccess access = cosmetics.access();
+        if (access.isSuspended()) {
+            return y;
+        }
+        if (!access.acceptedRules()) {
+            StringBuilder line = new StringBuilder();
+            for (String word : com.yinclient.module.impl.visual.cosmetics.CosmeticAccess.RULES.split(" ")) {
+                if (line.length() > 0 && canvas.textWidth(line + " " + word) > width) {
+                    canvas.text(line.toString(), x, y, Theme.TEXT_MUTED, false);
+                    y += 10;
+                    line.setLength(0);
+                }
+                line.append(line.length() > 0 ? " " : "").append(word);
+            }
+            canvas.text(line.toString(), x, y, Theme.TEXT_MUTED, false);
+            y += 12;
+            button(canvas, x, y, width, ROW, "Li e aceito as regras", false, mouseX, mouseY, access::acceptRules);
+            return y + ROW + GAP;
+        }
+        String name = cosmetics.capeImage();
+        button(canvas, x, y, width, ROW, "Imagem: " + (name.isEmpty() ? "nenhuma" : name), !name.isEmpty(), mouseX,
+                mouseY, cosmetics::nextImage);
+        y += ROW + GAP;
+        button(canvas, x, y, width, ROW, "Abrir pasta de capas", false, mouseX, mouseY,
+                () -> platform.openFile(cosmetics.capeFolder().toPath()));
+        return y + ROW + GAP;
+    }
+
     private int drawCards(Canvas canvas, int x, int y, int width, int mouseX, int mouseY) {
         int columns = Math.max(1, (width + GAP) / (MIN_CARD + GAP));
         int card = (width - (columns - 1) * GAP) / columns;

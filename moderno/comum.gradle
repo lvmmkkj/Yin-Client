@@ -53,6 +53,17 @@ sourceSets.main {
         if (minecraft_version in ['1.21', '1.21.1']) {
             srcDir rootProject.file('comum/java-imagem-1211')
         }
+        // A 26.4 trocou a biblioteca da janela.
+        srcDir rootProject.file(minecraft_version == '26.4' ? 'comum/java-sem-glfw' : 'comum/java-glfw')
+        // Criar, consultar e entrar num servidor mudou na 1.20.4, na 1.21 e na 1.21.11.
+        def servidor = minecraft_version == '1.20.1' ? '1201' : minecraft_version == '1.20.4' ? '1204'
+                : minecraft_version == '1.21.11' || minecraft_version.startsWith('26') ? '12111' : '121'
+        srcDir rootProject.file("comum/java-servidor-$servidor")
+        // Os blocos com desenho próprio passaram a ser extraídos antes de desenhar na 1.21.9.
+        def bloco = minecraft_version == '26.4' ? 'estado-264'
+                : minecraft_version in ['1.21.9', '1.21.10', '1.21.11'] || minecraft_version.startsWith('26')
+                ? 'estado' : 'desenho'
+        srcDir rootProject.file("comum/java-bloco-$bloco")
         // Versões com a mesma ligação com o jogo usam os arquivos de outra pasta.
         if (project.hasProperty('fontes_de')) {
             srcDir rootProject.file("${project.property('fontes_de')}/src/main/java")
@@ -68,6 +79,7 @@ sourceSets.main {
         include 'com/yinclient/render/Theme.java'
         include 'com/yinclient/render/Wordmark.java'
         include 'com/yinclient/module/impl/performance/Occlusion.java'
+        include 'com/yinclient/module/impl/performance/AdaptiveDistance.java'
         include 'com/yinclient/module/impl/performance/OptionOverride.java'
         include 'com/yinclient/module/impl/visual/ZoomLevel.java'
         include 'com/yinclient/module/impl/pvp/ComboTracker.java'
@@ -78,6 +90,7 @@ sourceSets.main {
         include 'com/yinclient/discord/**'
         include 'com/yinclient/spotify/**'
         include 'com/yinclient/staff/client/StaffService.java'
+        include 'com/yinclient/staff/client/StaffCommands.java'
         include 'com/yinclient/staff/client/SkinShare.java'
         include 'com/yinclient/staff/client/TeamList.java'
         include 'com/yinclient/staff/client/HostPort.java'
@@ -117,6 +130,7 @@ processResources {
         include 'yinclient-redes.properties'
         include 'yinclient-equipe.properties'
         include 'assets/yinclient/icons/logo.png'
+        include 'assets/yinclient/icons/icon_*.png'
         include 'assets/yinclient/textures/menu.jpg'
         include 'assets/yinclient/font/Poppins-SemiBold.ttf'
         include 'assets/yinclient/font/Poppins-OFL.txt'

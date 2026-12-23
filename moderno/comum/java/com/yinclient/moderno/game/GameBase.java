@@ -197,6 +197,11 @@ public abstract class GameBase implements Platform {
     }
 
     @Override
+    public com.yinclient.moderno.core.Servers servers() {
+        return new ServerBrowser();
+    }
+
+    @Override
     public void sendChat(String message) {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player == null) {
@@ -784,8 +789,11 @@ public abstract class GameBase implements Platform {
             return null;
         }
         LivingEntity living = (LivingEntity) entity;
-        return new Health(living.getDisplayName().getString(), living instanceof net.minecraft.world.entity.player.Player,
+        Health health = new Health(living.getDisplayName().getString(),
+                living instanceof net.minecraft.world.entity.player.Player,
                 living.getHealth(), living.getMaxHealth(), living.getAbsorptionAmount());
+        health.distance = mc.player == null ? 0 : living.distanceTo(mc.player);
+        return health;
     }
 
     @Override

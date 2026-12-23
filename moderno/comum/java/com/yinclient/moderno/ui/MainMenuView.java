@@ -21,6 +21,8 @@ public final class MainMenuView implements View {
     private final SocialLinks social = SocialLinks.load();
     private final List<Hit> hits = new ArrayList<>();
     private Hit accountHit;
+    private int[] skin;
+    private long skinAt;
     private float factor = 1;
     private int menuWidth;
     private int menuHeight;
@@ -63,11 +65,58 @@ public final class MainMenuView implements View {
         boolean changeable = skins != null && platform.offlineAccount();
         String name = platform.nickname();
         String hint = changeable ? "Trocar a skin" : "Conta";
-        int card = 20 + Math.max(90, Math.max(canvas.textWidth(name), canvas.textWidth(hint)));
+        java.util.UUID id = new java.util.UUID(0, 0);
+        com.yinclient.moderno.module.YinModule badge = null;
+        for (com.yinclient.moderno.module.YinModule module : core.modules()) {
+            if (module.isEnabled() && module.hasTabIcon(name, id)) {
+                badge = module;
+            }
+        }
+        int mark = badge == null ? 0 : 12;
+        int card = 40 + Math.max(68, Math.max(canvas.textWidth(name) + mark, canvas.textWidth(hint)));
         MenuBackground.panel(canvas, 8, 8, card, 30, 8, changeable && over(8, 8, card, 30));
-        canvas.text(name, 18, 14, Theme.TEXT, false);
-        canvas.text(hint, 18, 25, Theme.TEXT_MUTED, false);
+        face(canvas, skins, 14, 14);
+        if (badge != null) {
+            badge.tabIcon(canvas, name, id, 37, 14);
+        }
+        canvas.text(name, 37 + mark, 14, Theme.TEXT, false);
+        canvas.text(hint, 37, 24, Theme.TEXT_MUTED, false);
         accountHit = changeable ? new Hit(8, 8, card, 30, skins::open) : null;
+    }
+
+    /** O rosto da skin em 18 x 18, como no cartão do 1.8.9; a camada do chapéu vai por cima. */
+    private void face(Canvas canvas, Skins skins, int x, int y) {
+        int[] pixels = skin(skins);
+        if (pixels == null) {
+            return;
+        }
+        canvas.push(x, y, 18 / 8F);
+        for (int layer = 8; layer <= 40; layer += 32) {
+            for (int row = 0; row < 8; row++) {
+                for (int column = 0; column < 8; column++) {
+                    int argb = pixels[(8 + row) * 64 + layer + column];
+                    if (argb >>> 24 != 0) {
+                        canvas.fill(column, row, 1, 1, argb);
+                    }
+                }
+            }
+        }
+        canvas.pop();
+    }
+
+    /** Skin escolhida (offline), da conta (original) ou a que o jogo carregou; lê de novo a cada 3 s. */
+    private int[] skin(Skins skins) {
+        int[] account = AccountSkin.pixels(platform);
+        if (account != null) {
+            return account;
+        }
+        if (System.currentTimeMillis() - skinAt >= 3000) {
+            skinAt = System.currentTimeMillis();
+            byte[] chosen = skins != null && platform.offlineAccount()
+                    ? skins.library().chosenPng(platform.nickname()) : null;
+            skin = AccountSkin.decode(chosen != null ? chosen : platform.localSkin());
+        }
+        return skin;
     }
 
     private void topActions(Canvas canvas) {
@@ -102,7 +151,7 @@ public final class MainMenuView implements View {
         button(canvas, x, y, width, 24, "SINGLEPLAYER", true,
                 () -> platform.openGame(Menus.Destination.SINGLEPLAYER));
         button(canvas, x, y + 29, width, 24, "MULTIPLAYER", false,
-                () -> platform.openGame(Menus.Destination.MULTIPLAYER));
+                () -> platform.open(new ServersView(core)));
         int half = (width - 5) / 2;
         button(canvas, x, y + 58, half, 20, "Yin Mods", false, () -> platform.open(new MenuView(core)));
         button(canvas, x + half + 5, y + 58, width - half - 5, 20, "Opções", false,

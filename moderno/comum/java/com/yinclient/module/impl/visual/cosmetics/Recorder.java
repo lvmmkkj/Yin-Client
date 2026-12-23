@@ -40,6 +40,33 @@ public final class Recorder implements Pen {
         current.scale((float) x, (float) y, (float) z);
     }
 
+    static final int IMAGE_COLUMNS = 30;
+    static final int IMAGE_ROWS = 48;
+    /** A imagem do usuário, já reduzida: uma cor por quadrado da capa. */
+    int[] cape;
+
+    /** A capa com a imagem, ondulando como a desenhada. */
+    @Override
+    public boolean picture(int texture, float swing, float age, int flow) {
+        if (cape == null) {
+            return false;
+        }
+        double width = 10.0 / IMAGE_COLUMNS;
+        double height = 16.0 / IMAGE_ROWS;
+        double scale = (double) Pano.ROWS / IMAGE_ROWS;
+        for (int row = 0; row < IMAGE_ROWS; row++) {
+            double top = Art.ripple((int) (row * scale), swing, age, flow);
+            double bottom = Art.ripple((int) ((row + 1) * scale), swing, age, flow);
+            double y = row * height;
+            for (int column = 0; column < IMAGE_COLUMNS; column++) {
+                double x = -5 + column * width;
+                Solid.quad(cape[row * IMAGE_COLUMNS + column], x, y, top, x + width, y, top,
+                        x + width, y + height, bottom, x, y + height, bottom);
+            }
+        }
+        return true;
+    }
+
     /** Quatro vértices {x, y, z} em blocos, de uma cor só. */
     public void quad(int argb, double... p) {
         if (count == colors.length) {

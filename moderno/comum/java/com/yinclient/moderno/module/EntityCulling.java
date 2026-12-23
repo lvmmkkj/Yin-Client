@@ -4,6 +4,7 @@ import com.yinclient.moderno.core.Performance.EntityKind;
 import com.yinclient.moderno.core.Platform;
 import com.yinclient.module.Category;
 import com.yinclient.module.impl.performance.Occlusion;
+import com.yinclient.setting.BooleanSetting;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -28,6 +29,8 @@ final class EntityCulling extends YinModule {
         private boolean hidden;
     }
 
+    private final BooleanSetting entities = register(new BooleanSetting("Mobs, itens e objetos", true));
+    private final BooleanSetting blocks = register(new BooleanSetting("Baús, placas e cabeças", true));
     private final Platform platform;
     private final Occlusion.Opaque opaque;
     private final Map<Object, Seen> answers = new HashMap<>();
@@ -64,34 +67,43 @@ final class EntityCulling extends YinModule {
     @Override
     public boolean rendersEntity(Object entity, double cameraX, double cameraY, double cameraZ) {
         // Na terceira pessoa a câmera está fora do olho; nada é escondido.
-        if (world == null || world != platform.world() || !platform.firstPerson()
+        if (!entities.get() || world == null || world != platform.world() || !platform.firstPerson()
                 || platform.kind(entity) == EntityKind.PROTECTED) {
             return true;
         }
-        double[] box = platform.bounds(entity);
+        return !hidden(entity, platform.bounds(entity), cameraX, cameraY, cameraZ);
+    }
+
+    @Override
+    public boolean rendersBlock(Object block, double[] box, double cameraX, double cameraY, double cameraZ) {
+        return !blocks.get() || world == null || world != platform.world() || !platform.firstPerson()
+                || !hidden(block, box, cameraX, cameraY, cameraZ);
+    }
+
+    private boolean hidden(Object key, double[] box, double cameraX, double cameraY, double cameraZ) {
         double x = (box[0] + box[3]) / 2 - cameraX;
         double y = (box[1] + box[4]) / 2 - cameraY;
         double z = (box[2] + box[5]) / 2 - cameraZ;
         double distance = x * x + y * y + z * z;
         if (distance < NEAR || distance > FAR) {
-            return true;
+            return false;
         }
         long now = System.nanoTime();
-        Seen seen = answers.get(entity);
+        Seen seen = answers.get(key);
         if (seen != null && now - seen.checkedAt < FRESH) {
-            return !seen.hidden;
+            return seen.hidden;
         }
         if (left <= 0) {
-            return seen == null || now - seen.checkedAt >= EXPIRED || !seen.hidden;
+            return seen != null && now - seen.checkedAt < EXPIRED && seen.hidden;
         }
         left--;
         if (seen == null) {
             seen = new Seen();
-            answers.put(entity, seen);
+            answers.put(key, seen);
         }
         seen.hidden = !Occlusion.visible(opaque, cameraX, cameraY, cameraZ,
                 box[0] - 0.2, box[1] - 0.1, box[2] - 0.2, box[3] + 0.2, box[4] + 0.4, box[5] + 0.2);
         seen.checkedAt = now;
-        return !seen.hidden;
+        return seen.hidden;
     }
 }

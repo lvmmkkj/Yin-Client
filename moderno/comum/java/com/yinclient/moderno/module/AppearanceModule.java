@@ -2,6 +2,7 @@ package com.yinclient.moderno.module;
 
 import com.yinclient.module.Category;
 import com.yinclient.render.Theme;
+import com.yinclient.setting.BooleanSetting;
 import com.yinclient.setting.ColorSetting;
 import com.yinclient.setting.ModeSetting;
 import com.yinclient.setting.NumberSetting;
@@ -32,6 +33,12 @@ public final class AppearanceModule extends YinModule {
     private final NumberSetting opacity =register(new NumberSetting("Opacidade do menu (%)", 96, 60, 100, 2));
     private final NumberSetting overlay = register(new NumberSetting("Escurecer o jogo (%)", 40, 0, 80, 5));
     private final NumberSetting radius = register(new NumberSetting("Cantos do menu", 12, 0, 12, 1));
+
+    private final BooleanSetting toasts = register(new BooleanSetting("Aviso ao usar atalhos", true));
+
+    public boolean showToasts() {
+        return toasts.get();
+    }
 
     public AppearanceModule() {
         super(NAME, Category.UTILITY);

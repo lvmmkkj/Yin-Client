@@ -3,8 +3,10 @@ package com.yinclient.moderno.module;
 import com.yinclient.moderno.core.Canvas;
 import com.yinclient.moderno.core.Platform;
 import com.yinclient.module.Category;
+import com.yinclient.module.hud.TextFormat;
 import com.yinclient.setting.BooleanSetting;
 import com.yinclient.setting.ModeSetting;
+import com.yinclient.setting.StringSetting;
 
 final class Coordinates extends Hud {
 
@@ -13,6 +15,11 @@ final class Coordinates extends Hud {
 
     private final ModeSetting layout = register(new ModeSetting("Formato", "Vertical", "Vertical", "Horizontal"));
     private final BooleanSetting facing = register(new BooleanSetting("Direção", true));
+    private final StringSetting textX = register(new StringSetting("Texto do X", "X:", 32));
+    private final StringSetting textY = register(new StringSetting("Texto do Y", "Y:", 32));
+    private final StringSetting textZ = register(new StringSetting("Texto do Z", "Z:", 32));
+    private final StringSetting textFacing = register(new StringSetting("Texto da direção", "Direção:", 32));
+    private final StringSetting textRow = register(new StringSetting("Texto na horizontal", "XYZ:", 32));
     private final Platform platform;
 
     Coordinates(Platform platform) {
@@ -26,14 +33,17 @@ final class Coordinates extends Hud {
         int y = world ? (int) Math.floor(platform.y()) : 0;
         int z = world ? (int) Math.floor(platform.z()) : 0;
         String direction = Compass.name(world ? platform.yaw() : 0);
+        String labelX = TextFormat.colorize(textX.get()) + " " + x;
+        String labelY = TextFormat.colorize(textY.get()) + " " + y;
+        String labelZ = TextFormat.colorize(textZ.get()) + " " + z;
         if ("Horizontal".equals(layout.get())) {
-            String line = "XYZ: " + x + " " + y + " " + z;
+            String line = TextFormat.colorize(textRow.get()) + " " + x + " " + y + " " + z;
             return new String[]{facing.get() ? line + "  " + direction : line};
         }
         if (facing.get()) {
-            return new String[]{"X: " + x, "Y: " + y, "Z: " + z, "Direção: " + direction};
+            return new String[]{labelX, labelY, labelZ, TextFormat.colorize(textFacing.get()) + " " + direction};
         }
-        return new String[]{"X: " + x, "Y: " + y, "Z: " + z};
+        return new String[]{labelX, labelY, labelZ};
     }
 
     @Override

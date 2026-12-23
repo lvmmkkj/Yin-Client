@@ -32,6 +32,8 @@ public interface Scene {
         public final float current;
         public final float max;
         public final float absorption;
+        /** Distância do próprio jogador, em blocos. */
+        public float distance;
 
         public Health(String name, boolean player, float current, float max, float absorption) {
             this.name = name;

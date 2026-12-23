@@ -51,6 +51,7 @@ public final class Skins extends YinModule {
         share = new SkinShare(directory, team.staff(), line -> platform.runLater(() -> platform.tell(platform.line(line))));
         team.staff().onSkinPackets(share::receive);
         library.connect(share);
+        team.skinCommands(share::command);
     }
 
     public SkinLibrary library() {

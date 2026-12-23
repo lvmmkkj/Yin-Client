@@ -33,6 +33,16 @@ public final class Config {
         return Files.isRegularFile(file) || Files.isRegularFile(backup);
     }
 
+    /** Apaga o perfil e a cópia de segurança dele. */
+    public void delete() {
+        try {
+            Files.deleteIfExists(file);
+            Files.deleteIfExists(backup);
+        } catch (IOException e) {
+            System.err.println("[Yin Client] Não foi possível excluir o perfil: " + e.getMessage());
+        }
+    }
+
     /** Aplica o perfil salvo; sem arquivo legível, os módulos ficam no padrão. */
     public void load(List<YinModule> modules) {
         if (!read(file, modules)) {

@@ -34,6 +34,7 @@ final class HealthTags extends Hud {
     private final BooleanSetting numbers = register(new BooleanSetting("Número de vida", true));
     private final BooleanSetting absorption = register(new BooleanSetting("Mostrar absorção", true));
 
+    private final NumberSetting range = register(new NumberSetting("Alcance dos corações", 24, 8, 48, 4));
     private final Platform platform;
     private int targetId = -1;
     private long hitAt;
@@ -64,7 +65,7 @@ final class HealthTags extends Hud {
             return null;
         }
         Scene.Health health = platform.health(id);
-        if (health == null) {
+        if (health == null || health.distance > range.get().floatValue()) {
             return null;
         }
         // Corações próprios do Yin (fonte do client), como os desenhados sobre a cabeça no 1.8.9.

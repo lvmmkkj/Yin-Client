@@ -4,8 +4,10 @@ import com.yinclient.moderno.core.Canvas;
 import com.yinclient.moderno.core.GameKey;
 import com.yinclient.moderno.core.Platform;
 import com.yinclient.module.Category;
+import com.yinclient.module.hud.TextFormat;
 import com.yinclient.setting.BooleanSetting;
 import com.yinclient.setting.ColorSetting;
+import com.yinclient.setting.StringSetting;
 
 /** Teclas de movimento e botões do mouse, destacados enquanto pressionados. */
 final class Keystrokes extends Hud {
@@ -20,6 +22,10 @@ final class Keystrokes extends Hud {
     private final BooleanSetting showCps = register(new BooleanSetting("CPS no mouse", true));
     private final BooleanSetting showSpace = register(new BooleanSetting("Espaço", true));
     private final ColorSetting pressed = register(new ColorSetting("Cor ao pressionar", 0xB07C6CFF));
+    private final StringSetting textLeft = register(new StringSetting("Texto botão esquerdo", "LMB", 16));
+    private final StringSetting textRight = register(new StringSetting("Texto botão direito", "RMB", 16));
+    private final StringSetting textCps = register(new StringSetting("Texto do CPS", "CPS", 16));
+    private final StringSetting textSpace = register(new StringSetting("Texto do espaço", "", 16));
     private final Platform platform;
     private final Cps left = new Cps();
     private final Cps right = new Cps();
@@ -62,13 +68,17 @@ final class Keystrokes extends Hud {
         int y = 2 * step;
         if (showMouse.get()) {
             int half = (WIDTH - GAP) / 2;
-            mouse(canvas, "LMB", left, GameKey.ATTACK, 0, y, half);
-            mouse(canvas, "RMB", right, GameKey.USE, half + GAP, y, half);
+            mouse(canvas, TextFormat.colorize(textLeft.get()), left, GameKey.ATTACK, 0, y, half);
+            mouse(canvas, TextFormat.colorize(textRight.get()), right, GameKey.USE, half + GAP, y, half);
             y += MOUSE_HEIGHT + GAP;
         }
         if (showSpace.get()) {
             cell(canvas, 0, y, WIDTH, SPACE_HEIGHT, platform.keyDown(GameKey.JUMP));
-            fill(canvas, WIDTH / 4, y + SPACE_HEIGHT / 2, WIDTH / 2, 1, 0xFFFFFFFF);
+            if (textSpace.get().isEmpty()) {
+                fill(canvas, WIDTH / 4, y + SPACE_HEIGHT / 2, WIDTH / 2, 1, 0xFFFFFFFF);
+            } else {
+                centered(canvas, TextFormat.colorize(textSpace.get()), 0, y + 1, WIDTH);
+            }
         }
     }
 
@@ -81,7 +91,7 @@ final class Keystrokes extends Hud {
         cell(canvas, x, y, width, MOUSE_HEIGHT, platform.keyDown(key));
         if (showCps.get()) {
             centered(canvas, label, x, y + 3, width);
-            centered(canvas, clicks.perSecond() + " CPS", x, y + 12, width);
+            centered(canvas, clicks.perSecond() + " " + TextFormat.colorize(textCps.get()), x, y + 12, width);
         } else {
             centered(canvas, label, x, y + 7, width);
         }

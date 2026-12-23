@@ -20,6 +20,9 @@ final class MouseStrokes extends Hud {
     private static final String MINIMAL = "Minimalista";
     private static final String SQUARE = "Quadrado";
     private static final String CIRCLE = "Círculo";
+    private static final String DOT = "Ponto";
+    private static final String LINE = "Linha";
+    private static final String BOTH = "Ponto e linha";
     private static final float FULL_SPEED = 360.0F;
     private static final int TRAIL = 40;
     private static final int BUTTON = 13;
@@ -28,11 +31,13 @@ final class MouseStrokes extends Hud {
     private final ModeSetting model = register(
             new ModeSetting("Modelo", MODERN, MODERN, CLASSIC, LINES, ARROWS, MINIMAL));
     private final ModeSetting shape = register(new ModeSetting("Formato da área", CIRCLE, CIRCLE, SQUARE));
+    private final ModeSetting pointer = register(new ModeSetting("Estilo do ponteiro", DOT, DOT, BOTH, LINE));
     private final NumberSetting size = register(new NumberSetting("Altura da área", 56, 36, 100, 2));
     private final NumberSetting sensitivity = register(new NumberSetting("Sensibilidade", 1.0, 0.2, 3.0, 0.2));
     private final NumberSetting response = register(new NumberSetting("Resposta", 18, 6, 40, 2));
     private final NumberSetting dotSize = register(new NumberSetting("Tamanho do ponto", 5, 2, 10, 1));
     private final ColorSetting pointerColor = register(new ColorSetting("Cor do ponteiro", 0xFF8B9CFF));
+    private final BooleanSetting halo = register(new BooleanSetting("Brilho no ponteiro", true));
     private final BooleanSetting trail = register(new BooleanSetting("Rastro", true));
     private final NumberSetting trailLength = register(new NumberSetting("Comprimento do rastro", 16, 4, TRAIL, 2));
     private final BooleanSetting guides = register(new BooleanSetting("Linhas guia", true));
@@ -176,8 +181,17 @@ final class MouseStrokes extends Hud {
                         alpha << 24 | color & 0xFFFFFF);
             }
         }
-        fill(canvas, Math.round(cx + pointX * reach - dot / 2.0F), Math.round(cx + pointY * reach - dot / 2.0F),
-                dot, dot, color);
+        float x = cx + pointX * reach;
+        float y = cx + pointY * reach;
+        if (!DOT.equals(pointer.get())) {
+            line(canvas, cx, cx, x, y, color);
+        }
+        if (!LINE.equals(pointer.get())) {
+            if (halo.get()) {
+                fill(canvas, Math.round(x - dot), Math.round(y - dot), 2 * dot, 2 * dot, 0x30000000 | color & 0xFFFFFF);
+            }
+            fill(canvas, Math.round(x - dot / 2.0F), Math.round(y - dot / 2.0F), dot, dot, color);
+        }
     }
 
     private void classic(Canvas canvas, int side) {

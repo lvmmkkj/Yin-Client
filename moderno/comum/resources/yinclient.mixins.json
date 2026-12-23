@@ -5,7 +5,7 @@
   "client": [
     "AnimationMixin", "AttackMixin", "BlockOutlineMixin", "ChatDepthMixin", "ChatFillMixin", "ChatTabsMixin",
     "BobMixin", "BossOverlayAccess", "BossbarMixin", "CameraMixin", "ClickMixin", "CrosshairMixin",
-    "EffectsMixin", "EntityRenderMixin", "FontMixin", "FontTextureMixin", "GlassMixin", "FovMixin", "LayerAdder", "FieldColorsMixin", "ListColorsMixin", "MenuBackgroundMixin", "MenuFpsMixin", "MenuFpsTrackerMixin", "NineSliceMixin", "OnboardingMixin", "NameMixin", "OptionAccess", "OptionsMixin", "ParticleEngineMixin", "PlayerFovMixin", "PlayerLayerMixin",
+    "EffectsMixin", "EntityRenderMixin", "FontMixin", "FontTextureMixin", "GlassMixin", "FovMixin", "LayerAdder", "FieldColorsMixin", "ListColorsMixin", "MenuBackgroundMixin", "MenuFpsMixin", "MenuFpsTrackerMixin", "NineSliceMixin", "OnboardingMixin", "NameMixin", "OptionAccess", "OptionsMixin", "PauseMixin", "BlockEntityMixin", "CommandMixin", "ChatHistoryMixin", "ParticleEngineMixin", "PlayerFovMixin", "PlayerLayerMixin",
     "ScoreboardMixin", "ScrollMixin", "SkinMixin", "SplitterMixin", "TagMixin", "TabMixin", "TimeMixin", "TitleMixin", "TurnMixin", "WaterMixin", "WeatherMixin", "WorldMixin"
   ],
   "injectors": { "defaultRequire": 1 }

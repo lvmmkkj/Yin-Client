@@ -4,12 +4,15 @@ import com.yinclient.moderno.core.Canvas;
 import com.yinclient.moderno.core.Picture;
 import com.yinclient.moderno.core.Platform;
 import com.yinclient.moderno.ui.RoleArt;
+import com.yinclient.moderno.ui.StaffLoginView;
 import com.yinclient.module.Category;
 import com.yinclient.setting.BooleanSetting;
 import com.yinclient.setting.ColorSetting;
+import com.yinclient.staff.client.StaffCommands;
 import com.yinclient.staff.client.StaffService;
 import com.yinclient.staff.client.TeamList;
 import com.yinclient.staff.common.Role;
+import java.util.function.BiConsumer;
 
 import java.io.File;
 import java.io.IOException;
@@ -38,6 +41,13 @@ final class TabIcons extends YinModule {
     private final Map<String, Picture> pictures = new HashMap<>();
     private final Map<String, Boolean> failed = new HashMap<>();
     private boolean sharing = true;
+    private BiConsumer<String, String> skinCommands = (command, argument) -> {
+    };
+    private boolean askPassword;
+
+    void skinCommands(BiConsumer<String, String> handler) {
+        skinCommands = handler;
+    }
 
     TabIcons(Platform platform) {
         super("Tab Icons", Category.VISUAL);
@@ -79,8 +89,60 @@ final class TabIcons extends YinModule {
         return properties.getProperty(key, "").trim();
     }
 
+    /** Os mesmos comandos do 1.8.9; o módulo não precisa estar ligado. */
+    @Override
+    public boolean typed(String message, boolean own) {
+        return StaffCommands.handle(message, new StaffCommands.Actions() {
+            @Override
+            public void login(String password) {
+                if (password.isEmpty()) {
+                    askPassword = true;
+                } else {
+                    staff.login(password);
+                }
+            }
+
+            @Override
+            public void logout() {
+                staff.logout();
+            }
+
+            @Override
+            public void tag(String text) {
+                staff.setTag(text);
+            }
+
+            @Override
+            public void server(String address) {
+                try {
+                    staff.useServer(address);
+                } catch (IllegalArgumentException e) {
+                    platform.tell(platform.line("Uso: /servidorstaff <endereço:porta>"));
+                }
+            }
+
+            @Override
+            public void skin(String command, String argument) {
+                skinCommands.accept(command, argument);
+            }
+
+            @Override
+            public void help() {
+                StaffService.Member active = staff.getSelf();
+                for (String line : StaffCommands.help(active == null ? Role.MEMBRO : active.role)) {
+                    platform.tell(platform.line(line));
+                }
+            }
+        });
+    }
+
     @Override
     public void tick() {
+        // Aberta no tick seguinte porque o chat fecha a tela logo depois do comando.
+        if (askPassword && !platform.screenOpen()) {
+            askPassword = false;
+            platform.open(new StaffLoginView(platform, staff::login));
+        }
         if (sharing != share.get()) {
             sharing = share.get();
         }

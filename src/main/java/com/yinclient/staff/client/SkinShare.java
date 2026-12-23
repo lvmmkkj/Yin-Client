@@ -45,6 +45,10 @@ public final class SkinShare {
         final boolean thin;
         final String id;
 
+        public byte[] png() {
+            return png;
+        }
+
         public Own(byte[] png, boolean thin) {
             this.png = png;
             this.thin = thin;
