@@ -30,8 +30,24 @@ public final class MenuHooks {
         this.core = core;
     }
 
+    /** Só a tecla do chat: o "/" e a aba Servidor continuam abrindo o chat normal. */
+    private void redirectChatKey(GuiOpenEvent event) {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (event.gui == null || event.gui.getClass() != net.minecraft.client.gui.GuiChat.class
+                || mc.currentScreen != null || !org.lwjgl.input.Keyboard.getEventKeyState()
+                || org.lwjgl.input.Keyboard.getEventKey() != mc.gameSettings.keyBindChat.getKeyCode()
+                || !core.getChatModule().isEnabled() || !core.getChatModule().chatKeyOpensLastTab()) {
+            return;
+        }
+        String tab = com.yinclient.ui.staff.YinChatScreen.lastTab();
+        if (!"servidor".equals(tab)) {
+            event.gui = new com.yinclient.ui.staff.YinChatScreen(tab, "");
+        }
+    }
+
     @SubscribeEvent
     public void onOpen(GuiOpenEvent event) {
+        redirectChatKey(event);
         if (event.gui instanceof GuiMainMenu && core.getAppearance().customMainMenu()) {
             event.gui = new MainMenuScreen();
         }

@@ -15,6 +15,7 @@ import org.lwjgl.input.Keyboard;
 public class GlobalChatModule extends Module {
 
     private final KeybindSetting openKey = register(new KeybindSetting("Tecla do Yin Chat", Keyboard.KEY_Y));
+    private final BooleanSetting lastTab = register(new BooleanSetting("Tecla do chat abre a última aba", false));
     private final BooleanSetting closeOnSend = register(new BooleanSetting("Fechar ao enviar", true));
     private final BooleanSetting discord = register(new BooleanSetting("Mensagens do Discord", true));
     private final BooleanSetting time = register(new BooleanSetting("Mostrar horário", false));
@@ -37,6 +38,11 @@ public class GlobalChatModule extends Module {
     /** Tecla que abre a aba Yin Global; {@link KeybindSetting#NONE} sem atalho. */
     public int openKey() {
         return openKey.get();
+    }
+
+    /** A tecla normal do chat (T) reabre a aba usada por último, em vez do chat do servidor. */
+    public boolean chatKeyOpensLastTab() {
+        return lastTab.get();
     }
 
     public boolean closeOnSend() {

@@ -2,8 +2,6 @@ package com.yinclient.ui.staff;
 
 import com.yinclient.core.ClientCore;
 import com.yinclient.module.impl.utility.GlobalChatModule;
-import com.yinclient.render.RenderUtils;
-import com.yinclient.render.Theme;
 import com.yinclient.staff.client.GlobalChat;
 import com.yinclient.staff.common.ChatText;
 import net.minecraft.client.Minecraft;
@@ -27,8 +25,9 @@ public class YinChatScreen extends GuiScreen {
     private static final int TAB_HEIGHT = 13;
     private static final int LEFT = 4;
     private static final int PAD = 6;
-    private static final int ROW = 10;
-    private static final int HEADER = 16;
+    /** Altura de linha e margem do chat do próprio jogo. */
+    private static final int ROW = 9;
+    private static final int TEXT_X = 4;
     private static final int STAFF_COLOR = 0xFFE5636B;
 
     private final String tab;
@@ -98,7 +97,6 @@ public class YinChatScreen extends GuiScreen {
         if (chat == null || !chat.isEnabled()) {
             return;
         }
-        ClientCore.getInstance().getAppearance().applyTheme();
         int top = tabTop(screenHeight);
         int x = LEFT;
         for (String id : tabs(chat)) {
@@ -106,18 +104,15 @@ public class YinChatScreen extends GuiScreen {
             boolean on = id.equals(current);
             boolean hover = mouseX >= x && mouseX < x + width && mouseY >= top && mouseY < top + TAB_HEIGHT;
             int accent = accent(id);
-            RenderUtils.roundedRect(x, top, width, TAB_HEIGHT, 6,
-                    on ? 0xF0000000 | Theme.CONTROL & 0xFFFFFF : hover ? 0xE0000000 | Theme.SURFACE_HOVER & 0xFFFFFF
-                            : 0xC0000000 | Theme.PANEL & 0xFFFFFF);
+            drawRect(x, top, x + width, top + TAB_HEIGHT, on || hover ? 0xB0000000 : 0x80000000);
             if (on) {
-                RenderUtils.roundedBorder(x, top, width, TAB_HEIGHT, 6, accent & 0x00FFFFFF | 0xB0000000);
+                drawRect(x, top + TAB_HEIGHT - 1, x + width, top + TAB_HEIGHT, accent);
             }
-            RenderUtils.circle(x + 7, top + TAB_HEIGHT / 2F, 2, accent);
-            font.drawString(label(id), x + 12, top + 3, on ? Theme.TEXT : Theme.TEXT_MUTED);
+            font.drawStringWithShadow(label(id), x + 9, top + 3, on ? 0xFFFFFF : 0xAAAAAA);
             String count = unread(chat, id);
             if (!count.isEmpty()) {
                 int badge = font.getStringWidth(count) + 6;
-                RenderUtils.roundedRect(x + width - badge - 3, top + 2, badge, TAB_HEIGHT - 4, 4, accent);
+                drawRect(x + width - badge - 3, top + 2, x + width - 3, top + TAB_HEIGHT - 2, accent);
                 font.drawString(count, x + width - badge, top + 3, 0xFFFFFFFF);
             }
             x += width + 3;
@@ -142,8 +137,18 @@ public class YinChatScreen extends GuiScreen {
         return null;
     }
 
+    /** Aba escolhida por último: o servidor, o Yin Global ou o Staff. */
+    private static String lastTab = "servidor";
+
+    public static String lastTab() {
+        GlobalChat chat = chat();
+        // Quem saiu da equipe cai no Global.
+        return GlobalChat.STAFF.equals(lastTab) && (chat == null || !chat.isStaff()) ? GlobalChat.GLOBAL : lastTab;
+    }
+
     /** Abre a aba pedida; a do servidor volta para o chat normal. */
     public static void open(String id, String text) {
+        lastTab = id;
         Minecraft mc = Minecraft.getMinecraft();
         mc.displayGuiScreen("servidor".equals(id) ? new GuiChat(text == null ? "" : text) : new YinChatScreen(id, text));
     }
@@ -153,7 +158,7 @@ public class YinChatScreen extends GuiScreen {
     @Override
     public void initGui() {
         Keyboard.enableRepeatEvents(true);
-        input = new GuiTextField(0, fontRendererObj, LEFT + PAD, height - 11, width - 2 * (LEFT + PAD), 10);
+        input = new GuiTextField(0, fontRendererObj, TEXT_X, height - 12, width - 2 * TEXT_X, 12);
         input.setMaxStringLength(300);
         input.setEnableBackgroundDrawing(false);
         input.setFocused(true);
@@ -189,19 +194,17 @@ public class YinChatScreen extends GuiScreen {
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         GlobalChat chat = chat();
-        ClientCore.getInstance().getAppearance().applyTheme();
         int accent = accent(tab);
-        RenderUtils.roundedRect(LEFT, height - 14, width - 2 * LEFT, 12, 6, 0xE0000000 | Theme.PANEL & 0xFFFFFF);
-        RenderUtils.roundedBorder(LEFT, height - 14, width - 2 * LEFT, 12, 6, accent & 0x00FFFFFF | 0x90000000);
+        drawRect(2, height - 14, width - 2, height - 2, Integer.MIN_VALUE);
         input.drawTextBox();
         if (input.getText().isEmpty()) {
             fontRendererObj.drawString(GlobalChat.STAFF.equals(tab) ? "Mensagem para a equipe... (/ajuda)"
-                    : "Mensagem para o Global... (/ajuda)", LEFT + PAD + 2, height - 11, Theme.TEXT_MUTED);
+                    : "Mensagem para o Global... (/ajuda)", TEXT_X + 8, height - 11, 0x808080);
         }
         int panel = panelWidth();
         int chatWidth = panel - 2 * PAD;
         int bottom = tabTop(height) - 3;
-        int maxRows = Math.max(1, Math.min(18, (bottom - 4 - HEADER - PAD) / ROW));
+        int maxRows = Math.max(1, Math.min(20, (bottom - 4) / ROW));
         List<String> wrapped = new ArrayList<String>();
         List<GlobalChat.Line> owners = new ArrayList<GlobalChat.Line>();
         for (GlobalChat.Line line : chat.shown(tab)) {
@@ -214,47 +217,37 @@ public class YinChatScreen extends GuiScreen {
         rows.clear();
         rowLines.clear();
         int shown = Math.min(maxRows, wrapped.size());
-        // Poucas mensagens não encolhem o painel até sumir.
-        int body = Math.max(Math.min(4, maxRows), shown) * ROW + PAD;
-        int top = bottom - body - HEADER;
-        int alpha = options().background() >>> 24;
-        if (alpha != 0) {
-            // A opacidade segue a opção do fundo do chat.
-            int fill = Math.min(0xF0, alpha + 0x60) << 24;
-            RenderUtils.roundedRect(LEFT, top, panel, body + HEADER, 7, fill | Theme.PANEL & 0xFFFFFF);
-            RenderUtils.roundedBorder(LEFT, top, panel, body + HEADER, 7, Theme.BORDER);
-            RenderUtils.rect(LEFT + 1, top + HEADER - 1, panel - 2, 1, Theme.BORDER);
-        }
-        RenderUtils.circle(LEFT + PAD + 2, top + HEADER / 2F, 2.5F, accent);
-        String title = GlobalChat.STAFF.equals(tab) ? "Chat da equipe" : "Yin Global";
-        fontRendererObj.drawStringWithShadow(title, LEFT + PAD + 9, top + 4, Theme.TEXT);
-        String hint = scroll > 0 ? "rolado " + scroll : "Tab troca de aba";
-        int hintX = LEFT + panel - PAD - fontRendererObj.getStringWidth(hint);
-        if (hintX > LEFT + PAD + 12 + fontRendererObj.getStringWidth(title)) {
-            fontRendererObj.drawString(hint, hintX, top + 4, Theme.TEXT_MUTED);
+        // O mesmo fundo por linha do chat do servidor, com o módulo Chat Background valendo aqui também.
+        int back = ClientCore.getInstance().getModules().chatBackground(options().background());
+        if (scroll > 0) {
+            drawRect(2, bottom - (shown + 1) * ROW, 2 + panel, bottom - shown * ROW, back);
+            fontRendererObj.drawStringWithShadow("§7rolado " + scroll, TEXT_X, bottom - (shown + 1) * ROW + 1, 0xFFFFFF);
         }
         for (int i = 0; i < shown; i++) {
             int index = wrapped.size() - 1 - scroll - i;
             if (index < 0) {
                 break;
             }
-            int y = bottom - 3 - (i + 1) * ROW;
+            int y = bottom - (i + 1) * ROW;
             GlobalChat.Line line = owners.get(index);
             boolean chosen = selected != null && line.at == selected.at
                     && line.text.endsWith(selected.text.substring(Math.max(0, selected.text.length() - 20)));
-            boolean hover = selected == null && mouseX >= LEFT && mouseX < LEFT + panel && mouseY >= y
+            boolean hover = selected == null && mouseX >= 2 && mouseX < 2 + panel && mouseY >= y
                     && mouseY < y + ROW;
-            if (chosen || hover) {
-                RenderUtils.roundedRect(LEFT + 3, y, panel - 6, ROW, 3, chosen ? 0x38FFFFFF : 0x18FFFFFF);
-                RenderUtils.rect(LEFT + 3, y + 2, 1, ROW - 4, accent);
+            if (back >>> 24 != 0) {
+                drawRect(2, y, 2 + panel, y + ROW, back);
             }
-            fontRendererObj.drawStringWithShadow(wrapped.get(index), LEFT + PAD, y + 1, 0xFFFFFF);
+            if (chosen || hover) {
+                drawRect(2, y, 2 + panel, y + ROW, chosen ? 0x38FFFFFF : 0x18FFFFFF);
+            }
+            fontRendererObj.drawStringWithShadow(wrapped.get(index), TEXT_X, y + 1, 0xFFFFFF);
             rows.add(new int[]{y, y + ROW});
             rowLines.add(line);
         }
         if (wrapped.isEmpty()) {
-            fontRendererObj.drawString(chat.isEnabled() ? "Nenhuma mensagem ainda."
-                    : "Ligue o módulo Global Chat.", LEFT + PAD, bottom - 14, Theme.TEXT_MUTED);
+            drawRect(2, bottom - ROW, 2 + panel, bottom, back);
+            fontRendererObj.drawStringWithShadow(chat.isEnabled() ? "§7Nenhuma mensagem ainda."
+                    : "§7Ligue o módulo Global Chat.", TEXT_X, bottom - ROW + 1, 0xFFFFFF);
         }
         drawTabs(fontRendererObj, tab, mouseX, mouseY, height);
         drawMenu(mouseX, mouseY);
@@ -275,16 +268,15 @@ public class YinChatScreen extends GuiScreen {
         int h = 14 + actions.size() * 12 + 2;
         int x = Math.max(2, Math.min(menuX, width - w - 2));
         int y = Math.max(2, Math.min(menuY - h, tabTop(height) - 2 - h));
-        RenderUtils.roundedRect(x, y, w, h, 6, 0xFF000000 | Theme.PANEL & 0xFFFFFF);
-        RenderUtils.roundedBorder(x, y, w, h, 6, Theme.BORDER);
+        drawRect(x, y, x + w, y + h, 0xE0000000);
         fontRendererObj.drawStringWithShadow("§l" + title, x + 6, y + 4, accent(tab));
-        RenderUtils.rect(x + 1, y + 13, w - 2, 1, Theme.BORDER);
+        drawRect(x + 1, y + 13, x + w - 1, y + 14, 0x40FFFFFF);
         for (int i = 0; i < actions.size(); i++) {
             GlobalChat.Action action = actions.get(i);
             int top = y + 14 + i * 12;
             boolean hover = mouseX >= x && mouseX < x + w && mouseY >= top && mouseY < top + 12;
             if (hover) {
-                RenderUtils.roundedRect(x + 3, top, w - 6, 12, 3, 0x30FFFFFF);
+                drawRect(x + 1, top, x + w - 1, top + 12, 0x30FFFFFF);
             }
             fontRendererObj.drawStringWithShadow(action.label, x + 8, top + 2,
                     action.danger ? 0xFF6B6B : action.copy ? 0xAAAAAA : 0xFFFFFF);
@@ -322,7 +314,7 @@ public class YinChatScreen extends GuiScreen {
         }
         for (int i = 0; i < rows.size(); i++) {
             int[] row = rows.get(i);
-            if (mouseY >= row[0] && mouseY < row[1] && mouseX >= LEFT && mouseX < LEFT + panelWidth()) {
+            if (mouseY >= row[0] && mouseY < row[1] && mouseX >= 2 && mouseX < 2 + panelWidth()) {
                 GlobalChat.Line line = rowLines.get(i);
                 actions = chat().actions(line);
                 selected = actions.isEmpty() ? null : line;

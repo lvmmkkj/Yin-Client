@@ -25,6 +25,7 @@ import com.yinclient.staff.client.SkinShare;
 import com.yinclient.setting.KeybindSetting;
 import com.yinclient.staff.client.GlobalChat;
 import com.yinclient.staff.client.StaffCommands;
+import com.yinclient.module.impl.utility.ChatWindow;
 import com.yinclient.module.impl.utility.GlobalChatModule;
 import com.yinclient.staff.client.StaffService;
 import com.yinclient.staff.client.StaffTags;
@@ -111,6 +112,7 @@ public final class ClientCore {
     private final TabEditor tabEditor = new TabEditor(this::isClientUser);
     private final GlobalChatModule chatModule = new GlobalChatModule();
     private final CustomFont customFont = new CustomFont();
+    private final List<ChatWindow> chatWindows = new ArrayList<ChatWindow>();
     private StaffService staff;
     private GlobalChat globalChat;
     /** Linhas do chat global esperando o jogador entrar em um mundo. */
@@ -381,6 +383,11 @@ public final class ClientCore {
         modules.register(new SpotifyIntegration());
         modules.register(tabEditor);
         modules.register(chatModule);
+        for (int number = 1; number <= 3; number++) {
+            ChatWindow window = new ChatWindow(number, this::yinLines);
+            chatWindows.add(window);
+            modules.register(window);
+        }
         // Fora do catálogo: guarda no perfil a aparência dos menus.
         modules.register(appearance);
     }
@@ -545,6 +552,25 @@ public final class ClientCore {
             return;
         }
         modules.handleKey(key);
+    }
+
+    /** Entrega a mensagem do servidor às janelas separadas; verdadeiro para tirá-la do chat principal. */
+    public boolean routeChat(String plain, String formatted) {
+        boolean hide = false;
+        for (ChatWindow window : chatWindows) {
+            hide |= window.take(plain, formatted);
+        }
+        return hide;
+    }
+
+    private List<String> yinLines(String tab) {
+        List<String> result = new ArrayList<String>();
+        if (globalChat != null) {
+            for (GlobalChat.Line line : globalChat.shown(tab)) {
+                result.add(line.text);
+            }
+        }
+        return result;
     }
 
     public GlobalChatModule getChatModule() {

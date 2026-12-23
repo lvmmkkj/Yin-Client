@@ -204,8 +204,11 @@ public final class EventRouter {
     public void onChat(ClientChatReceivedEvent event) {
         // O tipo 2 é a linha acima da barra de itens, não o chat.
         if (event.type != 2 && isInGame()) {
-            core.getModules().chat(EnumChatFormatting.getTextWithoutFormattingCodes(
-                    event.message.getUnformattedText()));
+            String plain = EnumChatFormatting.getTextWithoutFormattingCodes(event.message.getUnformattedText());
+            core.getModules().chat(plain);
+            if (core.routeChat(plain, event.message.getFormattedText())) {
+                event.setCanceled(true);
+            }
         }
     }
 

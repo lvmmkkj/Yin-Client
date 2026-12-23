@@ -428,6 +428,36 @@ public final class ChatServerTest {
         assertTrue(server.chatModerate("unban", "Hank", "", "", "").contains("desbanido"), "console desbane");
         check("console modera como dono");
 
+        final java.util.List<String> said = new java.util.ArrayList<String>();
+        com.yinclient.staff.client.StaffService service = new com.yinclient.staff.client.StaffService(
+                java.nio.file.Files.createTempDirectory("yin-aviso").toFile(), "127.0.0.1:" + port,
+                new com.yinclient.staff.client.StaffService.Game() {
+                    public String playerName() {
+                        return "Ajudante2";
+                    }
+
+                    public void prove(String proofId) {
+                    }
+                }, new java.util.function.Consumer<String>() {
+                    public void accept(String text) {
+                        said.add(text);
+                    }
+                });
+        service.setChat(true);
+        for (int round = 0; round < 3; round++) {
+            for (int i = 0; i < 500 && service.getSelf() == null; i++) {
+                service.tick();
+                Thread.sleep(10);
+            }
+            assertTrue(service.getSelf() != null, "reconheceu a equipe na conexão " + (round + 1));
+            if (round < 2) {
+                service.accountChanged();
+            }
+        }
+        service.shutdown();
+        assertTrue(said.size() == 1, "aviso de cargo uma vez só, veio " + said);
+        check("reconectar não repete o aviso de cargo");
+
         server.stop();
         System.out.println("\nTODOS OS " + passed + " TESTES PASSARAM");
         System.exit(0);
@@ -456,6 +486,10 @@ public final class ChatServerTest {
         com.yinclient.module.impl.visual.cosmetics.Slot.migrateStyles(old);
         assertTrue("Anjo Pixel".equals(old.get("Asas").getAsString()), "estilo Pixel antigo mantido");
         check("cosméticos exclusivos só para booster e apoiador");
+
+        assertTrue(com.yinclient.module.impl.utility.ChatWindow.matches("vip, Loja", "[VIP] oi"), "palavra entra");
+        assertTrue(!com.yinclient.module.impl.utility.ChatWindow.matches("vip, ,", "bom dia"), "vazia não entra");
+        check("janela de chat filtra por palavra");
     }
 
     private static boolean perks(String member) {

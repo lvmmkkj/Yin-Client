@@ -104,6 +104,8 @@ public final class StaffService implements SkinShare.Server {
     private String account = "";
     private String token = "";
     private Member self;
+    /** Conta e cargo já avisados no chat nesta sessão do jogo. */
+    private String announced = "";
     private int retryIn;
 
     /**
@@ -225,6 +227,7 @@ public final class StaffService implements SkinShare.Server {
             notice.accept("Informe a senha de equipe.");
         } else {
             token = "";
+            announced = "";
             account = game.playerName();
             connect(password);
             notice.accept("Verificando acesso de equipe...");
@@ -233,6 +236,7 @@ public final class StaffService implements SkinShare.Server {
 
     public void logout() {
         send(Wire.packet("logout"));
+        announced = "";
         token = "";
         self = null;
         save();
@@ -337,21 +341,17 @@ public final class StaffService implements SkinShare.Server {
             account = Wire.text(packet, "user");
             token = Wire.text(packet, "token");
             save();
-            if (self != null) {
-                notice.accept("Equipe ativada: " + self.label());
-            }
+            announceStaff("Equipe ativada: ");
         } else if ("staff_auto".equals(type)) {
-            Member before = self;
             self = member(packet);
-            if (self != null && (before == null || before.role != self.role)) {
-                notice.accept("Equipe ativada pela conta original: " + self.label());
-            }
+            announceStaff("Equipe ativada pela conta original: ");
         } else if ("role".equals(type)) {
             self = member(packet);
             if (self != null) {
                 notice.accept("Sua etiqueta agora é " + self.label());
             }
         } else if ("expired".equals(type)) {
+            announced = "";
             token = "";
             self = null;
             save();
@@ -359,6 +359,15 @@ public final class StaffService implements SkinShare.Server {
         } else if ("error".equals(type)) {
             self = null;
             notice.accept(text);
+        }
+    }
+
+    /** Reconectar (troca de servidor, queda) não repete o aviso: só quando a conta ou o cargo muda. */
+    private void announceStaff(String text) {
+        String key = self == null ? announced : self.name.toLowerCase(Locale.ROOT) + ":" + self.role;
+        if (!key.equals(announced)) {
+            announced = key;
+            notice.accept(text + self.label());
         }
     }
 
