@@ -106,7 +106,7 @@
         </div>
       </div>
 
-      <div class="w-full md:w-[270px] space-y-2.5 shrink-0">
+      <div class="w-full md:w-[270px] space-y-2.5 shrink-0" data-tour="play">
         <div class="relative">
           <select aria-label="Perfil" bind:value={$chosenInstance} disabled={!$instances?.length}
             class="w-full appearance-none bg-[#0b0e16]/90 border border-white/15 hover:border-white/30 rounded-xl px-3.5 py-2.5 pr-9 text-xs font-semibold text-white outline-none cursor-pointer transition">

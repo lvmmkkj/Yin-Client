@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, type Component } from "svelte";
   import { getCurrentWindow } from "@tauri-apps/api/window";
-  import { House, Newspaper, UserRound, Layers, Blocks, Sparkles, Users, Settings as Cog, Minus, Square, X, ChevronsUpDown, FolderOpen, Terminal } from "@lucide/svelte";
+  import { House, Newspaper, UserRound, Layers, Blocks, Sparkles, Users, Settings as Cog, Minus, Square, X, ChevronsUpDown, FolderOpen, Terminal, CircleHelp } from "@lucide/svelte";
   import { api, applyLauncherUpdate, inTauri, launcherUpdate, setMinimized, subscribeLauncherEvents } from "./lib/bridge";
   import { startLogs } from "./lib/logs";
   import { startRunning } from "./lib/running";
@@ -15,6 +15,7 @@
   import { LOADER_LABEL } from "./lib/util";
   import Logo from "./components/Logo.svelte";
   import Face from "./components/Face.svelte";
+  import Tour from "./components/Tour.svelte";
   import Home from "./pages/Home.svelte";
 
   // Só o Início entra na abertura; as outras telas são carregadas quando visitadas.
@@ -45,6 +46,13 @@
   const selected = $derived($instances?.find((i) => i.id === $chosenInstance));
   const theme = $derived(themeOf($settings?.accent ?? "mono"));
   const ram = $derived(Math.round((selected?.maxMemoryMb ?? $settings?.defaultMemoryMb ?? 2048) / 102.4) / 10);
+
+  // O tour abre sozinho só até ser concluído ou pulado uma vez.
+  let tour = $state(localStorage.getItem("yin.tour") === null);
+  function closeTour(): void {
+    localStorage.setItem("yin.tour", "done");
+    tour = false;
+  }
 
   let online = $state<boolean | null>(null);
   let update = $state<{ version: string; busy: boolean; error?: string } | null>(null);
@@ -136,7 +144,7 @@
       <nav class="flex flex-col gap-1 min-h-0 overflow-y-auto">
         <div class="px-2.5 pt-1 pb-2 text-[10px] font-mono-num uppercase tracking-widest text-slate-500">Navegação</div>
         {#each TABS as tab (tab.id)}
-          <button type="button" class="sidebar-btn px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-300 flex items-center gap-2.5 whitespace-nowrap" class:active={$route.page === tab.id}
+          <button type="button" class="sidebar-btn px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-300 flex items-center gap-2.5 whitespace-nowrap" class:active={$route.page === tab.id} data-tour={tab.id}
             aria-current={$route.page === tab.id ? "page" : undefined} onclick={() => go(tab.id)}>
             <tab.icon class="w-4 h-4 shrink-0" />
             <span>{tab.label}</span>
@@ -146,7 +154,7 @@
       </nav>
 
       <div class="flex flex-col gap-2 pt-3 border-t border-white/[0.08]">
-        <button type="button" class="glass-card rounded-xl p-2.5 flex items-center gap-2.5 text-left w-full" class:accent-border={$route.page === "accounts"} onclick={() => go("accounts")}>
+        <button type="button" class="glass-card rounded-xl p-2.5 flex items-center gap-2.5 text-left w-full" class:accent-border={$route.page === "accounts"} data-tour="account" onclick={() => go("accounts")}>
           <Face uuid={me?.uuid ?? ""} name={me?.username ?? "?"} />
           <div class="min-w-0 flex-1 leading-tight">
             <div class="text-xs font-bold text-white truncate">{me?.username ?? "Entrar"}</div>
@@ -191,6 +199,7 @@
     </span>
     <div class="flex items-center gap-3 shrink-0">
       <button type="button" class="hover:text-white transition flex items-center gap-1" onclick={() => go("console")}><Terminal class="w-3.5 h-3.5" /> Console</button>
+      <button type="button" class="hover:text-white transition flex items-center gap-1" onclick={() => (tour = true)}><CircleHelp class="w-3.5 h-3.5" /> Tutorial</button>
       <span class="hidden sm:inline">Pasta do launcher</span>
       <button type="button" class="hover:text-white transition flex items-center gap-1" onclick={() => void api.openDataFolder().catch((e: unknown) => showToast(String(e)))}><FolderOpen class="w-3.5 h-3.5" /> Abrir</button>
     </div>
@@ -203,3 +212,6 @@
     <span>{$toast.text}</span>
   </div>
 </div>
+
+
+{#if tour}<Tour onclose={closeTour} />{/if}
