@@ -111,6 +111,9 @@ async fn apply_update(app: AppHandle) -> Result<(), String> {
 }
 
 fn main() {
+    // WebKitGTK: sem isto a janela fica preta em várias placas de vídeo (NVIDIA) e máquinas virtuais.
+    #[cfg(target_os = "linux")]
+    std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
     tauri::Builder::default()
         .setup(|_| {
             log::prune();

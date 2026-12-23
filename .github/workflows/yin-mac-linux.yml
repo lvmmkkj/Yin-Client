@@ -63,6 +63,8 @@ jobs:
           sleep 25
           if [ "$RUNNER_OS" = "macOS" ]; then screencapture -x "$2"; else import -window root "$2"; fi
           kill -0 $pid || exit 1
+          # Janela preta não conta como aberta.
+          if [ "$RUNNER_OS" = "Linux" ] && [ "$(identify -format %k "$2")" -lt 50 ]; then echo "Tela vazia"; exit 1; fi
           kill $pid
           FIM
           if [ "$RUNNER_OS" = "Linux" ]; then
