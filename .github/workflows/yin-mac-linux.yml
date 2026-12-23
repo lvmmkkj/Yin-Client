@@ -80,6 +80,8 @@ jobs:
             bash abrir.sh ${{ matrix.bin }} "$GITHUB_WORKSPACE/telas/launcher.png"
           fi
       - name: Abrir o jogo pelo launcher
+        # As máquinas Mac do GitHub não têm OpenGL: o jogo não abre a janela. Testar num Mac de verdade.
+        if: runner.os == 'Linux'
         working-directory: yin-launcher/src-tauri
         env:
           YIN_TEST_SHOT: ${{ github.workspace }}/telas/jogo.png
