@@ -93,7 +93,7 @@ public final class ShotsView implements View {
                     file.equals(selected) ? Theme.ON_ACCENT : Theme.TEXT, false);
             hits.add(hit);
         }
-        button(canvas, left + 4, top + panelHeight - 22, LIST - 8, "Abrir a pasta", mouseX, mouseY,
+        Hit.button(hits, canvas, left + 4, top + panelHeight - 22, LIST - 8, "Abrir a pasta", mouseX, mouseY,
                 () -> platform.openFile(shots.directory().toPath()));
 
         int x = left + LIST + 8;
@@ -121,23 +121,23 @@ public final class ShotsView implements View {
                     Theme.TEXT, false);
             canvas.text(MenuView.fit(canvas, "Quem tiver o link verá a imagem.", inner), x, buttons + 15,
                     Theme.TEXT_MUTED, false);
-            button(canvas, x, buttons + 36, half, "Enviar", mouseX, mouseY, () -> {
+            Hit.button(hits, canvas, x, buttons + 36, half, "Enviar", mouseX, mouseY, () -> {
                 confirming = false;
                 shots.upload(file, this::report);
             });
-            button(canvas, x + half + 4, buttons + 36, half, "Cancelar", mouseX, mouseY, () -> confirming = false);
+            Hit.button(hits, canvas, x + half + 4, buttons + 36, half, "Cancelar", mouseX, mouseY, () -> confirming = false);
             return;
         }
-        button(canvas, x, buttons + 2, third, "Copiar", mouseX, mouseY, () -> shots.copyImage(file, this::report));
-        button(canvas, x + third + 4, buttons + 2, third, "Abrir", mouseX, mouseY,
+        Hit.button(hits, canvas, x, buttons + 2, third, "Copiar", mouseX, mouseY, () -> shots.copyImage(file, this::report));
+        Hit.button(hits, canvas, x + third + 4, buttons + 2, third, "Abrir", mouseX, mouseY,
                 () -> platform.openFile(file.toPath()));
-        button(canvas, x + 2 * (third + 4), buttons + 2, third, "Excluir", mouseX, mouseY, () -> discard(file));
+        Hit.button(hits, canvas, x + 2 * (third + 4), buttons + 2, third, "Excluir", mouseX, mouseY, () -> discard(file));
         if (shots.links().get(file.getName()) != null) {
-            button(canvas, x, buttons + 20, half, "Copiar link", mouseX, mouseY,
+            Hit.button(hits, canvas, x, buttons + 20, half, "Copiar link", mouseX, mouseY,
                     () -> shots.copyLink(file, this::report));
-            button(canvas, x + half + 4, buttons + 20, half, "Abrir link", mouseX, mouseY, () -> shots.openLink(file));
+            Hit.button(hits, canvas, x + half + 4, buttons + 20, half, "Abrir link", mouseX, mouseY, () -> shots.openLink(file));
         } else {
-            button(canvas, x, buttons + 20, inner - 4, shots.isUploading(file) ? "Enviando..." : "Gerar link",
+            Hit.button(hits, canvas, x, buttons + 20, inner - 4, shots.isUploading(file) ? "Enviando..." : "Gerar link",
                     mouseX, mouseY, () -> confirming = !shots.isUploading(file));
         }
         canvas.text(MenuView.fit(canvas, "Excluir move para a subpasta " + ShotLibrary.TRASH + ".", inner), x,
@@ -156,43 +156,9 @@ public final class ShotsView implements View {
         }
     }
 
-    private void button(Canvas canvas, int x, int y, int width, String label, int mouseX, int mouseY,
-                        Runnable action) {
-        Hit hit = new Hit(x, y, width, 16, action);
-        canvas.fill(x, y, width, 16, hit.contains(mouseX, mouseY) ? Theme.CONTROL_HOVER : Theme.CONTROL);
-        String shown = MenuView.fit(canvas, label, width - 4);
-        canvas.text(shown, x + (width - canvas.textWidth(shown)) / 2, y + 4, Theme.TEXT, false);
-        hits.add(hit);
-    }
-
-    private static final class Hit {
-        private final int x;
-        private final int y;
-        private final int width;
-        private final int height;
-        private final Runnable action;
-
-        private Hit(int x, int y, int width, int height, Runnable action) {
-            this.x = x;
-            this.y = y;
-            this.width = width;
-            this.height = height;
-            this.action = action;
-        }
-
-        private boolean contains(int mouseX, int mouseY) {
-            return mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height;
-        }
-    }
-
     @Override
     public void click(int mouseX, int mouseY, int button) {
-        for (Hit hit : hits) {
-            if (button == 0 && hit.contains(mouseX, mouseY)) {
-                hit.action.run();
-                return;
-            }
-        }
+        Hit.click(hits, mouseX, mouseY, button);
     }
 
     @Override

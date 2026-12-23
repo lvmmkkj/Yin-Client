@@ -7,22 +7,17 @@ import com.yinclient.render.RenderUtils;
 import com.yinclient.render.Scissor;
 import com.yinclient.render.Theme;
 import com.yinclient.ui.Appearance;
-import com.yinclient.ui.MenuScale;
-import com.yinclient.ui.menu.MenuBackground;
-import com.yinclient.ui.widget.Canvas;
-import com.yinclient.ui.widget.Focus;
+import com.yinclient.ui.widget.YinScreen;
 import com.yinclient.skin.OfflineSkins;
 import com.yinclient.module.hud.HidesHud;
 import net.minecraft.client.gui.GuiScreen;
-import net.minecraft.client.gui.ScaledResolution;
-import net.minecraft.client.renderer.GlStateManager;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 
 import java.io.IOException;
 
 /** Tela própria dos cosméticos: um palco grande para o personagem e o catálogo ao lado. */
-public class CosmeticsScreen extends GuiScreen implements HidesHud {
+public class CosmeticsScreen extends YinScreen implements HidesHud {
 
     private static final int MARGIN = 8;
     private static final int MAX_WIDTH = 640;
@@ -36,14 +31,11 @@ public class CosmeticsScreen extends GuiScreen implements HidesHud {
     private final GuiScreen back;
     /** Para onde ir ao fechar o menu inteiro; {@code null} é o jogo. */
     private final GuiScreen exit;
-    private final Focus focus = new Focus();
     private final Cosmetics cosmetics;
     private final CosmeticsView catalog;
     private final PreviewCamera camera = new PreviewCamera();
     private final Appearance appearance;
 
-    private Canvas canvas;
-    private int pixelScale = 1;
     private int scroll;
     private int maxScroll;
     private int stageLeft;
@@ -66,15 +58,8 @@ public class CosmeticsScreen extends GuiScreen implements HidesHud {
     }
 
     @Override
-    public void initGui() {
-        Keyboard.enableRepeatEvents(true);
-        canvas = new Canvas(fontRendererObj, focus);
-    }
-
-    @Override
     public void onGuiClosed() {
-        Keyboard.enableRepeatEvents(false);
-        focus.clear();
+        super.onGuiClosed();
         profiles.save();
     }
 
@@ -83,45 +68,18 @@ public class CosmeticsScreen extends GuiScreen implements HidesHud {
         return false;
     }
 
-    private int menuX(int rawX) {
-        return rawX / pixelScale;
-    }
-
-    private int menuY(int rawY) {
-        return (mc.displayHeight - rawY - 1) / pixelScale;
+    @Override
+    protected boolean dimsWorld() {
+        return true;
     }
 
     @Override
-    public void drawScreen(int ignoredX, int ignoredY, float partialTicks) {
-        pixelScale = MenuScale.of(new ScaledResolution(mc).getScaleFactor(), mc.displayHeight);
-        int mouseX = menuX(Mouse.getX());
-        int mouseY = menuY(Mouse.getY());
-        if (focus.drag != null) {
-            if (Mouse.isButtonDown(0) || Mouse.isButtonDown(1)) {
-                focus.drag.accept(mouseX);
-            } else {
-                focus.drag = null;
-            }
-        }
-
-        int screenWidth = mc.displayWidth / pixelScale;
-        int screenHeight = mc.displayHeight / pixelScale;
-        appearance.applyTheme();
+    protected void draw(int screenWidth, int screenHeight) {
         int panelWidth = Math.min(MAX_WIDTH, screenWidth - 2 * MARGIN);
         int panelHeight = Math.min(MAX_HEIGHT, screenHeight - 2 * MARGIN);
         int left = (screenWidth - panelWidth) / 2;
         int top = (screenHeight - panelHeight) / 2;
 
-        if (mc.theWorld == null) {
-            MenuBackground.draw(width + 1, height + 1);
-        } else {
-            RenderUtils.rect(0, 0, width + 1, height + 1, Theme.OVERLAY);
-        }
-        float factor = pixelScale / (float) new ScaledResolution(mc).getScaleFactor();
-        GlStateManager.pushMatrix();
-        GlStateManager.scale(factor, factor, 1.0F);
-
-        canvas.begin(mouseX, mouseY);
         RenderUtils.roundedRect(left, top, panelWidth, panelHeight, Theme.PANEL_RADIUS, Theme.PANEL);
         drawHeader(left, top, panelWidth);
 
@@ -140,7 +98,6 @@ public class CosmeticsScreen extends GuiScreen implements HidesHud {
         if (appearance.showBorder()) {
             RenderUtils.roundedBorder(left, top, panelWidth, panelHeight, Theme.PANEL_RADIUS, Theme.BORDER);
         }
-        GlStateManager.popMatrix();
     }
 
     private void drawHeader(int left, int top, int panelWidth) {
@@ -218,17 +175,6 @@ public class CosmeticsScreen extends GuiScreen implements HidesHud {
             int barY = y + (catalogHeight - bar) * Math.min(scroll, maxScroll) / maxScroll;
             RenderUtils.roundedRect(x + catalogWidth - 3, barY, 3, bar, 1, Theme.CONTROL_HOVER);
         }
-    }
-
-    @Override
-    protected void mouseClicked(int mouseX, int mouseY, int button) throws IOException {
-        focus.clear();
-        canvas.click(menuX(Mouse.getEventX()), menuY(Mouse.getEventY()), button);
-    }
-
-    @Override
-    protected void mouseReleased(int mouseX, int mouseY, int state) {
-        focus.drag = null;
     }
 
     @Override

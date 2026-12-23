@@ -62,11 +62,32 @@ public abstract class GameBase implements Platform {
     }
 
     protected GameBase() {
+        ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> {
+            if (overlay || !taken(message)) {
+                return true;
+            }
+            // Escondida, ela não chega ao evento GAME; AutoGG e afins ainda precisam ver.
+            Hooks.chat(message.getString().replaceAll("\u00a7.", ""));
+            return false;
+        });
+        // As mensagens dos jogadores chegam por outro caminho que os avisos do servidor.
+        ClientReceiveMessageEvents.ALLOW_CHAT.register((message, signed, sender, params, at) -> !taken(message));
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
             if (!overlay) {
                 Hooks.chat(message.getString().replaceAll("\u00a7.", ""));
             }
         });
+    }
+
+    private static boolean taken(Component message) {
+        StringBuilder formatted = new StringBuilder();
+        Masks.styled(message, (style, text) -> formatted
+                .append(style.getColor() == null ? "\u00a7r"
+                        : String.format("\u00a7#%06x", style.getColor().getValue() & 0xFFFFFF))
+                .append(style.isBold() ? "\u00a7l" : "").append(style.isItalic() ? "\u00a7o" : "")
+                .append(style.isUnderlined() ? "\u00a7n" : "")
+                .append(style.isStrikethrough() ? "\u00a7m" : "").append(text));
+        return Hooks.takes(message.getString().replaceAll("\u00a7.", ""), formatted.toString());
     }
 
     /** O estilo de um botão do chat: o clique e a dica mudam entre as versões. */

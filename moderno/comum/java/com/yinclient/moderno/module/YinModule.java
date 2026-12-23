@@ -131,6 +131,11 @@ public abstract class YinModule {
         return true;
     }
 
+    /** Mensagem do chat do servidor, com as cores; verdadeiro para tirá-la do chat principal. */
+    public boolean takes(String plain, String formatted) {
+        return false;
+    }
+
     /** A cor do fundo de uma linha do chat; {@code original} traz a transparência do jogo. */
     public int chatBackground(int original) {
         return original;

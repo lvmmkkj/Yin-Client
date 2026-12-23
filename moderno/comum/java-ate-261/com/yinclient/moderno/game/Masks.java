@@ -74,4 +74,12 @@ public final class Masks {
             return true;
         };
     }
+
+    /** Percorre o texto em pedaços com o estilo de cada um; o nome do método mudou na 26.4. */
+    static void styled(FormattedText text, java.util.function.BiConsumer<Style, String> part) {
+        text.visit((style, piece) -> {
+            part.accept(style, piece);
+            return Optional.empty();
+        }, Style.EMPTY);
+    }
 }

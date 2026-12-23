@@ -19,10 +19,9 @@ public final class YinChatView implements View {
 
     public static final String SERVER = "servidor";
     private static final int TAB_HEIGHT = 14;
-    private static final int LEFT = 4;
-    private static final int PAD = 6;
-    private static final int ROW = 10;
-    private static final int HEADER = 16;
+    private static final int LEFT = 2;
+    private static final int TEXT_X = 4;
+    private static final int ROW = 9;
     private static final int STAFF_COLOR = 0xFFE5636B;
     private static final int TAB_KEY = 258;
 
@@ -31,6 +30,10 @@ public final class YinChatView implements View {
     private static GlobalChatHud options;
     /** Volta para o chat do servidor que abriu as abas do Yin. */
     private static Object serverChat;
+    /** Última aba usada, para a tecla do chat voltar a ela. */
+    private static String lastTab = SERVER;
+    /** Chat do jogo recém-aberto pela tecla, a trocar pela aba no próximo tick. */
+    private static Object pending;
 
     private final String tab;
     private final StringBuilder input;
@@ -88,9 +91,27 @@ public final class YinChatView implements View {
         return unread > 0 ? name + " §e" + Math.min(unread, 99) : name;
     }
 
+    /** O chat do jogo abriu com a caixa vazia (comandos com "/" continuam nele). */
+    public static void gameChatOpened(Object screen, String typed) {
+        if (chat != null && chat.isEnabled() && options.keyOpensLastTab() && !SERVER.equals(lastTab)
+                && (typed == null || typed.isEmpty())) {
+            pending = screen;
+        }
+    }
+
+    public static void openPending() {
+        if (pending != null) {
+            Object screen = pending;
+            pending = null;
+            String id = GlobalChat.STAFF.equals(lastTab) && !chat.isStaff() ? GlobalChat.GLOBAL : lastTab;
+            openTab(id, "", screen);
+        }
+    }
+
     /** Chamado pelos botões do chat do servidor. */
     public static void openTab(String id, String text, Object backToServer) {
         serverChat = backToServer;
+        lastTab = id;
         if (!SERVER.equals(id)) {
             platform.open(new YinChatView(id, text));
         }
@@ -100,6 +121,7 @@ public final class YinChatView implements View {
         if (id.equals(tab)) {
             return;
         }
+        lastTab = id;
         if (SERVER.equals(id)) {
             if (serverChat != null) {
                 platform.show(serverChat);
@@ -117,15 +139,9 @@ public final class YinChatView implements View {
                 : 0xFF000000 | options.accent();
     }
 
-    /** Caixa arredondada com borda de 1 pixel. */
-    private static void box(Canvas canvas, int x, int y, int width, int height, int radius, int fill, int border) {
-        Shapes.rounded(canvas, x, y, width, height, radius, border);
-        Shapes.rounded(canvas, x + 1, y + 1, width - 2, height - 2, radius - 1, fill);
-    }
-
-    /** Largura do painel de mensagens. */
+    /** Largura das faixas de mensagem. */
     private static int panelWidth(int screenWidth) {
-        return Math.min(options.chatWidth(), screenWidth - 2 * (LEFT + PAD)) + 2 * PAD;
+        return Math.min(options.chatWidth() + 2 * TEXT_X, screenWidth - 2 * LEFT);
     }
 
     @Override
@@ -139,34 +155,32 @@ public final class YinChatView implements View {
         blink++;
         screenWidth = width;
         int accent = accent(tab);
-        // Caixa de texto.
-        box(canvas, LEFT, height - 16, width - 2 * LEFT, 14, 6, 0xF0000000 | Theme.PANEL & 0x00FFFFFF,
-                Shapes.mix(Theme.BORDER, accent, 0.6F));
+        // Caixa de texto, como a do jogo.
+        canvas.fill(LEFT, height - 14, width - 2 * LEFT, 12, 0x80000000);
         String typed = input.toString();
-        int room = width - 2 * (LEFT + PAD) - 4;
+        int room = width - 2 * TEXT_X - 6;
         String visible = typed;
         while (canvas.textWidth(visible) > room && !visible.isEmpty()) {
             visible = visible.substring(1);
         }
         if (typed.isEmpty()) {
             canvas.text(GlobalChat.STAFF.equals(tab) ? "Mensagem para a equipe... (/ajuda)"
-                    : "Mensagem para o Global... (/ajuda)", LEFT + PAD + 3, height - 13, Theme.TEXT_MUTED, false);
+                    : "Mensagem para o Global... (/ajuda)", TEXT_X + 8, height - 12, Theme.TEXT_MUTED, true);
         } else {
-            canvas.text(visible, LEFT + PAD, height - 13, Theme.TEXT, true);
+            canvas.text(visible, TEXT_X, height - 12, 0xFFE0E0E0, true);
         }
         if (blink / 15 % 2 == 0) {
-            canvas.fill(LEFT + PAD + canvas.textWidth(visible), height - 14, 1, 10, 0xFFFFFFFF);
+            canvas.text("_", TEXT_X + canvas.textWidth(visible), height - 12, 0xFFE0E0E0, true);
         }
-        // Mensagens, de baixo para cima.
+        // Mensagens, de baixo para cima, cada uma na sua faixa como no chat do servidor.
         int panel = panelWidth(width);
-        int chatWidth = panel - 2 * PAD;
         int top = tabTop(height);
         int bottom = top - 3;
-        int maxRows = Math.max(1, Math.min(18, (bottom - 4 - HEADER - PAD) / ROW));
+        int maxRows = Math.max(1, Math.min(18, (bottom - 4) / ROW));
         List<String> wrapped = new ArrayList<>();
         List<GlobalChat.Line> owners = new ArrayList<>();
         for (GlobalChat.Line line : chat.shown(tab)) {
-            for (String part : wrap(canvas, line.text, chatWidth)) {
+            for (String part : wrap(canvas, line.text, panel - 2 * TEXT_X)) {
                 wrapped.add(part);
                 owners.add(line);
             }
@@ -175,64 +189,52 @@ public final class YinChatView implements View {
         rows.clear();
         rowLines.clear();
         int shown = Math.min(maxRows, wrapped.size());
-        // Poucas mensagens não encolhem o painel até sumir.
-        int body = Math.max(Math.min(4, maxRows), shown) * ROW + PAD;
-        int panelTop = bottom - body - HEADER;
-        int alpha = options.background() >>> 24;
-        if (alpha != 0) {
-            // A opacidade segue a opção do fundo do chat.
-            int fill = Math.min(0xF0, alpha + 0x60) << 24 | Theme.PANEL & 0x00FFFFFF;
-            Shapes.rounded(canvas, LEFT, panelTop, panel, body + HEADER, 7, fill);
-            canvas.fill(LEFT + 1, panelTop + HEADER - 1, panel - 2, 1, Theme.BORDER);
-        }
-        Shapes.rounded(canvas, LEFT + PAD, panelTop + HEADER / 2 - 2, 5, 5, 2, accent);
-        String title = GlobalChat.STAFF.equals(tab) ? "Chat da equipe" : "Yin Global";
-        canvas.text(title, LEFT + PAD + 9, panelTop + 4, Theme.TEXT, true);
-        String hint = scroll > 0 ? "rolado " + scroll : "Tab troca de aba";
-        int hintX = LEFT + panel - PAD - canvas.textWidth(hint);
-        if (hintX > LEFT + PAD + 12 + canvas.textWidth(title)) {
-            canvas.text(hint, hintX, panelTop + 4, Theme.TEXT_MUTED, false);
-        }
+        // A opacidade é a da opção; o módulo Chat Background vale aqui também.
+        int back = Hooks.chatBackground(options.background());
         for (int i = 0; i < shown; i++) {
             int index = wrapped.size() - 1 - scroll - i;
             if (index < 0) {
                 break;
             }
-            int y = bottom - 3 - (i + 1) * ROW;
+            int y = bottom - (i + 1) * ROW;
             GlobalChat.Line line = owners.get(index);
             boolean chosen = selected != null && line.at == selected.at
                     && line.text.endsWith(selected.text.substring(Math.max(0, selected.text.length() - 20)));
             boolean hover = selected == null && mouseX >= LEFT && mouseX < LEFT + panel && mouseY >= y
                     && mouseY < y + ROW;
-            if (chosen || hover) {
-                canvas.fill(LEFT + 3, y, panel - 6, ROW, chosen ? 0x38FFFFFF : 0x18FFFFFF);
-                canvas.fill(LEFT + 3, y + 2, 1, ROW - 4, accent);
+            if (back >>> 24 != 0) {
+                canvas.fill(LEFT, y, panel, ROW, back);
             }
-            canvas.rich(platform.rich(wrapped.get(index)), LEFT + PAD, y + 1, 0xFFFFFFFF, true);
+            if (chosen || hover) {
+                canvas.fill(LEFT, y, panel, ROW, chosen ? 0x38FFFFFF : 0x18FFFFFF);
+            }
+            canvas.rich(platform.rich(wrapped.get(index)), TEXT_X, y + 1, 0xFFFFFFFF, true);
             rows.add(new int[]{y, y + ROW});
             rowLines.add(line);
         }
         if (wrapped.isEmpty()) {
             canvas.text(chat.isEnabled() ? "Nenhuma mensagem ainda." : "Ligue o módulo Global Chat.",
-                    LEFT + PAD, bottom - 14, Theme.TEXT_MUTED, false);
+                    TEXT_X, bottom - ROW, Theme.TEXT_MUTED, true);
+        } else if (scroll > 0) {
+            canvas.text("rolado " + scroll, TEXT_X, bottom - (shown + 1) * ROW, Theme.TEXT_MUTED, true);
         }
-        // Abas.
+        // Abas retas; a ativa leva a linha da cor do chat.
         tabBoxes.clear();
         tabIds.clear();
         int x = LEFT;
         for (String[] entry : tabs()) {
             String id = entry[0];
-            int w = canvas.textWidth(ChatText.plain(entry[1], 40)) + 20;
+            int w = canvas.textWidth(ChatText.plain(entry[1], 40)) + 12;
             boolean on = id.equals(tab);
             boolean hover = mouseX >= x && mouseX < x + w && mouseY >= top && mouseY < top + TAB_HEIGHT;
-            int color = accent(id);
-            int fill = 0xF0000000 | (on ? Theme.CONTROL : hover ? Theme.SURFACE_HOVER : Theme.PANEL) & 0x00FFFFFF;
-            box(canvas, x, top, w, TAB_HEIGHT, 6, fill, on ? Shapes.mix(Theme.BORDER, color, 0.7F) : fill);
-            Shapes.rounded(canvas, x + 5, top + TAB_HEIGHT / 2 - 2, 4, 4, 2, color);
-            canvas.rich(platform.rich(entry[1]), x + 13, top + 3, on ? Theme.TEXT : Theme.TEXT_MUTED, false);
+            canvas.fill(x, top, w, TAB_HEIGHT, on || hover ? 0xB0000000 : 0x80000000);
+            if (on) {
+                canvas.fill(x, top + TAB_HEIGHT - 1, w, 1, accent(id));
+            }
+            canvas.rich(platform.rich(entry[1]), x + 6, top + 3, on ? Theme.TEXT : Theme.TEXT_MUTED, true);
             tabBoxes.add(new int[]{x, top, x + w, top + TAB_HEIGHT});
             tabIds.add(id);
-            x += w + 3;
+            x += w + 2;
         }
         drawMenu(canvas, width, height, mouseX, mouseY);
     }
@@ -251,7 +253,7 @@ public final class YinChatView implements View {
         int h = 14 + actions.size() * 12 + 2;
         int x = Math.max(2, Math.min(menuX, width - w - 2));
         int y = Math.max(2, Math.min(menuY - h, tabTop(height) - 2 - h));
-        box(canvas, x, y, w, h, 6, 0xFF000000 | Theme.PANEL & 0x00FFFFFF, Theme.BORDER);
+        canvas.fill(x, y, w, h, 0xE0000000);
         canvas.text(title, x + 6, y + 4, accent(tab), true);
         canvas.fill(x + 1, y + 13, w - 2, 1, Theme.BORDER);
         for (int i = 0; i < actions.size(); i++) {
@@ -259,7 +261,7 @@ public final class YinChatView implements View {
             int top = y + 14 + i * 12;
             boolean hover = mouseX >= x && mouseX < x + w && mouseY >= top && mouseY < top + 12;
             if (hover) {
-                Shapes.rounded(canvas, x + 3, top, w - 6, 12, 3, 0x30FFFFFF);
+                canvas.fill(x + 1, top, w - 2, 12, 0x30FFFFFF);
             }
             canvas.text(action.label, x + 8, top + 2,
                     action.danger ? 0xFFFF6B6B : action.copy ? 0xFFAAAAAA : 0xFFFFFFFF, true);
@@ -268,7 +270,7 @@ public final class YinChatView implements View {
     }
 
     /** Quebra a linha na largura, levando as cores de um pedaço para o próximo. */
-    private static List<String> wrap(Canvas canvas, String text, int width) {
+    public static List<String> wrap(Canvas canvas, String text, int width) {
         List<String> parts = new ArrayList<>();
         String rest = text;
         String carry = "";

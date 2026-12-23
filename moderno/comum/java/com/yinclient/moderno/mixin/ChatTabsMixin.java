@@ -26,6 +26,10 @@ public abstract class ChatTabsMixin extends Screen {
     @Inject(method = "init", at = @At("TAIL"))
     private void yin$tabs(CallbackInfo info) {
         Screen self = this;
+        // Só o chat comum: a tela de dormir também é um ChatScreen.
+        if (self.getClass() == ChatScreen.class) {
+            YinChatView.gameChatOpened(self, input == null ? "" : input.getValue());
+        }
         int x = 2;
         for (String[] tab : YinChatView.tabs()) {
             String id = tab[0];

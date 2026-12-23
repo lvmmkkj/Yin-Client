@@ -7,20 +7,16 @@ import com.yinclient.render.RenderUtils;
 import com.yinclient.render.Scissor;
 import com.yinclient.render.Theme;
 import com.yinclient.skin.OfflineSkins;
-import com.yinclient.ui.MenuScale;
+import com.yinclient.ui.widget.YinScreen;
 import com.yinclient.ui.menu.MenuBackground;
-import com.yinclient.ui.widget.Canvas;
-import com.yinclient.ui.widget.Focus;
 import net.minecraft.client.gui.GuiScreen;
-import net.minecraft.client.gui.ScaledResolution;
-import net.minecraft.client.renderer.GlStateManager;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 
 import java.io.IOException;
 
 /** A skin de uma conta offline: o personagem de um lado e as opções do outro. */
-public class SkinScreen extends GuiScreen {
+public class SkinScreen extends YinScreen {
 
     private static final int MAX_WIDTH = 460;
     private static final int MAX_HEIGHT = 300;
@@ -30,10 +26,7 @@ public class SkinScreen extends GuiScreen {
 
     private final GuiScreen back;
     private final String name;
-    private final Focus focus = new Focus();
     private SkinView view;
-    private Canvas canvas;
-    private int pixelScale = 1;
     private int scroll;
     private int maxScroll;
     private String message = "";
@@ -48,17 +41,10 @@ public class SkinScreen extends GuiScreen {
 
     @Override
     public void initGui() {
-        Keyboard.enableRepeatEvents(true);
-        canvas = new Canvas(fontRendererObj, focus);
+        super.initGui();
         if (view == null) {
             view = new SkinView(ClientCore.getInstance().getSkins(), name, text -> message = text);
         }
-    }
-
-    @Override
-    public void onGuiClosed() {
-        Keyboard.enableRepeatEvents(false);
-        focus.clear();
     }
 
     @Override
@@ -66,40 +52,15 @@ public class SkinScreen extends GuiScreen {
         return false;
     }
 
-    private int menuX(int rawX) {
-        return rawX / pixelScale;
-    }
-
-    private int menuY(int rawY) {
-        return (mc.displayHeight - rawY - 1) / pixelScale;
-    }
-
     @Override
-    public void drawScreen(int ignoredX, int ignoredY, float partialTicks) {
-        ClientCore.getInstance().getAppearance().applyTheme();
-        int gameScale = new ScaledResolution(mc).getScaleFactor();
-        pixelScale = MenuScale.of(gameScale, mc.displayHeight);
-        int mouseX = menuX(Mouse.getX());
+    protected void draw(int screenWidth, int screenHeight) {
         int mouseY = menuY(Mouse.getY());
-        if (focus.drag != null) {
-            if (Mouse.isButtonDown(0)) {
-                focus.drag.accept(mouseX);
-            } else {
-                focus.drag = null;
-            }
-        }
-        int screenWidth = mc.displayWidth / pixelScale;
-        int screenHeight = mc.displayHeight / pixelScale;
         int panelWidth = Math.min(MAX_WIDTH, screenWidth - 16);
         int panelHeight = Math.min(MAX_HEIGHT, screenHeight - 16);
         int left = (screenWidth - panelWidth) / 2;
         int top = (screenHeight - panelHeight) / 2;
 
-        GlStateManager.pushMatrix();
-        float factor = pixelScale / (float) gameScale;
-        GlStateManager.scale(factor, factor, 1.0F);
         MenuBackground.draw(screenWidth, screenHeight);
-        canvas.begin(mouseX, mouseY);
         RenderUtils.roundedRect(left, top, panelWidth, panelHeight, Theme.PANEL_RADIUS, 0xF4000000 | Theme.PANEL);
 
         int headerY = top + (HEADER - Theme.CONTROL_HEIGHT) / 2;
@@ -137,7 +98,6 @@ public class SkinScreen extends GuiScreen {
             fontRendererObj.drawString(fontRendererObj.trimStringToWidth(message, width), x,
                     contentTop + height + 4, Theme.TEXT_MUTED);
         }
-        GlStateManager.popMatrix();
     }
 
     private void drawStage(int x, int y, int width, int height) {
@@ -159,17 +119,6 @@ public class SkinScreen extends GuiScreen {
             float start = turn;
             canvas.focus.drag = position -> turn = start + (position - mx) * 1.6F;
         });
-    }
-
-    @Override
-    protected void mouseClicked(int mouseX, int mouseY, int button) throws IOException {
-        focus.clear();
-        canvas.click(menuX(Mouse.getEventX()), menuY(Mouse.getEventY()), button);
-    }
-
-    @Override
-    protected void mouseReleased(int mouseX, int mouseY, int state) {
-        focus.drag = null;
     }
 
     @Override

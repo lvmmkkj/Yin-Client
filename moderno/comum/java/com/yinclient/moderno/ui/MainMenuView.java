@@ -12,7 +12,6 @@ import com.yinclient.ui.menu.SocialLinks;
 import java.util.ArrayList;
 import java.util.List;
 
-
 /** Tela inicial do client, no desenho do 1.8.9: marca e botões ao centro. */
 public final class MainMenuView implements View {
 
@@ -31,26 +30,6 @@ public final class MainMenuView implements View {
     public MainMenuView(YinCore core) {
         this.core = core;
         this.platform = core.platform();
-    }
-
-    private static final class Hit {
-        private final int x;
-        private final int y;
-        private final int width;
-        private final int height;
-        private final Runnable action;
-
-        private Hit(int x, int y, int width, int height, Runnable action) {
-            this.x = x;
-            this.y = y;
-            this.width = width;
-            this.height = height;
-            this.action = action;
-        }
-
-        private boolean contains(int px, int py) {
-            return px >= x && px < x + width && py >= y && py < y + height;
-        }
     }
 
     @Override

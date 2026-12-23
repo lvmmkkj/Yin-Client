@@ -1,30 +1,23 @@
 package com.yinclient.ui.screenshot;
 
-import com.yinclient.core.ClientCore;
 import com.yinclient.module.impl.utility.ScreenshotUploader;
 import com.yinclient.render.RenderUtils;
 import com.yinclient.render.Theme;
 import com.yinclient.screenshot.ShotLibrary;
 import com.yinclient.screenshot.ShotTexture;
 import com.yinclient.screenshot.ShotUploader;
-import com.yinclient.ui.MenuScale;
-import com.yinclient.ui.menu.MenuBackground;
+import com.yinclient.ui.widget.YinScreen;
 import com.yinclient.ui.widget.Canvas;
-import com.yinclient.ui.widget.Focus;
 import com.yinclient.module.hud.HidesHud;
-import net.minecraft.client.gui.GuiScreen;
-import net.minecraft.client.gui.ScaledResolution;
-import net.minecraft.client.renderer.GlStateManager;
 import org.apache.logging.log4j.LogManager;
 import org.lwjgl.input.Keyboard;
-import org.lwjgl.input.Mouse;
 
 import java.io.File;
 import java.io.IOException;
 import java.util.List;
 
 /** Capturas recentes: prévia grande, cópia, abertura, link público e exclusão. */
-public class ScreenshotScreen extends GuiScreen implements HidesHud {
+public class ScreenshotScreen extends YinScreen implements HidesHud {
 
     private enum Step {
         NONE, UPLOAD, DELETE
@@ -38,18 +31,15 @@ public class ScreenshotScreen extends GuiScreen implements HidesHud {
     private static final int PREVIEW_PIXELS = 640;
 
     private final ScreenshotUploader shots;
-    private final Focus focus = new Focus();
     private File initial;
     private Step step;
     private List<File> files;
     private int index;
-    private Canvas canvas;
     private ShotTexture texture;
     /** Muda a cada imagem pedida, para descartar respostas atrasadas. */
     private int request;
     private boolean closed;
     private String status = "";
-    private int pixelScale = 1;
 
     public ScreenshotScreen(ScreenshotUploader shots, File initial, boolean askUpload) {
         this.shots = shots;
@@ -59,7 +49,8 @@ public class ScreenshotScreen extends GuiScreen implements HidesHud {
 
     @Override
     public void initGui() {
-        canvas = new Canvas(fontRendererObj, focus);
+        super.initGui();
+        Keyboard.enableRepeatEvents(false);
         closed = false;
         if (files == null) {
             reload();
@@ -114,6 +105,7 @@ public class ScreenshotScreen extends GuiScreen implements HidesHud {
 
     @Override
     public void onGuiClosed() {
+        super.onGuiClosed();
         closed = true;
         releasePreview();
         files = null;
@@ -134,26 +126,17 @@ public class ScreenshotScreen extends GuiScreen implements HidesHud {
     }
 
     @Override
-    public void drawScreen(int ignoredX, int ignoredY, float partialTicks) {
-        ClientCore.getInstance().getAppearance().applyTheme();
-        int gameScale = new ScaledResolution(mc).getScaleFactor();
-        pixelScale = MenuScale.of(gameScale, mc.displayHeight);
-        int screenWidth = mc.displayWidth / pixelScale;
-        int screenHeight = mc.displayHeight / pixelScale;
+    protected boolean dimsWorld() {
+        return true;
+    }
+
+    @Override
+    protected void draw(int screenWidth, int screenHeight) {
         int panelWidth = Math.min(WIDTH, screenWidth - 2 * MARGIN);
         int panelHeight = Math.min(HEIGHT, screenHeight - 2 * MARGIN);
         int left = (screenWidth - panelWidth) / 2;
         int top = (screenHeight - panelHeight) / 2;
 
-        if (mc.theWorld == null) {
-            MenuBackground.draw(width + 1, height + 1);
-        } else {
-            RenderUtils.rect(0, 0, width + 1, height + 1, Theme.OVERLAY);
-        }
-        float factor = pixelScale / (float) gameScale;
-        GlStateManager.pushMatrix();
-        GlStateManager.scale(factor, factor, 1.0F);
-        canvas.begin(Mouse.getX() / pixelScale, (mc.displayHeight - Mouse.getY() - 1) / pixelScale);
         RenderUtils.roundedRect(left, top, panelWidth, panelHeight, Theme.PANEL_RADIUS, Theme.PANEL);
         RenderUtils.roundedBorder(left, top, panelWidth, panelHeight, Theme.PANEL_RADIUS, Theme.BORDER);
 
@@ -180,7 +163,6 @@ public class ScreenshotScreen extends GuiScreen implements HidesHud {
             drawNavigation(file, imageX, top + panelHeight - 22, imageWidth);
             drawActions(file, imageX + imageWidth + 8, imageY, side, imageHeight + 22);
         }
-        GlStateManager.popMatrix();
     }
 
     private void centered(String text, int x, int y, int width) {
@@ -267,12 +249,6 @@ public class ScreenshotScreen extends GuiScreen implements HidesHud {
             status = "Não foi possível excluir. Veja o log.";
         }
         reload();
-    }
-
-    @Override
-    protected void mouseClicked(int mouseX, int mouseY, int button) throws IOException {
-        canvas.click(Mouse.getEventX() / pixelScale, (mc.displayHeight - Mouse.getEventY() - 1) / pixelScale,
-                button);
     }
 
     @Override

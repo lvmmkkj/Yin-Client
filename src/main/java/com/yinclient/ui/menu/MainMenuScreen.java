@@ -9,45 +9,37 @@ import com.yinclient.render.RoleBadge;
 import com.yinclient.render.SmoothIcon;
 import com.yinclient.render.Wordmark;
 import com.yinclient.render.Theme;
-import com.yinclient.ui.MenuScale;
+import com.yinclient.ui.widget.YinScreen;
 import com.yinclient.ui.Motion;
 import com.yinclient.ui.account.AccountsScreen;
 import com.yinclient.util.Desktops;
 import com.yinclient.ui.clickgui.ClickGuiScreen;
 import com.yinclient.ui.clickgui.CosmeticsScreen;
 import com.yinclient.ui.hud.HudEditorScreen;
-import com.yinclient.ui.widget.Canvas;
-import com.yinclient.ui.widget.Focus;
 import net.minecraft.client.audio.PositionedSoundRecord;
 import net.minecraft.client.gui.GuiLanguage;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.ServerList;
 import net.minecraft.client.gui.GuiOptions;
-import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.GuiSelectWorld;
-import net.minecraft.client.gui.ScaledResolution;
-import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.fml.client.FMLClientHandler;
 import net.minecraftforge.fml.client.GuiModList;
 import org.lwjgl.input.Keyboard;
-import org.lwjgl.input.Mouse;
 
 import java.io.IOException;
 
 /** Tela inicial do client, no desenho do protótipo: marca e botões ao centro. */
-public class MainMenuScreen extends GuiScreen {
+public class MainMenuScreen extends YinScreen {
 
     private static final String COPYRIGHT = "Copyright Mojang AB. Do not distribute!";
     private static final SmoothIcon WORDMARK = new SmoothIcon(g -> Wordmark.paint(g, SmoothIcon.GRID));
     private final SocialLinks social = SocialLinks.load();
-    private Canvas canvas;
     private ServerList servers;
-    private int pixelScale = 1;
 
     @Override
     public void initGui() {
-        canvas = new Canvas(fontRendererObj, new Focus());
+        super.initGui();
         servers = new ServerList(mc);
         servers.loadServerList();
         // Sem isto o Forge quebra ao entrar direto num servidor, sem passar pela lista do jogo.
@@ -55,24 +47,13 @@ public class MainMenuScreen extends GuiScreen {
     }
 
     @Override
-    public void drawScreen(int ignoredX, int ignoredY, float partialTicks) {
-        ClientCore.getInstance().getAppearance().applyTheme();
-        int gameScale = new ScaledResolution(mc).getScaleFactor();
-        pixelScale = MenuScale.of(gameScale, mc.displayHeight);
-        int screenWidth = mc.displayWidth / pixelScale;
-        int screenHeight = mc.displayHeight / pixelScale;
-
-        GlStateManager.pushMatrix();
-        float factor = pixelScale / (float) gameScale;
-        GlStateManager.scale(factor, factor, 1.0F);
+    protected void draw(int screenWidth, int screenHeight) {
         MenuBackground.draw(screenWidth, screenHeight);
-        canvas.begin(mouseX(Mouse.getX()), mouseY(Mouse.getY()));
 
         account();
         topActions(screenWidth);
         center(screenWidth, screenHeight);
         footer(screenWidth, screenHeight);
-        GlStateManager.popMatrix();
     }
 
     /** Cartão do jogador no canto superior esquerdo; o clique abre as contas. */
@@ -179,8 +160,11 @@ public class MainMenuScreen extends GuiScreen {
             RenderUtils.circle(x + 8, y + 8, 2, 0xFF34D399);
             fontRendererObj.drawString(names[i], x + 14, y + 4, Theme.TEXT);
             canvas.area(x, y, chip, 16, (mx, b) -> {
-                click();
-                FMLClientHandler.instance().connectToServer(this, server);
+                // Clique repetido enquanto o Forge faz o ping abriria uma segunda conexão.
+                if (mc.currentScreen == this) {
+                    click();
+                    FMLClientHandler.instance().connectToServer(this, server);
+                }
             });
             x += chip + 4;
         }
@@ -273,19 +257,6 @@ public class MainMenuScreen extends GuiScreen {
     private void click() {
         mc.getSoundHandler().playSound(
                 PositionedSoundRecord.create(new ResourceLocation("gui.button.press"), 1.0F));
-    }
-
-    private int mouseX(int rawX) {
-        return rawX / pixelScale;
-    }
-
-    private int mouseY(int rawY) {
-        return (mc.displayHeight - rawY - 1) / pixelScale;
-    }
-
-    @Override
-    protected void mouseClicked(int mouseX, int mouseY, int button) throws IOException {
-        canvas.click(mouseX(Mouse.getEventX()), mouseY(Mouse.getEventY()), button);
     }
 
     @Override

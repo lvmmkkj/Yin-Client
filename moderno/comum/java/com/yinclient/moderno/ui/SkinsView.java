@@ -97,7 +97,7 @@ public final class SkinsView implements View {
             canvas.text(MenuView.fit(canvas, "Pasta vazia.", LIST - 12), left + 6, top + HEADER + 3,
                     Theme.TEXT_MUTED, false);
         }
-        button(canvas, left + 4, top + panelHeight - 22, LIST - 8, "Abrir a pasta", mouseX, mouseY,
+        Hit.button(hits, canvas, left + 4, top + panelHeight - 22, LIST - 8, "Abrir a pasta", mouseX, mouseY,
                 () -> platform.openFile(library.folder().toPath()));
 
         int x = left + LIST + 8;
@@ -120,9 +120,9 @@ public final class SkinsView implements View {
 
         int half = (inner - 4) / 2;
         String file = selected;
-        button(canvas, x, buttons + 2, half, "Usar esta skin", mouseX, mouseY, () -> use(file));
-        button(canvas, x + half + 4, buttons + 2, half, "Skin do jogo", mouseX, mouseY, this::reset);
-        button(canvas, x, buttons + 20, inner,
+        Hit.button(hits, canvas, x, buttons + 2, half, "Usar esta skin", mouseX, mouseY, () -> use(file));
+        Hit.button(hits, canvas, x + half + 4, buttons + 2, half, "Skin do jogo", mouseX, mouseY, this::reset);
+        Hit.button(hits, canvas, x, buttons + 20, inner,
                 "Braços: " + (library.isThin(name) ? "finos (Alex)" : "normais (Steve)"), mouseX, mouseY, this::arms);
 
         int field = x;
@@ -132,14 +132,14 @@ public final class SkinsView implements View {
         canvas.text(MenuView.fit(canvas, shown, fieldWidth - 6), field + 3, buttons + 42,
                 nick.isEmpty() && !typing ? Theme.TEXT_MUTED : Theme.TEXT, false);
         hits.add(new Hit(field, buttons + 38, fieldWidth, 16, () -> typing = true));
-        button(canvas, x + fieldWidth + 4, buttons + 38, half, library.isDownloading() ? "Buscando..." : "Copiar",
+        Hit.button(hits, canvas, x + fieldWidth + 4, buttons + 38, half, library.isDownloading() ? "Buscando..." : "Copiar",
                 mouseX, mouseY, this::copy);
 
         SkinShare share = library.share();
         if (share != null && offline) {
-            button(canvas, x, buttons + 56, half, "Compartilhar: " + (share.isSharing() ? "sim" : "não"), mouseX,
+            Hit.button(hits, canvas, x, buttons + 56, half, "Compartilhar: " + (share.isSharing() ? "sim" : "não"), mouseX,
                     mouseY, () -> share.setSharing(!share.isSharing()));
-            button(canvas, x + half + 4, buttons + 56, half, "Ver outros: " + (share.isViewing() ? "sim" : "não"),
+            Hit.button(hits, canvas, x + half + 4, buttons + 56, half, "Ver outros: " + (share.isViewing() ? "sim" : "não"),
                     mouseX, mouseY, () -> share.setViewing(!share.isViewing()));
         }
         String message = !status.isEmpty() ? status : library.status();
@@ -192,44 +192,10 @@ public final class SkinsView implements View {
         typing = false;
     }
 
-    private void button(Canvas canvas, int x, int y, int width, String label, int mouseX, int mouseY,
-                        Runnable action) {
-        Hit hit = new Hit(x, y, width, 16, action);
-        canvas.fill(x, y, width, 16, hit.contains(mouseX, mouseY) ? Theme.CONTROL_HOVER : Theme.CONTROL);
-        String shown = MenuView.fit(canvas, label, width - 4);
-        canvas.text(shown, x + (width - canvas.textWidth(shown)) / 2, y + 4, Theme.TEXT, false);
-        hits.add(hit);
-    }
-
-    private static final class Hit {
-        private final int x;
-        private final int y;
-        private final int width;
-        private final int height;
-        private final Runnable action;
-
-        private Hit(int x, int y, int width, int height, Runnable action) {
-            this.x = x;
-            this.y = y;
-            this.width = width;
-            this.height = height;
-            this.action = action;
-        }
-
-        private boolean contains(int mouseX, int mouseY) {
-            return mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height;
-        }
-    }
-
     @Override
     public void click(int mouseX, int mouseY, int button) {
         typing = false;
-        for (Hit hit : hits) {
-            if (button == 0 && hit.contains(mouseX, mouseY)) {
-                hit.action.run();
-                return;
-            }
-        }
+        Hit.click(hits, mouseX, mouseY, button);
     }
 
     @Override

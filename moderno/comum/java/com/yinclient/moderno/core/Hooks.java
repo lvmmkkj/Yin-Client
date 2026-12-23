@@ -487,6 +487,19 @@ public final class Hooks {
         }
     }
 
+    /** @return verdadeiro se alguma janela de chat pede a mensagem fora do chat principal. */
+    public static boolean takes(String plain, String formatted) {
+        boolean hide = false;
+        if (core != null) {
+            for (YinModule module : core.modules()) {
+                if (module.isEnabled()) {
+                    hide |= module.takes(plain, formatted);
+                }
+            }
+        }
+        return hide;
+    }
+
     public static boolean masking() {
         if (core != null) {
             for (YinModule module : core.modules()) {

@@ -184,4 +184,15 @@ public final class ChatText {
     public static String fold(String text) {
         return Normalizer.normalize(text, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
     }
+
+    /** Verdadeiro se a mensagem tem uma das palavras separadas por vírgula, sem diferenciar maiúsculas. */
+    public static boolean matches(String words, String message) {
+        String lower = message.toLowerCase(java.util.Locale.ROOT);
+        for (String word : words.toLowerCase(java.util.Locale.ROOT).split(",")) {
+            if (!word.trim().isEmpty() && lower.contains(word.trim())) {
+                return true;
+            }
+        }
+        return false;
+    }
 }

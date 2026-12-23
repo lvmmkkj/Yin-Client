@@ -43,6 +43,9 @@ final class ModuleInfo {
         TEXTS.put("Custom Font", "Fonte mais limpa; desligue para usar a do Minecraft.");
         TEXTS.put("Main Menu", "Tela inicial no estilo do Yin.");
         TEXTS.put("Global Chat", "Chat do Yin e do Discord; abra pela aba ou tecla Y.");
+        for (int i = 1; i <= 3; i++) {
+            TEXTS.put("Chat Separado " + i, "Janela de chat à parte: Yin Chat ou mensagens filtradas.");
+        }
         TEXTS.put("Tab Icons", "Mostra ícones de equipe na lista do Tab.");
         TEXTS.put("Skins", "Troca a sua skin.");
         TEXTS.put("Coordinates", "Mostra as suas coordenadas.");

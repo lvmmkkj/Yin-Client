@@ -11,6 +11,9 @@ import com.yinclient.staff.client.GlobalChat;
 import com.yinclient.staff.client.StaffService;
 import com.yinclient.staff.common.Role;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Chat do Yin: opções, indicador no HUD e as abas Global e Staff em cima do chat
  * ({@link com.yinclient.moderno.ui.YinChatView}). A conversa usa a mesma ligação com o servidor
@@ -21,6 +24,7 @@ public final class GlobalChatHud extends YinModule {
     private static final String NO_KEY = "Nenhuma";
 
     private final ModeSetting openKey = register(new ModeSetting("Tecla do Yin Chat", Hotkey.Y.label(), keys()));
+    private final BooleanSetting lastTab = register(new BooleanSetting("Tecla do chat abre a última aba", false));
     private final BooleanSetting closeOnSend = register(new BooleanSetting("Fechar ao enviar", true));
     private final BooleanSetting discord = register(new BooleanSetting("Mensagens do Discord", true));
     private final BooleanSetting time = register(new BooleanSetting("Mostrar horário", false));
@@ -81,12 +85,28 @@ public final class GlobalChatHud extends YinModule {
         chat.configure(isEnabled());
         chat.style(discord.get(), time.get());
         chat.tick();
+        com.yinclient.moderno.ui.YinChatView.openPending();
         boolean down = !NO_KEY.equals(openKey.get()) && platform.inWorld() && !platform.screenOpen()
                 && platform.hotkeyDown(Hotkey.of(openKey.get()));
         if (down && !keyWasDown) {
             com.yinclient.moderno.ui.YinChatView.openTab(GlobalChat.GLOBAL, "", null);
         }
         keyWasDown = down;
+    }
+
+    public boolean keyOpensLastTab() {
+        return lastTab.get();
+    }
+
+    /** Linhas de uma aba do Yin, para as janelas separadas. */
+    List<String> lines(String tab) {
+        List<String> result = new ArrayList<>();
+        if (chat.isEnabled()) {
+            for (GlobalChat.Line line : chat.shown(tab)) {
+                result.add(line.text);
+            }
+        }
+        return result;
     }
 
     public boolean closeOnSend() {

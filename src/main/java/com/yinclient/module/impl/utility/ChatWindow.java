@@ -12,7 +12,6 @@ import net.minecraft.client.gui.FontRenderer;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.function.Function;
 
 /**
@@ -42,24 +41,13 @@ public class ChatWindow extends HudModule {
         this.yin = yin;
     }
 
-    /** Verdadeiro se a mensagem tem uma das palavras, sem diferenciar maiúsculas. */
-    public static boolean matches(String words, String message) {
-        String lower = message.toLowerCase(Locale.ROOT);
-        for (String word : words.toLowerCase(Locale.ROOT).split(",")) {
-            if (!word.trim().isEmpty() && lower.contains(word.trim())) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     /**
      * Recebe uma mensagem do servidor.
      *
      * @return verdadeiro se ela deve sair do chat principal
      */
     public boolean take(String plain, String formatted) {
-        if (!isEnabled() || !SERVER.equals(source.get()) || !matches(words.get(), plain)) {
+        if (!isEnabled() || !SERVER.equals(source.get()) || !com.yinclient.staff.common.ChatText.matches(words.get(), plain)) {
             return false;
         }
         kept.add(formatted);

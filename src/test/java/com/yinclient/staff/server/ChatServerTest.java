@@ -487,8 +487,8 @@ public final class ChatServerTest {
         assertTrue("Anjo Pixel".equals(old.get("Asas").getAsString()), "estilo Pixel antigo mantido");
         check("cosméticos exclusivos só para booster e apoiador");
 
-        assertTrue(com.yinclient.module.impl.utility.ChatWindow.matches("vip, Loja", "[VIP] oi"), "palavra entra");
-        assertTrue(!com.yinclient.module.impl.utility.ChatWindow.matches("vip, ,", "bom dia"), "vazia não entra");
+        assertTrue(com.yinclient.staff.common.ChatText.matches("vip, Loja", "[VIP] oi"), "palavra entra");
+        assertTrue(!com.yinclient.staff.common.ChatText.matches("vip, ,", "bom dia"), "vazia não entra");
         check("janela de chat filtra por palavra");
     }
 

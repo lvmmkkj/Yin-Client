@@ -1,7 +1,6 @@
 package com.yinclient.ui.clickgui;
 
 import com.yinclient.ui.widget.Canvas;
-import com.yinclient.ui.widget.Focus;
 import com.yinclient.ui.widget.SettingsView;
 import com.yinclient.ui.widget.TextInput;
 import com.yinclient.ui.widget.View;
@@ -16,13 +15,12 @@ import com.yinclient.render.Scissor;
 import com.yinclient.render.Theme;
 import com.yinclient.setting.KeybindSetting;
 import com.yinclient.ui.Appearance;
-import com.yinclient.ui.MenuScale;
+import com.yinclient.ui.widget.YinScreen;
 import com.yinclient.ui.menu.Glass;
 import com.yinclient.ui.menu.MenuBackground;
 import com.yinclient.ui.hud.HudEditorScreen;
 import com.yinclient.module.hud.HidesHud;
 import net.minecraft.client.gui.GuiScreen;
-import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.GlStateManager;
 import org.apache.logging.log4j.LogManager;
 import org.lwjgl.input.Keyboard;
@@ -35,7 +33,7 @@ import java.util.List;
 import java.util.Locale;
 
 /** Menu principal: categorias, busca, configurações e perfis. */
-public class ClickGuiScreen extends GuiScreen implements HidesHud {
+public class ClickGuiScreen extends YinScreen implements HidesHud {
 
     public static final int OPEN_KEY = Keyboard.KEY_RSHIFT;
 
@@ -59,21 +57,18 @@ public class ClickGuiScreen extends GuiScreen implements HidesHud {
 
     private final ModuleManager modules;
     private final ProfileManager profiles;
-    private final Focus focus = new Focus();
     private final TextInput search;
     private final View moduleList;
     private final ProfilesView profilesView;
     private final Appearance appearance;
     private final View appearanceView;
 
-    private Canvas canvas;
     private View view;
     private int scroll;
     private int maxScroll;
     private int listScroll;
     private int listMaxScroll;
     /** Pixels reais por unidade do menu. */
-    private int pixelScale = 1;
     private boolean lightPreview;
     /** Descrição do cartão sob o cursor. */
     private String hover;
@@ -113,15 +108,8 @@ public class ClickGuiScreen extends GuiScreen implements HidesHud {
     }
 
     @Override
-    public void initGui() {
-        Keyboard.enableRepeatEvents(true);
-        canvas = new Canvas(fontRendererObj, focus);
-    }
-
-    @Override
     public void onGuiClosed() {
-        Keyboard.enableRepeatEvents(false);
-        focus.clear();
+        super.onGuiClosed();
         profiles.save();
     }
 
@@ -130,50 +118,19 @@ public class ClickGuiScreen extends GuiScreen implements HidesHud {
         return false;
     }
 
-    private int menuScale() {
-        return MenuScale.of(new ScaledResolution(mc).getScaleFactor(), mc.displayHeight);
-    }
-
-    private int menuX(int rawX) {
-        return rawX / pixelScale;
-    }
-
-    private int menuY(int rawY) {
-        return (mc.displayHeight - rawY - 1) / pixelScale;
+    @Override
+    protected boolean dimsWorld() {
+        return true;
     }
 
     @Override
-    public void drawScreen(int ignoredX, int ignoredY, float partialTicks) {
-        pixelScale = menuScale();
-        int mouseX = menuX(Mouse.getX());
+    protected void draw(int screenWidth, int screenHeight) {
         int mouseY = menuY(Mouse.getY());
-        if (focus.drag != null) {
-            if (Mouse.isButtonDown(0)) {
-                focus.drag.accept(mouseX);
-            } else {
-                focus.drag = null;
-            }
-        }
-
-        // Tudo é recalculado a cada quadro, acompanhando a resolução e o guiScale.
-        int screenWidth = mc.displayWidth / pixelScale;
-        int screenHeight = mc.displayHeight / pixelScale;
-        appearance.applyTheme();
         int panelWidth = Math.min(appearance.menuWidth(), screenWidth - 2 * MARGIN);
         int panelHeight = Math.min(appearance.menuHeight(), screenHeight - 2 * MARGIN);
         int left = (screenWidth - panelWidth) / 2;
         int top = (screenHeight - panelHeight) / 2;
 
-        if (mc.theWorld == null) {
-            MenuBackground.draw(width + 1, height + 1);
-        } else {
-            RenderUtils.rect(0, 0, width + 1, height + 1, Theme.OVERLAY);
-        }
-        float factor = pixelScale / (float) new ScaledResolution(mc).getScaleFactor();
-        GlStateManager.pushMatrix();
-        GlStateManager.scale(factor, factor, 1.0F);
-
-        canvas.begin(mouseX, mouseY);
         hover = null;
         RenderUtils.roundedRect(left, top, panelWidth, panelHeight, Theme.PANEL_RADIUS, Theme.PANEL);
         drawHeader(left, top, panelWidth);
@@ -193,7 +150,6 @@ public class ClickGuiScreen extends GuiScreen implements HidesHud {
         if (appearance.showBorder()) {
             RenderUtils.roundedBorder(left, top, panelWidth, panelHeight, Theme.PANEL_RADIUS, Glass.BORDER);
         }
-        GlStateManager.popMatrix();
     }
 
     static String shortName(Category category) {
@@ -498,17 +454,6 @@ public class ClickGuiScreen extends GuiScreen implements HidesHud {
 
     private static String normalize(String text) {
         return Normalizer.normalize(text, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
-    }
-
-    @Override
-    protected void mouseClicked(int mouseX, int mouseY, int button) throws IOException {
-        focus.clear();
-        canvas.click(menuX(Mouse.getEventX()), menuY(Mouse.getEventY()), button);
-    }
-
-    @Override
-    protected void mouseReleased(int mouseX, int mouseY, int state) {
-        focus.drag = null;
     }
 
     @Override

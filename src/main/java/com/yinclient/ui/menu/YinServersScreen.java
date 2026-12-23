@@ -1,20 +1,15 @@
 package com.yinclient.ui.menu;
 
-import com.yinclient.core.ClientCore;
 import com.yinclient.render.RenderUtils;
 import com.yinclient.render.Scissor;
 import com.yinclient.render.Theme;
-import com.yinclient.ui.MenuScale;
-import com.yinclient.ui.widget.Canvas;
-import com.yinclient.ui.widget.Focus;
+import com.yinclient.ui.widget.YinScreen;
 import com.yinclient.ui.widget.TextInput;
 import net.minecraft.client.gui.GuiMultiplayer;
 import net.minecraft.client.gui.GuiScreen;
-import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.ServerList;
 import net.minecraft.client.network.OldServerPinger;
-import net.minecraft.client.renderer.GlStateManager;
 import net.minecraftforge.fml.client.FMLClientHandler;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
@@ -28,12 +23,11 @@ import java.util.concurrent.Executors;
  * Lista de servidores no desenho do protótipo, sobre o mesmo servers.dat do jogo. A tela
  * clássica continua a um clique, para conexão direta e jogos na rede local.
  */
-public class YinServersScreen extends GuiScreen {
+public class YinServersScreen extends YinScreen {
 
     private static final int ROW = 34;
 
     private final GuiScreen parent;
-    private final Focus focus = new Focus();
     private final OldServerPinger pinger = new OldServerPinger();
     private final TextInput name = new TextInput("", 32, value -> {
     });
@@ -41,9 +35,7 @@ public class YinServersScreen extends GuiScreen {
     });
 
     private ExecutorService pool;
-    private Canvas canvas;
     private ServerList servers;
-    private int pixelScale = 1;
     private int selected;
     private int scroll;
     private int maxScroll;
@@ -59,8 +51,7 @@ public class YinServersScreen extends GuiScreen {
     public void initGui() {
         // Sem isto o Forge quebra ao entrar direto num servidor, sem passar pela lista do jogo.
         FMLClientHandler.instance().setupServerList();
-        Keyboard.enableRepeatEvents(true);
-        canvas = new Canvas(fontRendererObj, focus);
+        super.initGui();
         servers = new ServerList(mc);
         servers.loadServerList();
         if (pool == null) {
@@ -71,8 +62,7 @@ public class YinServersScreen extends GuiScreen {
 
     @Override
     public void onGuiClosed() {
-        Keyboard.enableRepeatEvents(false);
-        focus.clear();
+        super.onGuiClosed();
         pinger.clearPendingNetworks();
         if (pool != null) {
             pool.shutdownNow();
@@ -105,26 +95,9 @@ public class YinServersScreen extends GuiScreen {
         }
     }
 
-    private int menuX(int rawX) {
-        return rawX / pixelScale;
-    }
-
-    private int menuY(int rawY) {
-        return (mc.displayHeight - rawY - 1) / pixelScale;
-    }
-
     @Override
-    public void drawScreen(int ignoredX, int ignoredY, float partialTicks) {
-        ClientCore.getInstance().getAppearance().applyTheme();
-        int gameScale = new ScaledResolution(mc).getScaleFactor();
-        pixelScale = MenuScale.of(gameScale, mc.displayHeight);
-        int screenWidth = mc.displayWidth / pixelScale;
-        int screenHeight = mc.displayHeight / pixelScale;
-        float factor = pixelScale / (float) gameScale;
-        GlStateManager.pushMatrix();
-        GlStateManager.scale(factor, factor, 1.0F);
+    protected void draw(int screenWidth, int screenHeight) {
         MenuBackground.draw(screenWidth, screenHeight);
-        canvas.begin(menuX(Mouse.getX()), menuY(Mouse.getY()));
 
         int width = Math.min(440, screenWidth - 16);
         int height = Math.min(300, screenHeight - 16);
@@ -147,7 +120,6 @@ public class YinServersScreen extends GuiScreen {
         if (adding) {
             modal(screenWidth, screenHeight);
         }
-        GlStateManager.popMatrix();
     }
 
     private int button(int right, int y, String label, boolean primary, Runnable action) {
@@ -241,7 +213,9 @@ public class YinServersScreen extends GuiScreen {
     }
 
     private void join() {
-        if (servers.countServers() > 0) {
+        // Conectar trava um instante (o Forge faz um ping); um segundo clique na fila chegaria aqui
+        // depois de a tela já ter saído e abriria outra conexão.
+        if (mc.currentScreen == this && servers.countServers() > 0) {
             FMLClientHandler.instance().connectToServer(this, servers.getServerData(selected));
         }
     }
