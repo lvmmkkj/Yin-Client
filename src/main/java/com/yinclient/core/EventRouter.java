@@ -209,6 +209,10 @@ public final class EventRouter {
             if (core.routeChat(plain, event.message.getFormattedText())) {
                 event.setCanceled(true);
             }
+            if (core.highlightChat()) {
+                event.message = new net.minecraft.util.ChatComponentText(com.yinclient.staff.client.ChatWindows.MARK)
+                        .appendSibling(event.message);
+            }
         }
     }
 

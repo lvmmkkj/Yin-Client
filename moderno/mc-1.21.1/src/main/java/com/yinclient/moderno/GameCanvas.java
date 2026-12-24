@@ -14,6 +14,9 @@ public final class GameCanvas implements Canvas {
         this.font = font;
     }
 
+    private static final boolean SCALED_BY_GAME = net.fabricmc.loader.api.FabricLoader.getInstance()
+            .getModContainer("minecraft").get().getMetadata().getVersion().getFriendlyString().equals("1.21.4");
+
     @Override
     public void fill(int x, int y, int width, int height, int argb) {
         graphics.fill(x, y, x + width, y + height, argb);
@@ -72,12 +75,23 @@ public final class GameCanvas implements Canvas {
     }
 
     @Override
+    public void raise() {
+        graphics.pose().pushPose();
+        graphics.pose().translate(0, 0, 400);
+    }
+
+    @Override
     public void pop() {
         graphics.pose().popPose();
     }
 
     @Override
     public void clip(int x, int y, int width, int height) {
+        // Este código também vale para a 1.21.4, em que o jogo já aplica a escala: converter lá cortava a tela.
+        if (SCALED_BY_GAME) {
+            graphics.enableScissor(x, y, x + width, y + height);
+            return;
+        }
         // Até a 1.21.1 o recorte ignora a escala do desenho: os cantos são convertidos aqui.
         org.joml.Matrix4f pose = graphics.pose().last().pose();
         org.joml.Vector3f from = pose.transformPosition(x, y, 0, new org.joml.Vector3f());

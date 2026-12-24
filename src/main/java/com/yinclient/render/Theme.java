@@ -13,13 +13,13 @@ public final class Theme {
     public static final String PLUM = "Ameixa";
 
     public static int OVERLAY = 0x66000000;
-    public static int PANEL = 0xF50F1117;
-    public static int SIDEBAR = 0xFF151821;
-    public static int SURFACE = 0xFF181C25;
-    public static int SURFACE_HOVER = 0xFF202532;
-    public static int CONTROL = 0xFF272D3B;
-    public static int CONTROL_HOVER = 0xFF343B4D;
-    public static int BORDER = 0xFF282E3C;
+    public static int PANEL = 0xF5161A24;
+    public static int SIDEBAR = 0xFF11141C;
+    public static int SURFACE = 0xFF1C2130;
+    public static int SURFACE_HOVER = 0xFF242A3B;
+    public static int CONTROL = 0xFF282F42;
+    public static int CONTROL_HOVER = 0xFF353E57;
+    public static int BORDER = 0xFF2F3648;
     public static final int TEXT = 0xFFECEEF4;
     public static final int TEXT_MUTED = 0xFF8D94A8;
     /** Reservada a estados ativos, seleção e foco. */
@@ -37,7 +37,23 @@ public final class Theme {
     public static int PANEL_RADIUS = 8;
     public static final int SWITCH_WIDTH = 22;
 
+    /** A linha no alto de um botão, que dá o relevo. */
+    public static final int SHINE = 0x22FFFFFF;
+
     private Theme() {
+    }
+
+    /** Verdadeiro nas cores de botão: ganham contorno escuro e relevo. */
+    public static boolean raised(int fill) {
+        return fill == CONTROL || fill == CONTROL_HOVER || fill == ACCENT;
+    }
+
+    /** O contorno de um retângulo com esta cor: cartões e botões; zero sem contorno. */
+    public static int edge(int fill) {
+        if (fill == SURFACE || fill == SURFACE_HOVER) {
+            return BORDER;
+        }
+        return raised(fill) ? 0xFF090B11 : 0;
     }
 
     public static void apply(String palette, int accent, int opacityPercent, int overlayPercent, int radius) {
@@ -51,7 +67,7 @@ public final class Theme {
         } else if (PLUM.equals(palette)) {
             colors = new int[]{0x15101A, 0x1B1522, 0x211A2A, 0x2B2236, 0x352A43, 0x453757, 0x352B42};
         } else {
-            colors = new int[]{0x0A0C12, 0x090B10, 0x12151E, 0x1B1F2B, 0x1E222E, 0x2A2F3D, 0x252833};
+            colors = new int[]{0x161A24, 0x11141C, 0x1C2130, 0x242A3B, 0x282F42, 0x353E57, 0x2F3648};
         }
         PANEL = alpha(colors[0], opacityPercent);
         SIDEBAR = 0xFF000000 | colors[1];

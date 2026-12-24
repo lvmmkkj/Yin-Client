@@ -1,6 +1,7 @@
 package com.yinclient.moderno.ui;
 
 import com.yinclient.moderno.core.Canvas;
+import com.yinclient.moderno.core.FilePicker;
 import com.yinclient.moderno.core.Picture;
 import com.yinclient.moderno.core.Platform;
 import com.yinclient.moderno.module.Skins;
@@ -19,11 +20,13 @@ import java.util.Map;
 /** Skin da conta offline: arquivos da pasta, braços, cópia de um nick original e compartilhamento. */
 public final class SkinsView implements View {
 
-    private static final int HEADER = 24;
-    private static final int ROW = 22;
-    private static final int LIST = 128;
+    private static final int MAX_WIDTH = 460;
+    private static final int MAX_HEIGHT = 300;
+    private static final int PAD = 8;
+    private static final int CARD = 38;
 
     private final Platform platform;
+    private final Skins module;
     private final Skins skins;
     private final SkinLibrary library;
     private final String name;
@@ -37,15 +40,31 @@ public final class SkinsView implements View {
     private String nick = "";
     private boolean typing;
     private int offset;
-    private int visible = 1;
+    private int listMax;
+    private int listX;
+    private int scroll;
+    private int maxScroll;
+    private boolean choosing;
+    private volatile String picked;
 
     public SkinsView(Platform platform, Skins skins) {
+        this(platform, skins, platform.nickname());
+    }
+
+    /** @param name a conta cuja skin é editada */
+    SkinsView(Platform platform, Skins skins, String name) {
+        this.module = skins;
         this.platform = platform;
         this.skins = skins;
         this.library = skins.library();
-        this.name = platform.nickname();
+        this.name = name;
         String current = library.fileOf(name);
         select(current.isEmpty() ? null : current);
+    }
+
+    /** A conta em uso é offline, ou a tela edita a skin de outra conta da lista. */
+    private boolean editable() {
+        return platform.offlineAccount() || !name.equalsIgnoreCase(platform.nickname());
     }
 
     /** A skin escolhida na lista; null é a do jogo. */
@@ -69,7 +88,12 @@ public final class SkinsView implements View {
             byte[] png = null;
             try {
                 if (file == null) {
-                    png = platform.localSkin();
+                    com.yinclient.moderno.core.Hooks.rawSkin = true;
+                    try {
+                        png = platform.localSkin();
+                    } finally {
+                        com.yinclient.moderno.core.Hooks.rawSkin = false;
+                    }
                 } else {
                     png = com.yinclient.staff.common.SkinPng.normalize(
                             Files.readAllBytes(new File(library.folder(), file).toPath()));
@@ -129,89 +153,227 @@ public final class SkinsView implements View {
 
     @Override
     public void render(Canvas canvas, int width, int height, int mouseX, int mouseY) {
+        takePicked();
         hits.clear();
-        int panelWidth = Math.min(380, width - 16);
-        int panelHeight = Math.min(250, height - 16);
+        int panelWidth = Math.min(MAX_WIDTH, width - 16);
+        int panelHeight = Math.min(MAX_HEIGHT, height - 16);
         int left = (width - panelWidth) / 2;
         int top = (height - panelHeight) / 2;
+        if (!platform.inWorld()) {
+            MenuBackground.draw(platform, canvas, width, height, mouseX, mouseY);
+        }
         canvas.fill(0, 0, width, height, Theme.OVERLAY);
         Shapes.rounded(canvas, left, top, panelWidth, panelHeight, 10, Theme.PANEL);
-        canvas.text("SKINS", left + 10, top + 10, Theme.ACCENT, false);
 
+        // Esquerda: voltar, a biblioteca (que rola) e os botões da pasta, como na 1.8.9.
+        int column = Math.max(116, panelWidth * 34 / 100);
+        int x = left + PAD;
+        String goBack = platform.inWorld() ? "< Voltar" : "< Voltar ao Menu Principal";
+        Hit.button(hits, canvas, x, top + PAD, Math.min(column, canvas.textWidth(goBack) + 12), goBack, mouseX,
+                mouseY, () -> platform.open(null));
+        canvas.text("Minhas Skins", x, top + PAD + 22, Theme.TEXT, false);
+        int listTop = top + PAD + 36;
+        int buttonsTop = top + panelHeight - PAD - 35;
+        listX = x + column + PAD / 2;
+        library(canvas, x, listTop, column, Math.max(1, buttonsTop - 4 - listTop), mouseX, mouseY);
+        Hit.button(hits, canvas, x, buttonsTop, column, "Abrir pasta", mouseX, mouseY,
+                () -> platform.openFile(library.folder().toPath()));
+        Hit.button(hits, canvas, x, buttonsTop + 19, column, choosing ? "Escolhendo..." : "Adicionar PNG...",
+                mouseX, mouseY, this::pickImage);
+        canvas.fill(listX, top + PAD, 1, panelHeight - 2 * PAD, Theme.CONTROL);
+
+        // Direita: a conta, o personagem e as opções (que rolam).
+        int right = x + column + PAD;
+        int inner = left + panelWidth - PAD - right;
+        boolean offline = editable();
+        int change = canvas.textWidth("Trocar conta") + 12;
+        canvas.text(MenuView.fit(canvas, "Conta ativa: " + platform.nickname(), inner - change - 4), right,
+                top + PAD + 4, Theme.TEXT_MUTED, false);
+        Hit.button(hits, canvas, right + inner - change, top + PAD, change, "Trocar conta", mouseX, mouseY,
+                () -> platform.open(new AccountsView(platform, module,
+                        () -> platform.open(new SkinsView(platform, module)))));
+        int stageTop = top + PAD + 20;
+        int stage = (panelHeight - PAD - 20) / 2;
+        Shapes.rounded(canvas, right, stageTop, inner, stage, 8, Theme.SURFACE);
+        int figure = Math.min(inner, stage);
+        character(canvas, right + (inner - figure) / 2, stageTop + 4, figure, stage - 8);
+
+        int contentTop = stageTop + stage + 4;
+        int view = Math.max(1, top + panelHeight - PAD - contentTop);
+        scroll = Math.max(0, Math.min(scroll, maxScroll));
+        canvas.clip(right, contentTop, inner, view);
+        int used = options(canvas, right, contentTop - scroll, inner - 5, offline, contentTop,
+                contentTop + view, mouseX, mouseY);
+        canvas.unclip();
+        maxScroll = Math.max(0, used - view);
+        if (maxScroll > 0) {
+            int bar = Math.max(12, view * view / used);
+            canvas.fill(right + inner - 2, contentTop + (view - bar) * Math.min(scroll, maxScroll) / maxScroll,
+                    2, bar, Theme.CONTROL_HOVER);
+        }
+    }
+
+    /** A grade: a skin padrão e um cartão por arquivo da pasta. */
+    private void library(Canvas canvas, int x, int y, int width, int height, int mouseX, int mouseY) {
         List<String> files = new ArrayList<>();
         files.add(null);
         files.addAll(library.files());
+        int columns = Math.max(1, (width + 4) / 60);
+        int card = (width - (columns - 1) * 4) / columns;
         String active = library.fileOf(name);
-        visible = Math.max(1, (panelHeight - HEADER - 28) / ROW);
-        offset = Math.max(0, Math.min(offset, files.size() - visible));
-        for (int i = offset; i < files.size() && i < offset + visible; i++) {
+        int rows = (files.size() + columns - 1) / columns;
+        listMax = Math.max(0, rows * (CARD + 4) - 4 - height);
+        offset = Math.max(0, Math.min(offset, listMax));
+        canvas.clip(x, y, width, height);
+        for (int i = 0; i < files.size(); i++) {
             String file = files.get(i);
-            int y = top + HEADER + (i - offset) * ROW;
-            Hit hit = new Hit(left + 6, y, LIST - 10, ROW - 2, () -> select(file));
-            boolean on = java.util.Objects.equals(file, selected);
-            Shapes.rounded(canvas, hit.x, y, hit.width, hit.height, 5, on ? Theme.ACCENT_SOFT
+            int cardX = x + i % columns * (card + 4);
+            int cardY = y + i / columns * (CARD + 4) - offset;
+            if (cardY + CARD <= y || cardY >= y + height) {
+                continue;
+            }
+            Hit hit = new Hit(cardX, Math.max(y, cardY), card, Math.min(y + height, cardY + CARD)
+                    - Math.max(y, cardY), () -> {
+                        select(file);
+                        if (!editable()) {
+                            status = "Skins só em contas offline.";
+                        } else if (file == null) {
+                            reset();
+                        } else {
+                            use(file);
+                        }
+                    });
+            boolean on = file == null ? active.isEmpty() : file.equals(active);
+            Shapes.rounded(canvas, cardX, cardY, card, CARD, 5, on ? Theme.ACCENT_SOFT
                     : hit.contains(mouseX, mouseY) ? Theme.SURFACE_HOVER : Theme.SURFACE);
-            face(canvas, pixels(file), hit.x + 3, y + 2);
-            String label = file == null ? "Padrão" : file.substring(0, file.length() - 4).replace("mojang_", "");
-            boolean worn = file == null ? active.isEmpty() : file.equals(active);
-            canvas.text(MenuView.fit(canvas, label, hit.width - 30), hit.x + 24, y + 6,
-                    worn ? Theme.ACCENT : on ? Theme.TEXT : Theme.TEXT_MUTED, false);
+            face(canvas, pixels(file), cardX + (card - 16) / 2, cardY + 5);
+            String label = MenuView.fit(canvas,
+                    file == null ? "Padrão" : file.substring(0, file.length() - 4).replace("mojang_", ""), card - 4);
+            canvas.text(label, cardX + (card - canvas.textWidth(label)) / 2, cardY + 26,
+                    on ? Theme.TEXT : Theme.TEXT_MUTED, false);
             hits.add(hit);
         }
-        Hit.button(hits, canvas, left + 6, top + panelHeight - 22, LIST - 10, "Abrir a pasta", mouseX, mouseY,
-                () -> platform.openFile(library.folder().toPath()));
+        canvas.unclip();
+    }
 
-        int x = left + LIST + 6;
-        int inner = panelWidth - LIST - 14;
-        boolean offline = platform.offlineAccount();
-        canvas.text(MenuView.fit(canvas, "Conta: " + name, inner), x, top + 10, Theme.TEXT_MUTED, false);
-        int buttons = top + panelHeight - 92;
-        int stage = buttons - top - HEADER - 4;
-        Shapes.rounded(canvas, x, top + HEADER, inner, stage, 8, Theme.SURFACE);
-        int figure = Math.min(inner, stage);
-        character(canvas, x + (inner - figure) / 2, top + HEADER + 4, figure, stage - 8);
+    /** Debaixo do personagem: braços, skin do jogo, cópia por nick e compartilhamento. Devolve a altura. */
+    private int options(Canvas canvas, int x, int y, int width, boolean offline, int from, int to, int mouseX,
+                        int mouseY) {
         if (!offline) {
-            canvas.text(MenuView.fit(canvas, "Skins só em contas offline.", inner - 8), x + 4, top + HEADER + 4,
-                    Theme.TEXT_MUTED, false);
+            return note(canvas, "Skins só em contas offline.", x, y, width, Theme.TEXT_MUTED) - y;
         }
-
-        int half = (inner - 4) / 2;
-        String file = selected;
-        Hit.button(hits, canvas, x, buttons, half, "Usar esta skin", mouseX, mouseY, () -> {
-            if (file == null) {
+        int at = y;
+        int half = (width - 4) / 2;
+        if (!library.fileOf(name).isEmpty()) {
+            boolean thin = library.isThin(name);
+            button(canvas, x, at, half, "Steve (Largo)", !thin, from, to, mouseX, mouseY, () -> arms(false));
+            button(canvas, x + half + 4, at, width - half - 4, "Alex (Fino)", thin, from, to, mouseX, mouseY,
+                    () -> arms(true));
+            at += 19;
+            button(canvas, x, at, width, "Voltar à skin padrão", false, from, to, mouseX, mouseY, () -> {
+                select(null);
                 reset();
-            } else {
-                use(file);
-            }
-        });
-        Hit.button(hits, canvas, x + half + 4, buttons,
-                half, "Braços: " + (library.isThin(name) ? "finos" : "normais"), mouseX, mouseY, this::arms);
-
-        int fieldWidth = inner - half - 4;
-        Shapes.rounded(canvas, x, buttons + 19, fieldWidth, 16, 6, typing ? Theme.CONTROL_HOVER : Theme.CONTROL);
-        String shown = nick.isEmpty() && !typing ? "Copiar de um nick..." : nick + (typing ? "_" : "");
-        canvas.text(MenuView.fit(canvas, shown, fieldWidth - 8), x + 4, buttons + 23,
+            });
+            at += 19;
+        }
+        int copy = 52;
+        Shapes.rounded(canvas, x, at, width - copy - 4, 16, 6, typing ? Theme.CONTROL_HOVER : Theme.CONTROL);
+        String shown = nick.isEmpty() && !typing ? "Copiar de um nick original" : nick + (typing ? "_" : "");
+        canvas.text(MenuView.fit(canvas, shown, width - copy - 12), x + 4, at + 4,
                 nick.isEmpty() && !typing ? Theme.TEXT_MUTED : Theme.TEXT, false);
-        hits.add(new Hit(x, buttons + 19, fieldWidth, 16, () -> typing = true));
-        Hit.button(hits, canvas, x + fieldWidth + 4, buttons + 19, half,
-                library.isDownloading() ? "Buscando..." : "Copiar", mouseX, mouseY, this::copy);
-
-        SkinShare share = library.share();
-        if (share != null && offline) {
-            Hit.button(hits, canvas, x, buttons + 38, half, "Compartilhar: " + (share.isSharing() ? "sim" : "não"),
-                    mouseX, mouseY, () -> share.setSharing(!share.isSharing()));
-            Hit.button(hits, canvas, x + half + 4, buttons + 38, half,
-                    "Ver outros: " + (share.isViewing() ? "sim" : "não"), mouseX, mouseY,
-                    () -> share.setViewing(!share.isViewing()));
+        if (at >= from && at + 16 <= to) {
+            hits.add(new Hit(x, at, width - copy - 4, 16, () -> typing = true));
         }
+        button(canvas, x + width - copy, at, copy, library.isDownloading() ? "..." : "Copiar", false, from, to,
+                mouseX, mouseY, this::copy);
+        at += 19;
         String message = !status.isEmpty() ? status : library.status();
-        if (message.isEmpty() && share != null && offline) {
-            message = share.status();
+        if (!message.isEmpty()) {
+            at = note(canvas, message, x, at, width, Theme.TEXT);
         }
-        if (message.isEmpty()) {
-            message = active.isEmpty() ? "Usando a skin do jogo." : "Em uso: " + active;
+        SkinShare share = library.share();
+        if (share == null) {
+            return at - y;
         }
-        canvas.text(MenuView.fit(canvas, message, inner), x, buttons + 60, Theme.TEXT_MUTED, false);
+        canvas.text(MenuView.fit(canvas, "ENTRE USUÁRIOS DO CLIENT", width), x, at + 6, Theme.ACCENT, false);
+        at += 20;
+        at = toggle(canvas, x, at, width, "Compartilhar minha skin", share.isSharing(), from, to, mouseX, mouseY,
+                () -> share.setSharing(!share.isSharing()));
+        if (!share.status().isEmpty()) {
+            at = note(canvas, share.status(), x, at, width, Theme.TEXT);
+        }
+        at = toggle(canvas, x, at, width, "Ver skins dos outros", share.isViewing(), from, to, mouseX, mouseY,
+                () -> share.setViewing(!share.isViewing()));
+        at = note(canvas, "Vale em servidores offline, só entre quem usa o client. Ao mostrar a sua, o servidor"
+                + " do client guarda o seu nick e a imagem, e o nick fica preso a este computador. Ao ver as dos"
+                + " outros, os nicks da partida são consultados nele. No chat: /skinocultar nick e"
+                + " /skindenunciar nick.", x, at, width, Theme.TEXT_MUTED);
+        return at - y;
+    }
+
+    private static int note(Canvas canvas, String text, int x, int y, int width, int color) {
+        for (String line : MenuView.wrap(canvas, text, width)) {
+            canvas.text(line, x, y, color, false);
+            y += 10;
+        }
+        return y + 3;
+    }
+
+    private int toggle(Canvas canvas, int x, int y, int width, String label, boolean on, int from, int to,
+                       int mouseX, int mouseY, Runnable action) {
+        canvas.text(MenuView.fit(canvas, label, width - 36), x, y + 4, Theme.TEXT, false);
+        button(canvas, x + width - 32, y, 32, on ? "ON" : "OFF", on, from, to, mouseX, mouseY, action);
+        return y + 19;
+    }
+
+    /** Botão que pode estar marcado; fora da área visível não recebe clique. */
+    private void button(Canvas canvas, int x, int y, int width, String label, boolean on, int from, int to,
+                        int mouseX, int mouseY, Runnable action) {
+        Hit hit = new Hit(x, y, width, 16, action);
+        boolean reachable = y >= from && y + 16 <= to;
+        Shapes.rounded(canvas, x, y, width, 16, 6, on ? Theme.ACCENT
+                : reachable && hit.contains(mouseX, mouseY) ? Theme.CONTROL_HOVER : Theme.CONTROL);
+        String shown = MenuView.fit(canvas, label, width - 4);
+        canvas.text(shown, x + (width - canvas.textWidth(shown)) / 2, y + 4, on ? Theme.ON_ACCENT : Theme.TEXT,
+                false);
+        if (reachable) {
+            hits.add(hit);
+        }
+    }
+
+    /** A janela de arquivos do sistema, fora da thread do jogo para ele não travar. */
+    private void pickImage() {
+        if (choosing) {
+            return;
+        }
+        choosing = true;
+        status = "Escolha a skin na janela que abriu.";
+        FilePicker.png("Escolha a skin", path -> picked = path);
+    }
+
+    /** O resultado da janela, aplicado na thread do jogo; "" é cancelado e "?" é falha. */
+    private void takePicked() {
+        String path = picked;
+        if (path == null) {
+            return;
+        }
+        picked = null;
+        choosing = false;
+        status = "";
+        if (path.equals("?")) {
+            status = "A janela não abriu. Use \"Abrir pasta\".";
+        } else if (!path.isEmpty()) {
+            try {
+                String added = library.add(new File(path));
+                read.clear();
+                if (editable()) {
+                    select(added);
+                    use(added);
+                }
+            } catch (IOException | IllegalArgumentException e) {
+                status = e.getMessage() == null ? "Falha ao guardar a skin." : e.getMessage();
+            }
+        }
     }
 
     private void use(String file) {
@@ -236,10 +398,11 @@ public final class SkinsView implements View {
         }
     }
 
-    private void arms() {
+    private void arms(boolean thin) {
         try {
             if (!library.fileOf(name).isEmpty()) {
-                library.setThin(name, !library.isThin(name));
+                library.setThin(name, thin);
+                drop();
             }
         } catch (IOException e) {
             status = "Não foi possível salvar a escolha.";
@@ -266,7 +429,11 @@ public final class SkinsView implements View {
 
     @Override
     public void scroll(int mouseX, int mouseY, int direction) {
-        offset = Math.max(0, Math.min(offset - direction, library.files().size() + 1 - visible));
+        if (mouseX < listX) {
+            offset = Math.max(0, Math.min(listMax, offset - direction * 20));
+        } else {
+            scroll = Math.max(0, Math.min(maxScroll, scroll - direction * 20));
+        }
     }
 
     @Override

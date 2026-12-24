@@ -54,15 +54,52 @@ final class SkinView implements View {
         }
     }
 
+    /** A coluna da esquerda: as skins guardadas. */
+    int library(Canvas canvas, int x, int y, int width) {
+        return skins.isBlocked() ? 0 : cards(canvas, x, y, width);
+    }
+
+    /** Os dois botões presos embaixo da biblioteca. */
+    void libraryButtons(Canvas canvas, int x, int y, int width) {
+        if (skins.isBlocked()) {
+            return;
+        }
+        canvas.button(x, y, width, "Abrir pasta", false, (mx, b) -> {
+            if (!Desktops.open(skins.folder())) {
+                report.accept("Abra a pasta yinclient/skins manualmente.");
+            }
+        });
+        int under = y + Theme.CONTROL_HEIGHT + Theme.GAP;
+        if (choosing) {
+            canvas.disabledButton(x, under, width, "Escolhendo...");
+        } else {
+            canvas.button(x, under, width, "Adicionar PNG...", false, Theme.ACCENT, (mx, b) -> chooseImage());
+        }
+    }
+
+    /** Debaixo do personagem: braços, skin do jogo, cópia por nick e compartilhamento. */
     @Override
     public int draw(Canvas canvas, int x, int y, int width) {
         if (skins.isBlocked()) {
             return paragraph(canvas, "O acesso aos cosméticos desta instalação foi suspenso, e a troca de skin"
                     + " faz parte dele.", x, y, width, Theme.TEXT_MUTED);
         }
-        int offset = canvas.text("COPIAR DE UM NICK ORIGINAL", x, y, width, Theme.ACCENT) + Theme.GAP;
+        int offset = 0;
+        int half = (width - Theme.GAP) / 2;
+        if (!skins.fileOf(name).isEmpty()) {
+            boolean thin = skins.isThin(name);
+            canvas.button(x, y, half, "Steve (Largo)", !thin, (mx, b) -> attempt(() -> skins.setThin(name, false)));
+            canvas.button(x + half + Theme.GAP, y, width - half - Theme.GAP, "Alex (Fino)", thin,
+                    (mx, b) -> attempt(() -> skins.setThin(name, true)));
+            offset += Theme.CONTROL_HEIGHT + Theme.GAP;
+            canvas.button(x, y + offset, width, "Voltar à skin padrão", false, (mx, b) -> attempt(() -> {
+                skins.clear(name);
+                report.accept("");
+            }));
+            offset += Theme.CONTROL_HEIGHT + Theme.GAP;
+        }
         int button = canvas.buttonWidth("Copiar");
-        canvas.textBox(x, y + offset, width - button - Theme.GAP, nick, nick.get(), "Nick da conta",
+        canvas.textBox(x, y + offset, width - button - Theme.GAP, nick, nick.get(), "Copiar de um nick original",
                 (mx, b) -> canvas.focus.input = nick);
         if (skins.isDownloading()) {
             canvas.disabledButton(x + width - button, y + offset, button, "Copiar");
@@ -74,41 +111,6 @@ final class SkinView implements View {
             offset += paragraph(canvas, skins.status(), x, y + offset, width, Theme.TEXT);
         }
         offset += Theme.PADDING;
-
-        offset += canvas.text("SUAS SKINS", x, y + offset, width, Theme.ACCENT) + Theme.GAP;
-        offset += cards(canvas, x, y + offset, width) + Theme.GAP;
-        int send = canvas.buttonWidth("Escolher imagem...") + 8;
-        if (choosing) {
-            canvas.disabledButton(x, y + offset, send, "Escolhendo...");
-        } else {
-            canvas.button(x, y + offset, send, "Escolher imagem...", false, Theme.ACCENT, (mx, b) -> chooseImage());
-        }
-        int open = canvas.buttonWidth("Abrir pasta") + 8;
-        int openX = x + send + Theme.GAP;
-        if (send + Theme.GAP + open > width) {
-            openX = x;
-            offset += Theme.CONTROL_HEIGHT + Theme.GAP;
-        }
-        canvas.button(openX, y + offset, open, "Abrir pasta", false, (mx, b) -> {
-            if (!Desktops.open(skins.folder())) {
-                report.accept("Abra a pasta yinclient/skins manualmente.");
-            }
-        });
-        offset += Theme.CONTROL_HEIGHT + Theme.GAP;
-        offset += paragraph(canvas, "Escolha um PNG de skin (64x64 ou 64x32) do computador.", x, y + offset, width,
-                Theme.TEXT_MUTED) + Theme.PADDING;
-
-        if (!skins.fileOf(name).isEmpty()) {
-            offset += canvas.text("BRAÇOS", x, y + offset, width, Theme.ACCENT) + Theme.GAP;
-            int wide = canvas.buttonWidth("Largos (Steve)");
-            boolean thin = skins.isThin(name);
-            canvas.button(x, y + offset, wide, "Largos (Steve)", !thin,
-                    (mx, b) -> attempt(() -> skins.setThin(name, false)));
-            canvas.button(x + wide + Theme.GAP, y + offset, canvas.buttonWidth("Finos (Alex)"), "Finos (Alex)",
-                    thin, (mx, b) -> attempt(() -> skins.setThin(name, true)));
-            offset += Theme.CONTROL_HEIGHT + Theme.PADDING;
-        }
-
         offset += sharing(canvas, x, y + offset, width);
         return offset;
     }
@@ -117,7 +119,7 @@ final class SkinView implements View {
     private int sharing(Canvas canvas, int x, int y, int width) {
         SkinShare share = skins.share();
         int offset = canvas.text("ENTRE USUÁRIOS DO CLIENT", x, y, width, Theme.ACCENT) + Theme.GAP;
-        offset += option(canvas, x, y + offset, width, "Mostrar minha skin", share.isSharing(),
+        offset += option(canvas, x, y + offset, width, "Compartilhar minha skin", share.isSharing(),
                 () -> share.setSharing(!share.isSharing()));
         if (!share.status().isEmpty()) {
             offset += paragraph(canvas, share.status(), x, y + offset, width, Theme.TEXT) + Theme.GAP;

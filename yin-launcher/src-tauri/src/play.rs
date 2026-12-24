@@ -64,7 +64,7 @@ pub struct Player {
 
 /// Conta pelo uuid: Microsoft primeiro depois offline.
 /// Na Microsoft, o token é renovado e gravado antes de qualquer decisão: o refresh token gira a cada uso.
-async fn resolve_player(uuid: &str) -> Result<Option<Player>, String> {
+pub(crate) async fn resolve_player(uuid: &str) -> Result<Option<Player>, String> {
     // Arquivo de contas Microsoft ilegível não pode travar uma conta offline: só falha se a escolhida for Microsoft.
     let microsoft = match accounts::read_microsoft() {
         Ok(list) => list,

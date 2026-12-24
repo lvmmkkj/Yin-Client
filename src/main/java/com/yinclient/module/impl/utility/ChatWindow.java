@@ -3,59 +3,32 @@ package com.yinclient.module.impl.utility;
 import com.yinclient.core.ClientCore;
 import com.yinclient.module.Category;
 import com.yinclient.module.hud.HudModule;
-import com.yinclient.setting.BooleanSetting;
-import com.yinclient.setting.ModeSetting;
 import com.yinclient.setting.NumberSetting;
-import com.yinclient.setting.StringSetting;
+import com.yinclient.staff.client.ChatWindows;
+import com.yinclient.ui.staff.ChatPaint;
+import com.yinclient.ui.staff.YinChatScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.client.gui.GuiChat;
+import net.minecraft.client.gui.GuiScreen;
+import org.lwjgl.input.Mouse;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.function.Function;
-
-/**
- * Janela de chat separada, arrastada pelo editor de HUD: mostra o Yin Global, o Staff ou só as
- * mensagens do servidor que tenham uma das palavras escolhidas.
- */
+/** O lugar e o tamanho de uma janela de chat; o resto é do {@link ChatWindows}. */
 public class ChatWindow extends HudModule {
 
-    private static final String OFF = "Desligada";
-    private static final String SERVER = "Filtro do servidor";
-    private static final String GLOBAL = "Yin Global";
-    private static final String STAFF = "Staff";
-    private static final int MAX_KEPT = 50;
-    private static final int PADDING = 3;
-
-    private final ModeSetting source;
-    private final StringSetting words;
-    private final BooleanSetting hide;
     private final NumberSetting rows = register(new NumberSetting("Linhas", 6, 3, 15, 1));
     private final NumberSetting boxWidth = register(new NumberSetting("Largura da janela", 200, 120, 400, 10));
-    private final List<String> kept = new ArrayList<String>();
-    /** Linhas de uma aba do Yin ({@code global} ou {@code staff}), ligado pelo núcleo. */
-    private final Function<String, List<String>> yin;
+    private final int number;
+    private ChatWindows windows;
 
-    static ModeSetting source(int number) {
-        return new ModeSetting("Janela " + number, OFF, OFF, GLOBAL, STAFF, SERVER);
+    ChatWindow(int number) {
+        super("Janela de chat " + number, "Uma janela de chat à parte, com abas, criada pelo \"+\" do chat.",
+                Category.UTILITY, 99, 10 + 14 * number);
+        this.number = number;
     }
 
-    static StringSetting words(int number) {
-        return new StringSetting("Janela " + number + ": palavras", "", 100);
-    }
-
-    static BooleanSetting hide(int number) {
-        return new BooleanSetting("Janela " + number + ": tirar do chat", false);
-    }
-
-    ChatWindow(int number, Function<String, List<String>> yin, ModeSetting source, StringSetting words,
-               BooleanSetting hide) {
-        super("Janela de chat " + number, "Uma janela de chat à parte, escolhida nas opções do Global Chat.",
-                Category.UTILITY, 99, 20 + 20 * number);
-        this.source = source;
-        this.words = words;
-        this.hide = hide;
-        this.yin = yin;
+    public void attach(ChatWindows windows) {
+        this.windows = windows;
     }
 
     @Override
@@ -63,39 +36,38 @@ public class ChatWindow extends HudModule {
         return false;
     }
 
-    /** Verdadeiro quando as opções do Global Chat pedem esta janela. */
+    /** Verdadeiro quando há abas nesta janela. */
     public boolean chosen() {
-        return !OFF.equals(source.get());
+        return windows != null && windows.used(number);
     }
 
-    /**
-     * Recebe uma mensagem do servidor.
-     *
-     * @return verdadeiro se ela deve sair do chat principal
-     */
-    public boolean take(String plain, String formatted) {
-        if (!isEnabled() || !SERVER.equals(source.get()) || !com.yinclient.staff.common.ChatText.matches(words.get(), plain)) {
-            return false;
-        }
-        kept.add(formatted);
-        if (kept.size() > MAX_KEPT) {
-            kept.remove(0);
-        }
-        return hide.get();
+    private static boolean chatOpen() {
+        GuiScreen screen = Minecraft.getMinecraft().currentScreen;
+        return screen instanceof GuiChat || screen instanceof YinChatScreen;
     }
 
-    /** As últimas linhas já quebradas na largura da janela. */
-    private List<String> visible(FontRenderer font) {
-        List<String> all = SERVER.equals(source.get()) ? kept
-                : yin.apply(STAFF.equals(source.get()) ? "staff" : "global");
-        int limit = rows.get().intValue();
-        List<String> result = new ArrayList<String>();
-        for (int i = all.size() - 1; i >= 0 && result.size() < limit; i--) {
-            List<String> wrapped = font.listFormattedStringToWidth(all.get(i),
-                    boxWidth.get().intValue() - 2 * PADDING);
-            result.addAll(0, wrapped);
+    @Override
+    public void draw(int screenWidth, int screenHeight) {
+        if (windows != null) {
+            Minecraft mc = Minecraft.getMinecraft();
+            int[] pointer = null;
+            if (chatOpen()) {
+                pointer = new int[]{Mouse.getX() * screenWidth / mc.displayWidth,
+                        screenHeight - Mouse.getY() * screenHeight / mc.displayHeight - 1,
+                        (Mouse.isButtonDown(0) ? 1 : 0) | (Mouse.isButtonDown(1) ? 2 : 0)};
+            }
+            int[] area = {getX(screenWidth), getY(screenHeight), getWidth(), getHeight()};
+            double scale = scalePercent() / 100.0;
+            int[] changed = windows.pointer(number, area, scale, pointer);
+            if (changed != null) {
+                if (changed[2] != area[2] || changed[3] != area[3]) {
+                    boxWidth.set(changed[2] / scale * boxWidth.get() / contentWidth(mc.fontRendererObj));
+                    rows.set((changed[3] / scale - ChatWindows.BAR) / mc.fontRendererObj.FONT_HEIGHT);
+                }
+                moveTo(changed[0], changed[1], screenWidth, screenHeight);
+            }
         }
-        return result.size() > limit ? result.subList(result.size() - limit, result.size()) : result;
+        super.draw(screenWidth, screenHeight);
     }
 
     @Override
@@ -110,33 +82,14 @@ public class ChatWindow extends HudModule {
 
     @Override
     protected int contentHeight(FontRenderer font) {
-        return rows.get().intValue() * font.FONT_HEIGHT;
+        return ChatWindows.BAR + rows.get().intValue() * font.FONT_HEIGHT;
     }
 
     @Override
     protected void drawContent(FontRenderer font) {
-        // Com o Yin Chat aberto, a janela do mesmo chat só repetiria as mensagens por trás.
-        if (!SERVER.equals(source.get()) && Minecraft.getMinecraft().currentScreen
-                instanceof com.yinclient.ui.staff.YinChatScreen) {
-            return;
-        }
-        List<String> lines = visible(font);
-        if (lines.isEmpty()) {
-            if (!isPreview()) {
-                return;
-            }
-            lines = java.util.Collections.singletonList(getName() + " (" + source.get() + ")");
-        }
-        // Igual ao chat do servidor: faixa por linha, com o módulo Chat Background valendo aqui também.
-        int back = ClientCore.getInstance().getModules().chatBackground(0x7F000000);
-        // As mensagens encostam embaixo, como no chat do jogo.
-        int y = contentHeight(font) - lines.size() * font.FONT_HEIGHT;
-        for (String line : lines) {
-            if (back >>> 24 != 0) {
-                fill(0, y, contentWidth(font), font.FONT_HEIGHT, back);
-            }
-            text(font, line, PADDING, y + 1);
-            y += font.FONT_HEIGHT;
+        if (windows != null) {
+            windows.paint(number, new ChatPaint(), contentWidth(font), rows.get().intValue(), chatOpen(),
+                    isPreview(), ClientCore.getInstance().getModules().chatBackground(0x7F000000));
         }
     }
 }

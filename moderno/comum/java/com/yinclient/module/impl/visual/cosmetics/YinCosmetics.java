@@ -161,6 +161,28 @@ public final class YinCosmetics extends YinModule {
         return capes;
     }
 
+    /** Copia a imagem escolhida para a pasta de capas e passa a usá-la; falso se o arquivo não servir. */
+    public boolean useImage(java.io.File source) {
+        if (access.isSuspended() || !access.acceptedRules() || shrink(source) == null) {
+            return false;
+        }
+        java.io.File target = new java.io.File(capeFolder(), source.getName());
+        try {
+            if (!target.getCanonicalFile().equals(source.getCanonicalFile())) {
+                java.nio.file.Files.copy(source.toPath(), target.toPath(),
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (java.io.IOException e) {
+            System.err.println("[Yin Client] Não foi possível copiar a capa: " + e.getMessage());
+            return false;
+        }
+        capeImage.set(target.getName());
+        if (selected(Slot.CAPE) == 0) {
+            choices.get(Slot.CAPE).set(Slot.CAPE.option(1));
+        }
+        return true;
+    }
+
     /** Passa para a próxima imagem da pasta; depois da última, volta à capa desenhada. */
     public void nextImage() {
         if (access.isSuspended() || !access.acceptedRules()) {

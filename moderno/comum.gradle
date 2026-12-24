@@ -12,6 +12,9 @@ sourceSets.main {
         if (!minecraft_version.startsWith('26')) {
             srcDir rootProject.file('comum/java-1x')
         }
+        // O chat do servidor arrastável: a 1.21.11 e a 26 mudaram como ele é desenhado.
+        def chat = minecraft_version.startsWith('26') ? '26' : minecraft_version == '1.21.11' ? '11211' : 'antigo'
+        srcDir rootProject.file("comum/java-chat-$chat")
         // A 26.4 mudou o som dos botões e a leitura de textos; as anteriores usam estes.
         if (minecraft_version != '26.4') {
             srcDir rootProject.file('comum/java-ate-261')
@@ -56,6 +59,9 @@ sourceSets.main {
         if (minecraft_version in ['1.21', '1.21.1']) {
             srcDir rootProject.file('comum/java-imagem-1211')
         }
+        // A 1.20.1 guarda o perfil da conta de outro jeito.
+        srcDir rootProject.file(minecraft_version == '1.20.1' ? 'comum/java-perfil-1201'
+                : minecraft_version == '26.4' ? 'comum/java-perfil-264' : 'comum/java-perfil')
         // A 26.4 trocou a biblioteca da janela.
         srcDir rootProject.file(minecraft_version == '26.4' ? 'comum/java-sem-glfw' : 'comum/java-glfw')
         // Os blocos com desenho próprio passaram a ser extraídos antes de desenhar na 1.21.9.
@@ -77,6 +83,7 @@ sourceSets.main {
         include 'com/yinclient/module/hud/HudLayout.java'
         include 'com/yinclient/module/hud/TextFormat.java'
         include 'com/yinclient/render/Theme.java'
+        include 'com/yinclient/render/ModuleIcons.java'
         include 'com/yinclient/render/Wordmark.java'
         include 'com/yinclient/module/impl/performance/Occlusion.java'
         include 'com/yinclient/module/impl/performance/AdaptiveDistance.java'
@@ -95,6 +102,7 @@ sourceSets.main {
         include 'com/yinclient/staff/client/TeamList.java'
         include 'com/yinclient/staff/client/HostPort.java'
         include 'com/yinclient/staff/client/GlobalChat.java'
+        include 'com/yinclient/staff/client/ChatWindows.java'
         include 'com/yinclient/module/impl/visual/cosmetics/Slot.java'
         include 'com/yinclient/module/impl/visual/cosmetics/CosmeticAccess.java'
         include 'com/yinclient/module/impl/visual/cosmetics/Outfit.java'
@@ -111,9 +119,12 @@ sourceSets.main {
         include 'com/yinclient/skin/SkinChoices.java'
         include 'com/yinclient/skin/SkinImages.java'
         include 'com/yinclient/skin/MojangSkins.java'
-        include 'com/yinclient/account/AccountList.java'
+        include 'com/yinclient/account/**'
+        exclude 'com/yinclient/account/SessionSwitcher.java'
+        include 'com/yinclient/update/**'
         include 'com/yinclient/staff/common/**'
         include 'com/yinclient/ui/MenuScale.java'
+        include 'com/yinclient/ui/Motion.java'
         include 'com/yinclient/ui/menu/SocialLinks.java'
         include 'com/yinclient/screenshot/ShotImages.java'
         include 'com/yinclient/screenshot/ShotLibrary.java'
@@ -132,6 +143,8 @@ processResources {
         include 'assets/yinclient/icons/logo.png'
         include 'assets/yinclient/icons/icon_*.png'
         include 'assets/yinclient/textures/menu.jpg'
+        include 'assets/yinclient/textures/tab/*.png'
+        include 'assets/yinclient/textures/module/*.png'
         include 'assets/yinclient/font/Poppins-SemiBold.ttf'
         include 'assets/yinclient/font/Poppins-OFL.txt'
     }

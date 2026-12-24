@@ -54,11 +54,12 @@ const BLOCKS = [0, 9, 13, 6, 6, 8];
 export const SLOTS: SlotInfo[] = BASE.map((slot, i) => ({
   ...slot,
   real: slot.options.length,
-  options: [...slot.options, ...slot.options.slice(1, BLOCKS[i]! + 1).map((name) => `${name} Pixel`)],
+  // O Thug Life já é feito de quadradinhos: não tem versão Pixel.
+  options: [...slot.options, ...slot.options.slice(1, BLOCKS[i]! + 1).filter((name) => name !== "Thug Life").map((name) => `${name} Pixel`)],
 }));
 export const drawnItem = (slot: number, index: number) => {
-  const { real } = SLOTS[slot]!;
-  return index >= real ? index - real + 1 : index;
+  const { real, options } = SLOTS[slot]!;
+  return index >= real ? options.indexOf(options[index]!.replace(/ Pixel$/, "")) : index;
 };
 
 export const OUTFITS: { title: string; items: number[]; colors: (string | null)[] }[] = [
@@ -186,7 +187,7 @@ export function lookFromSettings(settings: Record<string, string | number | bool
     return match ? `#${match[1]!.toUpperCase()}` : fallback;
   };
   SLOTS.forEach((slot, i) => {
-    const index = slot.options.indexOf(String(settings[slot.setting] ?? "").replace("Óculos escuros", "Thug Life"));
+    const index = slot.options.indexOf(String(settings[slot.setting] ?? "").replace("Óculos escuros", "Thug Life").replace("Thug Life Pixel", "Thug Life"));
     if (index >= 0) look.items[i] = index;
     // Perfis antigos guardavam o estilo à parte; o item vira a versão Pixel.
     if (index > 0 && settings[`Estilo: ${slot.title.toLowerCase()}`] === "Pixel") {

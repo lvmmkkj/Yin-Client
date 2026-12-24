@@ -121,9 +121,18 @@ tasks.register<JavaExec>("testePerfis") {
     jvmArgs("-Dfile.encoding=UTF-8")
 }
 
+tasks.register<JavaExec>("testeJanelas") {
+    group = "yin"
+    description = "Testa os chats à parte."
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("com.yinclient.staff.client.ChatWindowsTest")
+    javaLauncher.set(javaToolchains.launcherFor(java.toolchain))
+    jvmArgs("-Dfile.encoding=UTF-8")
+}
+
 // Sem JUnit, estes são os testes do projeto: rodam junto do `build`.
 tasks.named("check") {
-    dependsOn("testeChat", "testePerfis")
+    dependsOn("testeChat", "testePerfis", "testeJanelas")
 }
 
 // Pacote do servidor para uma hospedagem de sites (Discloud): só o servidor e o Gson.

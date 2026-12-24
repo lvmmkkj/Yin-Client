@@ -41,6 +41,21 @@ public final class YinCore {
     private String lastServer;
     /** Perfil recém-montado: os elementos são arrumados no primeiro quadro em que der para medi-los. */
     private boolean arrangePending;
+    private final java.util.function.Supplier<String> updateStatus;
+
+    /** Aviso de versão nova baixada, ou vazio. */
+    public String updateStatus() {
+        return updateStatus.get();
+    }
+
+    public AppearanceModule appearance() {
+        for (YinModule module : modules) {
+            if (module instanceof AppearanceModule) {
+                return (AppearanceModule) module;
+            }
+        }
+        throw new IllegalStateException("Sem o módulo de Aparência");
+    }
 
     public YinCore(Platform platform) {
         this.platform = platform;
@@ -53,6 +68,7 @@ public final class YinCore {
         arrangePending = !config.exists();
         config.load(modules);
         applyAppearance();
+        updateStatus = platform.startUpdate(() -> appearance().updatesItself());
         Hooks.attach(this);
         for (YinModule module : modules) {
             module.onChange(this::changed);
@@ -65,7 +81,7 @@ public final class YinCore {
     /** Abre a tela inicial do client, se algum módulo a pede e a do jogo está aberta. */
     public boolean openTitle() {
         for (YinModule module : modules) {
-            if (module.isEnabled() && module.replacesTitle()) {
+            if (module.replacesTitle()) {
                 platform.open(new MainMenuView(this));
                 return true;
             }
@@ -120,9 +136,22 @@ public final class YinCore {
 
     /** Cria um perfil com tudo como está agora e passa a usá-lo. */
     public boolean createProfile(String typed) {
+        return createProfile(typed, false);
+    }
+
+    /** @param blank começa do zero: módulos desligados e opções de fábrica, menos as escolhas pessoais. */
+    public boolean createProfile(String typed, boolean blank) {
         String name = freeName(typed);
         if (name == null || !config.save(modules)) {
             return false;
+        }
+        if (blank) {
+            for (YinModule module : modules) {
+                if (!Preset.PERSONAL.contains(module.name()) && !module.hidden()) {
+                    module.setEnabled(false);
+                    module.resetSettings();
+                }
+            }
         }
         Config next = configOf(name);
         if (!next.save(modules)) {
@@ -132,6 +161,105 @@ public final class YinCore {
         profile = name;
         remember(name);
         return true;
+    }
+
+    private static final long MAX_IMPORT_BYTES = 1024 * 1024;
+    /** Um perfil de outra pessoa não pode começar enviando mensagens nem publicando por você. */
+    private static final String[] OFF_ON_IMPORT = {"AutoGG", "AutoTexto", "AutoText", "Discord RPC"};
+
+    private Path fileOf(String name) {
+        return directory.resolve((STANDARD.equals(name) ? "perfil" : CUSTOM + name) + ".json");
+    }
+
+    /** Copia um perfil (o padrão ou um seu) com um nome livre. */
+    public boolean duplicate(String source) {
+        if (source.equals(profile) && !config.save(modules)) {
+            return false;
+        }
+        String name = null;
+        for (int i = 1; name == null && i < 100; i++) {
+            name = freeName(source + " cópia" + (i == 1 ? "" : " " + i));
+        }
+        try {
+            Files.copy(fileOf(source), fileOf(name));
+            return true;
+        } catch (IOException | RuntimeException e) {
+            System.err.println("[Yin Client] Não foi possível duplicar o perfil: " + e.getMessage());
+            return false;
+        }
+    }
+
+    /** Pasta usada para trocar perfis com outras pessoas. */
+    public Path sharedDirectory() {
+        Path shared = directory.resolve("compartilhados");
+        try {
+            Files.createDirectories(shared);
+        } catch (IOException e) {
+            System.err.println("[Yin Client] Não foi possível criar a pasta compartilhada: " + e.getMessage());
+        }
+        return shared;
+    }
+
+    public List<String> sharedProfiles() {
+        List<String> names = new ArrayList<>();
+        String[] files = sharedDirectory().toFile().list();
+        for (String file : files == null ? new String[0] : files) {
+            if (file.endsWith(".json")) {
+                names.add(file);
+            }
+        }
+        Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
+        return names;
+    }
+
+    /** @return o nome do arquivo gravado na pasta compartilhada, sem sobrescrever outro; nulo se falhou. */
+    public String share(String source) {
+        if (source.equals(profile) && !config.save(modules)) {
+            return null;
+        }
+        Path target = sharedDirectory().resolve(source + ".json");
+        for (int i = 2; Files.exists(target); i++) {
+            target = sharedDirectory().resolve(source + " " + i + ".json");
+        }
+        try {
+            Files.copy(fileOf(source), target);
+            return target.getFileName().toString();
+        } catch (IOException e) {
+            System.err.println("[Yin Client] Não foi possível exportar o perfil: " + e.getMessage());
+            return null;
+        }
+    }
+
+    /** @return o nome do perfil criado, ou {@code null} se o arquivo não serve. */
+    public String importShared(String file) {
+        if (!sharedProfiles().contains(file)) {
+            return null;
+        }
+        Path source = sharedDirectory().resolve(file);
+        String base = file.substring(0, file.length() - ".json".length()).replaceAll("[^\\p{L}\\p{N} _-]", " ").trim();
+        base = base.isEmpty() ? "importado" : base.substring(0, Math.min(26, base.length())).trim();
+        String name = freeName(base);
+        for (int i = 2; name == null && i < 100; i++) {
+            name = freeName(base + " " + i);
+        }
+        try {
+            if (Files.size(source) > MAX_IMPORT_BYTES) {
+                return null;
+            }
+            com.google.gson.JsonObject saved = com.google.gson.JsonParser
+                    .parseString(new String(Files.readAllBytes(source), StandardCharsets.UTF_8)).getAsJsonObject();
+            for (String module : OFF_ON_IMPORT) {
+                if (saved.has(module) && saved.get(module).isJsonObject()) {
+                    saved.getAsJsonObject(module).addProperty("ligado", false);
+                }
+            }
+            Files.write(fileOf(name), new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(saved)
+                    .getBytes(StandardCharsets.UTF_8));
+            return name;
+        } catch (IOException | RuntimeException e) {
+            System.err.println("[Yin Client] Não foi possível importar o perfil: " + e.getMessage());
+            return null;
+        }
     }
 
     /** Muda o nome do perfil em uso; só os criados pelo jogador. */
@@ -371,6 +499,34 @@ public final class YinCore {
     /** O botão do menu de pausa. */
     public void openMenu() {
         platform.open(new MenuView(this));
+    }
+
+    /** Os botões do menu de pausa, na ordem em que aparecem. */
+    public String[] pauseLabels() {
+        return new String[]{"Yin Mods", "HUD Editor", "Cosméticos",
+                "Mods (" + com.yinclient.moderno.ui.ExternalModsView.installed().size() + ")"};
+    }
+
+    public void openPause(int button) {
+        if (button == 1) {
+            platform.open(new com.yinclient.moderno.ui.HudEditorView(this));
+            return;
+        }
+        if (button == 3) {
+            platform.open(new com.yinclient.moderno.ui.ExternalModsView(platform, () -> platform.open(null)));
+            return;
+        }
+        if (button == 2) {
+            for (YinModule module : modules) {
+                if (module instanceof com.yinclient.module.impl.visual.cosmetics.YinCosmetics) {
+                    platform.open(new com.yinclient.moderno.ui.CosmeticsView(platform,
+                            (com.yinclient.module.impl.visual.cosmetics.YinCosmetics) module,
+                            () -> platform.open(null)));
+                    return;
+                }
+            }
+        }
+        openMenu();
     }
 
     /** Chamado a cada quadro do HUD. */

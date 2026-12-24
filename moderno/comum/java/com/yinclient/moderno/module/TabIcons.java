@@ -7,7 +7,6 @@ import com.yinclient.moderno.ui.RoleArt;
 import com.yinclient.moderno.ui.StaffLoginView;
 import com.yinclient.module.Category;
 import com.yinclient.setting.BooleanSetting;
-import com.yinclient.setting.ColorSetting;
 import com.yinclient.staff.client.StaffCommands;
 import com.yinclient.staff.client.StaffService;
 import com.yinclient.staff.client.TeamList;
@@ -32,7 +31,6 @@ final class TabIcons extends YinModule {
 
     private final BooleanSetting icon = register(new BooleanSetting("Ícone do Yin Client", true));
     private final BooleanSetting share = register(new BooleanSetting("Mostrar meu ícone aos outros", true));
-    private final ColorSetting tint = register(new ColorSetting("Cor do ícone", 0xFF8B7BFF));
     private final BooleanSetting pingNumbers = register(new BooleanSetting("Ping em números", false));
 
     private final Platform platform;
@@ -218,12 +216,12 @@ final class TabIcons extends YinModule {
             return;
         }
         int pixels = Math.max(SIZE, SIZE * Math.round(platform.guiScale()));
-        String key = kind + (kind.equals("client") ? tint.get() : "") + "@" + pixels;
+        String key = kind + "@" + pixels;
         Picture picture = pictures.get(key);
         if (picture == null && !failed.containsKey(key)) {
             try {
                 byte[] png = kind.equals("suspenso") ? RoleArt.suspended(pixels)
-                        : kind.equals("client") ? RoleArt.client(tint.get(), pixels)
+                        : kind.equals("client") ? RoleArt.client(pixels)
                         : RoleArt.role(Role.valueOf(kind.substring(6)), pixels);
                 picture = platform.picture(png);
                 pictures.put(key, picture);
@@ -232,10 +230,7 @@ final class TabIcons extends YinModule {
             }
         }
         if (picture != null) {
-            // Um a menos que o espaço: fica da altura das letras.
-            canvas.push(x, y + 0.5F, 1);
-            canvas.picture(picture, 0, 0, SIZE - 1, SIZE - 1);
-            canvas.pop();
+            canvas.picture(picture, x, y, SIZE, SIZE);
         }
     }
 }

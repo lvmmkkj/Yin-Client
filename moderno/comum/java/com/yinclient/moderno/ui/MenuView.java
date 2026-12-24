@@ -1,6 +1,7 @@
 package com.yinclient.moderno.ui;
 
 import com.yinclient.moderno.core.Canvas;
+import com.yinclient.moderno.core.Picture;
 import com.yinclient.moderno.core.KeySetting;
 import com.yinclient.moderno.core.Preset;
 import com.yinclient.moderno.core.YinCore;
@@ -8,6 +9,7 @@ import com.yinclient.moderno.module.AppearanceModule;
 import com.yinclient.moderno.module.YinModule;
 import com.yinclient.module.Category;
 import com.yinclient.render.Theme;
+import com.yinclient.ui.Motion;
 import com.yinclient.setting.BooleanSetting;
 import com.yinclient.setting.ColorSetting;
 import com.yinclient.setting.ModeSetting;
@@ -57,11 +59,18 @@ public final class MenuView implements View {
     private float factor = 1;
     private int rows;
     private int visibleRows = 1;
-    private static final String NAME = "Nome do novo perfil...";
-    private static final String CREATE = "Criar a partir do atual";
-    private static final String RENAME = "Renomear o atual";
-    private static final String DELETE = "Excluir o atual";
-    private static final String CONFIRM = "Clique de novo para excluir";
+    private static final String CREATE = "criar";
+    private static final String RENAME = "renomear";
+    private static final String DELETE = "excluir";
+    private static final String CONFIRM = "confirmar";
+    private boolean blank;
+    /** Cartão com as ações abertas. */
+    private String opened;
+    /** Barra de número sendo arrastada. */
+    private NumberSetting sliding;
+    private int slideX;
+    private int slideWidth;
+    private int pressedX;
     private boolean profiles;
     private String warning = "";
     private long lastFrame;
@@ -125,8 +134,10 @@ public final class MenuView implements View {
         } else {
             MenuBackground.draw(core.platform(), canvas, width, height, mouseX, mouseY);
         }
-        Shapes.rounded(canvas, left - 1, top - 1, panelWidth + 2, panelHeight + 2, Theme.PANEL_RADIUS + 1,
-                MenuBackground.BORDER);
+        if (core.appearance().showBorder()) {
+            Shapes.rounded(canvas, left - 1, top - 1, panelWidth + 2, panelHeight + 2, Theme.PANEL_RADIUS + 1,
+                    MenuBackground.BORDER);
+        }
         Shapes.rounded(canvas, left, top, panelWidth, panelHeight, Theme.PANEL_RADIUS, Theme.PANEL);
         drawHeader(canvas, left, top, panelWidth, mouseX, mouseY);
         int tabs = drawTabs(canvas, left, top + HEADER, panelWidth, mouseX, mouseY);
@@ -137,8 +148,7 @@ public final class MenuView implements View {
         int listWidth = split ? (panelWidth - 3 * PAD) * 63 / 100 : panelWidth - 2 * PAD;
         sideLeft = split ? left + 2 * PAD + listWidth : Integer.MAX_VALUE;
         if (profiles) {
-            visibleRows = Math.max(1, (bodyHeight + GAP) / PROFILE_ROW);
-            drawProfiles(canvas, left + PAD, bodyTop, listWidth - 6, mouseX, mouseY);
+            drawProfiles(canvas, left + PAD, bodyTop, listWidth - 6, bodyHeight, mouseX, mouseY);
         } else if (selected != null) {
             visibleRows = Math.max(1, (bodyHeight + GAP) / ROW);
             rows = listed(selected).size();
@@ -152,12 +162,19 @@ public final class MenuView implements View {
             drawSide(canvas, sideLeft, bodyTop, panelWidth - listWidth - 3 * PAD, bodyHeight, mouseX, mouseY);
         }
         String footer = !warning.isEmpty() ? warning : capturing != null ? "Aperte uma tecla (Esc limpa)"
-                : "Perfil: " + core.profile();
+                : "Perfil: " + core.profile() + "  |  " + menuKeyName() + " fecha";
         canvas.text(fit(canvas, footer, panelWidth - 2 * PAD), left + PAD, top + panelHeight - FOOTER + 4,
                 warning.isEmpty() ? Theme.TEXT_MUTED : Theme.DANGER, false);
     }
 
     /** Tamanho do painel escolhido na Aparência; sem ela, o tamanho normal. */
+    private String menuKeyName() {
+        int code = AppearanceModule.menuCode();
+        return code <= 0 || code == core.platform().rightShiftCode() ? "Shift direito"
+                : core.platform().codeName(code);
+    }
+
+    /** Tamanho do painel escolhido na Aparência. */
     private int menuWidth() {
         for (YinModule module : core.modules()) {
             if (module instanceof AppearanceModule) {
@@ -290,7 +307,8 @@ public final class MenuView implements View {
         if (cosmetics != null) {
             labels.add("Cosméticos");
             actives.add(false);
-            actions.add(() -> core.platform().open(new CosmeticsView(core.platform(), cosmetics)));
+            actions.add(() -> core.platform().open(
+                    new CosmeticsView(core.platform(), cosmetics, () -> core.platform().open(new MenuView(core)))));
         }
         labels.add("Perfis");
         actives.add(profiles);
@@ -376,10 +394,14 @@ public final class MenuView implements View {
         List<Setting<?>> settings = new ArrayList<>();
         for (Setting<?> setting : module.settings()) {
             if (module.listed(setting)) {
-                settings.add(setting);
+                settings.add(isShortcut(setting) ? 0 : settings.size(), setting);
             }
         }
         return settings;
+    }
+
+    private static boolean isShortcut(Setting<?> setting) {
+        return setting instanceof KeySetting && setting.getName().equals("Atalho para ligar");
     }
 
     private void drawModules(Canvas canvas, int x, int top, int width, int contentHeight, boolean split,
@@ -414,11 +436,38 @@ public final class MenuView implements View {
         }
     }
 
+    /** Os desenhos já carregados; ficam enquanto o jogo estiver aberto, são poucos e pequenos. */
+    private static final java.util.Map<String, Picture> ICONS = new java.util.HashMap<>();
+
+    private Picture icon(String module) {
+        return picture(core.platform(), com.yinclient.render.ModuleIcons.path(module));
+    }
+
+    static Picture picture(com.yinclient.moderno.core.Platform platform, String path) {
+        if (!ICONS.containsKey(path)) {
+            Picture loaded = null;
+            try (java.io.InputStream in = MenuView.class.getResourceAsStream("/assets/yinclient/" + path)) {
+                if (in != null) {
+                    java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+                    byte[] part = new byte[4096];
+                    for (int read; (read = in.read(part)) > 0; ) {
+                        bytes.write(part, 0, read);
+                    }
+                    loaded = platform.picture(bytes.toByteArray());
+                }
+            } catch (java.io.IOException | RuntimeException e) {
+                System.err.println("[Yin Client] Ícone não carregado: " + path);
+            }
+            ICONS.put(path, loaded);
+        }
+        return ICONS.get(path);
+    }
+
     private void card(Canvas canvas, YinModule module, boolean split, int x, int y, int width, int mouseX,
                       int mouseY, float dt) {
         float target = module.isEnabled() ? 1 : 0;
         float now = lit.getOrDefault(module, target);
-        now += (target - now) * Math.min(1, dt * 14);
+        now = Motion.isEnabled() ? now + (target - now) * Math.min(1, dt * 14) : target;
         lit.put(module, now);
         boolean has = !listed(module).isEmpty();
         boolean hover = mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + CARD;
@@ -440,9 +489,15 @@ public final class MenuView implements View {
                 module.setEnabled(!module.isEnabled());
             }
         }));
-        int textWidth = switchX - GAP - (x + 7);
-        canvas.text(fit(canvas, module.name(), textWidth), x + 7, y + 8, Theme.TEXT, false);
-        canvas.text(shortName(module.category()), x + 7, y + 19, Theme.TEXT_MUTED, false);
+        Shapes.rounded(canvas, x + 5, y + 8, 18, 18, 5, module.isEnabled() ? Theme.ACCENT_SOFT : Theme.CONTROL);
+        Picture icon = icon(module.name());
+        if (icon != null) {
+            canvas.picture(icon, x + 8, y + 11, 12, 12);
+        }
+        int textX = x + 27;
+        int textWidth = switchX - GAP - textX;
+        canvas.text(fit(canvas, module.name(), textWidth), textX, y + 8, Theme.TEXT, false);
+        canvas.text(shortName(module.category()), textX, y + 19, Theme.TEXT_MUTED, false);
         if (!module.locked()) {
             pill(canvas, switchX, y + 7, now);
         }
@@ -464,6 +519,12 @@ public final class MenuView implements View {
             return;
         }
         int inner = width - 2 * PAD;
+        String state = module.isEnabled() ? "ON" : "OFF";
+        int badge = canvas.textWidth(state) + 8;
+        Shapes.rounded(canvas, x + width - PAD - badge, y + PAD, badge, 12, 6,
+                module.isEnabled() ? 0x3334D399 : 0x1CFFFFFF);
+        canvas.text(state, x + width - PAD - badge + 4, y + PAD + 2,
+                module.isEnabled() ? 0xFF6EE7B7 : Theme.TEXT_MUTED, false);
         canvas.text(shortName(module.category()).toUpperCase(java.util.Locale.ROOT), x + PAD, y + PAD, Theme.ACCENT, false);
         canvas.text(fit(canvas, module.name(), inner), x + PAD, y + PAD + 11, Theme.TEXT, false);
         int top = y + PAD + 24;
@@ -478,7 +539,7 @@ public final class MenuView implements View {
         drawSettings(canvas, module, x + PAD, top, inner, sideOffset, sideVisible, mouseX, mouseY);
     }
 
-    private static List<String> wrap(Canvas canvas, String text, int width) {
+    static List<String> wrap(Canvas canvas, String text, int width) {
         List<String> lines = new ArrayList<>();
         StringBuilder line = new StringBuilder();
         for (String word : text.split(" ")) {
@@ -497,100 +558,218 @@ public final class MenuView implements View {
     private static final int[] AVATARS = {0xFF6C8CFF, 0xFF9B7BFF, 0xFF4CC3F0, 0xFFF272B6, 0xFFF2B35C,
             0xFF5FD38D, 0xFFD9625C};
 
-    private void drawProfiles(Canvas canvas, int x, int top, int width, int mouseX, int mouseY) {
+    /** Altura de cada passo da rolagem na aba de perfis. */
+    private static final int STEP = 20;
+
+    /** Perfis em cartões, como na 1.8.9: prontos em duas colunas, criar e os seus. */
+    private void drawProfiles(Canvas canvas, int x, int top, int width, int height, int mouseX, int mouseY) {
+        canvas.clip(x, top, width, height);
+        int start = top - offset * STEP;
+        int y = start;
+        canvas.text("Prontos para jogar", x + 1, y, Theme.TEXT_MUTED, false);
+        y += 12;
         Preset[] presets = Preset.values();
-        List<String> names = new ArrayList<>();
-        names.add(YinCore.STANDARD);
-        for (Preset preset : presets) {
-            names.add(preset.title());
-        }
-        List<String> custom = core.customProfiles();
-        names.addAll(custom);
-        boolean own = custom.contains(core.profile());
-        // Depois da lista: o nome, criar, renomear e excluir (só nos seus) e o perfil do servidor.
-        List<String> actions = new ArrayList<>();
-        actions.add(NAME);
-        actions.add(CREATE);
-        if (own) {
-            actions.add(RENAME);
-            actions.add(deleteAsked ? CONFIRM : DELETE);
-        }
-        if (core.currentServer() != null) {
-            actions.add(core.boundHere() ? "Não usar mais neste servidor" : "Usar sempre neste servidor");
-        }
-        rows = names.size() + actions.size();
-        clampOffset();
-        int high = PROFILE_ROW - GAP;
-        for (int i = offset; i < rows && i < offset + visibleRows; i++) {
-            int y = top + (i - offset) * PROFILE_ROW;
-            if (i >= names.size()) {
-                String action = actions.get(i - names.size());
-                Hit hit = new Hit(x, y, width, high, b -> profileAction(action));
-                Shapes.rounded(canvas, x, y, width, high, Theme.RADIUS + 2,
-                        hit.contains(mouseX, mouseY) ? Theme.SURFACE_HOVER : Theme.SURFACE);
-                String label = action;
-                if (action.equals(NAME)) {
-                    boolean typing = editing == profileName;
-                    String typed = typing ? profileName.get() + "_" : profileName.get();
-                    label = typed.isEmpty() ? NAME : typed;
-                    if (typing) {
-                        canvas.fill(x + 6, y + high - 3, width - 12, 1, Theme.ACCENT);
-                    }
-                }
-                canvas.text(fit(canvas, label, width - 20), x + 10, y + (high - 8) / 2,
-                        action.equals(CONFIRM) ? Theme.DANGER : Theme.TEXT, false);
-                hits.add(hit);
-                continue;
+        int columns = width >= 300 ? 2 : 1;
+        int cardWidth = (width - (columns - 1) * GAP) / columns;
+        for (int first = 0; first < presets.length; first += columns) {
+            int last = Math.min(presets.length, first + columns);
+            int lines = 1;
+            for (int i = first; i < last; i++) {
+                lines = Math.max(lines, wrap(canvas, presets[i].summary(), cardWidth - 2 * PAD).size());
             }
-            String name = names.get(i);
-            boolean active = name.equals(core.profile());
-            Hit hit = new Hit(x, y, width, high, b -> {
+            int high = 2 * PAD + CONTROL + GAP + lines * 10;
+            for (int i = first; i < last; i++) {
+                presetCard(canvas, presets[i], x + (i - first) * (cardWidth + GAP), y, cardWidth, high, top, height,
+                        mouseX, mouseY);
+            }
+            y += high + GAP;
+        }
+        y += PAD - GAP;
+
+        boolean server = core.currentServer() != null;
+        int rowsInside = server ? 3 : 2;
+        int box = 2 * PAD + rowsInside * CONTROL + (rowsInside - 1) * GAP;
+        Shapes.rounded(canvas, x, y, width, box, Theme.RADIUS + 2, Theme.SURFACE);
+        int inner = width - 2 * PAD;
+        int create = canvas.textWidth("Criar perfil") + 16;
+        int field = inner - create - GAP;
+        boolean typing = editing == profileName;
+        String typed = typing ? profileName.get() + "_" : profileName.get();
+        Shapes.rounded(canvas, x + PAD, y + PAD, field, CONTROL, Theme.RADIUS, Theme.CONTROL);
+        if (typing) {
+            canvas.fill(x + PAD + 2, y + PAD + CONTROL - 1, field - 4, 1, Theme.ACCENT);
+        }
+        canvas.text(fit(canvas, typed.isEmpty() ? "Nome do novo perfil" : typed, field - 10), x + PAD + 5, y + PAD + 3,
+                typed.isEmpty() ? Theme.TEXT_MUTED : Theme.TEXT, false);
+        if (visible(y + PAD, top, height)) {
+            hits.add(new Hit(x + PAD, y + PAD, field, CONTROL, b -> editing = profileName));
+            button(canvas, x + PAD + field + GAP, y + PAD, create, CONTROL, "Criar perfil", true, mouseX, mouseY,
+                    b -> profileAction(CREATE));
+        }
+        int row = y + PAD + CONTROL + GAP;
+        int half = (inner - GAP) / 2;
+        if (visible(row, top, height)) {
+            button(canvas, x + PAD, row, half, CONTROL, "Copiar o atual", !blank, mouseX, mouseY, b -> blank = false);
+            button(canvas, x + PAD + half + GAP, row, inner - half - GAP, CONTROL, "Começar do zero", blank, mouseX,
+                    mouseY, b -> blank = true);
+        }
+        row += CONTROL + GAP;
+        if (server && visible(row, top, height)) {
+            button(canvas, x + PAD, row, inner, CONTROL,
+                    core.boundHere() ? "Não usar mais neste servidor" : "Usar sempre neste servidor", false, mouseX,
+                    mouseY, b -> core.toggleServerProfile());
+        }
+        y += box + PAD;
+
+        canvas.text("Seus perfis", x + 1, y, Theme.TEXT_MUTED, false);
+        y += 12;
+        List<String> names = new ArrayList<>(core.customProfiles());
+        names.add(0, YinCore.STANDARD);
+        for (String name : names) {
+            ownCard(canvas, name, x, y, width, top, height, mouseX, mouseY);
+            y += PROFILE_ROW;
+            if (name.equals(opened)) {
+                y += cardActions(canvas, name, x, y - GAP, width, top, height, mouseX, mouseY);
+            }
+        }
+        y += PAD - GAP;
+        canvas.text("Compartilhar", x + 1, y, Theme.TEXT_MUTED, false);
+        y += 12;
+        if (visible(y, top, height)) {
+            button(canvas, x, y, width, CONTROL, "Abrir pasta de perfis", false, mouseX, mouseY,
+                    b -> core.platform().openFile(core.sharedDirectory()));
+        }
+        y += CONTROL + GAP;
+        for (String file : core.sharedProfiles()) {
+            if (visible(y, top, height)) {
+                button(canvas, x, y, width, CONTROL, "Importar " + file, false, mouseX, mouseY, b -> {
+                    String made = core.importShared(file);
+                    warning = made == null ? "Esse arquivo não pôde ser importado." : "Perfil importado: " + made;
+                });
+            }
+            y += CONTROL + GAP;
+        }
+        canvas.unclip();
+        rows = (y - start + STEP - 1) / STEP;
+        visibleRows = Math.max(1, height / STEP);
+        clampOffset();
+    }
+
+    /** Só o que está por inteiro dentro da lista recebe clique. */
+    private static boolean visible(int y, int top, int height) {
+        return y >= top && y + CONTROL <= top + height;
+    }
+
+    private void useProfile(String name) {
+        deleteAsked = false;
+        warning = core.useProfile(name) ? "" : "O perfil atual não pôde ser salvo.";
+    }
+
+    private void presetCard(Canvas canvas, Preset preset, int x, int y, int width, int height, int top, int shown,
+                            int mouseX, int mouseY) {
+        boolean active = preset.title().equals(core.profile());
+        Shapes.rounded(canvas, x, y, width, height, Theme.RADIUS + 2, active ? Theme.ACCENT_SOFT : Theme.SURFACE);
+        canvas.text(preset.title(), x + PAD, y + PAD + 3, Theme.TEXT, false);
+        int button = canvas.textWidth("Em uso") + 16;
+        if (visible(y + PAD, top, shown)) {
+            button(canvas, x + width - PAD - button, y + PAD, button, CONTROL, active ? "Em uso" : "Jogar", active,
+                    mouseX, mouseY, b -> useProfile(preset.title()));
+        }
+        int line = y + PAD + CONTROL + GAP;
+        for (String text : wrap(canvas, preset.summary(), width - 2 * PAD)) {
+            canvas.text(text, x + PAD, line, Theme.TEXT_MUTED, false);
+            line += 10;
+        }
+    }
+
+    private void ownCard(Canvas canvas, String name, int x, int y, int width, int top, int shown, int mouseX,
+                         int mouseY) {
+        boolean active = name.equals(core.profile());
+        boolean own = !name.equals(YinCore.STANDARD);
+        int high = PROFILE_ROW - GAP;
+        boolean inside = visible(y + 3, top, shown);
+        Shapes.rounded(canvas, x, y, width, high, Theme.RADIUS + 2, active ? Theme.ACCENT_SOFT : Theme.SURFACE);
+        // Avatar com a inicial, na cor do nome, como na 1.8.9.
+        int icon = high - 6;
+        Shapes.rounded(canvas, x + 4, y + 3, icon, icon, 5,
+                AVATARS[Math.floorMod(name.toLowerCase(java.util.Locale.ROOT).hashCode(), AVATARS.length)]);
+        String initial = name.substring(0, 1).toUpperCase(java.util.Locale.ROOT);
+        canvas.text(initial, x + 4 + (icon - canvas.textWidth(initial)) / 2, y + 3 + (icon - 8) / 2, 0xFFFFFFFF,
+                false);
+        int right = x + width - 6;
+        String state = active ? "Em uso" : "Usar";
+        int use = canvas.textWidth("Em uso") + 14;
+        int more = canvas.textWidth("...") + 14;
+        right -= more;
+        if (inside) {
+            button(canvas, right, y + 4, more, CONTROL, "...", name.equals(opened), mouseX, mouseY, b -> {
+                opened = name.equals(opened) ? null : name;
                 deleteAsked = false;
-                warning = core.useProfile(name) ? "" : "O perfil atual não pôde ser salvo.";
             });
-            Shapes.rounded(canvas, x, y, width, high, Theme.RADIUS + 2,
-                    active ? Theme.ACCENT_SOFT : hit.contains(mouseX, mouseY) ? Theme.SURFACE_HOVER : Theme.SURFACE);
-            // Avatar com a inicial, na cor do nome, como na 1.8.9.
-            int icon = high - 6;
-            Shapes.rounded(canvas, x + 4, y + 3, icon, icon, 5,
-                    AVATARS[Math.floorMod(name.toLowerCase(java.util.Locale.ROOT).hashCode(), AVATARS.length)]);
-            String initial = name.substring(0, 1).toUpperCase(java.util.Locale.ROOT);
-            canvas.text(initial, x + 4 + (icon - canvas.textWidth(initial)) / 2, y + 3 + (icon - 8) / 2, 0xFFFFFFFF,
-                    false);
-            String state = active ? "Em uso" : "Usar";
-            int textX = x + icon + 12;
-            int room = x + width - 16 - canvas.textWidth(state) - textX;
-            canvas.text(fit(canvas, name, room), textX, y + 3, active ? Theme.ACCENT : Theme.TEXT, false);
-            String detail = i == 0 ? "Os seus módulos e posições."
-                    : i <= presets.length ? presets[i - 1].summary() : "Perfil criado por você.";
-            canvas.text(fit(canvas, detail, room), textX, y + 13, Theme.TEXT_MUTED, false);
-            canvas.text(state, x + width - 8 - canvas.textWidth(state), y + (high - 8) / 2,
-                    active ? Theme.ACCENT : Theme.TEXT, false);
-            hits.add(hit);
+        }
+        right -= use + GAP;
+        if (inside) {
+            button(canvas, right, y + 4, use, CONTROL, state, active, mouseX, mouseY, b -> useProfile(name));
+        }
+        int textX = x + icon + 12;
+        int room = right - GAP - textX;
+        canvas.text(fit(canvas, name, room), textX, y + 3, active ? Theme.ACCENT : Theme.TEXT, false);
+        canvas.text(fit(canvas, own ? "Perfil criado por você." : "Os seus módulos e posições.", room), textX, y + 13,
+                Theme.TEXT_MUTED, false);
+    }
+
+    /** Ações do cartão aberto; renomear e excluir só valem para os seus, e passam a usá-lo antes. */
+    private int cardActions(Canvas canvas, String name, int x, int y, int width, int top, int shown, int mouseX,
+                            int mouseY) {
+        boolean own = !name.equals(YinCore.STANDARD);
+        List<String> labels = new ArrayList<>(java.util.Arrays.asList("Duplicar", "Exportar"));
+        if (own) {
+            labels.add("Renomear");
+            labels.add(deleteAsked ? "Confirmar" : "Excluir");
+        }
+        int each = (width - (labels.size() - 1) * GAP) / labels.size();
+        if (visible(y, top, shown)) {
+            for (int i = 0; i < labels.size(); i++) {
+                String label = labels.get(i);
+                button(canvas, x + i * (each + GAP), y, each, CONTROL, label, false, mouseX, mouseY,
+                        b -> cardAction(name, label));
+            }
+        }
+        return CONTROL + GAP;
+    }
+
+    private void cardAction(String name, String label) {
+        editing = null;
+        warning = "";
+        if (label.equals("Duplicar")) {
+            warning = core.duplicate(name) ? "" : "O perfil não pôde ser duplicado.";
+        } else if (label.equals("Exportar")) {
+            String file = core.share(name);
+            warning = file == null ? "O perfil não pôde ser exportado." : "Exportado: " + file;
+        } else if (label.equals("Excluir")) {
+            deleteAsked = true;
+        } else if (core.useProfile(name)) {
+            profileAction(label.equals("Renomear") ? RENAME : CONFIRM);
+            opened = null;
         }
     }
 
     private void profileAction(String action) {
         boolean confirmed = action.equals(CONFIRM);
         deleteAsked = action.equals(DELETE);
-        if (action.equals(NAME)) {
-            editing = profileName;
-            return;
-        }
         editing = null;
         warning = "";
         if (action.equals(CREATE) || action.equals(RENAME)) {
-            boolean done = action.equals(CREATE) ? core.createProfile(profileName.get())
+            boolean done = action.equals(CREATE) ? core.createProfile(profileName.get(), blank)
                     : core.renameProfile(profileName.get());
             if (done) {
                 profileName.set("");
             } else {
                 warning = "Digite um nome que nenhum perfil use.";
+                editing = profileName;
             }
         } else if (confirmed) {
             warning = core.deleteProfile() ? "" : "O perfil não pôde ser excluído.";
-        } else if (!action.equals(DELETE)) {
-            core.toggleServerProfile();
         }
     }
 
@@ -618,10 +797,11 @@ public final class MenuView implements View {
             int taken = setting instanceof BooleanSetting ? 40 : setting instanceof NumberSetting ? 96
                     : setting instanceof ColorSetting ? 60
                     : setting instanceof ModeSetting ? canvas.textWidth(((ModeSetting) setting).get()) + 24 : 96;
-            canvas.text(fit(canvas, setting.getName(), width - Math.min(taken, 110)), x + 8, y + 6, Theme.TEXT, false);
+            canvas.text(fit(canvas, isShortcut(setting) ? "Atalho" : setting.getName(), width - Math.min(taken, 110)),
+                    x + 8, y + 6, Theme.TEXT, false);
             if (setting instanceof BooleanSetting) {
                 BooleanSetting flag = (BooleanSetting) setting;
-                pill(canvas, right - Theme.SWITCH_WIDTH, y + 4, flag.get() ? 1 : 0);
+                pill(canvas, right - Theme.SWITCH_WIDTH, y + 4, Motion.progress(flag, flag.get()));
                 hits.add(new Hit(x, y, width, ROW - 2, b -> flag.toggle()));
             } else if (setting instanceof ModeSetting) {
                 ModeSetting mode = (ModeSetting) setting;
@@ -630,12 +810,21 @@ public final class MenuView implements View {
                 hits.add(new Hit(x, y, width, ROW - 2, b -> mode.cycle()));
             } else if (setting instanceof NumberSetting) {
                 NumberSetting number = (NumberSetting) setting;
-                button(canvas, right - 76, y + 3, 14, 14, "-", false, mouseX, mouseY,
-                        b -> number.set(number.get() - number.getStep()));
-                button(canvas, right - 14, y + 3, 14, 14, "+", false, mouseX, mouseY,
-                        b -> number.set(number.get() + number.getStep()));
+                int track = Math.min(60, width / 3);
+                int trackX = right - track - 4;
                 String value = format(number.get());
-                canvas.text(value, right - 45 - canvas.textWidth(value) / 2, y + 6, Theme.TEXT, false);
+                canvas.text(value, trackX - 6 - canvas.textWidth(value), y + 6, Theme.TEXT, false);
+                double fraction = (number.get() - number.getMin()) / Math.max(1.0E-9, number.getMax() - number.getMin());
+                int filled = (int) Math.round(track * fraction);
+                Shapes.rounded(canvas, trackX, y + 8, track, 4, 2, Theme.CONTROL_HOVER);
+                Shapes.rounded(canvas, trackX, y + 8, Math.max(2, filled), 4, 2, Theme.ACCENT);
+                Shapes.circle(canvas, trackX + filled, y + 10, 4, Theme.TEXT);
+                hits.add(new Hit(trackX - 4, y, track + 8, ROW - 2, button -> {
+                    sliding = number;
+                    slideX = trackX;
+                    slideWidth = track;
+                    slide(pressedX);
+                }));
             } else if (setting instanceof StringSetting) {
                 StringSetting text = (StringSetting) setting;
                 String value = fit(canvas, text.get().isEmpty() ? "(vazio)" : text.get(), 96);
@@ -657,6 +846,23 @@ public final class MenuView implements View {
                 hits.add(new Hit(x, y, width, ROW - 2, b -> nextColor(color, b)));
             }
         }
+    }
+
+    private void slide(int mouseX) {
+        double fraction = Math.max(0, Math.min(1, (mouseX - slideX) / (double) slideWidth));
+        sliding.set(sliding.getMin() + fraction * (sliding.getMax() - sliding.getMin()));
+    }
+
+    @Override
+    public void drag(int rawX, int rawY) {
+        if (sliding != null) {
+            slide(Math.round(rawX / factor));
+        }
+    }
+
+    @Override
+    public void release() {
+        sliding = null;
     }
 
     /** Módulo cujo "Restaurar" espera o segundo clique. */
@@ -723,6 +929,7 @@ public final class MenuView implements View {
         editing = null;
         capturing = null;
         searching = false;
+        pressedX = mouseX;
         for (Hit hit : hits) {
             if (hit.contains(mouseX, mouseY)) {
                 hit.action.accept(button);
@@ -733,6 +940,11 @@ public final class MenuView implements View {
 
     @Override
     public boolean key(int code, Key kind) {
+        // O Shift direito fecha, como abre; ao digitar ou escolher uma tecla ele é do campo.
+        if (editing == null && capturing == null && core.platform().inWorld() && core.platform().menuKeyDown()) {
+            core.platform().open(null);
+            return true;
+        }
         if (searching && capturing == null && editing == null) {
             if (kind == Key.ESCAPE || kind == Key.ENTER) {
                 searching = false;

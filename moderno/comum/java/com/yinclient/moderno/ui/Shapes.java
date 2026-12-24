@@ -3,6 +3,7 @@ package com.yinclient.moderno.ui;
 import com.yinclient.moderno.core.Canvas;
 import com.yinclient.moderno.core.Picture;
 import com.yinclient.moderno.core.Platform;
+import com.yinclient.render.Theme;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -89,6 +90,20 @@ public final class Shapes {
 
     /** Retângulo de cantos arredondados, com a borda suavizada por transparência parcial. */
     public static void rounded(Canvas canvas, int x, int y, int width, int height, int radius, int argb) {
+        // Cartões e botões ganham contorno e relevo; barras finas e chaves redondas ficam como são.
+        int edge = width >= 10 && height >= 10 && radius * 2 < height ? Theme.edge(argb) : 0;
+        if (edge == 0) {
+            plain(canvas, x, y, width, height, radius, argb);
+            return;
+        }
+        plain(canvas, x, y, width, height, radius, edge);
+        plain(canvas, x + 1, y + 1, width - 2, height - 2, radius - 1, argb);
+        if (Theme.raised(argb)) {
+            canvas.fill(x + radius, y + 1, width - 2 * radius, 1, Theme.SHINE);
+        }
+    }
+
+    private static void plain(Canvas canvas, int x, int y, int width, int height, int radius, int argb) {
         int r = Math.max(0, Math.min(radius, Math.min(width, height) / 2));
         if (r == 0) {
             canvas.fill(x, y, width, height, argb);

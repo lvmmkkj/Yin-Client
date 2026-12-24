@@ -11,6 +11,12 @@ import java.util.Arrays;
  * desenho é o mesmo em todas as versões e cada uma só precisa enviar os vértices ao jogo.
  */
 public final class Recorder implements Pen {
+    /** Nas versões novas a cabeça desce 4,2 pixels ao agachar. */
+    @Override
+    public float sneakHead() {
+        return 4.2F * 0.0625F;
+    }
+
 
     private final ArrayDeque<Matrix4f> stack = new ArrayDeque<>();
     private final Vector3f point = new Vector3f();

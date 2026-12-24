@@ -20,7 +20,7 @@ public final class MainMenuView implements View {
     private final Platform platform;
     private final SocialLinks social = SocialLinks.load();
     private final List<Hit> hits = new ArrayList<>();
-    private Hit accountHit;
+    private final int mods = ExternalModsView.installed().size();
     private int[] skin;
     private long skinAt;
     private float factor = 1;
@@ -47,50 +47,55 @@ public final class MainMenuView implements View {
 
         canvas.push(0, 0, factor);
         MenuBackground.draw(platform, canvas, menuWidth, menuHeight, mouseX, mouseY);
-        account(canvas);
-        topActions(canvas);
         center(canvas);
         footer(canvas);
+        String update = core.updateStatus();
+        if (!update.isEmpty()) {
+            canvas.text(update, (menuWidth - canvas.textWidth(update)) / 2, 4, Theme.TEXT_MUTED, false);
+        }
         canvas.pop();
     }
 
-    /** Quem está jogando, no canto superior esquerdo; contas offline trocam a skin daqui. */
-    private void account(Canvas canvas) {
+    /** Quem está jogando, numa barra discreta embaixo dos botões, com o acesso à conta e à skin. */
+    private void account(Canvas canvas, int y) {
         Skins skins = null;
         for (com.yinclient.moderno.module.YinModule module : core.modules()) {
             if (module instanceof Skins) {
                 skins = (Skins) module;
             }
         }
-        boolean changeable = skins != null && platform.offlineAccount();
+        boolean offline = platform.offlineAccount();
+        boolean changeable = skins != null;
+        Skins account = skins;
         String name = platform.nickname();
-        String hint = changeable ? "Trocar a skin" : "Conta";
-        java.util.UUID id = new java.util.UUID(0, 0);
-        com.yinclient.moderno.module.YinModule badge = null;
-        for (com.yinclient.moderno.module.YinModule module : core.modules()) {
-            if (module.isEnabled() && module.hasTabIcon(name, id)) {
-                badge = module;
-            }
+        String kind = offline ? "Offline" : "Microsoft";
+        String label = "Conta / Skin";
+        int chip = changeable ? canvas.textWidth(label) + 12 : 0;
+        int wide = 30 + canvas.textWidth(name) + 6 + canvas.textWidth(kind) + (changeable ? chip + 10 : 6);
+        int x = (menuWidth - wide) / 2;
+        MenuBackground.panel(canvas, x, y, wide, 20, 9, false);
+        face(canvas, skins, x + 6, y + 4, 12);
+        canvas.text(name, x + 24, y + 6, Theme.TEXT, false);
+        canvas.text(kind, x + 30 + canvas.textWidth(name), y + 6, Theme.TEXT_MUTED, false);
+        if (changeable) {
+            int chipX = x + wide - chip - 4;
+            Shapes.rounded(canvas, chipX, y + 3, chip, 14, 6,
+                    over(chipX, y + 3, chip, 14) ? Theme.ACCENT : Theme.ACCENT_SOFT);
+            canvas.text(label, chipX + 6, y + 6, Theme.TEXT, false);
+            // Conta offline cai direto nas skins, como no 1.8.9; a troca de conta fica lá dentro.
+            hits.add(new Hit(chipX, y + 3, chip, 14, offline ? account::open
+                    : () -> platform.open(new AccountsView(platform, account,
+                            () -> platform.open(new MainMenuView(core))))));
         }
-        int mark = badge == null ? 0 : 12;
-        int card = 40 + Math.max(68, Math.max(canvas.textWidth(name) + mark, canvas.textWidth(hint)));
-        MenuBackground.panel(canvas, 8, 8, card, 30, 8, changeable && over(8, 8, card, 30));
-        face(canvas, skins, 14, 14);
-        if (badge != null) {
-            badge.tabIcon(canvas, name, id, 37, 14);
-        }
-        canvas.text(name, 37 + mark, 14, Theme.TEXT, false);
-        canvas.text(hint, 37, 24, Theme.TEXT_MUTED, false);
-        accountHit = changeable ? new Hit(8, 8, card, 30, skins::open) : null;
     }
 
     /** O rosto da skin em 18 x 18, como no cartão do 1.8.9; a camada do chapéu vai por cima. */
-    private void face(Canvas canvas, Skins skins, int x, int y) {
+    private void face(Canvas canvas, Skins skins, int x, int y, int size) {
         int[] pixels = skin(skins);
         if (pixels == null) {
             return;
         }
-        canvas.push(x, y, 18 / 8F);
+        canvas.push(x, y, size / 8F);
         for (int layer = 8; layer <= 40; layer += 32) {
             for (int row = 0; row < 8; row++) {
                 for (int column = 0; column < 8; column++) {
@@ -119,25 +124,15 @@ public final class MainMenuView implements View {
         return skin;
     }
 
-    private void topActions(Canvas canvas) {
-        for (com.yinclient.moderno.module.YinModule module : core.modules()) {
-            if (module instanceof com.yinclient.module.impl.visual.cosmetics.YinCosmetics) {
-                com.yinclient.module.impl.visual.cosmetics.YinCosmetics shown =
-                        (com.yinclient.module.impl.visual.cosmetics.YinCosmetics) module;
-                pill(canvas, menuWidth - 8, 8, "Cosméticos", () -> platform.open(new CosmeticsView(platform, shown)));
-            }
-        }
-    }
-
     private void center(Canvas canvas) {
         int centerX = menuWidth / 2;
         // Em janelas baixas o símbolo encolhe e depois some, sem empurrar os botões para fora.
-        int buttons = 24 + 5 + 24 + 5 + 20;
+        int buttons = 24 + 5 + 24 + 5 + 20 + 5 + 20 + 8 + 20;
         int emblem = Math.min(52, menuHeight - buttons - 36 - 80);
         if (emblem < 24) {
             emblem = 0;
         }
-        int y = Math.max(40, (menuHeight - buttons - 36 - emblem - 10) / 2);
+        int y = Math.max(8, (menuHeight - buttons - 36 - emblem - 10) / 2);
         if (emblem > 0) {
             MenuBackground.logo(platform, canvas, centerX, y + emblem / 2, emblem / 2);
             y += emblem + 10;
@@ -153,9 +148,15 @@ public final class MainMenuView implements View {
         button(canvas, x, y + 29, width, 24, "MULTIPLAYER", false,
                 () -> platform.openGame(Menus.Destination.MULTIPLAYER));
         int half = (width - 5) / 2;
+        int right = x + half + 5;
+        int rest = width - half - 5;
         button(canvas, x, y + 58, half, 20, "Yin Mods", false, () -> platform.open(new MenuView(core)));
-        button(canvas, x + half + 5, y + 58, width - half - 5, 20, "Opções", false,
+        button(canvas, right, y + 58, rest, 20, "Cosméticos", false, () -> core.openPause(2));
+        button(canvas, x, y + 83, half, 20, "Opções...", false,
                 () -> platform.openGame(Menus.Destination.OPTIONS));
+        button(canvas, right, y + 83, rest, 20, "Mods (" + mods + ")", false,
+                () -> platform.open(new ExternalModsView(platform, () -> platform.open(new MainMenuView(core)))));
+        account(canvas, y + 111);
     }
 
     private boolean over(int x, int y, int width, int height) {
@@ -194,20 +195,26 @@ public final class MainMenuView implements View {
         pill(canvas, x - 4, menuHeight - 23, "Idioma", () -> platform.openGame(Menus.Destination.LANGUAGE));
         int linkX = 8;
         for (SocialLinks.Link item : social.links()) {
-            // O apoio por Pix é o primeiro e ganha uma moldura na cor dele.
+            // O apoio por Pix é o primeiro e ganha uma moldura na cor dele; o resto é só o ícone.
             boolean support = item.name.startsWith("Apoie");
-            int wide = canvas.textWidth(item.name) + (support ? 14 : 0);
-            boolean hovered = over(linkX, menuHeight - 31, wide, 15);
+            int wide = support ? 24 + canvas.textWidth("Apoie") : 15;
+            boolean hovered = over(linkX, menuHeight - 32, wide, 17);
             if (support) {
                 int tint = item.color & 0x00FFFFFF;
-                Shapes.rounded(canvas, linkX, menuHeight - 31, wide, 15, 7, tint | 0xB0000000);
-                Shapes.rounded(canvas, linkX + 1, menuHeight - 30, wide - 2, 13, 6,
+                Shapes.rounded(canvas, linkX, menuHeight - 32, wide, 17, 7, tint | 0xB0000000);
+                Shapes.rounded(canvas, linkX + 1, menuHeight - 31, wide - 2, 15, 6,
                         Shapes.mix(0xFF0C0E14, item.color, hovered ? 0.3F : 0.16F));
+                canvas.text("Apoie", linkX + 19, menuHeight - 27, item.color, false);
+            } else if (hovered) {
+                Shapes.rounded(canvas, linkX, menuHeight - 32, wide, 17, 5, 0x30FFFFFF);
+                canvas.text(item.name, linkX, menuHeight - 43, Theme.TEXT, false);
             }
-            canvas.text(item.name, linkX + (support ? 7 : 0), menuHeight - 27,
-                    support ? item.color : hovered ? Theme.TEXT : Theme.TEXT_MUTED, false);
-            hits.add(new Hit(linkX, menuHeight - 31, wide, 15, () -> platform.openLink(item.address.toString())));
-            linkX += wide + 8;
+            com.yinclient.moderno.core.Picture art = MenuView.picture(platform, item.icon());
+            if (art != null) {
+                canvas.picture(art, linkX + (support ? 5 : 2), menuHeight - 29, 11, 11);
+            }
+            hits.add(new Hit(linkX, menuHeight - 32, wide, 17, () -> platform.openLink(item.address.toString())));
+            linkX += wide + 5;
         }
         canvas.text(COPYRIGHT, menuWidth - 8 - canvas.textWidth(COPYRIGHT), menuHeight - 36, Theme.TEXT_MUTED, false);
     }
@@ -219,11 +226,6 @@ public final class MainMenuView implements View {
         }
         int x = Math.round(rawX / factor);
         int y = Math.round(rawY / factor);
-        if (accountHit != null && accountHit.contains(x, y)) {
-            platform.click();
-            accountHit.action.run();
-            return;
-        }
         for (Hit hit : hits) {
             if (hit.contains(x, y)) {
                 platform.click();

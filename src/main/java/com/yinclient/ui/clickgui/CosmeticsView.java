@@ -14,13 +14,7 @@ import com.yinclient.ui.Motion;
 import com.yinclient.ui.widget.Canvas;
 import com.yinclient.ui.widget.SettingsView;
 import com.yinclient.ui.widget.View;
-import com.yinclient.util.Desktops;
-import com.yinclient.util.ImagePicker;
-import net.minecraft.client.Minecraft;
-import org.apache.logging.log4j.LogManager;
 
-import java.io.File;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -45,7 +39,6 @@ final class CosmeticsView implements View {
     private int filter;
     /** O resultado do último envio de imagem. */
     private String imageStatus = "";
-    private boolean choosing;
     private Runnable resetScroll = () -> {
     };
 
@@ -156,33 +149,10 @@ final class CosmeticsView implements View {
             return offset + Theme.CONTROL_HEIGHT;
         }
         CapeImages images = cosmetics.images();
-        String send = choosing ? "Escolhendo..." : "Escolher imagem...";
-        int sendWidth = canvas.buttonWidth("Escolher imagem...") + 8;
-        if (choosing) {
-            canvas.disabledButton(x, y + offset, sendWidth, send);
-        } else {
-            canvas.button(x, y + offset, sendWidth, send, false, Theme.ACCENT, (mx, b) -> chooseImage(images));
-        }
-        String open = "Abrir pasta";
-        int openWidth = canvas.buttonWidth(open) + 8;
-        int openX = x + sendWidth + Theme.GAP;
-        if (sendWidth + Theme.GAP + openWidth > width) {
-            openX = x;
-            offset += Theme.CONTROL_HEIGHT + Theme.GAP;
-        }
-        canvas.button(openX, y + offset, openWidth, open, false, (mx, b) -> {
-            if (!Desktops.open(images.folder())) {
-                imageStatus = "Abra a pasta yinclient/capas manualmente.";
-            }
-        });
-        offset += Theme.CONTROL_HEIGHT + Theme.GAP;
-        if (!imageStatus.isEmpty()) {
-            offset += paragraph(canvas, imageStatus, x + 1, y + offset, width - 2) + Theme.GAP;
-        }
         List<String> names = images.names();
         if (names.isEmpty()) {
-            return offset + paragraph(canvas, "Escolha uma imagem do computador e ela vira a sua capa. "
-                    + "O formato ideal é 10 x 16.", x + 1, y + offset, width - 2);
+            return offset + paragraph(canvas, "Adicione imagens pelo Yin Launcher, em Cosméticos, antes de abrir "
+                    + "o jogo.", x + 1, y + offset, width - 2);
         }
         int columns = Math.max(1, (width + Theme.GAP) / (MIN_CARD + Theme.GAP));
         int card = (width - (columns - 1) * Theme.GAP) / columns;
@@ -193,44 +163,6 @@ final class CosmeticsView implements View {
         }
         int rows = (names.size() + columns - 1) / columns;
         return offset + rows * (height + Theme.GAP) - Theme.GAP;
-    }
-
-    /** Abre a janela de arquivos; a imagem escolhida é guardada e já vestida. */
-    private void chooseImage(CapeImages images) {
-        Minecraft mc = Minecraft.getMinecraft();
-        choosing = true;
-        imageStatus = "Escolha a imagem na janela que abriu.";
-        ImagePicker.pick("Escolha a imagem da capa", "*.png;*.jpg;*.jpeg;*.gif;*.bmp", file -> importImage(mc, images, file), () -> {
-            choosing = false;
-            imageStatus = "A janela de arquivos não abriu. Use \"Abrir pasta\" e coloque a imagem lá.";
-        });
-    }
-
-    /** Roda fora da thread do jogo: só o resultado volta para ela. */
-    private void importImage(Minecraft mc, CapeImages images, File file) {
-        String added = null;
-        String problem = "";
-        if (file != null) {
-            try {
-                added = images.add(file);
-            } catch (IllegalArgumentException e) {
-                problem = e.getMessage();
-            } catch (IOException e) {
-                LogManager.getLogger("YinClient").warn("Capa não guardada", e);
-                problem = "Não foi possível guardar a imagem. Veja o log.";
-            }
-        }
-        String name = added;
-        String message = problem;
-        mc.addScheduledTask(() -> {
-            choosing = false;
-            imageStatus = message;
-            if (name != null) {
-                images.refresh(name);
-                cosmetics.useImage(name);
-                imageStatus = "Capa aplicada.";
-            }
-        });
     }
 
     private void drawImage(Canvas canvas, CapeImages images, String name, int x, int y, int width, int height) {

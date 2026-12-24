@@ -12,10 +12,14 @@ import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /** O acesso ao menu do client na pausa: logo abaixo de "Voltar ao jogo" e em destaque, como no 1.8.9. */
 @Mixin(PauseScreen.class)
@@ -31,6 +35,7 @@ public abstract class PauseMixin extends Screen {
         if (children().size() <= 2) {
             return;
         }
+        yin$dropFeedback();
         Button resume = null;
         for (GuiEventListener child : children()) {
             if (child instanceof Button && (resume == null || ((Button) child).getY() < resume.getY())) {
@@ -38,39 +43,91 @@ public abstract class PauseMixin extends Screen {
             }
         }
         int x = this.width / 2 - 100;
-        int y = this.height - 30;
+        int y = this.height - 54;
         int width = 200;
         if (resume != null) {
-            // Os de baixo descem para abrir espaço e o conjunto sobe, para continuar centrado.
+            // Como no protótipo: as duas linhas do client ficam logo acima de "Desconectar", o último botão.
+            int last = resume.getY();
+            for (GuiEventListener child : children()) {
+                if (child instanceof Button) {
+                    last = Math.max(last, ((Button) child).getY());
+                }
+            }
             for (GuiEventListener child : children()) {
                 if (child instanceof AbstractWidget) {
                     AbstractWidget widget = (AbstractWidget) child;
-                    boolean below = widget.getY() > resume.getY();
-                    widget.setY(widget.getY() + (below ? 28 : 0) - 14);
+                    widget.setY(widget.getY() + (widget.getY() >= last ? 48 : 0) - 24);
                 }
             }
             x = resume.getX();
-            y = resume.getY() + resume.getHeight() + 4;
+            y = last - 24;
             width = resume.getWidth();
         }
-        Button mods = addRenderableWidget(Button.builder(Component.literal("Mods do Yin Client"),
-                button -> Hooks.openMenu()).bounds(x, y, width, 24).build());
-        // Invisível: senão o botão do jogo aparece quadrado por trás dos cantos ao ser clicado.
-        mods.setAlpha(0.0F);
-        // Desenhado por cima do botão do jogo, na cor de destaque do client.
-        addRenderableOnly((graphics, mouseX, mouseY, delta) -> yin$draw(
-                new GameCanvas(graphics, Minecraft.getInstance().font), mods, mouseX, mouseY));
+        String[] labels = Hooks.pauseLabels();
+        int half = (width - 8) / 2;
+        for (int i = 0; i < labels.length; i++) {
+            int which = i;
+            Button button = addRenderableWidget(Button.builder(Component.literal(labels[i]),
+                    pressed -> Hooks.openPause(which)).bounds(x + i % 2 * (half + 8), y + i / 2 * 24, half, 20)
+                    .build());
+            // Invisível: senão o botão do jogo aparece quadrado por trás dos cantos ao ser clicado.
+            button.setAlpha(0.0F);
+            boolean primary = i == 0;
+            addRenderableOnly((graphics, mouseX, mouseY, delta) -> yin$draw(
+                    new GameCanvas(graphics, Minecraft.getInstance().font), button, primary, mouseX, mouseY));
+        }
     }
 
-    private static void yin$draw(Canvas canvas, Button button, int mouseX, int mouseY) {
+    /** Como na 1.8.9 e no protótipo: sem os botões de feedback e de reportar problemas. */
+    private void yin$dropFeedback() {
+        List<Button> extra = new ArrayList<>();
+        for (GuiEventListener child : children()) {
+            if (child instanceof Button && ((Button) child).getMessage().getContents() instanceof TranslatableContents) {
+                String key = ((TranslatableContents) ((Button) child).getMessage().getContents()).getKey();
+                if (key.equals("menu.sendFeedback") || key.equals("menu.reportBugs")
+                        || key.equals("menu.feedback")) {
+                    extra.add((Button) child);
+                }
+            }
+        }
+        int row = -1;
+        for (Button button : extra) {
+            row = button.getY();
+            removeWidget(button);
+        }
+        if (row < 0) {
+            return;
+        }
+        // Sobrou um vizinho na linha (os links do servidor): ele ocupa a linha toda.
+        for (GuiEventListener child : children()) {
+            if (child instanceof AbstractWidget && ((AbstractWidget) child).getY() == row) {
+                for (Button button : extra) {
+                    AbstractWidget left = (AbstractWidget) child;
+                    int from = Math.min(left.getX(), button.getX());
+                    int to = Math.max(left.getX() + left.getWidth(), button.getX() + button.getWidth());
+                    left.setX(from);
+                    left.setWidth(to - from);
+                }
+                return;
+            }
+        }
+        for (GuiEventListener child : children()) {
+            if (child instanceof AbstractWidget && ((AbstractWidget) child).getY() > row) {
+                ((AbstractWidget) child).setY(((AbstractWidget) child).getY() - 24);
+            }
+        }
+    }
+
+    private static void yin$draw(Canvas canvas, Button button, boolean primary, int mouseX, int mouseY) {
         int x = button.getX();
         int y = button.getY();
         int width = button.getWidth();
         int height = button.getHeight();
         boolean hover = mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height;
-        Shapes.rounded(canvas, x, y, width, height, 6, hover ? Shapes.mix(Theme.ACCENT, 0xFFFFFFFF, 0.16F)
-                : Theme.ACCENT);
+        int fill = primary ? hover ? Shapes.mix(Theme.ACCENT, 0xFFFFFFFF, 0.16F) : Theme.ACCENT
+                : hover ? Theme.CONTROL_HOVER : Theme.CONTROL;
+        Shapes.rounded(canvas, x, y, width, height, Theme.RADIUS, fill);
         String text = button.getMessage().getString();
-        canvas.text(text, x + (width - canvas.textWidth(text)) / 2, y + (height - 8) / 2, Theme.ON_ACCENT, false);
+        canvas.text(text, x + (width - canvas.textWidth(text)) / 2, y + (height - 8) / 2, primary ? Theme.ON_ACCENT : Theme.TEXT, false);
     }
 }

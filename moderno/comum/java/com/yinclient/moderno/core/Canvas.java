@@ -37,6 +37,9 @@ public interface Canvas {
 
     void pop();
 
+    /** O que vier depois fica acima de tudo já desenhado, até o {@link #pop()} correspondente. */
+    void raise();
+
     /** Corta o desenho seguinte à área dada, em unidades do que estiver na pilha; cada clip pede um unclip. */
     void clip(int x, int y, int width, int height);
 

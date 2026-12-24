@@ -13,6 +13,7 @@
   import ColorPanel from "../components/ColorPanel.svelte";
   import CosmeticThumb from "../components/CosmeticThumb.svelte";
   import SkinViewer from "../components/SkinViewer.svelte";
+  import CapePanel from "../components/CapePanel.svelte";
 
   const initialInstance = $chosenInstance;
   const MOTIONS = [["Parado", 0], ["Andando", 0.5], ["Correndo", 1]] as const;
@@ -186,9 +187,9 @@
             <div class="h-32 bg-gradient-to-br from-slate-800/80 to-black flex items-center justify-center overflow-hidden">
               <div class="w-28"><CosmeticThumb slot={c.s} item={c.item} color={look.colors[c.s]!} detail={look.detail} /></div>
             </div>
-            <div class="p-3.5 flex items-center justify-between gap-2">
+            <div class="p-3.5 flex flex-wrap items-center justify-between gap-2">
               <div class="min-w-0">
-                <div class="text-xs font-bold text-white truncate">{c.name}</div>
+                <div class="text-xs font-bold text-white">{c.name}</div>
                 <div class="text-[10px] text-slate-400">{c.title}</div>
               </div>
               <button type="button" class="{on ? 'accent-bg-soft border accent-border accent-text' : 'btn-ghost text-white'} px-3 py-1.5 rounded-lg text-[11px] font-semibold shrink-0" aria-pressed={on} onclick={() => equip(c.s, c.item)}>{on ? "Equipado" : "Equipar"}</button>
@@ -214,6 +215,7 @@
         {#if slot === Slot.CAPE}
           <div class="text-[11px] text-slate-400">Capa da Mojang</div>
           <div class="flex gap-1.5">{#each ACCOUNT_CAPES as choice (choice)}<button type="button" class="flex-1 {tab(look.accountCape === choice)}" onclick={() => set({ accountCape: choice })}>{choice}</button>{/each}</div>
+          <CapePanel {instanceId} account={accounts.find((a) => a.uuid === accountUuid)} onpick={() => { if (!look.items[Slot.CAPE]) equip(Slot.CAPE, 1); }} />
         {/if}
         <ColorPanel {look} {slot} onchange={set} />
         <label class="block">

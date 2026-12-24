@@ -54,6 +54,8 @@ public final class SessionSwitcher {
     private void apply(Session session, String newKind) {
         ReflectionHelper.setPrivateValue(Minecraft.class, Minecraft.getMinecraft(), session,
                 "session", "field_71449_j");
+        // O jogo guarda a skin da primeira conta que carregou: sem limpar, ela fica na conta nova.
+        Minecraft.getMinecraft().getProfileProperties().clear();
         kind = newKind;
     }
 }

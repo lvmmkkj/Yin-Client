@@ -70,6 +70,8 @@ public abstract class GameBase implements Platform {
             Hooks.chat(message.getString().replaceAll("\u00a7.", ""));
             return false;
         });
+        ClientReceiveMessageEvents.MODIFY_GAME.register((message, overlay) -> !overlay && Hooks.highlighted()
+                ? Component.literal(com.yinclient.staff.client.ChatWindows.MARK).append(message) : message);
         // As mensagens dos jogadores chegam por outro caminho que os avisos do servidor.
         ClientReceiveMessageEvents.ALLOW_CHAT.register((message, signed, sender, params, at) -> !taken(message));
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
@@ -114,6 +116,88 @@ public abstract class GameBase implements Platform {
         java.util.UUID id = user.getProfileId();
         String token = user.getAccessToken();
         return id == null || id.version() != 4 || token == null || token.indexOf('.') < 0;
+    }
+
+    /** A sessão do launcher e como voltar a ela; só existe depois da primeira troca. */
+    private net.minecraft.client.User launcherUser;
+    private Runnable launcherSession;
+    private String accountKind = "conta do launcher";
+
+    protected abstract net.minecraft.client.User newUser(String name, java.util.UUID id, String token,
+                                                         boolean microsoft);
+
+    protected abstract com.mojang.authlib.minecraft.UserApiService userApi(String token);
+
+    /** O serviço de sessão, que mudou de tipo na 26.4. */
+    protected abstract Object sessions();
+
+    @Override
+    public String accountId() {
+        return String.valueOf(Minecraft.getInstance().getUser().getProfileId());
+    }
+
+    @Override
+    public String accountKind() {
+        return accountKind;
+    }
+
+    @Override
+    public String launcherName() {
+        return launcherUser == null ? nickname() : launcherUser.getName();
+    }
+
+    @Override
+    public boolean launcherAccount() {
+        return launcherUser == null || Minecraft.getInstance().getUser() == launcherUser;
+    }
+
+    @Override
+    public void useOffline(String name) {
+        switchTo(newUser(name, com.yinclient.account.AccountList.offlineId(name), "0", false), false);
+        accountKind = "offline";
+    }
+
+    @Override
+    public void useMicrosoft(com.yinclient.account.MinecraftAccount account) {
+        java.util.UUID id = java.util.UUID.fromString(account.getId().replaceFirst(
+                "^(.{8})-?(.{4})-?(.{4})-?(.{4})-?(.{12})$", "$1-$2-$3-$4-$5"));
+        switchTo(newUser(account.getName(), id, account.getToken(), true), true);
+        accountKind = "Microsoft";
+    }
+
+    @Override
+    public void useLauncherAccount() {
+        if (launcherSession != null) {
+            launcherSession.run();
+        }
+        accountKind = "conta do launcher";
+    }
+
+    private void switchTo(net.minecraft.client.User user, boolean online) {
+        Minecraft mc = Minecraft.getInstance();
+        com.yinclient.moderno.mixin.AccountAccess access = (com.yinclient.moderno.mixin.AccountAccess) mc;
+        if (launcherSession == null) {
+            net.minecraft.client.User first = mc.getUser();
+            com.mojang.authlib.minecraft.UserApiService api = access.yin$userApi();
+            net.minecraft.client.multiplayer.ProfileKeyPairManager keys = access.yin$keys();
+            Runnable profile = SessionProfile.save();
+            launcherUser = first;
+            launcherSession = () -> {
+                access.yin$user(first);
+                access.yin$userApi(api);
+                access.yin$keys(keys);
+                profile.run();
+            };
+        }
+        com.mojang.authlib.minecraft.UserApiService api = online ? userApi(user.getAccessToken())
+                : com.mojang.authlib.minecraft.UserApiService.OFFLINE;
+        access.yin$user(user);
+        access.yin$userApi(api);
+        // Sem a chave do chat da própria conta, servidores que a exigem recusam a entrada.
+        access.yin$keys(online
+                ? net.minecraft.client.multiplayer.ProfileKeyPairManager.create(api, user, mc.gameDirectory.toPath())
+                : net.minecraft.client.multiplayer.ProfileKeyPairManager.EMPTY_KEY_MANAGER);
+        SessionProfile.load(user, api, sessions(), online);
     }
 
     @Override
@@ -188,6 +272,16 @@ public abstract class GameBase implements Platform {
         StringBuilder piece = new StringBuilder();
         for (int i = 0; i < text.length(); i++) {
             char c = text.charAt(i);
+            int icon = c - com.yinclient.staff.client.GlobalChat.FIRST_ICON;
+            if (icon >= 0 && icon < 6) {
+                if (piece.length() > 0) {
+                    line.append(Component.literal(piece.toString()).setStyle(style));
+                    piece.setLength(0);
+                }
+                // Sem cor própria: a imagem sai com as cores dela.
+                line.append(com.yinclient.moderno.NameIcon.of(c));
+                continue;
+            }
             if (c != '\u00a7' || i + 1 >= text.length()) {
                 piece.append(c);
                 continue;
@@ -521,7 +615,6 @@ public abstract class GameBase implements Platform {
             case "Tab Icons": return Items.GOLDEN_HELMET;
             case "Discord RPC": return Items.JUKEBOX;
             case "Spotify Integration": return Items.MUSIC_DISC_CAT;
-            case "Main Menu": return Items.OAK_DOOR;
             default: return Items.PAPER;
         }
     }
@@ -608,7 +701,27 @@ public abstract class GameBase implements Platform {
 
     @Override
     public boolean menuKeyDown() {
-        return rawKeyDown(InputConstants.KEY_RSHIFT);
+        int code = com.yinclient.moderno.module.AppearanceModule.menuCode();
+        return rawKeyDown(code > 0 ? code : InputConstants.KEY_RSHIFT);
+    }
+
+    @Override
+    public int rightShiftCode() {
+        return InputConstants.KEY_RSHIFT;
+    }
+
+    @Override
+    public java.util.function.Supplier<String> startUpdate(java.util.function.BooleanSupplier enabled) {
+        java.nio.file.Path jar = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("yinclient")
+                .map(mod -> mod.getOrigin().getPaths().get(0)).orElse(null);
+        // O nome publicado leva a versão do jogo com que o arquivo foi feito (yinclient-fabric-26.1-x.jar),
+        // que nem sempre é a que está rodando: vale a do próprio arquivo instalado.
+        String name = jar == null || jar.getFileName() == null ? "" : jar.getFileName().toString();
+        com.yinclient.update.AutoUpdate update = new com.yinclient.update.AutoUpdate(
+                configDirectory().resolve("yinclient").resolve("atualizacao").toFile(),
+                jar == null ? null : jar.toFile(), clientVersion(), name.substring(0, name.lastIndexOf('-') + 1));
+        update.start(enabled);
+        return update::status;
     }
 
     @Override
@@ -750,7 +863,8 @@ public abstract class GameBase implements Platform {
             return null;
         }
         LivingEntity living = (LivingEntity) entity;
-        Health health = new Health(living.getDisplayName().getString(),
+        // getName, e não getDisplayName: este passa pelo Health Tags, que chama aqui de novo e fecha o jogo.
+        Health health = new Health(living.getName().getString(),
                 living instanceof net.minecraft.world.entity.player.Player,
                 living.getHealth(), living.getMaxHealth(), living.getAbsorptionAmount());
         health.distance = mc.player == null ? 0 : living.distanceTo(mc.player);

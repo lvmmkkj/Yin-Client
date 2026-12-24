@@ -33,6 +33,7 @@ public final class AutoUpdate {
     private final File folder;
     private final File installed;
     private final String version;
+    private final String prefix;
     private volatile String status = "";
 
     /**
@@ -40,6 +41,12 @@ public final class AutoUpdate {
      * @param installed o arquivo do client em uso; fora de um .jar, nada é atualizado
      */
     public AutoUpdate(File folder, File installed, String version) {
+        this(folder, installed, version, "yinclient-");
+    }
+
+    /** @param prefix o começo do nome do arquivo publicado, que muda no Fabric */
+    public AutoUpdate(File folder, File installed, String version, String prefix) {
+        this.prefix = prefix;
         this.folder = folder;
         this.installed = installed;
         this.version = version;
@@ -79,7 +86,7 @@ public final class AutoUpdate {
 
     /** @return o arquivo novo, já conferido, ou {@code null} se esta é a versão atual */
     File download(Fetcher http) throws IOException {
-        Release release = Release.parse(new String(http.get(LATEST, MAX_ANSWER), StandardCharsets.UTF_8));
+        Release release = Release.parse(new String(http.get(LATEST, MAX_ANSWER), StandardCharsets.UTF_8), prefix);
         if (!Release.isNewer(release.version, version)) {
             return null;
         }

@@ -15,7 +15,7 @@ public final class Modules {
 
     public static List<YinModule> create(Platform platform) {
         List<YinModule> modules = new ArrayList<>();
-        modules.add(new AppearanceModule());
+        modules.add(new AppearanceModule(platform.rightShiftCode()));
         Supplier<String> fps = () -> Integer.toString(platform.fps());
         modules.add(new TextHud("FPS Display", Category.PERFORMANCE, 99, 1,
                 "FPS", "0000 FPS", fps, () -> fps.get() + " FPS"));
@@ -51,7 +51,6 @@ public final class Modules {
         modules.add(new WeatherChanger());
         modules.add(new ChatBackground());
         modules.add(new ClearGlass(platform));
-        modules.add(new MainMenu());
         TabIcons team = new TabIcons(platform);
         modules.add(team);
         modules.add(new Skins(platform, team));

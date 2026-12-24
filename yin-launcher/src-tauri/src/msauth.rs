@@ -397,6 +397,47 @@ async fn check_ownership(url: &str, mc_token: &str) -> Result<bool, AuthError> {
         .unwrap_or(false))
 }
 
+/// As capas da Mojang da conta, com a textura já embutida para a tela desenhar.
+pub async fn list_capes(mc_token: &str) -> Result<Vec<Value>, AuthError> {
+    let res = http().get(MC_PROFILE).bearer_auth(mc_token).send().await.map_err(|_| err("NETWORK"))?;
+    if !res.status().is_success() {
+        return Err(err("UNKNOWN"));
+    }
+    let data: Value = res.json().await.map_err(|_| err("UNKNOWN"))?;
+    let mut capes = Vec::new();
+    for cape in data.get("capes").and_then(Value::as_array).into_iter().flatten() {
+        let Some(id) = cape.get("id").and_then(Value::as_str) else { continue };
+        let url = cape.get("url").and_then(Value::as_str).unwrap_or_default().replacen("http://", "https://", 1);
+        let mut image = None;
+        if url.starts_with("https://textures.minecraft.net/") {
+            if let Ok(found) = http().get(&url).send().await {
+                image = found.bytes().await.ok().map(|b| crate::skins::data_url(&b));
+            }
+        }
+        capes.push(serde_json::json!({
+            "id": id,
+            "name": cape.get("alias").and_then(Value::as_str).unwrap_or("Capa"),
+            "active": cape.get("state").and_then(Value::as_str) == Some("ACTIVE"),
+            "url": image,
+        }));
+    }
+    Ok(capes)
+}
+
+/// Veste uma capa da conta, ou tira a atual com `None`.
+pub async fn set_cape(mc_token: &str, id: Option<&str>) -> Result<(), AuthError> {
+    let address = format!("{MC_PROFILE}/capes/active");
+    let request = match id {
+        Some(id) => http().put(address).json(&serde_json::json!({ "capeId": id })),
+        None => http().delete(address),
+    };
+    let res = request.bearer_auth(mc_token).send().await.map_err(|_| err("NETWORK"))?;
+    if !res.status().is_success() {
+        return Err(err("UNKNOWN"));
+    }
+    Ok(())
+}
+
 async fn fetch_profile(mc_token: &str) -> Result<(String, String), AuthError> {
     let res = http().get(MC_PROFILE).bearer_auth(mc_token).send().await.map_err(|_| err("NETWORK"))?;
     if res.status().as_u16() == 404 {

@@ -57,7 +57,9 @@ public final class Pictures {
             {
                 // Sem o filtro, imagem reduzida ou ampliada serrilha.
                 sampler = com.mojang.blaze3d.systems.RenderSystem.getSamplerCache()
-                        .getClampToEdge(com.mojang.blaze3d.textures.FilterMode.LINEAR);
+                        .getClampToEdge(com.yinclient.moderno.core.Hooks.sharpPicture
+                        ? com.mojang.blaze3d.textures.FilterMode.NEAREST
+                        : com.mojang.blaze3d.textures.FilterMode.LINEAR);
             }
         });
         return new Loaded(id, image.getWidth(), image.getHeight());

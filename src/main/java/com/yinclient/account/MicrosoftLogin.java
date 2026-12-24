@@ -22,6 +22,7 @@ public final class MicrosoftLogin {
     private volatile String status = "";
     private volatile String userCode;
     private volatile String verificationUrl;
+    private volatile boolean opened;
 
     public List<MinecraftAccount> getAccounts() {
         return new ArrayList<MinecraftAccount>(accounts);
@@ -42,6 +43,15 @@ public final class MicrosoftLogin {
     }
 
     public String getVerificationUrl() {
+        return verificationUrl;
+    }
+
+    /** O endereço, uma vez só por código: a tela abre o site sozinha. */
+    public synchronized String takeUrlToOpen() {
+        if (userCode == null || opened) {
+            return null;
+        }
+        opened = true;
         return verificationUrl;
     }
 
@@ -108,6 +118,7 @@ public final class MicrosoftLogin {
         }
         userCode = code;
         verificationUrl = url;
+        opened = false;
         status = message;
         return true;
     }

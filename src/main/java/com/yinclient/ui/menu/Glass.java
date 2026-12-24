@@ -14,14 +14,13 @@ public final class Glass {
     private Glass() {
     }
 
-    /** Superfície translúcida com a borda fina; com destaque quando ativa ou sob o cursor. */
+    /** Botão (baixo) ou cartão (alto); o contorno e o relevo vêm da cor. Destaque quando ativo. */
     public static void panel(int x, int y, int width, int height, int radius, boolean active) {
-        RenderUtils.roundedRect(x, y, width, height, radius, active ? 0xE0181C28 : 0xB80C0E14);
+        RenderUtils.roundedRect(x, y, width, height, radius, height < 30
+                ? active ? Theme.CONTROL_HOVER : Theme.CONTROL : active ? Theme.SURFACE_HOVER : Theme.SURFACE);
         if (active) {
-            RenderUtils.roundedRect(x, y, width, height, radius, Theme.ACCENT & 0x00FFFFFF | 0x1C000000);
+            RenderUtils.roundedBorder(x, y, width, height, radius, Theme.ACCENT & 0x00FFFFFF | 0x80000000);
         }
-        RenderUtils.roundedBorder(x, y, width, height, radius,
-                active ? Theme.ACCENT & 0x00FFFFFF | 0x80000000 : BORDER);
     }
 
     /** Botão principal: cor de destaque cheia com um sem contorno. */

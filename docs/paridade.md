@@ -6,7 +6,7 @@ Os módulos são quase os mesmos; faltam sistemas e opções nas versões novas.
 - [x] Cabeça da skin no cartão do menu principal
 - [x] Selo de equipe no cartão do menu
 - [x] Perfis: criar (copia o atual), renomear e excluir (conferido com autoteste)
-- [-] Contas e login Microsoft dentro do jogo: fica no launcher (o jogo guarda o perfil da abertura)
+- [x] Contas e login Microsoft dentro do jogo (troca a sessão na memória; login real não testado)
 - [x] Tela de servidores do Yin (ping, adicionar, remover, entrar)
 - [x] Botão no menu de pausa
 - [x] Avisos na tela ao usar atalho
@@ -15,7 +15,8 @@ Os módulos são quase os mesmos; faltam sistemas e opções nas versões novas.
 - [x] Comandos de equipe e login com senha mascarada
 - [x] Marcas de equipe sobre a cabeça (código existe; conferir no jogo)
 - [x] Ícone da janela (na 26.4 fica o do jogo)
-- [-] Aviso de atualização no menu: não se aplica, quem atualiza as versões novas é o launcher
+- [x] Atualizar o client sozinho e aviso no menu inicial
+- [x] Aparência: tecla do menu, borda, tela inicial, alinhamento no HUD Editor e animações
 - [x] Distância de renderização adaptativa
 
 ## Opções de módulo que faltam

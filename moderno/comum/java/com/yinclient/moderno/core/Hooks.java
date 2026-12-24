@@ -50,6 +50,16 @@ public final class Hooks {
         }
     }
 
+    public static String[] pauseLabels() {
+        return core == null ? new String[0] : core.pauseLabels();
+    }
+
+    public static void openPause(int button) {
+        if (core != null) {
+            core.openPause(button);
+        }
+    }
+
     static void attach(YinCore attached) {
         core = attached;
         entityDeciders = null;
@@ -194,6 +204,9 @@ public final class Hooks {
 
     /** A skin que o client veste neste jogador, ou {@code null} para a do jogo. */
     public static com.yinclient.skin.SkinLibrary.Look skin(Object info) {
+        if (rawSkin) {
+            return null;
+        }
         if (core != null) {
             String name = core.platform().profileName(info);
             java.util.UUID id = core.platform().profileId(info);
@@ -233,6 +246,25 @@ public final class Hooks {
             }
         }
         return divisor;
+    }
+
+    /** Ligado enquanto se lê a skin do próprio jogo, para a escolhida no client não entrar no lugar. */
+    public static boolean rawSkin;
+
+    /** Ligado ao carregar uma skin: ela é ampliada no corpo e, com o filtro suave, fica borrada. */
+    public static boolean sharpPicture;
+
+    /** O PNG da skin escolhida pela conta offline, ou {@code null}. */
+    public static byte[] chosenSkin() {
+        if (core != null && core.platform().offlineAccount()) {
+            for (YinModule module : core.modules()) {
+                if (module instanceof com.yinclient.moderno.module.Skins) {
+                    return ((com.yinclient.moderno.module.Skins) module).library()
+                            .chosenPng(core.platform().nickname());
+                }
+            }
+        }
+        return null;
     }
 
     public static boolean scroll(double amount) {
@@ -327,6 +359,8 @@ public final class Hooks {
     public static volatile int chatDepth;
     /** Aba do Yin aberta: o chat do servidor não é desenhado, para as conversas não se sobreporem. */
     public static volatile boolean yinChatOpen;
+    /** Só o menu ou o assistente dos chats: o chat do servidor continua aparecendo atrás. */
+    public static volatile boolean chatStudio;
 
     /** A cor do fundo de uma linha do chat, no lugar da do jogo. */
     public static int chatBackground(int original) {
@@ -523,6 +557,17 @@ public final class Hooks {
             }
         }
         return hide;
+    }
+
+    /** Verdadeiro uma vez quando a mensagem que acabou de chegar cita o jogador. */
+    public static boolean highlighted() {
+        boolean marked = false;
+        if (core != null) {
+            for (YinModule module : core.modules()) {
+                marked |= module.isEnabled() && module.highlighted();
+            }
+        }
+        return marked;
     }
 
     /** Se o Yin avisa no chat sobre capturas salvas, no lugar do jogo. */

@@ -124,6 +124,11 @@ public abstract class Module {
     }
 
     /** Configurações próprias do módulo (o atalho fica em {@link #getKeybind()}). */
+    /** Falso para uma opção guardada no perfil, mas que se muda em outra tela. */
+    public boolean listed(Setting<?> setting) {
+        return true;
+    }
+
     public List<Setting<?>> getSettings() {
         return Collections.unmodifiableList(settings);
     }

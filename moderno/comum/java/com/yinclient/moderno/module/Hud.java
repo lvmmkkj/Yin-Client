@@ -26,10 +26,18 @@ public abstract class Hud extends YinModule {
     private final NumberSetting positionX;
     private final NumberSetting positionY;
     private final NumberSetting scale = register(new NumberSetting("Escala", 1.0, 0.5, 3.0, 0.1));
+    private final NumberSetting widthPercent = register(new NumberSetting("Largura (%)", 100, 100, 300, 5));
+    private final ModeSetting alignment = register(
+            new ModeSetting("Alinhamento", "Centro", "Centro", "Esquerda", "Direita"));
     private final NumberSetting opacity = register(new NumberSetting("Opacidade (%)", 100, 10, 100, 5));
     private final ModeSetting style = register(new ModeSetting("Estilo", FILL, FILL, BORDER, TEXT));
     private final ColorSetting color = register(new ColorSetting("Cor", 0xFFFFFFFF));
     private final ColorSetting background = register(new ColorSetting("Cor do fundo", 0x90000000));
+    private final ColorSetting borderColor = register(new ColorSetting("Cor da borda", 0x80FFFFFF));
+    private final NumberSetting radius = register(new NumberSetting("Cantos arredondados", 3, 0, 8, 1));
+    /** Largura natural do quadro que está sendo desenhado, e quanto a caixa sobra para os lados. */
+    private int natural;
+    private int extra;
     private final BooleanSetting shadow = register(new BooleanSetting("Sombra no texto", true));
 
     protected Hud(String name, Category category, double defaultX, double defaultY) {
@@ -67,7 +75,12 @@ public abstract class Hud extends YinModule {
     protected abstract void drawContent(Canvas canvas);
 
     public final int width(Canvas canvas) {
-        return (int) Math.ceil(contentWidth(canvas) * scale.get());
+        return (int) Math.ceil(stretched(contentWidth(canvas)) * scale.get());
+    }
+
+    /** Aplica a largura escolhida a uma medida natural. */
+    private int stretched(int width) {
+        return Math.round(width * widthPercent.getFloat() / 100.0F);
     }
 
     public final int height(Canvas canvas) {
@@ -94,7 +107,8 @@ public abstract class Hud extends YinModule {
         put(HudLayout.Zone.LEFT, "Coordinates", "World Info", "CPS Counter", "Toggle Sprint",
                 "Keystrokes", "Mouse Strokes");
         put(HudLayout.Zone.RIGHT, "FPS Display", "Ping Display", "Session Timer", "PotionStatus",
-                "Spotify Integration", "Janela de chat 1", "Janela de chat 2", "Janela de chat 3");
+                "Spotify Integration", "Janela de chat 1", "Janela de chat 2", "Janela de chat 3",
+                "Janela de chat 4", "Janela de chat 5", "Janela de chat 6");
         put(HudLayout.Zone.RIGHT_BOTTOM, "ArmorStatus");
         put(HudLayout.Zone.TOP, "Direction HUD", "Server Address", "Biome Display");
         put(HudLayout.Zone.LOW, "Combo Counter", "Reach Display", "Health Tags", "Cooldowns");
@@ -165,8 +179,18 @@ public abstract class Hud extends YinModule {
         scale.set(scale.get() + steps * scale.getStep());
     }
 
+    /** Chamado a cada quadro antes de desenhar, para quem se mexe sozinho. */
+    protected void beforeDraw(Canvas canvas, int screenWidth, int screenHeight) {
+    }
+
     public final void draw(Canvas canvas, int screenWidth, int screenHeight) {
-        canvas.push(x(canvas, screenWidth), y(canvas, screenHeight), scale.getFloat());
+        beforeDraw(canvas, screenWidth, screenHeight);
+        natural = contentWidth(canvas);
+        extra = stretched(natural) - natural;
+        // Espaço à esquerda do conteúdo dentro da caixa alargada, como na 1.8.9.
+        int inset = "Esquerda".equals(alignment.get()) ? 0 : "Direita".equals(alignment.get()) ? extra : extra / 2;
+        canvas.push(x(canvas, screenWidth) + Math.round(inset * scale.getFloat()), y(canvas, screenHeight),
+                scale.getFloat());
         try {
             drawContent(canvas);
         } finally {
@@ -175,13 +199,16 @@ public abstract class Hud extends YinModule {
     }
 
     protected final void box(Canvas canvas, int x, int y, int width, int height) {
+        // A caixa principal acompanha a largura escolhida.
+        if (x == 0 && width == natural && extra > 0) {
+            x = -("Esquerda".equals(alignment.get()) ? 0 : "Direita".equals(alignment.get()) ? extra : extra / 2);
+            width += extra;
+        }
         if (FILL.equals(style.get())) {
-            int argb = faded(background.current());
-            canvas.fill(x + 1, y, width - 2, 1, argb);
-            canvas.fill(x, y + 1, width, height - 2, argb);
-            canvas.fill(x + 1, y + height - 1, width - 2, 1, argb);
+            com.yinclient.moderno.ui.Shapes.rounded(canvas, x, y, width, height, radius.get().intValue(),
+                    faded(background.current()));
         } else if (BORDER.equals(style.get())) {
-            int line = faded(0x80FFFFFF);
+            int line = faded(borderColor.current());
             canvas.fill(x + 1, y, width - 2, 1, line);
             canvas.fill(x + 1, y + height - 1, width - 2, 1, line);
             canvas.fill(x, y + 1, 1, height - 2, line);

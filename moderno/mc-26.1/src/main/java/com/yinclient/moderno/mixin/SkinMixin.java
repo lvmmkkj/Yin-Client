@@ -24,7 +24,9 @@ public class SkinMixin {
         if (look != null || bare) {
             PlayerSkin original = callback.getReturnValue();
             ClientAsset.Texture body = look == null ? original.body()
-                    : new ClientAsset.ResourceTexture(Pictures.location((Picture) look.texture));
+                    // Os dois iguais: só com o nome, o jogo procura "textures/<nome>.png", que não existe.
+                    : new ClientAsset.ResourceTexture(Pictures.location((Picture) look.texture),
+                            Pictures.location((Picture) look.texture));
             PlayerModelType model = look == null ? original.model()
                     : look.thin ? PlayerModelType.SLIM : PlayerModelType.WIDE;
             callback.setReturnValue(new PlayerSkin(body, bare ? null : original.cape(), original.elytra(), model,

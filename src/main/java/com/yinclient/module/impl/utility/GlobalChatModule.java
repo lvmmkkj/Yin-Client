@@ -27,24 +27,40 @@ public class GlobalChatModule extends Module {
     private final BooleanSetting sound = register(new BooleanSetting("Som ao ser mencionado", true));
     private final NumberSetting volume = register(new NumberSetting("Volume da menção (%)", 70, 0, 100, 5));
 
-    private final ModeSetting[] windowSource = new ModeSetting[3];
-    private final StringSetting[] windowWords = new StringSetting[3];
-    private final BooleanSetting[] windowHide = new BooleanSetting[3];
+    private final java.util.List<java.util.List<com.yinclient.setting.Setting<?>>> windowSettings =
+            new java.util.ArrayList<java.util.List<com.yinclient.setting.Setting<?>>>();
 
     public GlobalChatModule() {
         super("Global Chat", "Chat do Yin em qualquer servidor, ligado ao Discord. Abre pela aba Yin Global ou pela tecla Y.",
                 Category.UTILITY);
-        for (int i = 0; i < 3; i++) {
-            windowSource[i] = register(ChatWindow.source(i + 1));
-            windowWords[i] = register(ChatWindow.words(i + 1));
-            windowHide[i] = register(ChatWindow.hide(i + 1));
+        for (int number = 1; number <= com.yinclient.staff.client.ChatWindows.MAX; number++) {
+            java.util.List<com.yinclient.setting.Setting<?>> tab =
+                    com.yinclient.staff.client.ChatWindows.settings(number);
+            for (com.yinclient.setting.Setting<?> setting : tab) {
+                register(setting);
+            }
+            windowSettings.add(tab);
         }
     }
 
     /** A janela de chat à parte de número 1 a 3, ligada às opções daqui. */
-    public ChatWindow window(int number, java.util.function.Function<String, java.util.List<String>> yin) {
-        return new ChatWindow(number, yin, windowSource[number - 1], windowWords[number - 1],
-                windowHide[number - 1]);
+    /** As janelas se criam e se editam no próprio chat, não no menu. */
+    @Override
+    public boolean listed(com.yinclient.setting.Setting<?> setting) {
+        return !setting.getName().startsWith("Janela ");
+    }
+
+    public void connect(com.yinclient.staff.client.ChatWindows windows) {
+        for (java.util.List<com.yinclient.setting.Setting<?>> tab : windowSettings) {
+            windows.add(tab);
+        }
+        for (com.yinclient.setting.Setting<?> setting : windows.position()) {
+            register(setting);
+        }
+    }
+
+    public ChatWindow window(int number) {
+        return new ChatWindow(number);
     }
 
     @Override

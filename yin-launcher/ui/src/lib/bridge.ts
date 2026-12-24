@@ -182,6 +182,9 @@ export interface ReleaseItem {
   date: string;
 }
 
+export interface CapeImagesView { accepted: boolean; chosen: string; images: { name: string; url: string }[] }
+export interface MojangCape { id: string; name: string; active: boolean; url: string | null }
+
 export interface CosmeticsView {
   enabled: boolean;
   settings: Record<string, string | number | boolean>;
@@ -269,6 +272,11 @@ export interface LauncherApi {
   accountSkin(uuid: string): Promise<{ dataUrl: string; slim?: boolean } | null>;
   getCosmetics(instanceId: string): Promise<CosmeticsView>;
   saveCosmetics(instanceId: string, enabled: boolean, settings: Record<string, string | number>): Promise<void>;
+  capeImages(instanceId: string): Promise<CapeImagesView>;
+  acceptCapeRules(instanceId: string): Promise<void>;
+  addCapeImage(instanceId: string, name: string, data: string): Promise<string>;
+  mojangCapes(uuid: string): Promise<MojangCape[]>;
+  setMojangCape(uuid: string, capeId: string): Promise<void>;
 }
 
 declare global {
@@ -348,6 +356,11 @@ class TauriApi implements LauncherApi {
   }
   accountSkin(uuid: string) { return rpc<{ dataUrl: string; slim?: boolean } | null>("account_skin", { uuid }); }
   getCosmetics(instanceId: string) { return rpc<CosmeticsView>("get_cosmetics", { instanceId }); }
+  capeImages(instanceId: string) { return rpc<CapeImagesView>("cape_images", { instanceId }); }
+  acceptCapeRules(instanceId: string) { return rpc<null>("accept_cape_rules", { instanceId }).then(() => undefined); }
+  addCapeImage(instanceId: string, name: string, data: string) { return rpc<string>("add_cape_image", { instanceId, name, data }); }
+  mojangCapes(uuid: string) { return rpc<MojangCape[]>("mojang_capes", { uuid }); }
+  setMojangCape(uuid: string, capeId: string) { return rpc<null>("set_mojang_cape", { uuid, capeId }).then(() => undefined); }
   saveCosmetics(instanceId: string, enabled: boolean, settings: Record<string, string | number>) {
     return rpc<null>("save_cosmetics", { instanceId, enabled, settings }).then(() => undefined);
   }
@@ -571,6 +584,11 @@ class PreviewApi implements LauncherApi {
   }
   async accountSkin(uuid: string) { return this.skins[uuid] ?? null; }
   private cosmetics: Record<string, CosmeticsView> = {};
+  async capeImages(): Promise<CapeImagesView> { return { accepted: false, chosen: "", images: [] }; }
+  async acceptCapeRules(): Promise<void> {}
+  async addCapeImage(_instanceId: string, name: string): Promise<string> { return name; }
+  async mojangCapes(): Promise<MojangCape[]> { return []; }
+  async setMojangCape(): Promise<void> {}
   async getCosmetics(instanceId: string): Promise<CosmeticsView> {
     return this.cosmetics[instanceId] ?? { enabled: false, settings: {}, suspended: false, profile: "default" };
   }

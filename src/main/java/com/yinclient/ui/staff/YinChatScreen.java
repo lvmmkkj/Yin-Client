@@ -2,6 +2,7 @@ package com.yinclient.ui.staff;
 
 import com.yinclient.core.ClientCore;
 import com.yinclient.module.impl.utility.GlobalChatModule;
+import com.yinclient.staff.client.ChatWindows;
 import com.yinclient.staff.client.GlobalChat;
 import com.yinclient.staff.common.ChatText;
 import net.minecraft.client.Minecraft;
@@ -34,6 +35,9 @@ public class YinChatScreen extends GuiScreen {
     private GuiTextField input;
     private final String startText;
     private int scroll;
+    private int recall = -1;
+    /** Aberta só para o assistente ou o menu de uma aba: ao fechá-los, volta ao chat do servidor. */
+    private boolean closeWithStudio;
     /** Mensagem com o menu aberto e onde o menu foi aberto. */
     private GlobalChat.Line selected;
     private int menuX;
@@ -64,21 +68,53 @@ public class YinChatScreen extends GuiScreen {
                 : new String[]{"servidor", GlobalChat.GLOBAL};
     }
 
+    /** As abas e, depois delas, o "+" de um chat à parte. */
+    private static String[] strip(GlobalChat chat) {
+        // Só o servidor, o que foi escolhido no "+" e o próprio "+".
+        List<String> ids = new ArrayList<String>();
+        for (String id : tabs(chat)) {
+            if ("servidor".equals(id) || chat.windows.pinned(GlobalChat.STAFF.equals(id))) {
+                ids.add(id);
+            }
+        }
+        net.minecraft.client.gui.GuiScreen open = Minecraft.getMinecraft().currentScreen;
+        String current = open instanceof YinChatScreen ? ((YinChatScreen) open).tab : null;
+        if (current != null && !ids.contains(current)) {
+            ids.add(current);
+        }
+        if (chat.windows.canCreate()) {
+            ids.add("+");
+        }
+        if (current != null) {
+            boolean staff = GlobalChat.STAFF.equals(current);
+            if (chat.windows.pinned(staff)) {
+                ids.add("fechar");
+            }
+        }
+        return ids.toArray(new String[0]);
+    }
+
     private static String label(String id) {
+        if ("+".equals(id)) {
+            return "+";
+        }
         if ("servidor".equals(id)) {
-            return "Servidor";
+            return "Servidor \u270E";
+        }
+        if ("fechar".equals(id)) {
+            return "Fechar";
         }
         return GlobalChat.STAFF.equals(id) ? "Staff" : "Yin Global";
     }
 
     /** Cor de cada chat: a equipe é sempre vermelha, o Global segue a opção do usuário. */
     private static int accent(String id) {
-        return GlobalChat.STAFF.equals(id) ? STAFF_COLOR : "servidor".equals(id) ? 0xFF8D94A8
+        return GlobalChat.STAFF.equals(id) ? STAFF_COLOR : !GlobalChat.GLOBAL.equals(id) ? 0xFF8D94A8
                 : 0xFF000000 | options().accent();
     }
 
     private static String unread(GlobalChat chat, String id) {
-        int count = "servidor".equals(id) ? 0 : chat.unread(id);
+        int count = GlobalChat.GLOBAL.equals(id) || GlobalChat.STAFF.equals(id) ? chat.unread(id) : 0;
         return count > 0 ? String.valueOf(Math.min(count, 99)) : "";
     }
 
@@ -97,9 +133,9 @@ public class YinChatScreen extends GuiScreen {
         if (chat == null || !chat.isEnabled()) {
             return;
         }
-        int top = tabTop(screenHeight);
-        int x = LEFT;
-        for (String id : tabs(chat)) {
+        int top = tabTop(screenHeight) + movedY();
+        int x = LEFT + movedX();
+        for (String id : strip(chat)) {
             int width = tabWidth(font, chat, id);
             boolean on = id.equals(current);
             boolean hover = mouseX >= x && mouseX < x + width && mouseY >= top && mouseY < top + TAB_HEIGHT;
@@ -122,12 +158,12 @@ public class YinChatScreen extends GuiScreen {
     /** @return a aba no ponto, ou {@code null} */
     public static String tabAt(FontRenderer font, int mouseX, int mouseY, int screenHeight) {
         GlobalChat chat = chat();
-        int top = tabTop(screenHeight);
+        int top = tabTop(screenHeight) + movedY();
         if (chat == null || !chat.isEnabled() || mouseY < top || mouseY >= top + TAB_HEIGHT) {
             return null;
         }
-        int x = LEFT;
-        for (String id : tabs(chat)) {
+        int x = LEFT + movedX();
+        for (String id : strip(chat)) {
             int width = tabWidth(font, chat, id);
             if (mouseX >= x && mouseX < x + width) {
                 return id;
@@ -137,20 +173,76 @@ public class YinChatScreen extends GuiScreen {
         return null;
     }
 
+    private static boolean overServerChat() {
+        net.minecraft.client.gui.GuiScreen open = Minecraft.getMinecraft().currentScreen;
+        return open instanceof GuiChat
+                || open instanceof YinChatScreen && ((YinChatScreen) open).closeWithStudio;
+    }
+
+    /** As abas acompanham o chat arrastado, só sobre o chat do servidor. */
+    private static int movedX() {
+        return overServerChat() ? ChatWindows.shiftX() : 0;
+    }
+
+    private static int movedY() {
+        return overServerChat() ? ChatWindows.shiftY() : 0;
+    }
+
+    /** A cada quadro do chat do servidor: puxar a aba "Servidor" leva o chat. */
+    public static void dragServer(FontRenderer font, int mouseX, int mouseY, int screenWidth, int screenHeight) {
+        GlobalChat chat = chat();
+        if (chat == null || !chat.isEnabled()) {
+            return;
+        }
+        boolean handle = "servidor".equals(tabAt(font, mouseX, mouseY, screenHeight))
+                && mouseX < LEFT + movedX() + tabWidth(font, chat, "servidor") - 18
+                && !chat.windows.covers(mouseX, mouseY);
+        chat.windows.dragServer(org.lwjgl.input.Mouse.isButtonDown(0), mouseX, mouseY, handle, screenWidth,
+                screenHeight);
+        chat.windows.resizeServer(new ChatPaint(), org.lwjgl.input.Mouse.isButtonDown(0), mouseX, mouseY,
+                screenHeight);
+    }
+
+    /** O lápis da aba "Servidor" (ou o botão direito nela) abre o menu dela. */
+    public static boolean serverMenuAt(FontRenderer font, int mouseX, int mouseY, int screenHeight, int button) {
+        if (!"servidor".equals(tabAt(font, mouseX, mouseY, screenHeight))
+                || button != 1 && mouseX < LEFT + movedX() + tabWidth(font, chat(), "servidor") - 18) {
+            return false;
+        }
+        chat().windows.serverMenu(mouseX, mouseY);
+        return true;
+    }
+
     /** Aba escolhida por último: o servidor, o Yin Global ou o Staff. */
     private static String lastTab = "servidor";
 
     public static String lastTab() {
         GlobalChat chat = chat();
+        // Aba fechada da barra não reabre com a tecla do chat.
+        if (chat != null && !"servidor".equals(lastTab) && !chat.windows.pinned(GlobalChat.STAFF.equals(lastTab))) {
+            return "servidor";
+        }
         // Quem saiu da equipe cai no Global.
         return GlobalChat.STAFF.equals(lastTab) && (chat == null || !chat.isStaff()) ? GlobalChat.GLOBAL : lastTab;
     }
 
     /** Abre a aba pedida; a do servidor volta para o chat normal. */
     public static void open(String id, String text) {
+        if ("+".equals(id)) {
+            chat().windows.newTab(0, true);
+            openStudio();
+            return;
+        }
         lastTab = id;
         Minecraft mc = Minecraft.getMinecraft();
         mc.displayGuiScreen("servidor".equals(id) ? new GuiChat(text == null ? "" : text) : new YinChatScreen(id, text));
+    }
+
+    /** A tela por trás do assistente e do menu das abas, aberta a partir do chat do servidor. */
+    public static void openStudio() {
+        YinChatScreen screen = new YinChatScreen(GlobalChat.GLOBAL, "");
+        screen.closeWithStudio = true;
+        Minecraft.getMinecraft().displayGuiScreen(screen);
     }
 
     // ---------- Tela ----------
@@ -164,13 +256,16 @@ public class YinChatScreen extends GuiScreen {
         input.setFocused(true);
         input.setCanLoseFocus(false);
         input.setText(startText);
-        chat().viewing(tab);
+        chat().viewing(closeWithStudio ? null : tab);
     }
 
     @Override
     public void onGuiClosed() {
         Keyboard.enableRepeatEvents(false);
         chat().viewing(null);
+        chat().windows.closeOverlay();
+        // Os chats à parte se editam aqui: grava o perfil como o menu faz.
+        ClientCore.getInstance().getProfiles().save();
     }
 
     @Override
@@ -194,6 +289,17 @@ public class YinChatScreen extends GuiScreen {
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         GlobalChat chat = chat();
+        if (closeWithStudio) {
+            // O menu e o assistente abrem por cima do chat do servidor, sem trocar para o Yin Global.
+            if (chat.windows.overlayOpen()) {
+                drawTabs(fontRendererObj, "servidor", -1, -1, height);
+                chat.windows.paintOverlay(new ChatPaint(), width, height, mouseX, mouseY, chat.isStaff());
+            } else {
+                String chosen = chat.windows.takeOpened();
+                open(chosen == null ? "servidor" : chosen, "");
+            }
+            return;
+        }
         int accent = accent(tab);
         drawRect(2, height - 14, width - 2, height - 2, Integer.MIN_VALUE);
         input.drawTextBox();
@@ -240,7 +346,7 @@ public class YinChatScreen extends GuiScreen {
             if (chosen || hover) {
                 drawRect(2, y, 2 + panel, y + ROW, chosen ? 0x38FFFFFF : 0x18FFFFFF);
             }
-            fontRendererObj.drawStringWithShadow(wrapped.get(index), TEXT_X, y + 1, 0xFFFFFF);
+            com.yinclient.render.RoleBadge.chatLine(fontRendererObj, wrapped.get(index), TEXT_X, y + 1);
             rows.add(new int[]{y, y + ROW});
             rowLines.add(line);
         }
@@ -251,6 +357,9 @@ public class YinChatScreen extends GuiScreen {
         }
         drawTabs(fontRendererObj, tab, mouseX, mouseY, height);
         drawMenu(mouseX, mouseY);
+        if (chat.windows.overlayOpen()) {
+            chat.windows.paintOverlay(new ChatPaint(), width, height, mouseX, mouseY, chat.isStaff());
+        }
         super.drawScreen(mouseX, mouseY, partialTicks);
     }
 
@@ -286,8 +395,27 @@ public class YinChatScreen extends GuiScreen {
 
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int button) throws IOException {
+        if (chat().windows.overlayOpen()) {
+            if (button == 0) {
+                chat().windows.overlayClick(mouseX, mouseY);
+            }
+            return;
+        }
+        if (serverMenuAt(fontRendererObj, mouseX, mouseY, height, button)) {
+            return;
+        }
         String other = tabAt(fontRendererObj, mouseX, mouseY, height);
         if (other != null) {
+            if ("fechar".equals(other)) {
+                chat().windows.unpin(GlobalChat.STAFF.equals(tab));
+                open("servidor", "");
+                return;
+            }
+            if ("+".equals(other)) {
+                selected = null;
+                chat().windows.newTab(0, true);
+                return;
+            }
             if (!other.equals(tab)) {
                 open(other, input.getText());
             }
@@ -306,6 +434,9 @@ public class YinChatScreen extends GuiScreen {
                 selected = null;
                 return;
             }
+        }
+        if (chat().windows.covers(mouseX, mouseY)) {
+            return;
         }
         if (selected != null) {
             // Clique fora do menu só o fecha.
@@ -339,7 +470,19 @@ public class YinChatScreen extends GuiScreen {
 
     @Override
     protected void keyTyped(char typedChar, int keyCode) throws IOException {
-        if (keyCode == Keyboard.KEY_ESCAPE && selected != null) {
+        if (chat().windows.overlayOpen()) {
+            if (keyCode == Keyboard.KEY_ESCAPE) {
+                chat().windows.closeOverlay();
+            } else if (keyCode == Keyboard.KEY_RETURN) {
+                chat().windows.overlayEnter();
+            } else if (keyCode == Keyboard.KEY_BACK) {
+                chat().windows.erase();
+            } else if (isKeyComboCtrlV(keyCode)) {
+                chat().windows.type(getClipboardString());
+            } else {
+                chat().windows.type(String.valueOf(typedChar));
+            }
+        } else if (keyCode == Keyboard.KEY_ESCAPE && selected != null) {
             selected = null;
         } else if (keyCode == Keyboard.KEY_ESCAPE) {
             mc.displayGuiScreen(null);
@@ -356,13 +499,20 @@ public class YinChatScreen extends GuiScreen {
                 mc.displayGuiScreen(null);
             }
         } else if (keyCode == Keyboard.KEY_TAB) {
-            String[] all = tabs(chat());
-            for (int i = 0; i < all.length; i++) {
-                if (all[i].equals(tab)) {
-                    open(all[(i + 1) % all.length], input.getText());
+            // Só as abas que estão na barra.
+            List<String> all = new ArrayList<String>(java.util.Arrays.asList(strip(chat())));
+            all.retainAll(java.util.Arrays.asList(tabs(chat())));
+            for (int i = 0; i < all.size(); i++) {
+                if (all.get(i).equals(tab)) {
+                    open(all.get((i + 1) % all.size()), input.getText());
                     return;
                 }
             }
+        } else if (keyCode == Keyboard.KEY_UP || keyCode == Keyboard.KEY_DOWN) {
+            List<String> sent = mc.ingameGUI.getChatGUI().getSentMessages();
+            int from = recall < 0 ? sent.size() : recall;
+            recall = Math.max(0, Math.min(sent.size(), from + (keyCode == Keyboard.KEY_UP ? -1 : 1)));
+            input.setText(recall < sent.size() ? sent.get(recall) : "");
         } else if (keyCode == Keyboard.KEY_PRIOR) {
             scroll += 7;
         } else if (keyCode == Keyboard.KEY_NEXT) {

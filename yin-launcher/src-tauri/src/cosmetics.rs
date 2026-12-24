@@ -159,6 +159,90 @@ pub fn write(game_dir: &Path, mc: &str, enabled: bool, settings: &Json) -> Resul
     std::fs::rename(&temp, &at.file).map_err(|e| e.to_string())
 }
 
+const RULES_FILE: &str = "regras-das-capas.txt";
+const MAX_IMAGE_BYTES: usize = 2 * 1024 * 1024;
+const MAX_IMAGES: usize = 40;
+
+fn image_names(folder: &Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .filter_map(|e| e.ok()?.file_name().into_string().ok())
+        .filter(|n| {
+            let lower = n.to_lowercase();
+            [".png", ".jpg", ".jpeg"].iter().any(|ext| lower.ends_with(ext))
+        })
+        .collect();
+    names.sort_by_key(|n| n.to_lowercase());
+    names.truncate(MAX_IMAGES);
+    names
+}
+
+/// As imagens de capa da instância e se as regras já foram aceitas.
+pub fn images(game_dir: &Path, mc: &str) -> Result<Value, String> {
+    let at = locate(game_dir, mc)?;
+    let folder = at.root.join("capas");
+    let list: Vec<Value> = image_names(&folder)
+        .into_iter()
+        .filter_map(|name| {
+            let file = folder.join(&name);
+            if file.metadata().ok()?.len() > MAX_IMAGE_BYTES as u64 {
+                return None;
+            }
+            let kind = if name.to_lowercase().ends_with(".png") { "png" } else { "jpeg" };
+            let bytes = std::fs::read(file).ok()?;
+            let data = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, bytes);
+            Some(json!({ "name": name, "url": format!("data:image/{kind};base64,{data}") }))
+        })
+        .collect();
+    let chosen = read(game_dir, mc)?["settings"]["Imagem da capa"].as_str().unwrap_or_default().to_string();
+    Ok(json!({ "accepted": at.root.join(RULES_FILE).is_file(), "images": list, "chosen": chosen }))
+}
+
+pub fn accept_rules(game_dir: &Path, mc: &str) -> Result<(), String> {
+    let at = locate(game_dir, mc)?;
+    std::fs::create_dir_all(&at.root).map_err(|e| e.to_string())?;
+    std::fs::write(at.root.join(RULES_FILE), "Regras das capas aceitas.").map_err(|e| e.to_string())
+}
+
+/// Guarda um PNG já recortado pela tela; nunca sobrescreve. Devolve o nome criado.
+pub fn add_image(game_dir: &Path, mc: &str, name: &str, png: &[u8]) -> Result<String, String> {
+    let at = locate(game_dir, mc)?;
+    if read_text(&at.root.join(SUSPENDED))?.is_some() {
+        return Err("Os cosméticos estão suspensos nesta instalação.".into());
+    }
+    if !at.root.join(RULES_FILE).is_file() {
+        return Err("Aceite as regras das capas antes de enviar uma imagem.".into());
+    }
+    if png.len() > MAX_IMAGE_BYTES || !png.starts_with(b"\x89PNG\r\n\x1a\n") {
+        return Err("Imagem inválida.".into());
+    }
+    let folder = at.root.join("capas");
+    std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+    if image_names(&folder).len() >= MAX_IMAGES {
+        return Err("A pasta já tem 40 imagens. Apague alguma.".into());
+    }
+    let base: String = name
+        .rsplit_once('.')
+        .map_or(name, |(base, _)| base)
+        .chars()
+        .take(32)
+        .map(|c| if c.is_alphanumeric() || c == '-' || c == ' ' { c } else { '_' })
+        .collect();
+    let base = match base.trim() {
+        "" => "capa",
+        trimmed => trimmed,
+    };
+    let mut file = format!("{base}.png");
+    let mut number = 2;
+    while folder.join(&file).exists() {
+        file = format!("{base} {number}.png");
+        number += 1;
+    }
+    std::fs::write(folder.join(&file), png).map_err(|e| e.to_string())?;
+    Ok(file)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -209,6 +293,19 @@ mod tests {
         assert_eq!(state["enabled"], json!(true));
         assert_eq!(state["profile"], json!("PvP"));
         assert!(root.join("profiles").join("PvP.json.bak").exists());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn imagem_de_capa_pede_as_regras_e_nao_sai_da_pasta() {
+        let dir = temp_game();
+        let png = b"\x89PNG\r\n\x1a\nresto";
+        assert!(add_image(&dir, "1.8.9", "a.png", png).is_err());
+        accept_rules(&dir, "1.8.9").unwrap();
+        assert!(add_image(&dir, "1.8.9", "a.png", b"texto").is_err());
+        assert_eq!(add_image(&dir, "1.8.9", "../x.jpg", png).unwrap(), "___x.png");
+        assert_eq!(add_image(&dir, "1.8.9", "../x.jpg", png).unwrap(), "___x 2.png");
+        assert_eq!(images(&dir, "1.8.9").unwrap()["images"].as_array().unwrap().len(), 2);
         std::fs::remove_dir_all(&dir).ok();
     }
 

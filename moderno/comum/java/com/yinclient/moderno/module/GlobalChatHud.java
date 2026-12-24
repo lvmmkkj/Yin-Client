@@ -7,6 +7,8 @@ import com.yinclient.setting.BooleanSetting;
 import com.yinclient.setting.ColorSetting;
 import com.yinclient.setting.ModeSetting;
 import com.yinclient.setting.NumberSetting;
+import com.yinclient.setting.Setting;
+import com.yinclient.setting.StringSetting;
 import com.yinclient.staff.client.GlobalChat;
 import com.yinclient.staff.client.StaffService;
 import com.yinclient.staff.common.Role;
@@ -48,9 +50,12 @@ public final class GlobalChatHud extends YinModule {
         this.team = team;
         this.staff = team.staff();
         setEnabled(true);
-        for (int number = 1; number <= 3; number++) {
-            windows.add(new ChatWindow(number, platform, this::lines, register(ChatWindow.source(number)),
-                    register(ChatWindow.words(number)), register(ChatWindow.hide(number))));
+        List<List<Setting<?>>> tabs = new ArrayList<>();
+        for (int number = 1; number <= com.yinclient.staff.client.ChatWindows.MAX; number++) {
+            windows.add(new ChatWindow(number, platform));
+            List<Setting<?>> tab = com.yinclient.staff.client.ChatWindows.settings(number);
+            tab.forEach(this::register);
+            tabs.add(tab);
         }
         chat = new GlobalChat(staff, new GlobalChat.View() {
             @Override
@@ -67,16 +72,72 @@ public final class GlobalChatHud extends YinModule {
 
             @Override
             public String icon(Role role) {
-                // A estrela existe na fonte padrão de todas as versões; os glifos do Tab não.
-                return role.isStaff() ? "\u2726" : "";
+                return GlobalChat.iconOf(role);
             }
         });
+        tabs.forEach(chat.windows::add);
+        chat.windows.size = new ChatSize();
+        chat.windows.position().forEach(this::register);
+        windows.forEach(window -> window.attach(chat.windows));
         com.yinclient.moderno.ui.YinChatView.attach(platform, chat, this);
     }
 
     @Override
     public boolean locked() {
         return true;
+    }
+
+    /** As janelas se criam e se editam no próprio chat, não no menu. */
+    @Override
+    public boolean listed(Setting<?> setting) {
+        return !setting.getName().startsWith("Janela ");
+    }
+
+    @Override
+    public boolean highlighted() {
+        return chat.windows.takeHighlight();
+    }
+
+    /** O tamanho do chat do jogo; o próprio jogo redesenha o chat quando a opção muda. */
+    private static final class ChatSize implements com.yinclient.staff.client.ChatWindows.Size {
+        private static net.minecraft.client.OptionInstance<Double> option(int which) {
+            net.minecraft.client.Options options = net.minecraft.client.Minecraft.getInstance().options;
+            return which == 0 ? options.chatScale() : which == 1 ? options.chatWidth() : options.chatHeightFocused();
+        }
+
+        @Override
+        public double get(int which) {
+            return option(which).get();
+        }
+
+        @Override
+        public void set(int which, double value) {
+            option(which).set(value);
+        }
+
+        @Override
+        public int bottom() {
+            return 40;
+        }
+
+        @Override
+        public void done() {
+            net.minecraft.client.Minecraft.getInstance().options.save();
+        }
+    }
+
+    @Override
+    public boolean takes(String plain, String formatted) {
+        boolean hide = chat.windows.receive(plain, formatted, platform.nickname(), platform.onlineNames());
+        if (chat.windows.takeChime()) {
+            platform.ping(0.7F);
+        }
+        return hide;
+    }
+
+    @Override
+    public void overlay(com.yinclient.moderno.core.Canvas canvas, int width, int height) {
+        com.yinclient.moderno.ui.YinChatView.serverTabs(canvas, width, height, platform.chatPointer());
     }
 
     List<ChatWindow> windows() {
@@ -97,14 +158,19 @@ public final class GlobalChatHud extends YinModule {
         if (!team.isEnabled()) {
             staff.tick();
         }
+        chat.windows.server(platform.inWorld() ? String.valueOf(platform.serverAddress()) : null);
         for (ChatWindow window : windows) {
             window.setEnabled(window.chosen());
+        }
+        if (chat.windows.takeScreenRequest() && platform.chatPointer() != null
+                && !com.yinclient.moderno.core.Hooks.yinChatOpen) {
+            com.yinclient.moderno.ui.YinChatView.openStudio();
         }
         chat.configure(isEnabled());
         chat.style(discord.get(), time.get());
         chat.tick();
         com.yinclient.moderno.ui.YinChatView.openPending();
-        boolean down = !NO_KEY.equals(openKey.get()) && platform.inWorld() && !platform.screenOpen()
+        boolean down = !NO_KEY.equals(openKey.get()) && chat.windows.pinned(false) && platform.inWorld() && !platform.screenOpen()
                 && platform.hotkeyDown(Hotkey.of(openKey.get()));
         if (down && !keyWasDown) {
             com.yinclient.moderno.ui.YinChatView.openTab(GlobalChat.GLOBAL, "", null);

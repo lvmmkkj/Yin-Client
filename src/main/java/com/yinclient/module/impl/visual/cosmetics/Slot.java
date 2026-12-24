@@ -37,20 +37,34 @@ public enum Slot {
                 settings.addProperty(each[0], name + " Pixel");
             }
         }
+        // O Thug Life já é feito de quadradinhos: a versão Pixel saiu.
+        com.google.gson.JsonElement face = settings.get("Rosto");
+        if (face != null && "Thug Life Pixel".equals(face.getAsString())) {
+            settings.addProperty("Rosto", "Thug Life");
+        }
     }
 
     private final String title;
     private final String[] options;
     private final int real;
+    /** Para cada versão Pixel, o número do item original. */
+    private final int[] source;
 
     /** Os {@code blocks} primeiros itens ganham, no fim da lista, uma versão Pixel. */
     Slot(String title, int blocks, String... names) {
         this.title = title;
         this.real = names.length;
-        this.options = java.util.Arrays.copyOf(names, names.length + blocks);
+        java.util.List<String> all = new java.util.ArrayList<String>(java.util.Arrays.asList(names));
+        int[] from = new int[blocks];
+        int count = 0;
         for (int i = 1; i <= blocks; i++) {
-            options[real - 1 + i] = names[i] + " Pixel";
+            if (!"Thug Life".equals(names[i])) {
+                all.add(names[i] + " Pixel");
+                from[count++] = i;
+            }
         }
+        this.options = all.toArray(new String[0]);
+        this.source = from;
     }
 
     public String title() {
@@ -77,6 +91,6 @@ public enum Slot {
 
     /** O desenho do item: a versão Pixel usa o mesmo número do original. */
     public int drawn(int index) {
-        return pixel(index) ? index - real + 1 : index;
+        return pixel(index) ? source[index - real] : index;
     }
 }

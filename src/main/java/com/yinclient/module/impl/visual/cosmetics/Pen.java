@@ -2,6 +2,11 @@ package com.yinclient.module.impl.visual.cosmetics;
 
 /** Para onde vai o desenho: o OpenGL direto no 1.8.9, ou o {@code Recorder} das versões novas. */
 public interface Pen {
+    /** Quanto a cabeça desce ao agachar, em blocos: 1 pixel no modelo da 1.8.9. */
+    default float sneakHead() {
+        return 0.0625F;
+    }
+
 
     void push();
 

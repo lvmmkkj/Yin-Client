@@ -107,6 +107,7 @@ public final class ClientCore {
     private final DiscordRpc discord = new DiscordRpc();
     private final TabEditor tabEditor = new TabEditor(this::isClientUser);
     private final GlobalChatModule chatModule = new GlobalChatModule();
+    private boolean hadWorld;
     private final List<ChatWindow> chatWindows = new ArrayList<ChatWindow>();
     private StaffService staff;
     private Badges badges;
@@ -255,10 +256,14 @@ public final class ClientCore {
 
             @Override
             public String icon(Role role) {
-                // A fonte do 1.8.9 não tem coroa nem espadas: a estrela aparece em todo lugar.
-                return role.isStaff() ? "\u2726" : "";
+                return GlobalChat.iconOf(role);
             }
         });
+        globalChat.windows.size = new ChatSize();
+        chatModule.connect(globalChat.windows);
+        for (ChatWindow window : chatWindows) {
+            window.attach(globalChat.windows);
+        }
         skins.connect(skinShare);
         // Chamado durante o carregamento do próprio mod: o recipiente ativo é o do client.
         update = new AutoUpdate(new File(Minecraft.getMinecraft().mcDataDir, "yinclient/atualizacao"),
@@ -323,8 +328,8 @@ public final class ClientCore {
         modules.register(new SpotifyIntegration());
         modules.register(tabEditor);
         modules.register(chatModule);
-        for (int number = 1; number <= 3; number++) {
-            ChatWindow window = chatModule.window(number, this::yinLines);
+        for (int number = 1; number <= com.yinclient.staff.client.ChatWindows.MAX; number++) {
+            ChatWindow window = chatModule.window(number);
             chatWindows.add(window);
             modules.register(window);
         }
@@ -362,8 +367,27 @@ public final class ClientCore {
         staff.setListed(tabEditor.sharesPresence());
         staff.tick();
         globalChat.configure(chatModule.isEnabled());
+        Minecraft game = Minecraft.getMinecraft();
+        // O menu inicial do Yin não é o do jogo, que era quem limpava: sem isto o chat e o título do
+        // servidor anterior seguem para o próximo.
+        if (game.theWorld != null) {
+            hadWorld = true;
+        } else if (hadWorld) {
+            hadWorld = false;
+            game.ingameGUI.getChatGUI().clearChatMessages();
+            game.ingameGUI.displayTitle(null, null, -1, -1, -1);
+        }
+        globalChat.windows.server(game.theWorld == null ? null
+                : game.getCurrentServerData() == null ? "" : game.getCurrentServerData().serverIP);
+        if (globalChat.windows.takeRearranged()) {
+            profiles.save();
+        }
         for (ChatWindow window : chatWindows) {
             window.setEnabled(window.chosen());
+        }
+        net.minecraft.client.gui.GuiScreen open = Minecraft.getMinecraft().currentScreen;
+        if (globalChat.windows.takeScreenRequest() && open instanceof net.minecraft.client.gui.GuiChat) {
+            com.yinclient.ui.staff.YinChatScreen.openStudio();
         }
         globalChat.style(chatModule.showDiscord(), chatModule.showTime());
         globalChat.tick();
@@ -489,31 +513,70 @@ public final class ClientCore {
             Minecraft.getMinecraft().displayGuiScreen(new ClickGuiScreen(modules, profiles));
             return;
         }
-        if (chatModule.isEnabled() && key != KeybindSetting.NONE && key == chatModule.openKey()) {
+        if (chatModule.isEnabled() && key != KeybindSetting.NONE && key == chatModule.openKey()
+                && globalChat != null && globalChat.windows.pinned(false)) {
             com.yinclient.ui.staff.YinChatScreen.open(GlobalChat.GLOBAL, "");
             return;
         }
         modules.handleKey(key);
     }
 
+    /** A última mensagem entregue cita o jogador e deve ganhar a marca. */
+    public boolean highlightChat() {
+        return globalChat != null && globalChat.windows.takeHighlight();
+    }
+
+    /** O tamanho do chat do jogo, mexido pelo menu da aba "Servidor". */
+    private static final class ChatSize implements com.yinclient.staff.client.ChatWindows.Size {
+        @Override
+        public double get(int which) {
+            net.minecraft.client.settings.GameSettings options = Minecraft.getMinecraft().gameSettings;
+            return which == 0 ? options.chatScale : which == 1 ? options.chatWidth : options.chatHeightFocused;
+        }
+
+        @Override
+        public void set(int which, double value) {
+            Minecraft mc = Minecraft.getMinecraft();
+            if (which == 0) {
+                mc.gameSettings.chatScale = (float) value;
+            } else if (which == 1) {
+                mc.gameSettings.chatWidth = (float) value;
+            } else {
+                mc.gameSettings.chatHeightFocused = (float) value;
+            }
+            mc.ingameGUI.getChatGUI().refreshChat();
+        }
+
+        @Override
+        public int bottom() {
+            return 28;
+        }
+
+        @Override
+        public void done() {
+            Minecraft.getMinecraft().gameSettings.saveOptions();
+        }
+    }
+
     /** Entrega a mensagem do servidor às janelas separadas; verdadeiro para tirá-la do chat principal. */
     public boolean routeChat(String plain, String formatted) {
-        boolean hide = false;
-        for (ChatWindow window : chatWindows) {
-            hide |= window.take(plain, formatted);
+        if (globalChat == null || !chatModule.isEnabled()) {
+            return false;
+        }
+        Minecraft mc = Minecraft.getMinecraft();
+        java.util.List<String> online = new java.util.ArrayList<String>();
+        if (mc.thePlayer != null) {
+            for (NetworkPlayerInfo info : mc.thePlayer.sendQueue.getPlayerInfoMap()) {
+                online.add(info.getGameProfile().getName());
+            }
+        }
+        boolean hide = globalChat.windows.receive(plain, formatted, mc.getSession().getUsername(), online);
+        if (globalChat.windows.takeChime() && mc.thePlayer != null) {
+            mc.thePlayer.playSound("random.orb", 0.7F, 1.0F);
         }
         return hide;
     }
 
-    private List<String> yinLines(String tab) {
-        List<String> result = new ArrayList<String>();
-        if (globalChat != null) {
-            for (GlobalChat.Line line : globalChat.shown(tab)) {
-                result.add(line.text);
-            }
-        }
-        return result;
-    }
 
     public GlobalChatModule getChatModule() {
         return chatModule;

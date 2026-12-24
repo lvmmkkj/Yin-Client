@@ -1,5 +1,10 @@
 package com.yinclient.ui.clickgui;
 
+import com.yinclient.render.ModuleIcons;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Gui;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.util.ResourceLocation;
 import com.yinclient.module.Module;
 import com.yinclient.render.RenderUtils;
 import com.yinclient.render.Theme;
@@ -41,7 +46,7 @@ final class ModuleGridView implements View {
         }
         int columns = width >= TWO_COLUMNS ? 2 : 1;
         int cardWidth = (width - (columns - 1) * Theme.GAP) / columns;
-        int textWidth = cardWidth - 2 * PAD - Theme.SWITCH_WIDTH - Theme.GAP;
+        int textWidth = cardWidth - 2 * PAD - ICON - Theme.GAP - Theme.SWITCH_WIDTH - Theme.GAP;
         Module current = selected.get();
         int offset = 0;
         for (int first = 0; first < list.size(); first += columns) {
@@ -61,14 +66,32 @@ final class ModuleGridView implements View {
         return offset - Theme.GAP;
     }
 
+    private static final int ICON = 18;
+
+    private static void icon(String module, int x, int y, int size) {
+        ResourceLocation image = new ResourceLocation("yinclient", ModuleIcons.path(module));
+        Minecraft mc = Minecraft.getMinecraft();
+        mc.getTextureManager().bindTexture(image);
+        mc.getTextureManager().getTexture(image).setBlurMipmap(true, false);
+        GlStateManager.color(1, 1, 1, 1);
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        Gui.drawScaledCustomSizeModalRect(x, y, 0, 0, 64, 64, size, size, 64, 64);
+        GlStateManager.disableBlend();
+    }
+
     private void card(Canvas canvas, Module module, boolean active, int x, int y, int width, int height,
                       int names, int textWidth) {
         boolean hovered = canvas.hovered(x, y, width, height);
         Glass.panel(x, y, width, height, 8, active);
         canvas.area(x, y, width, height, (mx, b) -> open.accept(module));
 
-        canvas.text(module.getName(), x + PAD, y + PAD, textWidth, Theme.TEXT);
-        canvas.font.drawString(ClickGuiScreen.shortName(module.getCategory()), x + PAD, y + PAD + names,
+        RenderUtils.roundedRect(x + PAD, y + PAD, ICON, ICON, 5,
+                module.isEnabled() ? Theme.ACCENT_SOFT : Theme.CONTROL);
+        icon(module.getName(), x + PAD + 3, y + PAD + 3, ICON - 6);
+        int textX = x + PAD + ICON + Theme.GAP;
+        canvas.text(module.getName(), textX, y + PAD, textWidth, Theme.TEXT);
+        canvas.font.drawString(ClickGuiScreen.shortName(module.getCategory()), textX, y + PAD + names,
                 Theme.TEXT_MUTED);
         if (!module.locked()) {
             canvas.toggle(x + width - PAD - Theme.SWITCH_WIDTH, y + PAD, module, module.isEnabled(),

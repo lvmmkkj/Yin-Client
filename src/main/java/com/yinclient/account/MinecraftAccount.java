@@ -17,11 +17,11 @@ public final class MinecraftAccount {
         return name;
     }
 
-    String getId() {
+    public String getId() {
         return id;
     }
 
-    String getToken() {
+    public String getToken() {
         return token;
     }
 

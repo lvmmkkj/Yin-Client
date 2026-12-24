@@ -54,7 +54,7 @@ public final class Pictures {
         ResourceLocation id = new ResourceLocation("yinclient", "captura/" + ++count);
         DynamicTexture texture = new DynamicTexture(image);
         // Sem o filtro, imagem reduzida ou ampliada serrilha.
-        texture.setFilter(true, false);
+        texture.setFilter(!com.yinclient.moderno.core.Hooks.sharpPicture, false);
         Minecraft.getInstance().getTextureManager().register(id, texture);
         return new Loaded(id, image.getWidth(), image.getHeight());
     }

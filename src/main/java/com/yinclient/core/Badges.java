@@ -51,7 +51,7 @@ final class Badges {
             return (x, y) -> RoleBadge.draw(role, x, y);
         }
         if (tabEditor.showsIcon(name)) {
-            return (x, y) -> RoleBadge.drawClient(x, y, tabEditor.iconTint());
+            return (x, y) -> RoleBadge.drawClient(x, y);
         }
         return null;
     }

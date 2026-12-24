@@ -1,11 +1,13 @@
 package com.yinclient.moderno.module;
 
+import com.yinclient.moderno.core.KeySetting;
 import com.yinclient.module.Category;
 import com.yinclient.render.Theme;
 import com.yinclient.setting.BooleanSetting;
 import com.yinclient.setting.ColorSetting;
 import com.yinclient.setting.ModeSetting;
 import com.yinclient.setting.NumberSetting;
+import com.yinclient.ui.Motion;
 
 /**
  * Aparência dos menus das versões novas, como na 1.8.9. Fica fora das listas de módulos e
@@ -28,20 +30,80 @@ public final class AppearanceModule extends YinModule {
     private static final String NORMAL = "Normal";
     private static final String LARGE = "Grande";
 
+    private final BooleanSetting border = register(new BooleanSetting("Borda fina no menu", true));
     private final ModeSetting size = register(new ModeSetting("Tamanho do menu", NORMAL, NORMAL, LARGE, COMPACT));
+    private final KeySetting menuKey;
+    private final BooleanSetting mainMenu;
 
-    private final NumberSetting opacity =register(new NumberSetting("Opacidade do menu (%)", 96, 60, 100, 2));
-    private final NumberSetting overlay = register(new NumberSetting("Escurecer o jogo (%)", 40, 0, 80, 5));
-    private final NumberSetting radius = register(new NumberSetting("Cantos do menu", 12, 0, 12, 1));
+    private final NumberSetting opacity;
+    private final NumberSetting overlay;
+    private final NumberSetting radius;
 
-    private final BooleanSetting toasts = register(new BooleanSetting("Aviso ao usar atalhos", true));
+    private static final String SUBTLE = "Sutil";
+    private static final String STRONG = "Forte";
+    private static final String OFF = "Desligado";
+
+    private final ModeSetting snap;
+    private final BooleanSetting animations;
+    private final BooleanSetting toasts;
+    private final BooleanSetting updates;
+    private final int rightShift;
+
+    /** A tecla do menu escolhida, ou {@link KeySetting#NONE} antes de haver Aparência. */
+    private static KeySetting chosenKey;
+
+    /** Sem tecla escolhida vale zero, e quem lê usa o Shift direito: o menu nunca fica inacessível. */
+    public static int menuCode() {
+        return chosenKey == null ? KeySetting.NONE : chosenKey.get();
+    }
+
+    public boolean showBorder() {
+        return border.get();
+    }
+
+    @Override
+    public boolean replacesTitle() {
+        return mainMenu.get();
+    }
+
+    /** "Sutil", "Forte" ou "Desligado". */
+    public String snapName() {
+        return snap.get();
+    }
+
+    public void cycleSnap() {
+        snap.cycle();
+    }
+
+    /** Quantas vezes o alcance normal do alinhamento; zero não alinha. */
+    public int snapStrength() {
+        return OFF.equals(snap.get()) ? 0 : STRONG.equals(snap.get()) ? 2 : 1;
+    }
+
+    public boolean updatesItself() {
+        return updates.get();
+    }
 
     public boolean showToasts() {
         return toasts.get();
     }
 
-    public AppearanceModule() {
+    AppearanceModule(int rightShift) {
         super(NAME, Category.UTILITY);
+        this.rightShift = rightShift;
+        // A ordem de registro é a da lista, a mesma da 1.8.9.
+        menuKey = register(new KeySetting("Tecla do menu", rightShift));
+        mainMenu = register(new BooleanSetting("Tela inicial do Yin", true));
+        opacity = register(new NumberSetting("Opacidade do menu (%)", 96, 60, 100, 2));
+        overlay = register(new NumberSetting("Escurecer o jogo (%)", 40, 0, 80, 5));
+        radius = register(new NumberSetting("Cantos do menu", 12, 0, 12, 1));
+        snap = register(new ModeSetting("Alinhamento no HUD Editor", SUBTLE, SUBTLE, STRONG, OFF));
+        animations = register(new BooleanSetting("Animações", true));
+        toasts = register(new BooleanSetting("Aviso ao usar atalhos", true));
+        updates = register(new BooleanSetting("Atualizar o client sozinho", true));
+        chosenKey = menuKey;
+        animations.addListener(Motion::setEnabled);
+        Motion.setEnabled(animations.get());
         palette.addListener(value -> applyTheme());
         preset.addListener(value -> applyTheme());
         accent.addListener(value -> applyTheme());

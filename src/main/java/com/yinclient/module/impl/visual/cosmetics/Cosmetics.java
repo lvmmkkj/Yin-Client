@@ -222,7 +222,6 @@ public class Cosmetics extends Module {
         }
         switch (slot) {
             case CAPE:
-                result.add(accountCape);
                 result.add(capeDetail);
                 result.add(capeFlow);
                 break;

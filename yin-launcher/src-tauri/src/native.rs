@@ -343,6 +343,46 @@ fn save_cosmetics(params: &Value) -> Result<Value, String> {
     Ok(Value::Null)
 }
 
+fn cape_images(params: &Value) -> Result<Value, String> {
+    let instance = find_instance(params)?;
+    cosmetics::images(Path::new(&instance.game_dir), &instance.minecraft_version)
+}
+
+fn accept_cape_rules(params: &Value) -> Result<Value, String> {
+    let instance = find_instance(params)?;
+    cosmetics::accept_rules(Path::new(&instance.game_dir), &instance.minecraft_version)?;
+    Ok(Value::Null)
+}
+
+fn add_cape_image(params: &Value) -> Result<Value, String> {
+    let instance = find_instance(params)?;
+    let data = required(params, "data")?;
+    let data = data.strip_prefix("data:image/png;base64,").ok_or("Imagem inválida.")?;
+    let png = base64::Engine::decode(&base64::engine::general_purpose::STANDARD, data).map_err(|_| "Imagem inválida.")?;
+    let name = cosmetics::add_image(Path::new(&instance.game_dir), &instance.minecraft_version, &required(params, "name")?, &png)?;
+    Ok(Value::String(name))
+}
+
+/// Token renovado de uma conta Microsoft; as capas da Mojang só existem nela.
+async fn mojang_token(params: &Value) -> Result<String, String> {
+    match crate::play::resolve_player(&required(params, "uuid")?).await? {
+        Some(player) if player.microsoft => Ok(player.token),
+        _ => Err("Capas da Mojang só existem em contas Microsoft.".into()),
+    }
+}
+
+async fn mojang_capes(params: &Value) -> Result<Value, String> {
+    let capes = crate::msauth::list_capes(&mojang_token(params).await?).await.map_err(|e| e.message)?;
+    Ok(Value::Array(capes))
+}
+
+async fn set_mojang_cape(params: &Value) -> Result<Value, String> {
+    let token = mojang_token(params).await?;
+    let cape = optional(params, "capeId");
+    crate::msauth::set_cape(&token, cape.as_deref()).await.map_err(|e| e.message)?;
+    Ok(Value::Null)
+}
+
 async fn install_loader(app: &AppHandle, loader: &'static str, params: &Value) -> Result<Value, String> {
     manage::install_loader(app, loader, find_instance(params)?, optional(params, "version")).await
 }
@@ -411,6 +451,11 @@ pub async fn handle(app: &AppHandle, method: &str, params: &Value) -> Result<Val
         "remove_offline_skin" => remove_offline_skin(params),
         "get_cosmetics" => get_cosmetics(params),
         "save_cosmetics" => save_cosmetics(params),
+        "cape_images" => cape_images(params),
+        "accept_cape_rules" => accept_cape_rules(params),
+        "add_cape_image" => add_cape_image(params),
+        "mojang_capes" => mojang_capes(params).await,
+        "set_mojang_cape" => set_mojang_cape(params).await,
         "mods_search" => mods_search(params).await,
         "mods_versions" => mods_versions(params).await,
         "mods_installed" => mods_installed(params).await,

@@ -62,6 +62,14 @@ public final class RenderUtils {
             smoothLine(x, y, width, height, radius);
         }
         endShape();
+        // Só em caixas: barras finas e chaves redondas ficam como são.
+        int edge = width >= 10 && height >= 10 && radius * 2 < height ? Theme.edge(color) : 0;
+        if (edge != 0) {
+            roundedBorder(x, y, width, height, radius, edge);
+            if (Theme.raised(color)) {
+                roundedRect(x + radius, y + 1, width - 2 * radius, 1, 0, Theme.SHINE);
+            }
+        }
     }
 
     /** Contorno fino de um retângulo arredondado. */

@@ -8,6 +8,7 @@ import com.yinclient.render.Scissor;
 import com.yinclient.render.Theme;
 import com.yinclient.skin.OfflineSkins;
 import com.yinclient.ui.widget.YinScreen;
+import com.yinclient.ui.menu.MainMenuScreen;
 import com.yinclient.ui.menu.MenuBackground;
 import net.minecraft.client.gui.GuiScreen;
 import org.lwjgl.input.Keyboard;
@@ -20,12 +21,16 @@ public class SkinScreen extends YinScreen {
 
     private static final int MAX_WIDTH = 460;
     private static final int MAX_HEIGHT = 300;
-    private static final int HEADER = 28;
-    private static final int STAGE_PERCENT = 36;
+    private static final int LIBRARY_PERCENT = 34;
+    private static final int STAGE_PERCENT = 50;
     private static final int SCROLL_STEP = 24;
 
     private final GuiScreen back;
-    private final String name;
+    private String name;
+    private String shown;
+    private int listScroll;
+    private int listMax;
+    private boolean overList;
     private SkinView view;
     private int scroll;
     private int maxScroll;
@@ -42,7 +47,11 @@ public class SkinScreen extends YinScreen {
     @Override
     public void initGui() {
         super.initGui();
-        if (view == null) {
+        // Voltando da troca de conta, a tela passa a ser da conta nova.
+        String current = mc.getSession().getUsername();
+        if (view == null || !current.equals(shown)) {
+            shown = current;
+            name = view == null ? name : current;
             view = new SkinView(ClientCore.getInstance().getSkins(), name, text -> message = text);
         }
     }
@@ -54,7 +63,7 @@ public class SkinScreen extends YinScreen {
 
     @Override
     protected void draw(int screenWidth, int screenHeight) {
-        int mouseY = menuY(Mouse.getY());
+        int mouseX = menuX(Mouse.getX());
         int panelWidth = Math.min(MAX_WIDTH, screenWidth - 16);
         int panelHeight = Math.min(MAX_HEIGHT, screenHeight - 16);
         int left = (screenWidth - panelWidth) / 2;
@@ -63,40 +72,60 @@ public class SkinScreen extends YinScreen {
         MenuBackground.draw(screenWidth, screenHeight);
         RenderUtils.roundedRect(left, top, panelWidth, panelHeight, Theme.PANEL_RADIUS, 0xF4000000 | Theme.PANEL);
 
-        int headerY = top + (HEADER - Theme.CONTROL_HEIGHT) / 2;
-        int backWidth = canvas.buttonWidth("< Voltar");
-        canvas.button(left + Theme.PADDING, headerY, backWidth, "< Voltar", false,
+        // Esquerda: voltar, a biblioteca (que rola) e os botões da pasta.
+        int column = Math.max(120, panelWidth * LIBRARY_PERCENT / 100);
+        int x = left + Theme.PADDING;
+        String label = back instanceof MainMenuScreen ? "< Voltar ao Menu Principal" : "< Voltar";
+        int headerY = top + Theme.PADDING;
+        canvas.button(x, headerY, Math.min(column, canvas.buttonWidth(label)), label, false,
                 (mx, b) -> mc.displayGuiScreen(back));
-        fontRendererObj.drawString("Skin de " + name, left + 2 * Theme.PADDING + backWidth, headerY + 3,
-                Theme.TEXT);
+        fontRendererObj.drawString("Minhas Skins", x, headerY + Theme.CONTROL_HEIGHT + 6, Theme.TEXT);
+        int listTop = headerY + Theme.CONTROL_HEIGHT + 20;
+        int buttonsTop = top + panelHeight - Theme.PADDING - 2 * Theme.CONTROL_HEIGHT - Theme.GAP;
+        int listHeight = Math.max(1, buttonsTop - Theme.GAP - listTop);
+        listScroll = Math.max(0, Math.min(listScroll, listMax));
+        canvas.clip(listTop, listTop + listHeight);
+        try (Scissor ignored = new Scissor(x, listTop, column, listHeight, pixelScale)) {
+            listMax = Math.max(0, view.library(canvas, x, listTop - listScroll, column) - listHeight);
+        }
+        canvas.unclip();
+        view.libraryButtons(canvas, x, buttonsTop, column);
 
-        int contentTop = top + HEADER;
-        int contentHeight = panelHeight - HEADER - Theme.PADDING;
-        int stageLeft = left + Theme.PADDING;
-        int stageWidth = (panelWidth - 3 * Theme.PADDING) * STAGE_PERCENT / 100;
-        drawStage(stageLeft, contentTop, stageWidth, contentHeight);
+        RenderUtils.rect(x + column + Theme.PADDING / 2, top + Theme.PADDING, 1, panelHeight - 2 * Theme.PADDING,
+                Theme.CONTROL);
+        overList = mouseX < x + column + Theme.PADDING / 2;
 
-        int x = stageLeft + stageWidth + Theme.PADDING;
-        int width = left + panelWidth - Theme.PADDING - x;
-        // A mensagem fica presa embaixo, fora da área que rola.
-        int footer = message.isEmpty() ? 0 : 14;
-        int height = contentHeight - footer;
+        // Direita: a conta, o personagem e as opções (que rolam).
+        int right = x + column + Theme.PADDING;
+        int width = left + panelWidth - Theme.PADDING - right;
+        int change = canvas.buttonWidth("Trocar conta");
+        fontRendererObj.drawString(fontRendererObj.trimStringToWidth("Conta ativa: " + name,
+                width - change - Theme.GAP), right, headerY + 3, Theme.TEXT_MUTED);
+        canvas.button(right + width - change, headerY, change, "Trocar conta", false,
+                (mx, b) -> mc.displayGuiScreen(new AccountsScreen(this)));
+        int stageTop = headerY + Theme.CONTROL_HEIGHT + Theme.GAP;
+        int stageHeight = (panelHeight - (stageTop - top)) * STAGE_PERCENT / 100;
+        drawStage(right, stageTop, width, stageHeight);
+
+        int contentTop = stageTop + stageHeight + Theme.GAP;
+        int footer = message.isEmpty() ? 0 : 12;
+        int height = Math.max(1, top + panelHeight - Theme.PADDING - footer - contentTop);
         scroll = Math.max(0, Math.min(scroll, maxScroll));
         int used;
         canvas.clip(contentTop, contentTop + height);
-        try (Scissor ignored = new Scissor(x, contentTop, width, height, pixelScale)) {
-            used = view.draw(canvas, x, contentTop - scroll, width - Theme.GAP - 2);
+        try (Scissor ignored = new Scissor(right, contentTop, width, height, pixelScale)) {
+            used = view.draw(canvas, right, contentTop - scroll, width - Theme.GAP - 2);
         }
         canvas.unclip();
         maxScroll = Math.max(0, used - height);
         if (maxScroll > 0) {
             int bar = Math.max(12, height * height / used);
             int barY = contentTop + (height - bar) * Math.min(scroll, maxScroll) / maxScroll;
-            RenderUtils.roundedRect(x + width - 3, barY, 3, bar, 1, Theme.CONTROL_HOVER);
+            RenderUtils.roundedRect(right + width - 3, barY, 3, bar, 1, Theme.CONTROL_HOVER);
         }
         if (footer > 0) {
-            fontRendererObj.drawString(fontRendererObj.trimStringToWidth(message, width), x,
-                    contentTop + height + 4, Theme.TEXT_MUTED);
+            fontRendererObj.drawString(fontRendererObj.trimStringToWidth(message, width), right,
+                    contentTop + height + 3, Theme.TEXT_MUTED);
         }
     }
 
@@ -125,7 +154,9 @@ public class SkinScreen extends YinScreen {
     public void handleMouseInput() throws IOException {
         super.handleMouseInput();
         int wheel = Integer.signum(Mouse.getEventDWheel());
-        if (wheel != 0) {
+        if (wheel != 0 && overList) {
+            listScroll = Math.max(0, Math.min(listMax, listScroll - wheel * SCROLL_STEP));
+        } else if (wheel != 0) {
             scroll = Math.max(0, Math.min(maxScroll, scroll - wheel * SCROLL_STEP));
         }
     }

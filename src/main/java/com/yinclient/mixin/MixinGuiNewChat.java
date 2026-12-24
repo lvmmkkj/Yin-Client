@@ -29,4 +29,21 @@ public class MixinGuiNewChat {
             Gui.drawRect(left, top, right, bottom, chosen);
         }
     }
+
+    // Com o chat arrastado, os cliques nas mensagens são procurados no lugar original.
+    @org.spongepowered.asm.mixin.injection.ModifyVariable(method = "getChatComponent", at = @At("HEAD"),
+            ordinal = 0, argsOnly = true)
+    private int yinclient$chatX(int mouseX) {
+        return mouseX - com.yinclient.staff.client.ChatWindows.shiftX()
+                * new net.minecraft.client.gui.ScaledResolution(net.minecraft.client.Minecraft.getMinecraft())
+                        .getScaleFactor();
+    }
+
+    @org.spongepowered.asm.mixin.injection.ModifyVariable(method = "getChatComponent", at = @At("HEAD"),
+            ordinal = 1, argsOnly = true)
+    private int yinclient$chatY(int mouseY) {
+        return mouseY + com.yinclient.staff.client.ChatWindows.shiftY()
+                * new net.minecraft.client.gui.ScaledResolution(net.minecraft.client.Minecraft.getMinecraft())
+                        .getScaleFactor();
+    }
 }

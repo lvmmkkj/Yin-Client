@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
  */
 public final class Swap {
 
-    private static final Pattern CLIENT_JAR = Pattern.compile("yinclient-\\d+(\\.\\d+)*\\.jar");
+    private static final Pattern CLIENT_JAR = Pattern.compile("yinclient-(fabric-\\d+(\\.\\d+)*-)?\\d+(\\.\\d+)*\\.jar");
     private static final int ATTEMPTS = 240;
     private static final long PAUSE_MILLIS = 500;
 

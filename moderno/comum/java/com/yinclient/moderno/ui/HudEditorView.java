@@ -55,7 +55,6 @@ public final class HudEditorView implements View {
     private int grabX;
     private int grabY;
     private boolean listing;
-    private boolean snap = true;
     private int scroll;
     private int maxScroll;
     private static final int UNDO_LIMIT = 50;
@@ -252,7 +251,7 @@ public final class HudEditorView implements View {
 
     /** Barra de ferramentas na base da tela. */
     private void drawToolbar(int mouseX, int mouseY) {
-        String snapping = snap ? "Alinhar: Sutil" : "Alinhar: Livre";
+        String snapping = "Alinhar: " + core.appearance().snapName();
         int list = buttonWidth("Elementos");
         int align = buttonWidth(snapping);
         int tidy = buttonWidth("Organizar");
@@ -280,7 +279,7 @@ public final class HudEditorView implements View {
             scroll = 0;
         });
         at += list + Theme.GAP;
-        button(at, y + Theme.GAP, align, snapping, false, mouseX, mouseY, () -> snap = !snap);
+        button(at, y + Theme.GAP, align, snapping, false, mouseX, mouseY, () -> core.appearance().cycleSnap());
         at += align + Theme.GAP;
         button(at, y + Theme.GAP, tidy, "Organizar", false, mouseX, mouseY, this::organize);
         at += tidy + Theme.GAP;
@@ -474,7 +473,8 @@ public final class HudEditorView implements View {
         guideX = Snap.NONE;
         guideY = Snap.NONE;
         boolean free = core.platform().shiftDown() || core.platform().controlDown() || core.platform().altDown();
-        if (snap && !free) {
+        int reach = REACH * core.appearance().snapStrength();
+        if (reach > 0 && !free) {
             List<int[]> columns = new ArrayList<>();
             List<int[]> lines = new ArrayList<>();
             for (Hud other : shown()) {
@@ -483,8 +483,8 @@ public final class HudEditorView implements View {
                     lines.add(new int[]{other.y(canvas, height), other.height(canvas)});
                 }
             }
-            Snap.Result horizontal = Snap.axis(x, dragged.width(canvas), width, columns, REACH);
-            Snap.Result vertical = Snap.axis(y, dragged.height(canvas), height, lines, REACH);
+            Snap.Result horizontal = Snap.axis(x, dragged.width(canvas), width, columns, reach);
+            Snap.Result vertical = Snap.axis(y, dragged.height(canvas), height, lines, reach);
             x = horizontal.position;
             y = vertical.position;
             guideX = horizontal.line;
@@ -658,6 +658,10 @@ public final class HudEditorView implements View {
     /** As setas movem o escolhido um pixel por vez, para o ajuste fino. */
     @Override
     public boolean key(int code, Key kind) {
+        if (core.platform().inWorld() && core.platform().menuKeyDown()) {
+            core.platform().open(null);
+            return true;
+        }
         if (code == KEY_Z && core.platform().controlDown()) {
             undo();
             return true;

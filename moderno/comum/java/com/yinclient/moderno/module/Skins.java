@@ -1,5 +1,7 @@
 package com.yinclient.moderno.module;
 
+import com.yinclient.account.AccountList;
+import com.yinclient.account.MicrosoftLogin;
 import com.yinclient.moderno.core.KeySetting;
 import com.yinclient.moderno.core.Picture;
 import com.yinclient.moderno.core.Platform;
@@ -27,6 +29,9 @@ public final class Skins extends YinModule {
     private final SkinShare share;
     private final KeyWatch edge = new KeyWatch();
     private int ticks;
+    private final AccountList accounts;
+    private final MicrosoftLogin microsoft = new MicrosoftLogin();
+    private final TabIcons team;
 
     /** Base do sistema: um perfil pronto não pode desligar. */
     @Override
@@ -42,10 +47,13 @@ public final class Skins extends YinModule {
         library = new SkinLibrary(directory, new SkinLibrary.Textures() {
             @Override
             public Object create(byte[] png) {
+                com.yinclient.moderno.core.Hooks.sharpPicture = true;
                 try {
                     return platform.picture(png);
                 } catch (IOException | RuntimeException e) {
                     return null;
+                } finally {
+                    com.yinclient.moderno.core.Hooks.sharpPicture = false;
                 }
             }
 
@@ -57,11 +65,31 @@ public final class Skins extends YinModule {
         share = new SkinShare(directory, team.staff(), line -> platform.runLater(() -> platform.tell(platform.line(line))));
         team.staff().onSkinPackets(share::receive);
         library.connect(share);
+        this.team = team;
+        accounts = new AccountList(new File(directory, "accounts.json"));
+        try {
+            accounts.load();
+        } catch (IOException e) {
+            org.apache.logging.log4j.LogManager.getLogger("YinClient").warn("Lista de contas ilegível: " + e);
+        }
         team.skinCommands(share::command);
     }
 
     public SkinLibrary library() {
         return library;
+    }
+
+    public AccountList accounts() {
+        return accounts;
+    }
+
+    public MicrosoftLogin microsoft() {
+        return microsoft;
+    }
+
+    /** A equipe precisa comprovar a identidade de novo com a conta nova. */
+    public void accountChanged() {
+        team.staff().accountChanged();
     }
 
     public SkinShare share() {

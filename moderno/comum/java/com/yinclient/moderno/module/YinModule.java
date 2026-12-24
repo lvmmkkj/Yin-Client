@@ -168,6 +168,10 @@ public abstract class YinModule {
     }
 
     /** Mensagem do chat do servidor, com as cores; verdadeiro para tirá-la do chat principal. */
+    public boolean highlighted() {
+        return false;
+    }
+
     public boolean takes(String plain, String formatted) {
         return false;
     }

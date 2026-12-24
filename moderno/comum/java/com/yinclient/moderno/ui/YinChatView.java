@@ -30,6 +30,11 @@ public final class YinChatView implements View {
     private static GlobalChatHud options;
     /** Volta para o chat do servidor que abriu as abas do Yin. */
     private static Object serverChat;
+    private static Object gameScreen;
+    private static java.util.function.Supplier<String> gameTyped = () -> "";
+    private static boolean pointerDown = true;
+    private static boolean rightDown;
+    private static final String CLOSE = "fechar";
     /** Última aba usada, para a tecla do chat voltar a ela. */
     private static String lastTab = SERVER;
     /** Chat do jogo recém-aberto pela tecla, a trocar pela aba no próximo tick. */
@@ -48,13 +53,20 @@ public final class YinChatView implements View {
     private final List<int[]> buttons = new ArrayList<>();
     private final List<int[]> tabBoxes = new ArrayList<>();
     private final List<String> tabIds = new ArrayList<>();
-    private String lastSent = "";
-    private int blink;
+    /** As mensagens enviadas, para as setas de cima e de baixo. */
+    private static final List<String> SENT = new ArrayList<>();
+    private int recall = SENT.size();
+    /** Onde se escreve dentro do texto. */
+    private int cursor;
+    private long typedAt;
     private int screenWidth;
+    /** Aberta só para o assistente ou o menu de uma aba: ao fechá-los, volta ao chat do servidor. */
+    private boolean closeWithStudio;
 
     private YinChatView(String tab, String text) {
         this.tab = tab;
         this.input = new StringBuilder(text == null ? "" : text);
+        this.cursor = input.length();
     }
 
     /** Topo das abas: logo acima da caixa de texto, longe do HUD e das linhas do chat. */
@@ -74,10 +86,15 @@ public final class YinChatView implements View {
         if (chat == null || !chat.isEnabled()) {
             return list;
         }
-        list.add(new String[]{SERVER, "Servidor"});
-        list.add(new String[]{GlobalChat.GLOBAL, label(GlobalChat.GLOBAL)});
-        if (chat.isStaff()) {
+        list.add(new String[]{SERVER, "Servidor \u270E"});
+        if (chat.windows.pinned(false)) {
+            list.add(new String[]{GlobalChat.GLOBAL, label(GlobalChat.GLOBAL)});
+        }
+        if (chat.isStaff() && chat.windows.pinned(true)) {
             list.add(new String[]{GlobalChat.STAFF, label(GlobalChat.STAFF)});
+        }
+        if (chat.windows.canCreate()) {
+            list.add(new String[]{"+", "+"});
         }
         return list;
     }
@@ -91,9 +108,89 @@ public final class YinChatView implements View {
         return unread > 0 ? name + " §e" + Math.min(unread, 99) : name;
     }
 
+    /** As abas retas, iguais no chat do servidor e na tela do Yin; a ativa leva a linha da cor do chat. */
+    private static void drawTabs(Canvas canvas, List<String[]> strip, String current, int mouseX, int mouseY,
+            int height, int shift, List<int[]> boxes, List<String> ids) {
+        int top = tabTop(height);
+        int x = LEFT + shift;
+        for (String[] entry : strip) {
+            String id = entry[0];
+            int w = canvas.textWidth(ChatText.plain(entry[1], 40)) + 12;
+            boolean on = id.equals(current);
+            boolean hover = mouseX >= x && mouseX < x + w && mouseY >= top && mouseY < top + TAB_HEIGHT;
+            canvas.fill(x, top, w, TAB_HEIGHT, on || hover ? 0xB0000000 : 0x80000000);
+            if (on) {
+                canvas.fill(x, top + TAB_HEIGHT - 1, w, 1, accent(id));
+            }
+            canvas.rich(platform.rich(entry[1]), x + 6, top + 3, on ? Theme.TEXT : Theme.TEXT_MUTED, true);
+            boxes.add(new int[]{x, top, x + w, top + TAB_HEIGHT});
+            ids.add(id);
+            x += w + 2;
+        }
+    }
+
+    /** Desenha e atende as abas sobre o chat do servidor, a cada quadro em que ele está aberto. */
+    public static void serverTabs(Canvas canvas, int width, int height, int[] pointer) {
+        boolean down = pointer != null && (pointer[2] & 1) != 0;
+        boolean pressed = down && !pointerDown;
+        boolean right = pointer != null && (pointer[2] & 2) != 0;
+        boolean rightPressed = right && !rightDown;
+        // Sem chat aberto conta como apertado: o clique que o abriu não vale.
+        pointerDown = pointer == null || down;
+        rightDown = pointer == null || right;
+        if (pointer == null || yinOpen() || chat == null || !chat.isEnabled() || chat.windows.overlayOpen()) {
+            return;
+        }
+        List<int[]> boxes = new ArrayList<>();
+        List<String> ids = new ArrayList<>();
+        // As abas acompanham o chat arrastado.
+        int moveX = com.yinclient.staff.client.ChatWindows.shiftX();
+        int moveY = com.yinclient.staff.client.ChatWindows.shiftY();
+        drawTabs(canvas, tabs(), SERVER, pointer[0], pointer[1], height + moveY, moveX, boxes, ids);
+        int[] first = boxes.isEmpty() ? null : boxes.get(0);
+        boolean handle = first != null && pointer[0] >= first[0] && pointer[0] < first[2] - 14
+                && pointer[1] >= first[1] && pointer[1] < first[3] && !chat.windows.covers(pointer[0], pointer[1]);
+        chat.windows.dragServer(down, pointer[0], pointer[1], handle, width, height);
+        chat.windows.resizeServer(new ChatPaint(canvas, platform), down, pointer[0], pointer[1], height);
+        if (!pressed && !rightPressed || chat.windows.covers(pointer[0], pointer[1])) {
+            return;
+        }
+        for (int i = 0; i < boxes.size(); i++) {
+            int[] box = boxes.get(i);
+            if (pointer[0] >= box[0] && pointer[0] < box[2] && pointer[1] >= box[1] && pointer[1] < box[3]) {
+                if (SERVER.equals(ids.get(i))) {
+                    serverMenu(box, pointer[0], pointer[1], rightPressed);
+                } else if (pressed) {
+                    openTab(ids.get(i), gameTyped.get(), gameScreen);
+                }
+                return;
+            }
+        }
+    }
+
+    /** O lápis da aba "Servidor" (ou o botão direito nela) abre o menu dela. */
+    private static boolean serverMenu(int[] box, int mouseX, int mouseY, boolean right) {
+        if (!right && mouseX < box[2] - 14) {
+            return false;
+        }
+        chat.windows.serverMenu(mouseX, mouseY);
+        return true;
+    }
+
+    private static boolean yinOpen() {
+        return Hooks.yinChatOpen;
+    }
+
+    /** O chat do servidor abriu: guarda a tela e o que se escreve nela. */
+    public static void gameChat(Object screen, java.util.function.Supplier<String> typed) {
+        gameScreen = screen;
+        gameTyped = typed;
+    }
+
     /** O chat do jogo abriu com a caixa vazia (comandos com "/" continuam nele). */
     public static void gameChatOpened(Object screen, String typed) {
         if (chat != null && chat.isEnabled() && options.keyOpensLastTab() && !SERVER.equals(lastTab)
+                && chat.windows.pinned(GlobalChat.STAFF.equals(lastTab))
                 && (typed == null || typed.isEmpty())) {
             pending = screen;
         }
@@ -111,13 +208,40 @@ public final class YinChatView implements View {
     /** Chamado pelos botões do chat do servidor. */
     public static void openTab(String id, String text, Object backToServer) {
         serverChat = backToServer;
+        if ("+".equals(id)) {
+            chat.windows.newTab(0, true);
+            studio();
+            return;
+        }
         lastTab = id;
         if (!SERVER.equals(id)) {
             platform.open(new YinChatView(id, text));
         }
     }
 
+    /** A tela por trás do assistente e do menu das abas, quando o pedido vem de uma janela. */
+    public static void openStudio() {
+        serverChat = gameScreen;
+        studio();
+    }
+
+    private static void studio() {
+        YinChatView view = new YinChatView(GlobalChat.GLOBAL, "");
+        view.closeWithStudio = true;
+        platform.open(view);
+    }
+
     private void switchTo(String id) {
+        if (CLOSE.equals(id)) {
+            chat.windows.unpin(GlobalChat.STAFF.equals(tab));
+            switchTo(SERVER);
+            return;
+        }
+        if ("+".equals(id)) {
+            selected = null;
+            chat.windows.newTab(0, true);
+            return;
+        }
         if (id.equals(tab)) {
             return;
         }
@@ -147,21 +271,45 @@ public final class YinChatView implements View {
     @Override
     public void render(Canvas canvas, int width, int height, int mouseX, int mouseY) {
         Hooks.yinChatOpen = true;
+        Hooks.chatStudio = closeWithStudio;
+        if (closeWithStudio) {
+            // O menu e o assistente abrem por cima do chat do servidor, sem trocar para o Yin Global.
+            screenWidth = width;
+            if (chat.windows.overlayOpen()) {
+                drawTabs(canvas, tabs(), SERVER, -1, -1,
+                        height + com.yinclient.staff.client.ChatWindows.shiftY(),
+                        com.yinclient.staff.client.ChatWindows.shiftX(), new ArrayList<>(), new ArrayList<>());
+                canvas.raise();
+                chat.windows.paintOverlay(new ChatPaint(canvas, platform), width, height, mouseX, mouseY,
+                        chat.isStaff());
+                canvas.pop();
+            } else {
+                closeWithStudio = false;
+                String chosen = chat.windows.takeOpened();
+                switchTo(chosen != null ? chosen : SERVER);
+            }
+            return;
+        }
         chat.viewing(tab);
         if (GlobalChat.STAFF.equals(tab) && !chat.isStaff()) {
             switchTo(GlobalChat.GLOBAL);
             return;
         }
-        blink++;
         screenWidth = width;
         int accent = accent(tab);
         // Caixa de texto, como a do jogo.
         canvas.fill(LEFT, height - 14, width - 2 * LEFT, 12, 0x80000000);
         String typed = input.toString();
+        cursor = Math.min(cursor, typed.length());
         int room = width - 2 * TEXT_X - 6;
-        String visible = typed;
-        while (canvas.textWidth(visible) > room && !visible.isEmpty()) {
-            visible = visible.substring(1);
+        // O texto rola para o cursor ficar sempre à vista.
+        int from = 0;
+        while (canvas.textWidth(typed.substring(from, cursor)) > room) {
+            from++;
+        }
+        String visible = typed.substring(from);
+        while (canvas.textWidth(visible) > room) {
+            visible = visible.substring(0, visible.length() - 1);
         }
         if (typed.isEmpty()) {
             canvas.text(GlobalChat.STAFF.equals(tab) ? "Mensagem para a equipe... (/ajuda)"
@@ -169,8 +317,15 @@ public final class YinChatView implements View {
         } else {
             canvas.text(visible, TEXT_X, height - 12, 0xFFE0E0E0, true);
         }
-        if (blink / 15 % 2 == 0) {
-            canvas.text("_", TEXT_X + canvas.textWidth(visible), height - 12, 0xFFE0E0E0, true);
+        // Pisca pelo relógio, não pelos quadros; fica aceso enquanto se digita.
+        long now = System.currentTimeMillis();
+        if (now - typedAt < 500 || now / 500 % 2 == 0) {
+            int at = TEXT_X + canvas.textWidth(typed.substring(from, cursor));
+            if (cursor == typed.length()) {
+                canvas.text("_", at, height - 12, 0xFFE0E0E0, true);
+            } else {
+                canvas.fill(at - 1, height - 13, 1, 10, 0xFFE0E0E0);
+            }
         }
         // Mensagens, de baixo para cima, cada uma na sua faixa como no chat do servidor.
         int panel = panelWidth(width);
@@ -218,25 +373,29 @@ public final class YinChatView implements View {
         } else if (scroll > 0) {
             canvas.text("rolado " + scroll, TEXT_X, bottom - (shown + 1) * ROW, Theme.TEXT_MUTED, true);
         }
-        // Abas retas; a ativa leva a linha da cor do chat.
         tabBoxes.clear();
         tabIds.clear();
-        int x = LEFT;
-        for (String[] entry : tabs()) {
-            String id = entry[0];
-            int w = canvas.textWidth(ChatText.plain(entry[1], 40)) + 12;
-            boolean on = id.equals(tab);
-            boolean hover = mouseX >= x && mouseX < x + w && mouseY >= top && mouseY < top + TAB_HEIGHT;
-            canvas.fill(x, top, w, TAB_HEIGHT, on || hover ? 0xB0000000 : 0x80000000);
-            if (on) {
-                canvas.fill(x, top + TAB_HEIGHT - 1, w, 1, accent(id));
+        List<String[]> strip = tabs();
+        if (!SERVER.equals(tab)) {
+            boolean staff = GlobalChat.STAFF.equals(tab);
+            // Aberta por outro caminho sem estar na barra: aparece enquanto está na tela.
+            if (!chat.windows.pinned(staff)) {
+                int at = !strip.isEmpty() && "+".equals(strip.get(strip.size() - 1)[0]) ? strip.size() - 1
+                        : strip.size();
+                strip.add(at, new String[]{tab, label(tab)});
             }
-            canvas.rich(platform.rich(entry[1]), x + 6, top + 3, on ? Theme.TEXT : Theme.TEXT_MUTED, true);
-            tabBoxes.add(new int[]{x, top, x + w, top + TAB_HEIGHT});
-            tabIds.add(id);
-            x += w + 2;
+            if (chat.windows.pinned(staff)) {
+                strip.add(new String[]{CLOSE, "Fechar"});
+            }
         }
+        drawTabs(canvas, strip, tab, mouseX, mouseY, height, 0, tabBoxes, tabIds);
         drawMenu(canvas, width, height, mouseX, mouseY);
+        if (chat.windows.overlayOpen()) {
+            canvas.raise();
+            chat.windows.paintOverlay(new ChatPaint(canvas, platform), width, height, mouseX, mouseY,
+                    chat.isStaff());
+            canvas.pop();
+        }
     }
 
     /** Menu suspenso ao lado do cursor, sempre dentro da tela. */
@@ -332,10 +491,18 @@ public final class YinChatView implements View {
 
     @Override
     public void click(int mouseX, int mouseY, int button) {
+        if (chat.windows.overlayOpen()) {
+            if (button == 0) {
+                chat.windows.overlayClick(mouseX, mouseY);
+            }
+            return;
+        }
         for (int i = 0; i < tabBoxes.size(); i++) {
             int[] box = tabBoxes.get(i);
             if (mouseX >= box[0] && mouseX < box[2] && mouseY >= box[1] && mouseY < box[3]) {
-                switchTo(tabIds.get(i));
+                if (!SERVER.equals(tabIds.get(i)) || !serverMenu(box, mouseX, mouseY, button == 1)) {
+                    switchTo(tabIds.get(i));
+                }
                 return;
             }
         }
@@ -347,12 +514,16 @@ public final class YinChatView implements View {
                 } else if (action.fill) {
                     input.setLength(0);
                     input.append(action.command);
+                    cursor = input.length();
                 } else {
                     chat.submit(tab, action.command);
                 }
                 selected = null;
                 return;
             }
+        }
+        if (chat.windows.covers(mouseX, mouseY)) {
+            return;
         }
         if (selected != null) {
             // Clique fora do menu só o fecha.
@@ -380,6 +551,19 @@ public final class YinChatView implements View {
 
     @Override
     public boolean key(int code, Key kind) {
+        if (chat.windows.overlayOpen()) {
+            if (kind == Key.ESCAPE) {
+                chat.windows.closeOverlay();
+            } else if (kind == Key.ENTER) {
+                chat.windows.overlayEnter();
+            } else if (kind == Key.BACKSPACE) {
+                chat.windows.erase();
+            } else if (kind == Key.PASTE) {
+                chat.windows.type(platform.clipboard());
+            }
+            return true;
+        }
+        typedAt = System.currentTimeMillis();
         switch (kind) {
             case ESCAPE:
                 if (selected != null) {
@@ -391,7 +575,9 @@ public final class YinChatView implements View {
             case ENTER:
                 String text = input.toString().trim();
                 if (!text.isEmpty()) {
-                    lastSent = text;
+                    SENT.remove(text);
+                    SENT.add(text);
+                    recall = SENT.size();
                     chat.submit(tab, text);
                 }
                 input.setLength(0);
@@ -402,23 +588,41 @@ public final class YinChatView implements View {
                 }
                 return true;
             case BACKSPACE:
-                if (input.length() > 0) {
-                    input.setLength(input.length() - 1);
+                if (cursor > 0) {
+                    // 9: um emoji ocupa duas posições e sai inteiro.
+                    int start = input.offsetByCodePoints(cursor, -1);
+                    input.delete(start, cursor);
+                    cursor = start;
                 }
+                return true;
+            case DELETE:
+                if (cursor < input.length()) {
+                    input.delete(cursor, input.offsetByCodePoints(cursor, 1));
+                }
+                return true;
+            case LEFT:
+                cursor = cursor > 0 ? input.offsetByCodePoints(cursor, -1) : 0;
+                return true;
+            case RIGHT:
+                cursor = cursor < input.length() ? input.offsetByCodePoints(cursor, 1) : cursor;
                 return true;
             case PASTE:
                 typed(platform.clipboard());
                 return true;
             case UP:
+            case DOWN:
+                recall = Math.max(0, Math.min(SENT.size(), recall + (kind == Key.UP ? -1 : 1)));
                 input.setLength(0);
-                input.append(lastSent);
+                input.append(recall < SENT.size() ? SENT.get(recall) : "");
+                cursor = input.length();
                 return true;
             default:
                 if (code == TAB_KEY) {
                     List<String[]> all = tabs();
                     for (int i = 0; i < all.size(); i++) {
                         if (all.get(i)[0].equals(tab)) {
-                            switchTo(all.get((i + 1) % all.size())[0]);
+                            String next = all.get((i + 1) % all.size())[0];
+                            switchTo("+".equals(next) ? SERVER : next);
                             break;
                         }
                     }
@@ -430,9 +634,14 @@ public final class YinChatView implements View {
 
     @Override
     public void typed(String text) {
+        typedAt = System.currentTimeMillis();
+        if (chat.windows.overlayOpen()) {
+            chat.windows.type(text);
+            return;
+        }
         for (char c : text.toCharArray()) {
             if (c >= ' ' && c != 127 && input.length() < 300) {
-                input.append(c);
+                input.insert(cursor++, c);
             }
         }
     }
@@ -440,6 +649,8 @@ public final class YinChatView implements View {
     @Override
     public void closed() {
         Hooks.yinChatOpen = false;
+        Hooks.chatStudio = false;
         chat.viewing(null);
+        chat.windows.closeOverlay();
     }
 }

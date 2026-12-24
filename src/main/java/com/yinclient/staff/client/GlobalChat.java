@@ -32,6 +32,34 @@ public final class GlobalChat {
         String icon(Role role);
     }
 
+    /** Os caracteres que viram o ícone do cargo na tela; na área privada, longe dos dos servidores. */
+    public static final char FIRST_ICON = '\uF8E1';
+
+    /** O caractere do ícone de um cargo; membro leva o de quem usa o client. */
+    public static String iconOf(Role role) {
+        switch (role) {
+            case AJUDANTE:
+                return String.valueOf(FIRST_ICON);
+            case MODERADOR:
+                return String.valueOf((char) (FIRST_ICON + 1));
+            case DESENVOLVEDOR:
+                return String.valueOf((char) (FIRST_ICON + 2));
+            case DONO:
+                return String.valueOf((char) (FIRST_ICON + 3));
+            case GERENTE:
+                return String.valueOf((char) (FIRST_ICON + 4));
+            default:
+                return String.valueOf((char) (FIRST_ICON + 5));
+        }
+    }
+
+    /** Ninguém escreve um ícone de cargo na própria mensagem. */
+    private static String withoutIcons(String text) {
+        return text.replaceAll("[\\uF8E1-\\uF8E6]", "");
+    }
+
+    public final ChatWindows windows = new ChatWindows(this);
+
     public static final String GLOBAL = "global";
     public static final String STAFF = ChatText.STAFF;
 
@@ -458,7 +486,8 @@ public final class GlobalChat {
                 Wire.clean(Wire.text(packet, "tag"), Wire.TAG_LENGTH), text, "1".equals(Wire.text(packet, "off"))),
                 Wire.validName(real) ? real : user, time(packet), false), live);
         String me = view.playerName();
-        if (live && me != null && !me.equalsIgnoreCase(user) && !me.equalsIgnoreCase(real) && mentions(text, me)) {
+        if (live && me != null && !me.equalsIgnoreCase(user) && !me.equalsIgnoreCase(real)
+                && (mentions(text, me) || ChatWindows.hasWord(text, windows.words()))) {
             view.mentioned();
         }
     }
@@ -472,9 +501,9 @@ public final class GlobalChat {
             return;
         }
         String shown = Wire.validName(nick) && !nick.equalsIgnoreCase(user) ? user + " §8(" + nick + ")" : user;
-        add(GLOBAL, new Line("§9Discord §b" + shown + " §8» §f" + text, null, time(packet), true), live && showDiscord);
+        add(GLOBAL, new Line("§9Discord §b" + shown + " §8» §f" + ChatText.toLegacy(markWords(text, "&f")), null, time(packet), true), live && showDiscord);
         String me = view.playerName();
-        if (live && showDiscord && me != null && mentions(text, me)) {
+        if (live && showDiscord && me != null && (mentions(text, me) || ChatWindows.hasWord(text, windows.words()))) {
             view.mentioned();
         }
     }
@@ -570,16 +599,16 @@ public final class GlobalChat {
             line.append(badge(role)).append(' ');
             String custom = role.custom(tag);
             if (!custom.isEmpty()) {
-                line.append(custom).append("§r ");
+                line.append(withoutIcons(custom)).append("§r ");
             }
             line.append('§').append(role.color()).append("§l").append(user).append("§r");
         } else {
-            line.append(pirate ? "§8~§7" : "§7").append(user);
+            line.append(view.icon(role)).append(' ').append(pirate ? "§8~§7" : "§7").append(user);
         }
         if (!real.isEmpty() && !real.equalsIgnoreCase(user)) {
             line.append(" §8(").append(real).append(')');
         }
-        line.append(" §8» §r§f").append(highlight(text));
+        line.append(" §8» §r§f").append(highlight(withoutIcons(text)));
         return line.toString();
     }
 
@@ -637,7 +666,18 @@ public final class GlobalChat {
         if (me != null && Wire.validName(me) && staff.find(me) == null) {
             result = mark(result, me, "&e&l");
         }
-        return ChatText.toLegacy(result);
+        return ChatText.toLegacy(markWords(result, "&r"));
+    }
+
+    private String markWords(String text, String after) {
+        String result = text;
+        for (String word : windows.words().split(",")) {
+            if (!word.trim().isEmpty()) {
+                result = Pattern.compile(Pattern.quote(word.trim()), Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)
+                        .matcher(result).replaceAll("&6&l$0" + after);
+            }
+        }
+        return result;
     }
 
     private static String mark(String text, String name, String style) {
@@ -651,7 +691,7 @@ public final class GlobalChat {
         return result.toString();
     }
 
-    private static boolean mentions(String text, String name) {
+    static boolean mentions(String text, String name) {
         return Pattern.compile("(?i)(?<![A-Za-z0-9_])@?" + Pattern.quote(name) + "(?![A-Za-z0-9_])")
                 .matcher(ChatText.visible(text)).find();
     }

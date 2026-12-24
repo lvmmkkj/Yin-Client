@@ -31,7 +31,7 @@ public final class CosmeticsView implements View {
     private static final int LINE = 9;
     private static final int MIN_CARD = 58;
     private static final int THUMB = 40;
-    private static final int SCROLL_STEP = 12;
+    private static final int SCROLL_STEP = 24;
     private static final int STAGE_PERCENT = 46;
     private static final int[] SWATCHES = {0xFFECEEF4, 0xFF23252E, 0xFF8B7BFF, 0xFF4F8BFF, 0xFF4CD3F0, 0xFFF272B6,
             0xFFE5484D, 0xFFF29A4B, 0xFFF5C84C, 0xFF9B6B4A};
@@ -67,6 +67,8 @@ public final class CosmeticsView implements View {
     /** Os pixels da skin do jogador (64 x 64, ARGB), ou {@code null} enquanto não dá para ler. */
     private int[] skin;
     private boolean skinThin;
+    private byte[] chosenSkin;
+    private boolean draggingBar;
     private int skinVersion;
     private long skinAt;
     private boolean skinRechecked;
@@ -81,7 +83,11 @@ public final class CosmeticsView implements View {
     private final java.util.concurrent.atomic.AtomicBoolean busy = new java.util.concurrent.atomic.AtomicBoolean();
     private volatile byte[] readyFrame;
 
-    public CosmeticsView(Platform platform, YinCosmetics cosmetics) {
+    /** Volta ao menu de mods. */
+    private final Runnable back;
+
+    public CosmeticsView(Platform platform, YinCosmetics cosmetics, Runnable back) {
+        this.back = back;
         this.platform = platform;
         this.cosmetics = cosmetics;
     }
@@ -101,24 +107,28 @@ public final class CosmeticsView implements View {
 
     private void draw(Canvas canvas, int width, int height, int mouseX, int mouseY) {
         hits.clear();
-        int panelWidth = Math.min(Math.max(440, width * 62 / 100), Math.min(620, width - 16));
-        int panelHeight = Math.min(Math.max(280, height * 70 / 100), Math.min(380, height - 16));
+        // Mesmo tamanho da 1.8.9: quase a janela toda, até um limite.
+        int panelWidth = Math.min(640, width - 16);
+        int panelHeight = Math.min(390, height - 16);
         int left = (width - panelWidth) / 2;
         int top = (height - panelHeight) / 2;
         canvas.fill(0, 0, width, height, Theme.OVERLAY);
         Shapes.rounded(canvas, left, top, panelWidth, panelHeight, Theme.PANEL_RADIUS, Theme.PANEL);
 
-        canvas.text("Cosméticos", left + PAD + 2, top + 7, Theme.ACCENT, true);
+        int back = canvas.textWidth("< Voltar") + 10;
+        canvas.text("Cosméticos", left + PAD + back + GAP + 2, top + 7, Theme.TEXT, false);
         clipTop = Integer.MIN_VALUE;
         clipBottom = Integer.MAX_VALUE;
-        int right = left + panelWidth - PAD;
+        button(canvas, left + PAD, top + 4, back, ROW, "< Voltar", false, mouseX, mouseY, this.back);
+        int right = left + panelWidth - PAD - Theme.SWITCH_WIDTH;
+        MenuView.pill(canvas, right, top + 5, cosmetics.isEnabled() ? 1 : 0);
+        hits.add(new Hit(right, top + 4, Theme.SWITCH_WIDTH, ROW, clipTop, clipBottom,
+                () -> cosmetics.setEnabled(!cosmetics.isEnabled())));
+        right -= canvas.textWidth("Usar") + 2 * GAP;
+        canvas.text("Usar", right, top + 7, Theme.TEXT_MUTED, false);
         int clear = canvas.textWidth("Tirar tudo") + 10;
-        right -= clear;
+        right -= clear + 2 * GAP;
         button(canvas, right, top + 4, clear, ROW, "Tirar tudo", false, mouseX, mouseY, cosmetics::clear);
-        int use = canvas.textWidth("Usar") + 10;
-        right -= use + GAP;
-        button(canvas, right, top + 4, use, ROW, "Usar", cosmetics.isEnabled(), mouseX, mouseY,
-                () -> cosmetics.setEnabled(!cosmetics.isEnabled()));
 
         int bodyTop = top + HEADER;
         int bodyHeight = panelHeight - HEADER - PAD;
@@ -126,22 +136,19 @@ public final class CosmeticsView implements View {
         stageX = left + PAD;
         stageY = bodyTop;
         stageWidth = inner * STAGE_PERCENT / 100;
-        stageHeight = bodyHeight - 2 * (ROW + GAP);
+        stageHeight = bodyHeight - (ROW + GAP);
         drawStage(canvas);
 
-        // Duas linhas: numa só os nomes saíam cortados.
+        String[] names = {"Corpo", "Cabeça", "Frente", "Costas", autoSpin ? "Girar" : "Parado"};
+        boolean[] on = {!headFocus, headFocus, !autoSpin && yaw == 0, !autoSpin && yaw == 180, autoSpin};
+        Runnable[] actions = {() -> headFocus = false, () -> headFocus = true, () -> face(0), () -> face(180),
+                () -> autoSpin = !autoSpin};
         int by = stageY + stageHeight + GAP;
-        int half = (stageWidth - GAP) / 2;
-        button(canvas, stageX, by, half, ROW, "Corpo", !headFocus, mouseX, mouseY, () -> headFocus = false);
-        button(canvas, stageX + half + GAP, by, stageWidth - half - GAP, ROW, "Cabeça", headFocus, mouseX, mouseY,
-                () -> headFocus = true);
-        by += ROW + GAP;
-        int third = (stageWidth - 2 * GAP) / 3;
-        button(canvas, stageX, by, third, ROW, "Frente", !autoSpin && yaw == 0, mouseX, mouseY, () -> face(0));
-        button(canvas, stageX + third + GAP, by, third, ROW, "Costas", !autoSpin && yaw == 180, mouseX, mouseY,
-                () -> face(180));
-        button(canvas, stageX + 2 * (third + GAP), by, stageWidth - 2 * (third + GAP), ROW,
-                autoSpin ? "Girar" : "Parado", autoSpin, mouseX, mouseY, () -> autoSpin = !autoSpin);
+        int each = (stageWidth - 4 * GAP) / 5;
+        for (int i = 0; i < names.length; i++) {
+            int size = i == names.length - 1 ? stageWidth - 4 * (each + GAP) : each;
+            button(canvas, stageX + i * (each + GAP), by, size, ROW, names[i], on[i], mouseX, mouseY, actions[i]);
+        }
 
         catalogX = stageX + stageWidth + 8;
         catalogY = bodyTop;
@@ -157,10 +164,9 @@ public final class CosmeticsView implements View {
 
     private void drawStage(Canvas canvas) {
         Shapes.rounded(canvas, stageX, stageY, stageWidth, stageHeight, Theme.RADIUS + 2, Theme.SURFACE);
-        drawPreview(canvas, stageX, stageY + 4, stageWidth, stageHeight - 16);
-        String hint = MenuView.fit(canvas, "Arraste para girar", stageWidth - 8);
-        canvas.text(hint, stageX + (stageWidth - canvas.textWidth(hint)) / 2, stageY + stageHeight - 11,
-                Theme.TEXT_MUTED, false);
+        drawPreview(canvas, stageX, stageY + 14, stageWidth, stageHeight - 18);
+        canvas.text(MenuView.fit(canvas, "Arraste para girar, roda para aproximar", stageWidth - 12), stageX + 6,
+                stageY + 5, Theme.TEXT_MUTED, false);
     }
 
     private void drawCatalog(Canvas canvas, int mouseX, int mouseY) {
@@ -225,10 +231,6 @@ public final class CosmeticsView implements View {
             y += 12 + GAP * 2;
         }
         if (slot == Slot.CAPE) {
-            ModeSetting account = cosmetics.accountCape();
-            button(canvas, x, y, width, ROW, "Capa da Mojang: " + account.get(), false, mouseX, mouseY,
-                    account::cycle);
-            y += ROW + GAP;
             y = drawImage(canvas, x, y, width, mouseX, mouseY);
         }
         ColorSetting paint = cosmetics.paint(slot);
@@ -320,9 +322,6 @@ public final class CosmeticsView implements View {
         String name = cosmetics.capeImage();
         button(canvas, x, y, width, ROW, "Imagem: " + (name.isEmpty() ? "nenhuma" : name), !name.isEmpty(), mouseX,
                 mouseY, cosmetics::nextImage);
-        y += ROW + GAP;
-        button(canvas, x, y, width, ROW, "Abrir pasta de capas", false, mouseX, mouseY,
-                () -> platform.openFile(cosmetics.capeFolder().toPath()));
         return y + ROW + GAP;
     }
 
@@ -615,6 +614,18 @@ public final class CosmeticsView implements View {
             }
             return skin;
         }
+        // A skin escolhida no client vale também aqui, dentro ou fora de um mundo.
+        byte[] chosen = com.yinclient.moderno.core.Hooks.chosenSkin();
+        if (chosen != chosenSkin) {
+            chosenSkin = chosen;
+            skin = AccountSkin.decode(chosen);
+            skinThin = skin != null && AccountSkin.isThin(skin);
+            skinAt = 0;
+            skinVersion++;
+        }
+        if (chosen != null && skin != null) {
+            return skin;
+        }
         long now = System.currentTimeMillis();
         // Ler a skin do jogo pesa (copia a textura): tenta a cada 3 s enquanto não há, e uma vez mais depois de
         // 6 s, quando um servidor já pode ter trocado a skin padrão pela do jogador.
@@ -797,6 +808,16 @@ public final class CosmeticsView implements View {
     }
 
     @Override
+    public boolean key(int code, Key kind) {
+        // A tecla do menu volta, como na 1.8.9.
+        if (platform.menuKeyDown()) {
+            back.run();
+            return true;
+        }
+        return false;
+    }
+
+    @Override
     public void click(int rawX, int rawY, int button) {
         int mouseX = Math.round(rawX / factor);
         int mouseY = Math.round(rawY / factor);
@@ -806,6 +827,12 @@ public final class CosmeticsView implements View {
                 return;
             }
         }
+        if (button == 0 && maxScroll > 0 && mouseX >= catalogX + catalogWidth - 1
+                && mouseX < catalogX + catalogWidth + 10 && mouseY >= catalogY && mouseY < catalogY + catalogHeight) {
+            draggingBar = true;
+            scrollTo(mouseY);
+            return;
+        }
         dragging = true;
         lastX = mouseX;
     }
@@ -813,7 +840,9 @@ public final class CosmeticsView implements View {
     @Override
     public void drag(int rawX, int rawY) {
         int mouseX = Math.round(rawX / factor);
-        if (dragging) {
+        if (draggingBar) {
+            scrollTo(Math.round(rawY / factor));
+        } else if (dragging) {
             yaw = (yaw - (mouseX - lastX) * 1.5F + 360) % 360;
             lastX = mouseX;
         }
@@ -822,6 +851,14 @@ public final class CosmeticsView implements View {
     @Override
     public void release() {
         dragging = false;
+        draggingBar = false;
+    }
+
+    /** Leva a lista para onde a barra foi arrastada. */
+    private void scrollTo(int mouseY) {
+        float at = (mouseY - catalogY) / (float) Math.max(1, catalogHeight);
+        int used = catalogHeight + maxScroll;
+        scroll = Math.max(0, Math.min(maxScroll, Math.round(at * used - catalogHeight / 2.0F)));
     }
 
     @Override

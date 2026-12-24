@@ -110,9 +110,14 @@ public final class MenuBackground {
 
     /** Superfície de vidro com borda fina; com destaque quando ativa ou sob o cursor. */
     static void panel(Canvas canvas, int x, int y, int width, int height, int radius, boolean active) {
-        Shapes.rounded(canvas, x, y, width, height, radius,
-                active ? Theme.ACCENT & 0x00FFFFFF | 0x80000000 : BORDER);
-        Shapes.rounded(canvas, x + 1, y + 1, width - 2, height - 2, radius - 1, active ? 0xF0181C28 : 0xD00C0E14);
+        int fill = height < 30 ? active ? Shapes.mix(Theme.CONTROL_HOVER, Theme.ACCENT, 0.06F) : Theme.CONTROL
+                : active ? Shapes.mix(Theme.SURFACE_HOVER, Theme.ACCENT, 0.06F) : Theme.SURFACE;
+        if (active) {
+            Shapes.rounded(canvas, x, y, width, height, radius, Theme.ACCENT & 0x00FFFFFF | 0x80000000);
+            Shapes.rounded(canvas, x + 1, y + 1, width - 2, height - 2, radius - 1, fill);
+        } else {
+            Shapes.rounded(canvas, x, y, width, height, radius, fill);
+        }
     }
 
     /** Texto ampliado, com espaço entre as letras, centrado em {@code centerX}. */

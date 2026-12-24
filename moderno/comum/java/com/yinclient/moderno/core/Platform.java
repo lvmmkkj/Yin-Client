@@ -18,6 +18,9 @@ public interface Platform extends Performance, Gameplay, Scene, Social, Menus {
     /** Verdadeiro com alguma tela do jogo ou do client aberta. */
     boolean screenOpen();
 
+    /** Com o chat aberto, {x, y, botão esquerdo apertado} do mouse na tela; fora dele, {@code null}. */
+    int[] chatPointer();
+
     int fps();
 
     /** Ping em milissegundos, ou -1 quando desconhecido. */
@@ -85,12 +88,36 @@ public interface Platform extends Performance, Gameplay, Scene, Social, Menus {
     /** Verdadeiro enquanto a tecla que abre o menu está pressionada. */
     boolean menuKeyDown();
 
+    /** O código do Shift direito nesta versão, a tecla do menu de fábrica. */
+    int rightShiftCode();
+
+    /** Procura uma versão nova do client em segundo plano. @return o aviso a mostrar, vazio sem novidade */
+    java.util.function.Supplier<String> startUpdate(java.util.function.BooleanSupplier enabled);
+
     /** Shift, Ctrl ou Alt pressionado, para o editor do HUD mover sem alinhar e escolher vários. */
     boolean shiftDown();
 
     boolean controlDown();
 
     boolean altDown();
+
+    /** O UUID da conta em uso, com traços. */
+    String accountId();
+
+    /** De onde veio a conta em uso, para exibição. */
+    String accountKind();
+
+    /** O nome da conta que o launcher entregou. */
+    String launcherName();
+
+    boolean launcherAccount();
+
+    /** Troca a conta em memória; vale na próxima entrada em um mundo ou servidor. */
+    void useOffline(String name);
+
+    void useMicrosoft(com.yinclient.account.MinecraftAccount account);
+
+    void useLauncherAccount();
 
     /** Abre uma tela do client. */
     void open(View view);

@@ -115,6 +115,11 @@ final class AccountsView implements View {
             offset += canvas.text(microsoft.getStatus(), x, y + offset, width, Theme.TEXT_MUTED) + Theme.GAP;
         }
         String code = microsoft.getUserCode();
+        String toOpen = microsoft.takeUrlToOpen();
+        if (toOpen != null) {
+            GuiScreen.setClipboardString(microsoft.getUserCode());
+            open(toOpen);
+        }
         if (code != null) {
             offset += canvas.text("Código: " + code, x, y + offset, width, Theme.TEXT) + Theme.GAP;
             int copy = canvas.buttonWidth("Copiar código");

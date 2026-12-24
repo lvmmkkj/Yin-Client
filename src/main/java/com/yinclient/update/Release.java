@@ -30,13 +30,18 @@ final class Release {
     }
 
     static Release parse(String json) throws IOException {
+        return parse(json, "yinclient-");
+    }
+
+    /** @param prefix o começo do nome do arquivo, antes do número da versão */
+    static Release parse(String json, String prefix) throws IOException {
         try {
             JsonObject root = new JsonParser().parse(json).getAsJsonObject();
             String version = root.get("tag_name").getAsString().replaceFirst("^v", "");
             if (!VERSION.matcher(version).matches()) {
                 throw new IOException("Versão publicada em formato inesperado");
             }
-            String file = "yinclient-" + version + ".jar";
+            String file = prefix + version + ".jar";
             for (JsonElement element : root.getAsJsonArray("assets")) {
                 JsonObject asset = element.getAsJsonObject();
                 if (!file.equals(asset.get("name").getAsString())) {

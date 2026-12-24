@@ -95,6 +95,60 @@
    "advances": {
     "\ue020": 11
    }
+  },
+  {
+   "type": "bitmap",
+   "file": "yinclient:font/role_ajudante.png",
+   "ascent": 8,
+   "height": 9,
+   "chars": [
+    "\uf8e1"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "yinclient:font/role_moderador.png",
+   "ascent": 8,
+   "height": 9,
+   "chars": [
+    "\uf8e2"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "yinclient:font/role_desenvolvedor.png",
+   "ascent": 8,
+   "height": 9,
+   "chars": [
+    "\uf8e3"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "yinclient:font/role_dono.png",
+   "ascent": 8,
+   "height": 9,
+   "chars": [
+    "\uf8e4"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "yinclient:font/role_gerente.png",
+   "ascent": 8,
+   "height": 9,
+   "chars": [
+    "\uf8e5"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "yinclient:font/role_user.png",
+   "ascent": 8,
+   "height": 9,
+   "chars": [
+    "\uf8e6"
+   ]
   }
  ]
 }

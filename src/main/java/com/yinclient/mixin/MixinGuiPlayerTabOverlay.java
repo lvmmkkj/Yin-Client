@@ -39,12 +39,7 @@ public abstract class MixinGuiPlayerTabOverlay {
             // O jogo desenha o rosto antes do nome nesses dois casos.
             boolean faces = mc.isIntegratedServerRunning() || mc.getNetHandler() != null
                     && mc.getNetHandler().getNetworkManager().getIsencrypted();
-            // Um a menos que o espaço: fica da altura das letras.
-            GlStateManager.pushMatrix();
-            GlStateManager.translate(x + (faces ? 9 : 0) + 1, y + 0.5F, 0);
-            GlStateManager.scale(0.875F, 0.875F, 1);
-            badge.draw(0, 0);
-            GlStateManager.popMatrix();
+            badge.draw(x + (faces ? 9 : 0) + 1, y);
             GlStateManager.enableBlend();
         }
         if (ClientCore.getInstance().getModules().tabPing(info, getPlayerName(info), columnWidth, x, y)) {

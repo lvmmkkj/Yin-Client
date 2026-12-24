@@ -18,6 +18,11 @@ public final class SocialLinks {
         public final int color;
         public final URI address;
 
+        /** O desenho da rede, já na cor dela. */
+        public String icon() {
+            return "textures/module/social_" + name.toLowerCase(Locale.ROOT).split(" ")[0] + ".png";
+        }
+
         private Link(String name, int color, URI address) {
             this.name = name;
             this.color = color;

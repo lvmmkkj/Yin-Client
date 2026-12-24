@@ -72,6 +72,12 @@ public final class GameCanvas implements Canvas {
     }
 
     @Override
+    public void raise() {
+        graphics.pose().pushPose();
+        graphics.pose().translate(0, 0, 400);
+    }
+
+    @Override
     public void pop() {
         graphics.pose().popPose();
     }

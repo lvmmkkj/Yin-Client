@@ -28,6 +28,23 @@ final class GamePlatform extends GameBase {
         return Minecraft.getInstance();
     }
 
+    /** O PNG da skin do próprio jogador; sem ela nos recursos (baixada), a padrão do jogo. */
+    @Override
+    public byte[] localSkin() {
+        Minecraft mc = Minecraft.getInstance();
+        for (net.minecraft.resources.ResourceLocation skin : new net.minecraft.resources.ResourceLocation[] {mc.player == null ? null : mc.player.getSkin().body().texturePath(), net.minecraft.client.resources.DefaultPlayerSkin.get(mc.getUser().getProfileId()).body().texturePath()}) {
+            if (skin == null) {
+                continue;
+            }
+            try (java.io.InputStream in = mc.getResourceManager().open(skin)) {
+                return in.readAllBytes();
+            } catch (java.io.IOException e) {
+                // Não é um arquivo dos recursos: tenta a padrão.
+            }
+        }
+        return null;
+    }
+
     @Override
     protected List<OptionOverride<?>> fastGraphics(Options options) {
         return single(options.graphicsMode(), GameBase::lowest);
@@ -51,6 +68,19 @@ final class GamePlatform extends GameBase {
     @Override
     public boolean screenOpen() {
         return game().screen != null;
+    }
+
+    @Override
+    public int[] chatPointer() {
+        if (!com.yinclient.moderno.core.Hooks.yinChatOpen
+                && !(game().screen instanceof net.minecraft.client.gui.screens.ChatScreen)) {
+            return null;
+        }
+        var window = game().getWindow();
+        int x = (int) (game().mouseHandler.xpos() * window.getGuiScaledWidth() / window.getScreenWidth());
+        int y = (int) (game().mouseHandler.ypos() * window.getGuiScaledHeight() / window.getScreenHeight());
+        return new int[]{x, y, (org.lwjgl.glfw.GLFW.glfwGetMouseButton(game().getWindow().handle(), 0) == 1 ? 1 : 0)
+                | (org.lwjgl.glfw.GLFW.glfwGetMouseButton(game().getWindow().handle(), 1) == 1 ? 2 : 0)};
     }
 
     @Override
@@ -241,5 +271,22 @@ final class GamePlatform extends GameBase {
     @Override
     protected long dayTime(net.minecraft.client.multiplayer.ClientLevel level) {
         return level.getDayTime();
+    }
+
+    @Override
+    protected net.minecraft.client.User newUser(String name, java.util.UUID id, String token, boolean microsoft) {
+        return new net.minecraft.client.User(name, id, token, java.util.Optional.empty(), java.util.Optional.empty());
+    }
+
+    @Override
+    protected com.mojang.authlib.minecraft.UserApiService userApi(String token) {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        return new com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService(mc.getProxy()).createUserApiService(token);
+    }
+
+    @Override
+    protected Object sessions() {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        return mc.services().sessionService();
     }
 }

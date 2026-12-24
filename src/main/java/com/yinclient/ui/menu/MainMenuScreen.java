@@ -4,29 +4,30 @@ import com.yinclient.YinClient;
 import com.yinclient.core.ClientCore;
 import com.yinclient.render.PlayerPreview;
 import com.yinclient.render.RenderUtils;
-import com.yinclient.render.NameBadge;
-import com.yinclient.render.RoleBadge;
 import com.yinclient.render.SmoothIcon;
 import com.yinclient.render.Wordmark;
 import com.yinclient.render.Theme;
 import com.yinclient.ui.widget.YinScreen;
 import com.yinclient.ui.Motion;
 import com.yinclient.ui.account.AccountsScreen;
+import com.yinclient.ui.account.SkinScreen;
 import com.yinclient.util.Desktops;
 import com.yinclient.ui.clickgui.ClickGuiScreen;
 import com.yinclient.ui.clickgui.CosmeticsScreen;
-import com.yinclient.ui.hud.HudEditorScreen;
 import net.minecraft.client.gui.GuiMultiplayer;
 import net.minecraft.client.audio.PositionedSoundRecord;
 import net.minecraft.client.gui.GuiLanguage;
-import net.minecraft.client.multiplayer.ServerData;
-import net.minecraft.client.multiplayer.ServerList;
 import net.minecraft.client.gui.GuiOptions;
 import net.minecraft.client.gui.GuiSelectWorld;
 import net.minecraft.util.ResourceLocation;
+import net.minecraftforge.fml.common.Loader;
+import net.minecraftforge.fml.common.ModContainer;
 import net.minecraftforge.fml.client.FMLClientHandler;
 import net.minecraftforge.fml.client.GuiModList;
 import org.lwjgl.input.Keyboard;
+
+import net.minecraft.client.gui.Gui;
+import net.minecraft.client.renderer.GlStateManager;
 
 import java.io.IOException;
 
@@ -36,13 +37,10 @@ public class MainMenuScreen extends YinScreen {
     private static final String COPYRIGHT = "Copyright Mojang AB. Do not distribute!";
     private static final SmoothIcon WORDMARK = new SmoothIcon(g -> Wordmark.paint(g, SmoothIcon.GRID));
     private final SocialLinks social = SocialLinks.load();
-    private ServerList servers;
 
     @Override
     public void initGui() {
         super.initGui();
-        servers = new ServerList(mc);
-        servers.loadServerList();
         // Sem isto o Forge quebra ao entrar direto num servidor, sem passar pela lista do jogo.
         FMLClientHandler.instance().setupServerList();
     }
@@ -51,69 +49,66 @@ public class MainMenuScreen extends YinScreen {
     protected void draw(int screenWidth, int screenHeight) {
         MenuBackground.draw(screenWidth, screenHeight);
 
-        account();
-        topActions(screenWidth);
+        String update = ClientCore.getInstance().updateStatus();
+        if (!update.isEmpty()) {
+            fontRendererObj.drawString(update, screenWidth - 8 - fontRendererObj.getStringWidth(update), 10,
+                    Theme.ACCENT);
+        }
         center(screenWidth, screenHeight);
         footer(screenWidth, screenHeight);
     }
 
-    /** Cartão do jogador no canto superior esquerdo; o clique abre as contas. */
-    private void account() {
+    /** Quem está jogando, numa barra discreta embaixo dos botões, com o acesso à conta e à skin. */
+    private void account(int centerX, int y) {
         ClientCore core = ClientCore.getInstance();
         String name = mc.getSession().getUsername();
-        NameBadge.Icon icon = core.ownBadge();
-        int badge = icon == null ? 0 : RoleBadge.SIZE + 4;
-        int card = Math.max(108, 40 + badge + fontRendererObj.getStringWidth(name));
-        boolean hovered = canvas.hovered(8, 8, card, 30);
-        Glass.panel(8, 8, card, 30, 8, hovered);
-        PlayerPreview.face(core.getSkins().current().texture, 14, 14, 18);
-        if (icon != null) {
-            icon.draw(37, 13);
-        }
-        fontRendererObj.drawString(name, 37 + badge, 14, Theme.TEXT);
-        fontRendererObj.drawString("Trocar conta", 37, 24, Theme.TEXT_MUTED);
-        canvas.area(8, 8, card, 30, (mx, b) -> {
+        String kind = mc.getSession().getToken().length() > 32 ? "Microsoft" : "Offline";
+        String label = "Conta / Skin";
+        int chip = fontRendererObj.getStringWidth(label) + 12;
+        int wide = 30 + fontRendererObj.getStringWidth(name) + 6 + fontRendererObj.getStringWidth(kind) + chip + 10;
+        int x = centerX - wide / 2;
+        Glass.panel(x, y, wide, 20, 9, false);
+        PlayerPreview.face(core.getSkins().current().texture, x + 6, y + 4, 12);
+        fontRendererObj.drawString(name, x + 24, y + 6, Theme.TEXT);
+        fontRendererObj.drawString(kind, x + 30 + fontRendererObj.getStringWidth(name), y + 6, Theme.TEXT_MUTED);
+        int chipX = x + wide - chip - 4;
+        RenderUtils.roundedRect(chipX, y + 3, chip, 14, 6,
+                canvas.hovered(chipX, y + 3, chip, 14) ? Theme.ACCENT : Theme.ACCENT_SOFT);
+        fontRendererObj.drawString(label, chipX + 6, y + 6, Theme.TEXT);
+        canvas.area(chipX, y + 3, chip, 14, (mx, b) -> {
             click();
-            openAccounts();
+            // Conta offline cai direto nas skins, como no protótipo; a troca de conta fica lá dentro.
+            if ("Offline".equals(kind)) {
+                mc.displayGuiScreen(new SkinScreen(this, name));
+            } else {
+                openAccounts();
+            }
         });
     }
 
-    private void topActions(int screenWidth) {
-        int x = screenWidth - 8;
-        x = pill(x, "Contas", this::openAccounts);
-        x = pill(x - 4, "Cosméticos", this::openCosmetics);
-        String update = ClientCore.getInstance().updateStatus();
-        if (!update.isEmpty()) {
-            fontRendererObj.drawString(update, screenWidth - 8 - fontRendererObj.getStringWidth(update), 30,
-                    Theme.ACCENT);
+    /** Mods além do jogo, do Forge e do próprio Yin. */
+    private static int externalMods() {
+        int count = 0;
+        for (ModContainer mod : Loader.instance().getActiveModList()) {
+            String id = mod.getModId().toLowerCase(java.util.Locale.ROOT);
+            if (!id.equals("mcp") && !id.equals("fml") && !id.equals("forge") && !id.startsWith("yinclient")) {
+                count++;
+            }
         }
-    }
-
-    /** @return a borda esquerda do botão desenhado encostado em {@code right}. */
-    private int pill(int right, String label, Runnable action) {
-        int pillWidth = fontRendererObj.getStringWidth(label) + 16;
-        int x = right - pillWidth;
-        Glass.panel(x, 8, pillWidth, 18, 6, canvas.hovered(x, 8, pillWidth, 18));
-        fontRendererObj.drawString(label, x + 8, 13, Theme.TEXT);
-        canvas.area(x, 8, pillWidth, 18, (mx, b) -> {
-            click();
-            action.run();
-        });
-        return x;
+        return count;
     }
 
     /** Emblema, título e a pilha de botões no meio da tela. */
     private void center(int screenWidth, int screenHeight) {
         int centerX = screenWidth / 2;
-        boolean quickJoin = servers.countServers() > 0;
         // Em telas baixas o emblema encolhe e depois some, sem empurrar os botões para fora.
-        int buttons = 24 + 5 + 24 + 5 + 20 + (quickJoin ? 26 : 0);
+        int buttons = 24 + 5 + 24 + 5 + 20 + 5 + 20 + 8 + 20;
         int title = 36;
         int emblem = Math.min(52, screenHeight - buttons - title - 80);
         if (emblem < 24) {
             emblem = 0;
         }
-        int y = Math.max(32, (screenHeight - buttons - title - emblem - 10) / 2);
+        int y = Math.max(8, (screenHeight - buttons - title - emblem - 10) / 2);
         if (emblem > 0) {
             float bob = Motion.isEnabled() ? (float) Math.sin(System.currentTimeMillis() % 4500 / 4500.0 * Math.PI * 2) * 2 : 0;
             RenderUtils.glow(centerX, y + emblem / 2 + bob, 0, emblem, Theme.ACCENT & 0x00FFFFFF | 0x2A000000,
@@ -132,43 +127,15 @@ public class MainMenuScreen extends YinScreen {
         button(x, y, buttonWidth, 24, "MULTIPLAYER", false, () -> mc.displayGuiScreen(new GuiMultiplayer(this)));
         y += 29;
         int half = (buttonWidth - 5) / 2;
+        int right = x + half + 5;
+        int rest = buttonWidth - half - 5;
         button(x, y, half, 20, "Yin Mods", false, this::openMods);
-        button(x + half + 5, y, buttonWidth - half - 5, 20, "Opções", false,
-                () -> mc.displayGuiScreen(new GuiOptions(this, mc.gameSettings)));
-        y += 28;
-        if (quickJoin) {
-            quickJoin(centerX, y);
-        }
-    }
-
-    /** Atalhos para os primeiros servidores salvos. */
-    private void quickJoin(int centerX, int y) {
-        int count = Math.min(3, servers.countServers());
-        String label = "QUICK JOIN";
-        int total = fontRendererObj.getStringWidth(label) + 6;
-        String[] names = new String[count];
-        for (int i = 0; i < count; i++) {
-            names[i] = fontRendererObj.trimStringToWidth(servers.getServerData(i).serverName, 80);
-            total += fontRendererObj.getStringWidth(names[i]) + 20 + 4;
-        }
-        int x = centerX - total / 2;
-        fontRendererObj.drawString(label, x, y + 4, Theme.TEXT_MUTED);
-        x += fontRendererObj.getStringWidth(label) + 8;
-        for (int i = 0; i < count; i++) {
-            final ServerData server = servers.getServerData(i);
-            int chip = fontRendererObj.getStringWidth(names[i]) + 20;
-            Glass.panel(x, y, chip, 16, 8, canvas.hovered(x, y, chip, 16));
-            RenderUtils.circle(x + 8, y + 8, 2, 0xFF34D399);
-            fontRendererObj.drawString(names[i], x + 14, y + 4, Theme.TEXT);
-            canvas.area(x, y, chip, 16, (mx, b) -> {
-                // Clique repetido enquanto o Forge faz o ping abriria uma segunda conexão.
-                if (mc.currentScreen == this) {
-                    click();
-                    FMLClientHandler.instance().connectToServer(this, server);
-                }
-            });
-            x += chip + 4;
-        }
+        button(right, y, rest, 20, "Cosméticos", false, this::openCosmetics);
+        y += 25;
+        button(x, y, half, 20, "Opções...", false, () -> mc.displayGuiScreen(new GuiOptions(this, mc.gameSettings)));
+        button(right, y, rest, 20, "Mods (" + externalMods() + ")", false,
+                () -> mc.displayGuiScreen(new GuiModList(this)));
+        account(centerX, y + 28);
     }
 
     private void button(int x, int y, int buttonWidth, int height, String label, boolean primary, Runnable action) {
@@ -195,32 +162,44 @@ public class MainMenuScreen extends YinScreen {
 
         int x = screenWidth - 8;
         x = footerPill(x, screenHeight, "Sair", () -> mc.shutdown());
-        x = footerPill(x - 4, screenHeight, "Editar HUD", this::openHudEditor);
-        x = footerPill(x - 4, screenHeight, "Mods Forge", () -> mc.displayGuiScreen(new GuiModList(this)));
         footerPill(x - 4, screenHeight, "Idioma",
                 () -> mc.displayGuiScreen(new GuiLanguage(this, mc.gameSettings, mc.getLanguageManager())));
 
         int linkX = 8;
         for (SocialLinks.Link item : social.links()) {
-            // O apoio por Pix é o primeiro e ganha uma moldura na cor dele.
+            // O apoio por Pix é o primeiro e ganha uma moldura na cor dele; o resto é só o ícone.
             boolean support = item.name.startsWith("Apoie");
-            int wide = fontRendererObj.getStringWidth(item.name) + (support ? 14 : 0);
-            boolean hovered = canvas.hovered(linkX, screenHeight - 31, wide, 15);
+            int wide = support ? 24 + fontRendererObj.getStringWidth("Apoie") : 15;
+            boolean hovered = canvas.hovered(linkX, screenHeight - 32, wide, 17);
             if (support) {
                 int tint = item.color & 0x00FFFFFF;
-                RenderUtils.roundedRect(linkX, screenHeight - 31, wide, 15, 7, tint | (hovered ? 0x48000000 : 0x28000000));
-                RenderUtils.roundedBorder(linkX, screenHeight - 31, wide, 15, 7, tint | 0xB0000000);
+                RenderUtils.roundedRect(linkX, screenHeight - 32, wide, 17, 7, tint | (hovered ? 0x48000000 : 0x28000000));
+                RenderUtils.roundedBorder(linkX, screenHeight - 32, wide, 17, 7, tint | 0xB0000000);
+                fontRendererObj.drawString("Apoie", linkX + 19, screenHeight - 27, item.color);
+            } else if (hovered) {
+                RenderUtils.roundedRect(linkX, screenHeight - 32, wide, 17, 5, 0x30FFFFFF);
+                fontRendererObj.drawString(item.name, linkX, screenHeight - 43, Theme.TEXT);
             }
-            fontRendererObj.drawString(item.name, linkX + (support ? 7 : 0), screenHeight - 27,
-                    support ? item.color : hovered ? Theme.TEXT : Theme.TEXT_MUTED);
-            canvas.area(linkX, screenHeight - 31, wide, 15, (mx, b) -> {
+            icon(item.icon(), linkX + (support ? 5 : 2), screenHeight - 29, 11);
+            canvas.area(linkX, screenHeight - 32, wide, 17, (mx, b) -> {
                 click();
                 Desktops.browse(item.address);
             });
-            linkX += wide + 8;
+            linkX += wide + 5;
         }
         fontRendererObj.drawString(COPYRIGHT, screenWidth - 8 - fontRendererObj.getStringWidth(COPYRIGHT),
                 screenHeight - 35, Theme.TEXT_MUTED);
+    }
+
+    private void icon(String path, int x, int y, int size) {
+        ResourceLocation image = new ResourceLocation("yinclient", path);
+        mc.getTextureManager().bindTexture(image);
+        mc.getTextureManager().getTexture(image).setBlurMipmap(true, false);
+        GlStateManager.color(1, 1, 1, 1);
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        Gui.drawScaledCustomSizeModalRect(x, y, 0, 0, 64, 64, size, size, 64, 64);
+        GlStateManager.disableBlend();
     }
 
     private int footerPill(int right, int screenHeight, String label, Runnable action) {
@@ -238,11 +217,6 @@ public class MainMenuScreen extends YinScreen {
 
     private void openAccounts() {
         mc.displayGuiScreen(new AccountsScreen(this));
-    }
-
-    private void openHudEditor() {
-        ClientCore core = ClientCore.getInstance();
-        mc.displayGuiScreen(new HudEditorScreen(core.getModules(), core.getProfiles(), this));
     }
 
     private void openMods() {

@@ -4,7 +4,6 @@ import com.yinclient.module.Category;
 import com.yinclient.module.Module;
 import com.yinclient.render.Theme;
 import com.yinclient.setting.BooleanSetting;
-import com.yinclient.setting.ColorSetting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.network.NetworkPlayerInfo;
 import net.minecraft.client.renderer.GlStateManager;
@@ -19,7 +18,6 @@ public class TabEditor extends Module {
 
     private final BooleanSetting icon = register(new BooleanSetting("Ícone do Yin Client", true));
     private final BooleanSetting share = register(new BooleanSetting("Mostrar meu ícone aos outros", true));
-    private final ColorSetting iconColor = register(new ColorSetting("Cor do ícone", 0xFF8B7BFF));
     private final BooleanSetting pingNumbers = register(new BooleanSetting("Ping em números", false));
 
     /** Quem, além de você, o servidor do client confirmou que usa o Yin Client. */
@@ -45,10 +43,6 @@ public class TabEditor extends Module {
     public boolean showsIcon(String name) {
         return isEnabled() && icon.get()
                 && (name.equalsIgnoreCase(Minecraft.getMinecraft().getSession().getUsername()) || others.test(name));
-    }
-
-    public int iconTint() {
-        return iconColor.current();
     }
 
     /** Espaços que somam pelo menos essa largura: a do espaço muda com a fonte em uso. */

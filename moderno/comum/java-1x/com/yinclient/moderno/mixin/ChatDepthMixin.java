@@ -13,7 +13,7 @@ public class ChatDepthMixin {
 
     @Inject(method = "render", at = @At("HEAD"), cancellable = true)
     private void yin$enter(CallbackInfo info) {
-        if (Hooks.yinChatOpen) {
+        if (Hooks.yinChatOpen && !Hooks.chatStudio) {
             info.cancel();
             return;
         }

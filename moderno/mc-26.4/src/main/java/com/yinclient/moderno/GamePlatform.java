@@ -118,6 +118,18 @@ final class GamePlatform extends GameBase {
     }
 
     @Override
+    public int[] chatPointer() {
+        if (!com.yinclient.moderno.core.Hooks.yinChatOpen
+                && !(game().gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen)) {
+            return null;
+        }
+        int x = (int) game().mouseHandler.getScaledXPos(game().getWindow());
+        int y = (int) game().mouseHandler.getScaledYPos(game().getWindow());
+        return new int[]{x, y, ((org.lwjgl.sdl.SDLMouse.SDL_GetMouseState((java.nio.FloatBuffer) null, (java.nio.FloatBuffer) null) & 1) != 0 ? 1 : 0)
+                | ((org.lwjgl.sdl.SDLMouse.SDL_GetMouseState((java.nio.FloatBuffer) null, (java.nio.FloatBuffer) null) & 4) != 0 ? 2 : 0)};
+    }
+
+    @Override
     public int fps() {
         return game().getFps();
     }
@@ -310,5 +322,23 @@ final class GamePlatform extends GameBase {
     @Override
     protected long dayTime(net.minecraft.client.multiplayer.ClientLevel level) {
         return level.getOverworldClockTime();
+    }
+
+    @Override
+    protected net.minecraft.client.User newUser(String name, java.util.UUID id, String token, boolean microsoft) {
+        return new net.minecraft.client.User(name, id, token, java.util.Optional.empty(), java.util.Optional.empty());
+    }
+
+    @Override
+    protected com.mojang.authlib.minecraft.UserApiService userApi(String token) {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        return com.mojang.authlib.services.MinecraftServicesDiscoveryService.create(mc.getProxy(), false,
+                net.minecraft.SharedConstants.getCurrentVersion().id()).createUserApiService(token);
+    }
+
+    @Override
+    protected Object sessions() {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        return mc.services().sessionService();
     }
 }

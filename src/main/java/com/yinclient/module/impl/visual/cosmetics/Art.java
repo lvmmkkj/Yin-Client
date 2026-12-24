@@ -30,7 +30,7 @@ public final class Art {
             }
             if (loadout.item(Slot.HEAD) != 0 || loadout.item(Slot.FACE) != 0) {
                 Solid.sink.push();
-                Solid.sink.translate(0, sneaking ? 0.0625F : 0, 0);
+                Solid.sink.translate(0, sneaking ? sink.sneakHead() : 0, 0);
                 Solid.sink.rotate(headYaw, 0, 1, 0);
                 Solid.sink.rotate(headPitch, 1, 0, 0);
                 Solid.sink.push();
@@ -486,12 +486,42 @@ public final class Art {
     }
 
     /** Quanto descer cada item da cabeça, em pixels, para não flutuar; as auréolas ficam no ar. */
-    private static final float[] DROP = {0, 0, 0, 0.5F, 0.3F, 0.4F, 0, 0, 0.5F, 0, 0.4F, 0, 0, 0.4F, 0, 0, 0.2F, 0.2F, 0, 0.2F, 0.2F, 0, 0, 0, 0.5F, 0, 0.1F, 0, 0, 0.4F, 0, 0.3F};
+    private static final float[] DROP = {0, 0, 0, 0.5F, 0.3F, 0.4F, 0, 0, 0.5F, 0, 0.4F, 0, 0, 0.4F, 0, 0, 0.2F, 0, 0, 0.2F, 0.2F, 0, 0, 0, 0.5F, 0, 0.1F, 0, 0, 0.4F, 0, 0.3F};
+
+    private static final int CHEF = 17;
+
+    /**
+     * Toque de chef no formato quadrado da cabeça: a aba cobre o alto dela (não flutua nem deixa os cantos
+     * atravessarem) e o topo fofo sobra para os lados.
+     */
+    private static void chefHat(int color) {
+        int pleat = Solid.shade(color, 0.82F);
+        Solid.box(color, -4.6, -11.6, -4.6, 9.2, 4.6, 9.2);
+        for (int i = -1; i <= 1; i++) {
+            double at = i * 2.6 - 0.25;
+            Solid.box(pleat, at, -11.6, -4.7, 0.5, 4.2, 0.1);
+            Solid.box(pleat, at, -11.6, 4.6, 0.5, 4.2, 0.1);
+            Solid.box(pleat, -4.7, -11.6, at, 0.1, 4.2, 0.5);
+            Solid.box(pleat, 4.6, -11.6, at, 0.1, 4.2, 0.5);
+        }
+        Solid.box(Solid.shade(color, 0.93F), -5.2, -14.8, -5.2, 10.4, 3.2, 10.4);
+        // Gomos para os lados e para cima, para o topo não virar um bloco.
+        Solid.box(color, -6, -14.3, -3.4, 12, 2.2, 6.8);
+        Solid.box(color, -3.4, -14.3, -6, 6.8, 2.2, 12);
+        Solid.box(color, -4.4, -16, -4.4, 4.3, 1.2, 4.3);
+        Solid.box(color, 0.1, -16.3, -4.4, 4.3, 1.5, 4.3);
+        Solid.box(color, -4.4, -16.3, 0.1, 4.3, 1.5, 4.3);
+        Solid.box(color, 0.1, -16, 0.1, 4.3, 1.2, 4.3);
+    }
 
     private static void head(Loadout loadout, float age) {
         int item = loadout.item(Slot.HEAD);
         if (item < DROP.length) {
             Solid.sink.translate(0, DROP[item] * 0.0625F, 0);
+        }
+        if (item == CHEF) {
+            chefHat(loadout.color(Slot.HEAD));
+            return;
         }
         if (Adornos.head(loadout.item(Slot.HEAD), loadout.color(Slot.HEAD), age)) {
             return;

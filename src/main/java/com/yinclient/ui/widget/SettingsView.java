@@ -74,7 +74,9 @@ public final class SettingsView implements View {
             offset += keybind(canvas, module.getKeybind(), x, y, width) + Theme.GAP;
         }
         for (Setting<?> setting : module.getSettings()) {
-            offset += setting(canvas, setting, x, y + offset, width) + Theme.GAP;
+            if (module.listed(setting)) {
+                offset += setting(canvas, setting, x, y + offset, width) + Theme.GAP;
+            }
         }
         return Math.max(0, offset - Theme.GAP);
     }
@@ -118,7 +120,9 @@ public final class SettingsView implements View {
             }
         } else {
             for (Setting<?> setting : module.getSettings()) {
-                offset += setting(canvas, setting, x, y + offset, width) + Theme.GAP;
+                if (module.listed(setting)) {
+                    offset += setting(canvas, setting, x, y + offset, width) + Theme.GAP;
+                }
             }
         }
         return offset - Theme.GAP;
