@@ -84,7 +84,7 @@ public final class SettingsView implements View {
         int backWidth = canvas.buttonWidth("<");
         canvas.button(x, y, backWidth, "<", false, (mx, b) -> back.run());
         // A aparência não é um módulo que se liga, nem tem atalho.
-        boolean switchable = module.isVisible();
+        boolean switchable = module.isVisible() && !module.locked() && module.inMenu();
         int stateWidth = switchable ? Theme.SWITCH_WIDTH : 0;
         if (switchable) {
             canvas.toggle(x + width - stateWidth, y, module, module.isEnabled(), (mx, b) -> module.toggle());

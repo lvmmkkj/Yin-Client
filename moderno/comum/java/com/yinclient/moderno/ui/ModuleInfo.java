@@ -40,7 +40,6 @@ final class ModuleInfo {
         TEXTS.put("Weather Changer", "Muda o clima só para você.");
         TEXTS.put("Chat Background", "Dá fundo ao chat.");
         TEXTS.put("Clear Glass", "Deixa o vidro mais transparente.");
-        TEXTS.put("Custom Font", "Fonte mais limpa; desligue para usar a do Minecraft.");
         TEXTS.put("Main Menu", "Tela inicial no estilo do Yin.");
         TEXTS.put("Global Chat", "Chat do Yin e do Discord; abra pela aba ou tecla Y.");
         for (int i = 1; i <= 3; i++) {

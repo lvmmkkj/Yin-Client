@@ -53,7 +53,10 @@ public final class Pictures {
     public static Picture load(byte[] png) throws IOException {
         NativeImage image = NativeImage.read(new ByteArrayInputStream(png));
         ResourceLocation id = ResourceLocation.fromNamespaceAndPath("yinclient", "captura/" + ++count);
-        Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(image));
+        DynamicTexture texture = new DynamicTexture(image);
+        // Sem o filtro, imagem reduzida ou ampliada serrilha.
+        texture.setFilter(true, false);
+        Minecraft.getInstance().getTextureManager().register(id, texture);
         return new Loaded(id, image.getWidth(), image.getHeight());
     }
 

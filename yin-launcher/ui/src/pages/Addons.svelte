@@ -5,7 +5,7 @@
   import { chosenInstance, instances } from "../lib/play";
   import { instanceLoader, LOADER_NAME, YIN_VERSIONS } from "../lib/yin";
   import { settings } from "../lib/settings";
-  import { conflictFor } from "../lib/compat";
+  import { conflictFor, conflictList } from "../lib/compat";
   import { showToast } from "../lib/toast";
   import { go } from "../lib/nav";
   import Head from "../components/Head.svelte";
@@ -106,6 +106,9 @@
   </div>
 
   {#if error}<p class="notice notice-error select-text">{error}</p>{/if}
+  {#if instance && loader && conflictList(instance, loader)}
+    <p class="notice notice-info">Mods que podem atrapalhar o Yin Client (troca de conta, zoom, capas, HUD repetido) aparecem com um aviso em amarelo.</p>
+  {/if}
 
   {#if !instance}
     <p class="notice notice-info">Crie um perfil em <button type="button" class="underline" onclick={() => go("versions")}>Versões</button> para instalar mods.</p>
@@ -152,6 +155,7 @@
               <div class="text-sm font-bold text-white truncate">{h.title}</div>
               <div class="text-[10px] uppercase tracking-wider accent-text mt-0.5 truncate">{h.author}</div>
               <p class="text-xs text-slate-400 mt-1 leading-snug line-clamp-2">{h.description}</p>
+              {#if warn(h.title, "")}<p class="text-[11px] text-amber-300 mt-1 leading-snug">{warn(h.title, "")}</p>{/if}
             </div>
           </div>
           <button type="button" class="{has ? 'btn-ghost text-slate-400' : 'btn-play'} px-3 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 shrink-0" disabled={has || pending !== null}

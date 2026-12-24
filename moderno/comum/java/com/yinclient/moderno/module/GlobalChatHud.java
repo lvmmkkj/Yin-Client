@@ -34,6 +34,8 @@ public final class GlobalChatHud extends YinModule {
     private final BooleanSetting sound = register(new BooleanSetting("Som ao ser mencionado", true));
     private final NumberSetting volume = register(new NumberSetting("Volume da menção (%)", 70, 0, 100, 5));
 
+    /** Janelas de chat à parte: opções daqui, posição e tamanho no editor de HUD. */
+    private final List<ChatWindow> windows = new ArrayList<>();
     private final Platform platform;
     private final GlobalChat chat;
     private final TabIcons team;
@@ -46,6 +48,10 @@ public final class GlobalChatHud extends YinModule {
         this.team = team;
         this.staff = team.staff();
         setEnabled(true);
+        for (int number = 1; number <= 3; number++) {
+            windows.add(new ChatWindow(number, platform, this::lines, register(ChatWindow.source(number)),
+                    register(ChatWindow.words(number)), register(ChatWindow.hide(number))));
+        }
         chat = new GlobalChat(staff, new GlobalChat.View() {
             @Override
             public void mentioned() {
@@ -68,6 +74,15 @@ public final class GlobalChatHud extends YinModule {
         com.yinclient.moderno.ui.YinChatView.attach(platform, chat, this);
     }
 
+    @Override
+    public boolean locked() {
+        return true;
+    }
+
+    List<ChatWindow> windows() {
+        return windows;
+    }
+
     private static String[] keys() {
         String[] labels = Hotkey.labels();
         String[] all = new String[labels.length + 1];
@@ -81,6 +96,9 @@ public final class GlobalChatHud extends YinModule {
         // A ligação com o servidor do client mora no Tab Icons; desligado, o chat a mantém viva.
         if (!team.isEnabled()) {
             staff.tick();
+        }
+        for (ChatWindow window : windows) {
+            window.setEnabled(window.chosen());
         }
         chat.configure(isEnabled());
         chat.style(discord.get(), time.get());
@@ -125,8 +143,4 @@ public final class GlobalChatHud extends YinModule {
         return 0xFF000000 | accent.get();
     }
 
-    @Override
-    protected void disable() {
-        chat.configure(false);
-    }
 }

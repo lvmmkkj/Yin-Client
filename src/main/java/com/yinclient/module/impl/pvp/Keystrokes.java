@@ -126,7 +126,7 @@ public class Keystrokes extends HudModule {
 
     private void cell(int x, int y, int width, int height, boolean pressed) {
         if (pressed) {
-            fill(x, y, width, height, pressedColor.current());
+            pressedBox(x, y, width, height, pressedColor.current());
         } else {
             box(x, y, width, height);
         }

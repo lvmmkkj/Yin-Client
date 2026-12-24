@@ -22,6 +22,8 @@ public final class Art {
             }
             if (loadout.item(Slot.BODY) != 0) {
                 back(sneaking);
+                // A jaqueta da skin fica um quarto de pixel para fora do tronco.
+                Solid.sink.translate(0, 0, 0.3F * 0.0625F);
                 scaleAround(0, 6, 2, loadout.bodySize);
                 body(loadout, swing, age);
                 Solid.sink.pop();
@@ -36,8 +38,7 @@ public final class Art {
                 scaleAround(0, -4, 0, loadout.headSize);
                 head(loadout, age);
                 Solid.sink.pop();
-// Um pouco à frente da camada de cabelo da skin, que cobriria o item.
-                Solid.sink.translate(0, -loadout.faceLift * 0.0625F, -0.015625F);
+                Solid.sink.translate(0, -loadout.faceLift * 0.0625F, 0);
                 face(loadout, age);
                 Solid.sink.pop();
             }
@@ -108,12 +109,6 @@ public final class Art {
 
     private static void cape(Loadout loadout, float swing, boolean sneaking, float age) {
         Solid.sink.translate(0, 0, 0.145F);
-        // Com item nas costas, a capa sai dos ombros por cima dele e cai por trás.
-        float over = loadout.backDepth() - 2.0F;
-        if (over > 0) {
-            Solid.quad(Solid.shade(loadout.color(Slot.CAPE), 0.85F), -5, 0, 0, 5, 0, 0, 5, 0, over, -5, 0, over);
-            Solid.sink.translate(0, 0, over * 0.0625F);
-        }
         float lift = 6 + (Math.min(1.0F, swing) * 55 + (float) Math.sin(age * 0.08F) * 2) * loadout.capeFlow / 100;
         Solid.sink.rotate(sneaking ? lift * 0.5F : lift, 1, 0, 0);
         if (loadout.capeTexture >= 0 && Solid.sink.picture(loadout.capeTexture, swing, age, loadout.capeFlow)) {
@@ -490,7 +485,14 @@ public final class Art {
         }
     }
 
+    /** Quanto descer cada item da cabeça, em pixels, para não flutuar; as auréolas ficam no ar. */
+    private static final float[] DROP = {0, 0, 0, 0.5F, 0.3F, 0.4F, 0, 0, 0.5F, 0, 0.4F, 0, 0, 0.4F, 0, 0, 0.2F, 0.2F, 0, 0.2F, 0.2F, 0, 0, 0, 0.5F, 0, 0.1F, 0, 0, 0.4F, 0, 0.3F};
+
     private static void head(Loadout loadout, float age) {
+        int item = loadout.item(Slot.HEAD);
+        if (item < DROP.length) {
+            Solid.sink.translate(0, DROP[item] * 0.0625F, 0);
+        }
         if (Adornos.head(loadout.item(Slot.HEAD), loadout.color(Slot.HEAD), age)) {
             return;
         }

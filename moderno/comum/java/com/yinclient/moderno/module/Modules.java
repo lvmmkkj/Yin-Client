@@ -45,7 +45,6 @@ public final class Modules {
         modules.add(new Bossbar(platform));
         modules.add(new Zoom(platform));
         modules.add(new Fullbright(platform));
-        modules.add(new CustomFont(platform));
         modules.add(new Freelook(platform));
         modules.add(new FovChanger(platform));
         modules.add(new TimeChanger());
@@ -58,9 +57,7 @@ public final class Modules {
         modules.add(new Skins(platform, team));
         GlobalChatHud globalChat = new GlobalChatHud(platform, team);
         modules.add(globalChat);
-        for (int i = 1; i <= 3; i++) {
-            modules.add(new ChatWindow(i, platform, globalChat::lines));
-        }
+        modules.addAll(globalChat.windows());
         modules.add(new com.yinclient.module.impl.visual.cosmetics.YinCosmetics(
                 platform.gameDirectory().resolve("config").resolve("yinclient").toFile()));
         modules.add(new Coordinates(platform));

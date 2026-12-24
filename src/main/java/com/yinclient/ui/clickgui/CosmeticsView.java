@@ -254,9 +254,6 @@ final class CosmeticsView implements View {
         int base = canvas.hovered(x, y, width, height) ? Theme.SURFACE_HOVER : Theme.SURFACE;
         RenderUtils.roundedRect(x, y, width, height, Theme.RADIUS + 1,
                 Motion.mix(base, Motion.mix(base, Theme.ACCENT, 0.22F), lit));
-        if (lit > 0.01F) {
-            RenderUtils.roundedBorder(x, y, width, height, Theme.RADIUS + 1, Motion.fade(Theme.ACCENT, lit));
-        }
     }
 
     /** Conjuntos prontos e sorteio, para vestir tudo de uma vez. */

@@ -28,6 +28,12 @@ public final class Skins extends YinModule {
     private final KeyWatch edge = new KeyWatch();
     private int ticks;
 
+    /** Base do sistema: um perfil pronto não pode desligar. */
+    @Override
+    public boolean locked() {
+        return true;
+    }
+
     Skins(Platform platform, TabIcons team) {
         super("Skins", Category.VISUAL);
         this.platform = platform;

@@ -29,7 +29,7 @@ final class Hit {
     static void button(List<Hit> hits, Canvas canvas, int x, int y, int width, String label, int mouseX,
                        int mouseY, Runnable action) {
         Hit hit = new Hit(x, y, width, 16, action);
-        canvas.fill(x, y, width, 16, hit.contains(mouseX, mouseY) ? Theme.CONTROL_HOVER : Theme.CONTROL);
+        Shapes.rounded(canvas, x, y, width, 16, 6, hit.contains(mouseX, mouseY) ? Theme.CONTROL_HOVER : Theme.CONTROL);
         String shown = MenuView.fit(canvas, label, width - 4);
         canvas.text(shown, x + (width - canvas.textWidth(shown)) / 2, y + 4, Theme.TEXT, false);
         hits.add(hit);

@@ -82,6 +82,11 @@ public final class Shapes {
     /** Amostras por pixel na borda; mais que isso não muda o resultado visível. */
     private static final int SAMPLES = 4;
 
+    /** Pixels de imagem por unidade: as formas são pintadas maiores que o desenho, para a borda não serrilhar. */
+    private static int detail(int size) {
+        return size > 64 ? 2 : 4;
+    }
+
     /** Retângulo de cantos arredondados, com a borda suavizada por transparência parcial. */
     public static void rounded(Canvas canvas, int x, int y, int width, int height, int radius, int argb) {
         int r = Math.max(0, Math.min(radius, Math.min(width, height) / 2));
@@ -89,8 +94,9 @@ public final class Shapes {
             canvas.fill(x, y, width, height, argb);
             return;
         }
+        int fine = r * detail(r);
         Picture[] corners = r < 2 ? null : cached(1L << 56 | (long) r << 32 | (argb & 0xFFFFFFFFL),
-                () -> corners(r, argb), r, r);
+                () -> corners(fine, argb), fine, fine);
         if (corners != null) {
             canvas.picture(corners[0], x, y, r, r);
             canvas.picture(corners[1], x + width - r, y, r, r);
@@ -143,8 +149,9 @@ public final class Shapes {
         int r = Math.max(1, Math.round(radius));
         int x = Math.round(cx);
         int y = Math.round(cy);
+        int fine = r * detail(r);
         Picture[] disc = r < 2 ? null : cached(2L << 56 | (long) r << 32 | (argb & 0xFFFFFFFFL),
-                () -> new int[][]{circleImage(r, argb)}, 2 * r, 2 * r);
+                () -> new int[][]{circleImage(fine, argb)}, 2 * fine, 2 * fine);
         if (disc != null) {
             canvas.picture(disc[0], x - r, y - r, 2 * r, 2 * r);
             return;
@@ -224,10 +231,12 @@ public final class Shapes {
         int quarterRadius = Math.round(radius * 4);
         int quarterThick = Math.round(thickness * 4);
         int half = (int) Math.ceil(radius + thickness / 2) + 1;
+        int detail = detail(half);
+        int fine = half * detail;
         Picture[] ring = quarterRadius > 0 && quarterRadius < 4096 && quarterThick < 256
                 ? cached(3L << 56 | (long) quarterRadius << 44 | (long) quarterThick << 36
-                        | (argb & 0xFFFFFFFFL), () -> new int[][]{ringImage(half, radius, thickness, argb)},
-                2 * half, 2 * half) : null;
+                        | (argb & 0xFFFFFFFFL), () -> new int[][]{ringImage(fine, radius * detail,
+                        thickness * detail, argb)}, 2 * fine, 2 * fine) : null;
         if (ring != null) {
             int x = Math.round(cx);
             int y = Math.round(cy);

@@ -151,7 +151,7 @@ public final class MainMenuView implements View {
         button(canvas, x, y, width, 24, "SINGLEPLAYER", true,
                 () -> platform.openGame(Menus.Destination.SINGLEPLAYER));
         button(canvas, x, y + 29, width, 24, "MULTIPLAYER", false,
-                () -> platform.open(new ServersView(core)));
+                () -> platform.openGame(Menus.Destination.MULTIPLAYER));
         int half = (width - 5) / 2;
         button(canvas, x, y + 58, half, 20, "Yin Mods", false, () -> platform.open(new MenuView(core)));
         button(canvas, x + half + 5, y + 58, width - half - 5, 20, "Opções", false,
@@ -166,9 +166,8 @@ public final class MainMenuView implements View {
                         Runnable action) {
         boolean hovered = over(x, y, width, height);
         if (primary) {
-            Shapes.rounded(canvas, x - 2, y - 2, width + 4, height + 4, 8,
-                    Theme.ACCENT & 0x00FFFFFF | (hovered ? 0x40 : 0x1C) << 24);
-            Shapes.rounded(canvas, x, y, width, height, 6, Theme.ACCENT);
+            Shapes.rounded(canvas, x, y, width, height, 6,
+                    hovered ? Shapes.mix(Theme.ACCENT, 0xFFFFFFFF, 0.16F) : Theme.ACCENT);
         } else {
             MenuBackground.panel(canvas, x, y, width, height, 6, hovered);
         }

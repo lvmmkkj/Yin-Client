@@ -60,17 +60,6 @@ public final class Loadout {
         return items[slot.ordinal()];
     }
 
-    /** Até onde vai, em z, o item das costas; a capa passa por cima dele. Zero sem item atrás. */
-    float backDepth() {
-        // Na ordem dos itens do corpo; cachecol, gravata e cauda não afastam a capa.
-        float[] plain = {0, 6.4F, 3.9F, 4.7F, 0, 0, 0, 5.5F, 3.8F, 4.6F, 4.2F, 4.3F};
-        float[] blocks = {0, 6.4F, 3.5F, 2.9F, 0, 0, 0};
-        int item = items[Slot.BODY.ordinal()];
-        float[] depths = pixels[Slot.BODY.ordinal()] ? blocks : plain;
-        float depth = item < depths.length ? depths[item] : 0;
-        return depth == 0 ? 0 : 2 + (depth - 2) * bodySize / 100.0F;
-    }
-
     public int color(Slot slot) {
         return colors[slot.ordinal()];
     }

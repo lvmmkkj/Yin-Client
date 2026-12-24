@@ -34,6 +34,11 @@ public abstract class YinModule {
         }
     }
 
+    /** A tecla de ligar e desligar, ou {@link KeySetting#NONE}. */
+    public final int shortcutCode() {
+        return shortcut == null ? KeySetting.NONE : shortcut.get();
+    }
+
     /** Verdadeiro quando o atalho acabou de ligar ou desligar o módulo. */
     public final boolean pollShortcut(Platform platform) {
         if (shortcut == null || shortcut.get() == KeySetting.NONE || !toggleEdge.pressed(platform, shortcut.get())) {
@@ -74,7 +79,13 @@ public abstract class YinModule {
         return enabled;
     }
 
-    public final void setEnabled(boolean value) {
+    /** Verdadeiro para um módulo que fica sempre ligado. */
+    public boolean locked() {
+        return false;
+    }
+
+    public final void setEnabled(boolean wanted) {
+        boolean value = wanted || locked();
         if (enabled == value) {
             return;
         }

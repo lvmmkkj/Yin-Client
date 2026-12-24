@@ -20,25 +20,52 @@ import java.util.function.Function;
  */
 public class ChatWindow extends HudModule {
 
+    private static final String OFF = "Desligada";
     private static final String SERVER = "Filtro do servidor";
     private static final String GLOBAL = "Yin Global";
     private static final String STAFF = "Staff";
     private static final int MAX_KEPT = 50;
     private static final int PADDING = 3;
 
-    private final ModeSetting source = register(new ModeSetting("Mostra", SERVER, SERVER, GLOBAL, STAFF));
-    private final StringSetting words = register(new StringSetting("Palavras (separe com vírgula)", "", 100));
-    private final BooleanSetting hide = register(new BooleanSetting("Tirar do chat principal", false));
+    private final ModeSetting source;
+    private final StringSetting words;
+    private final BooleanSetting hide;
     private final NumberSetting rows = register(new NumberSetting("Linhas", 6, 3, 15, 1));
     private final NumberSetting boxWidth = register(new NumberSetting("Largura da janela", 200, 120, 400, 10));
     private final List<String> kept = new ArrayList<String>();
     /** Linhas de uma aba do Yin ({@code global} ou {@code staff}), ligado pelo núcleo. */
     private final Function<String, List<String>> yin;
 
-    public ChatWindow(int number, Function<String, List<String>> yin) {
-        super("Chat Separado " + number, "Uma janela de chat à parte: Yin Chat ou mensagens filtradas do servidor.",
+    static ModeSetting source(int number) {
+        return new ModeSetting("Janela " + number, OFF, OFF, GLOBAL, STAFF, SERVER);
+    }
+
+    static StringSetting words(int number) {
+        return new StringSetting("Janela " + number + ": palavras", "", 100);
+    }
+
+    static BooleanSetting hide(int number) {
+        return new BooleanSetting("Janela " + number + ": tirar do chat", false);
+    }
+
+    ChatWindow(int number, Function<String, List<String>> yin, ModeSetting source, StringSetting words,
+               BooleanSetting hide) {
+        super("Janela de chat " + number, "Uma janela de chat à parte, escolhida nas opções do Global Chat.",
                 Category.UTILITY, 99, 20 + 20 * number);
+        this.source = source;
+        this.words = words;
+        this.hide = hide;
         this.yin = yin;
+    }
+
+    @Override
+    public boolean inMenu() {
+        return false;
+    }
+
+    /** Verdadeiro quando as opções do Global Chat pedem esta janela. */
+    public boolean chosen() {
+        return !OFF.equals(source.get());
     }
 
     /**

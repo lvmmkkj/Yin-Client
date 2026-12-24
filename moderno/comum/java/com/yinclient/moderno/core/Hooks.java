@@ -8,7 +8,6 @@ public final class Hooks {
     private static YinCore core;
     private static boolean saving;
     /** Letras com filtro suave (a fonte do Yin é reduzida nos menus); vale para as texturas criadas depois. */
-    public static volatile boolean smoothFont = true;
 
     private Hooks() {
     }
@@ -524,6 +523,18 @@ public final class Hooks {
             }
         }
         return hide;
+    }
+
+    /** Se o Yin avisa no chat sobre capturas salvas, no lugar do jogo. */
+    public static boolean announcesScreenshots() {
+        if (core != null) {
+            for (YinModule module : core.modules()) {
+                if (module instanceof com.yinclient.moderno.module.Screenshots) {
+                    return module.isEnabled() && ((com.yinclient.moderno.module.Screenshots) module).chatButtons();
+                }
+            }
+        }
+        return false;
     }
 
     public static boolean masking() {

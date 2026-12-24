@@ -65,16 +65,15 @@ final class ModuleGridView implements View {
                       int names, int textWidth) {
         boolean hovered = canvas.hovered(x, y, width, height);
         Glass.panel(x, y, width, height, 8, active);
-        if (hovered && !active) {
-            RenderUtils.roundedBorder(x, y, width, height, 8, 0x40FFFFFF);
-        }
         canvas.area(x, y, width, height, (mx, b) -> open.accept(module));
 
         canvas.text(module.getName(), x + PAD, y + PAD, textWidth, Theme.TEXT);
         canvas.font.drawString(ClickGuiScreen.shortName(module.getCategory()), x + PAD, y + PAD + names,
                 Theme.TEXT_MUTED);
-        canvas.toggle(x + width - PAD - Theme.SWITCH_WIDTH, y + PAD, module, module.isEnabled(),
-                (mx, b) -> module.toggle());
+        if (!module.locked()) {
+            canvas.toggle(x + width - PAD - Theme.SWITCH_WIDTH, y + PAD, module, module.isEnabled(),
+                    (mx, b) -> module.toggle());
+        }
 
         int line = y + PAD + names + Canvas.LINE + 2;
         RenderUtils.rect(x + PAD, line, width - 2 * PAD, 1, Glass.BORDER);

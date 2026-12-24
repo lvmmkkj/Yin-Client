@@ -1,0 +1,31 @@
+# Paridade 1.8.9 x versões novas (auditoria de 2026-12-23)
+
+Os módulos são quase os mesmos; faltam sistemas e opções nas versões novas.
+
+## Sistemas e telas que faltam
+- [x] Cabeça da skin no cartão do menu principal
+- [x] Selo de equipe no cartão do menu
+- [x] Perfis: criar (copia o atual), renomear e excluir (conferido com autoteste)
+- [-] Contas e login Microsoft dentro do jogo: fica no launcher (o jogo guarda o perfil da abertura)
+- [x] Tela de servidores do Yin (ping, adicionar, remover, entrar)
+- [x] Botão no menu de pausa
+- [x] Avisos na tela ao usar atalho
+- [x] Tecla para ligar/desligar cada módulo
+- [x] Tab Editor (nas novas chama Tab Icons, mesmas opções)
+- [x] Comandos de equipe e login com senha mascarada
+- [x] Marcas de equipe sobre a cabeça (código existe; conferir no jogo)
+- [x] Ícone da janela (na 26.4 fica o do jogo)
+- [-] Aviso de atualização no menu: não se aplica, quem atualiza as versões novas é o launcher
+- [x] Distância de renderização adaptativa
+
+## Opções de módulo que faltam
+- [x] Crosshair: formatos X e círculo, rotação, cores e espessura do contorno, abertura ao andar
+- [x] Coordinates: textos
+- [x] Keystrokes: textos
+- [x] Mouse Strokes: brilho e estilo do ponteiro
+- [x] Entity Culling: ligar/desligar mobs, itens e objetos
+- [x] Entity Culling: baús, placas e cabeças
+- [x] FPS Boost: já tinha as mesmas opções, com nomes mais curtos
+- [x] Health Tags: alcance dos corações
+- [x] Bossbar: nome personalizado
+- [x] Cosmetics: imagem da capa (grade 30x48, menos nítida que na 1.8.9)

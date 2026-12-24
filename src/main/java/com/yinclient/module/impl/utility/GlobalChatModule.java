@@ -4,6 +4,8 @@ import com.yinclient.module.Category;
 import com.yinclient.module.Module;
 import com.yinclient.setting.BooleanSetting;
 import com.yinclient.setting.ColorSetting;
+import com.yinclient.setting.ModeSetting;
+import com.yinclient.setting.StringSetting;
 import com.yinclient.setting.KeybindSetting;
 import com.yinclient.setting.NumberSetting;
 import org.lwjgl.input.Keyboard;
@@ -25,9 +27,29 @@ public class GlobalChatModule extends Module {
     private final BooleanSetting sound = register(new BooleanSetting("Som ao ser mencionado", true));
     private final NumberSetting volume = register(new NumberSetting("Volume da menção (%)", 70, 0, 100, 5));
 
+    private final ModeSetting[] windowSource = new ModeSetting[3];
+    private final StringSetting[] windowWords = new StringSetting[3];
+    private final BooleanSetting[] windowHide = new BooleanSetting[3];
+
     public GlobalChatModule() {
         super("Global Chat", "Chat do Yin em qualquer servidor, ligado ao Discord. Abre pela aba Yin Global ou pela tecla Y.",
                 Category.UTILITY);
+        for (int i = 0; i < 3; i++) {
+            windowSource[i] = register(ChatWindow.source(i + 1));
+            windowWords[i] = register(ChatWindow.words(i + 1));
+            windowHide[i] = register(ChatWindow.hide(i + 1));
+        }
+    }
+
+    /** A janela de chat à parte de número 1 a 3, ligada às opções daqui. */
+    public ChatWindow window(int number, java.util.function.Function<String, java.util.List<String>> yin) {
+        return new ChatWindow(number, yin, windowSource[number - 1], windowWords[number - 1],
+                windowHide[number - 1]);
+    }
+
+    @Override
+    public boolean locked() {
+        return true;
     }
 
     @Override

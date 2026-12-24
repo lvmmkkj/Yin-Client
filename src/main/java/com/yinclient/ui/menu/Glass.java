@@ -1,5 +1,6 @@
 package com.yinclient.ui.menu;
 
+import com.yinclient.ui.Motion;
 import com.yinclient.render.RenderUtils;
 import com.yinclient.render.Theme;
 import net.minecraft.client.gui.FontRenderer;
@@ -23,13 +24,10 @@ public final class Glass {
                 active ? Theme.ACCENT & 0x00FFFFFF | 0x80000000 : BORDER);
     }
 
-    /** Botão principal: cor de destaque cheia com um halo suave. */
+    /** Botão principal: cor de destaque cheia com um sem contorno. */
     public static void primary(int x, int y, int width, int height, boolean hovered) {
-        for (int i = 3; i >= 1; i--) {
-            RenderUtils.roundedRect(x - i, y - i, width + 2 * i, height + 2 * i, 6 + i,
-                    Theme.ACCENT & 0x00FFFFFF | (hovered ? 0x16 : 0x0C) << 24);
-        }
-        RenderUtils.roundedRect(x, y, width, height, 6, Theme.ACCENT);
+        RenderUtils.roundedRect(x, y, width, height, 6,
+                hovered ? Motion.mix(Theme.ACCENT, 0xFFFFFFFF, 0.16F) : Theme.ACCENT);
     }
 
     /** Texto com espaço entre as letras. @return a largura desenhada. */

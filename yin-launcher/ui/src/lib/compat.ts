@@ -12,7 +12,14 @@ export interface Conflict {
   why: string;
 }
 
+const ACCOUNT_SWITCHER: Conflict = {
+  name: "Troca de conta",
+  match: /accountswitcher|^ias(fabric|forge)|authme|^reauth/,
+  why: "Depois de trocar de conta, reinicie o jogo: o chat global, o selo e a equipe podem seguir com a anterior. Use só de fonte confiável, pois o mod lê o token da conta.",
+};
+
 const CLASSIC: Conflict[] = [
+  ACCOUNT_SWITCHER,
   { name: "OptiFine", match: /optifine|optifabric/, why: "Altera o mesmo desenho do jogo: zoom, FOV e fonte." },
   { name: "Patcher", match: /^(poly)?patcher/, why: "Altera a fonte e o que é desenhado." },
   { name: "Old Animations", match: /oldanimations|orangesanimations/, why: "Disputa o balanço da visão e o efeito de dano." },
@@ -24,6 +31,12 @@ const CLASSIC: Conflict[] = [
 ];
 
 const FABRIC: Conflict[] = [
+  ACCOUNT_SWITCHER,
+  { name: "Entity Culling", match: /^entityculling/, why: "Já existe Entity Culling no client: deixe só um ligado." },
+  { name: "Keystrokes, CPS e ToggleSprint", match: /keystrokes|cpsmod|togglesprint|togglesneak/, why: "HUD repetido e teclas em conflito." },
+  { name: "Mods de mira", match: /crosshair/, why: "Já existe Crosshair no client." },
+  { name: "Nick Hider", match: /nickhider/, why: "Já existe Nick Hider no client." },
+  { name: "Discord RPC", match: /discordrpc|craftpresence/, why: "O status do Discord fica em disputa." },
   { name: "OptiFine (OptiFabric)", match: /optifine|optifabric/, why: "Não funciona junto com os mods de desempenho do launcher." },
   { name: "Mods de zoom", match: /zoom/, why: "Disputa o zoom e a rolagem do mouse." },
   { name: "Mods de perspectiva livre", match: /perspective|freelook/, why: "Já existe Freelook no client." },

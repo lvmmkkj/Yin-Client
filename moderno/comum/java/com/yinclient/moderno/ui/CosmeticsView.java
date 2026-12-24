@@ -126,19 +126,21 @@ public final class CosmeticsView implements View {
         stageX = left + PAD;
         stageY = bodyTop;
         stageWidth = inner * STAGE_PERCENT / 100;
-        stageHeight = bodyHeight - ROW - GAP;
+        stageHeight = bodyHeight - 2 * (ROW + GAP);
         drawStage(canvas);
 
-        int buttons = (stageWidth - 4 * GAP) / 5;
+        // Duas linhas: numa só os nomes saíam cortados.
         int by = stageY + stageHeight + GAP;
-        button(canvas, stageX, by, buttons, ROW, "Corpo", !headFocus, mouseX, mouseY, () -> headFocus = false);
-        button(canvas, stageX + (buttons + GAP), by, buttons, ROW, "Cabeça", headFocus, mouseX, mouseY,
+        int half = (stageWidth - GAP) / 2;
+        button(canvas, stageX, by, half, ROW, "Corpo", !headFocus, mouseX, mouseY, () -> headFocus = false);
+        button(canvas, stageX + half + GAP, by, stageWidth - half - GAP, ROW, "Cabeça", headFocus, mouseX, mouseY,
                 () -> headFocus = true);
-        button(canvas, stageX + 2 * (buttons + GAP), by, buttons, ROW, "Frente", !autoSpin && yaw == 0, mouseX,
-                mouseY, () -> face(0));
-        button(canvas, stageX + 3 * (buttons + GAP), by, buttons, ROW, "Costas", !autoSpin && yaw == 180, mouseX,
-                mouseY, () -> face(180));
-        button(canvas, stageX + 4 * (buttons + GAP), by, stageWidth - 4 * (buttons + GAP), ROW,
+        by += ROW + GAP;
+        int third = (stageWidth - 2 * GAP) / 3;
+        button(canvas, stageX, by, third, ROW, "Frente", !autoSpin && yaw == 0, mouseX, mouseY, () -> face(0));
+        button(canvas, stageX + third + GAP, by, third, ROW, "Costas", !autoSpin && yaw == 180, mouseX, mouseY,
+                () -> face(180));
+        button(canvas, stageX + 2 * (third + GAP), by, stageWidth - 2 * (third + GAP), ROW,
                 autoSpin ? "Girar" : "Parado", autoSpin, mouseX, mouseY, () -> autoSpin = !autoSpin);
 
         catalogX = stageX + stageWidth + 8;
@@ -156,7 +158,7 @@ public final class CosmeticsView implements View {
     private void drawStage(Canvas canvas) {
         Shapes.rounded(canvas, stageX, stageY, stageWidth, stageHeight, Theme.RADIUS + 2, Theme.SURFACE);
         drawPreview(canvas, stageX, stageY + 4, stageWidth, stageHeight - 16);
-        String hint = MenuView.fit(canvas, "Arraste para girar · roda para aproximar", stageWidth - 8);
+        String hint = MenuView.fit(canvas, "Arraste para girar", stageWidth - 8);
         canvas.text(hint, stageX + (stageWidth - canvas.textWidth(hint)) / 2, stageY + stageHeight - 11,
                 Theme.TEXT_MUTED, false);
     }
@@ -356,10 +358,6 @@ public final class CosmeticsView implements View {
         int base = hit.contains(mouseX, mouseY) ? Theme.SURFACE_HOVER : Theme.SURFACE;
         Shapes.rounded(canvas, x, y, width, height, Theme.RADIUS + 1,
                 chosen ? Shapes.mix(base, Theme.ACCENT, 0.25F) : base);
-        if (chosen) {
-            canvas.fill(x + 2, y, width - 4, 1, Theme.ACCENT);
-            canvas.fill(x + 2, y + height - 1, width - 4, 1, Theme.ACCENT);
-        }
         int side = THUMB - 2;
         int centerX = x + width / 2;
         if (index == 0) {
@@ -458,22 +456,22 @@ public final class CosmeticsView implements View {
         return Math.max(1, factor * platform.guiScale());
     }
 
-    /** O ângulo das miniaturas do launcher: giro (na convenção do jogo) e inclinação, em graus. */
+    /** O ângulo das miniaturas do launcher: giro (0 é de frente, como no {@link SoftFigure}) e inclinação, em graus. */
     private static float[] camera(Slot slot, int index) {
         switch (slot) {
             case HEAD:
-                return new float[]{180 - 28, 16};
+                return new float[]{-28, 16};
             case FACE:
-                return new float[]{180 - 22, 6};
+                return new float[]{-22, 6};
             case BODY: {
                 int item = slot.drawn(index);
                 float yaw = item == 4 || item == 5 ? 25 : item == 6 ? 115 : 165;
-                return new float[]{180 - yaw, 10};
+                return new float[]{-yaw, 10};
             }
             case AURA:
-                return new float[]{180 - 20, 10};
+                return new float[]{-20, 10};
             default:
-                return new float[]{180 - 165, 10};
+                return new float[]{-165, 10};
         }
     }
 
@@ -637,7 +635,7 @@ public final class CosmeticsView implements View {
     }
 
     /** Cada peça da skin vira um quadrado por pixel, com a cor do pixel: a textura fica igual à do jogo. */
-    private static void skinFigure(List<float[]> quads, List<Integer> colors, int[] skin, boolean thin,
+    static void skinFigure(List<float[]> quads, List<Integer> colors, int[] skin, boolean thin,
                                    boolean headOnly) {
         float e = 0.5F / 16;
         // Cabeça, corpo, braços e pernas nas mesmas posições da figura; as camadas externas vêm por cima.

@@ -16,6 +16,7 @@ import com.yinclient.util.Desktops;
 import com.yinclient.ui.clickgui.ClickGuiScreen;
 import com.yinclient.ui.clickgui.CosmeticsScreen;
 import com.yinclient.ui.hud.HudEditorScreen;
+import net.minecraft.client.gui.GuiMultiplayer;
 import net.minecraft.client.audio.PositionedSoundRecord;
 import net.minecraft.client.gui.GuiLanguage;
 import net.minecraft.client.multiplayer.ServerData;
@@ -128,7 +129,7 @@ public class MainMenuScreen extends YinScreen {
         int x = centerX - buttonWidth / 2;
         button(x, y, buttonWidth, 24, "SINGLEPLAYER", true, () -> mc.displayGuiScreen(new GuiSelectWorld(this)));
         y += 29;
-        button(x, y, buttonWidth, 24, "MULTIPLAYER", false, () -> mc.displayGuiScreen(new YinServersScreen(this)));
+        button(x, y, buttonWidth, 24, "MULTIPLAYER", false, () -> mc.displayGuiScreen(new GuiMultiplayer(this)));
         y += 29;
         int half = (buttonWidth - 5) / 2;
         button(x, y, half, 20, "Yin Mods", false, this::openMods);

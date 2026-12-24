@@ -57,7 +57,8 @@ public final class Pictures {
         int width = image.getWidth();
         int height = image.getHeight();
         try {
-            TextureResources texture = TextureResources.from2dImage(() -> "yin captura", image);
+            TextureResources texture = TextureResources.from2dImage(() -> "yin captura", image,
+                    com.mojang.blaze3d.systems.RenderSystem.getSamplerCache().getClampToEdge(com.mojang.renderpearl.api.textures.FilterMode.LINEAR));
             Minecraft.getInstance().getTextureManager().registerProvider(id, new ExternalTextureProvider(texture));
         } finally {
             image.close();

@@ -11,11 +11,7 @@ public interface Menus {
     /** Abre a tela do jogo, voltando para a tela atual ao sair dela. */
     void openGame(Destination target);
 
-    /** Uma leitura nova da lista de servidores; feche ao sair da tela. */
-    Servers servers();
-
     /** Liga ou desliga o pacote com a fonte do Yin; só recarrega quando a escolha muda. */
-    void customFont(boolean on);
 
     /** O som de clique dos botões do jogo. */
     void click();

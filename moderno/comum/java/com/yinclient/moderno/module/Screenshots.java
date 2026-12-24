@@ -146,6 +146,10 @@ public final class Screenshots extends YinModule {
         known.retainAll(present);
     }
 
+    public boolean chatButtons() {
+        return chatButtons.get() && platform.inWorld();
+    }
+
     private void saved(File file) {
         if (popup.get()) {
             load(file, POPUP_WIDTH * 3, picture -> {

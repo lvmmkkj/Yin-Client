@@ -99,7 +99,7 @@ final class Keystrokes extends Hud {
 
     private void cell(Canvas canvas, int x, int y, int width, int height, boolean down) {
         if (down) {
-            fill(canvas, x, y, width, height, pressed.current());
+            pressedBox(canvas, x, y, width, height, pressed.current());
         } else {
             box(canvas, x, y, width, height);
         }

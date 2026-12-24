@@ -27,13 +27,6 @@ public final class PauseButton extends GuiButton {
         hovered = mouseX >= xPosition && mouseY >= yPosition && mouseX < xPosition + width
                 && mouseY < yPosition + height;
         float lit = Motion.progress(this, hovered);
-        float pulse = Motion.isEnabled()
-                ? 0.5F + 0.5F * (float) Math.sin(System.currentTimeMillis() % 2400 / 2400.0 * Math.PI * 2) : 0.5F;
-        // Um halo que respira em volta do botão.
-        for (int i = 3; i >= 1; i--) {
-            RenderUtils.roundedRect(xPosition - i, yPosition - i, width + 2 * i, height + 2 * i, 6 + i,
-                    Motion.fade(Theme.ACCENT, (0.05F + 0.05F * pulse + 0.06F * lit) * (4 - i) / 2));
-        }
         int fill = Motion.mix(Theme.ACCENT, 0xFFFFFFFF, 0.16F * lit);
         RenderUtils.roundedRect(xPosition, yPosition, width, height, 6, fill);
         // O símbolo em branco e escuro, para aparecer sobre a cor de destaque.

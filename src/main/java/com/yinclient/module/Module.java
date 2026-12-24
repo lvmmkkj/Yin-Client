@@ -59,7 +59,18 @@ public abstract class Module {
         });
     }
 
-    public final void setEnabled(boolean value) {
+    /** Verdadeiro para um módulo que fica sempre ligado. */
+    public boolean locked() {
+        return false;
+    }
+
+    /** Falso para quem não ganha cartão no menu, mesmo visível no editor de HUD. */
+    public boolean inMenu() {
+        return true;
+    }
+
+    public final void setEnabled(boolean wanted) {
+        boolean value = wanted || locked();
         if (enabled == value) {
             return;
         }

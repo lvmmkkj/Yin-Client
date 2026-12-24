@@ -464,12 +464,8 @@ public final class HudEditorView implements View {
 
     /** Empilha os elementos ligados no canto direito, um embaixo do outro. */
     private void organize() {
-        int y = 8;
-        for (Hud hud : elements()) {
-            if (hud.isEnabled()) {
-                hud.moveTo(canvas, width - hud.width(canvas) - 8, y, width, height);
-                y += hud.height(canvas) + 4;
-            }
+        if (canvas != null) {
+            Hud.arrange(elements(), canvas, width, height);
         }
     }
 

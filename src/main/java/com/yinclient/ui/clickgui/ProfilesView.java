@@ -123,10 +123,7 @@ final class ProfilesView implements View {
 
     private void presetCard(Canvas canvas, Preset preset, int x, int y, int width, int height) {
         boolean active = preset.title().equalsIgnoreCase(profiles.getActiveName());
-        RenderUtils.roundedRect(x, y, width, height, Theme.RADIUS + 2, Theme.SURFACE);
-        if (active) {
-            RenderUtils.roundedBorder(x, y, width, height, Theme.RADIUS + 2, Motion.fade(Theme.ACCENT, 0.8F));
-        }
+        RenderUtils.roundedRect(x, y, width, height, Theme.RADIUS + 2, active ? Theme.ACCENT_SOFT : Theme.SURFACE);
         int innerX = x + Theme.PADDING;
         String label = active ? "Em uso" : "Jogar";
         int button = canvas.buttonWidth("Em uso");
@@ -183,9 +180,6 @@ final class ProfilesView implements View {
                                Runnable action) {
         int base = canvas.hovered(x, y, width, Theme.CONTROL_HEIGHT) ? Theme.CONTROL_HOVER : Theme.CONTROL;
         RenderUtils.roundedRect(x, y, width, Theme.CONTROL_HEIGHT, Theme.RADIUS, chosen ? Theme.ACCENT_SOFT : base);
-        if (chosen) {
-            RenderUtils.roundedBorder(x, y, width, Theme.CONTROL_HEIGHT, Theme.RADIUS, Theme.ACCENT);
-        }
         canvas.font.drawString(label, x + (width - canvas.font.getStringWidth(label)) / 2, y + 3,
                 chosen ? Theme.TEXT : Theme.TEXT_MUTED);
         canvas.area(x, y, width, Theme.CONTROL_HEIGHT, (mx, b) -> action.run());
@@ -204,10 +198,8 @@ final class ProfilesView implements View {
         int height = CARD + extra;
 
         RenderUtils.roundedRect(x, y, width, height, Theme.RADIUS + 2,
-                canvas.hovered(x, y, width, CARD) ? Theme.SURFACE_HOVER : Theme.SURFACE);
-        if (active) {
-            RenderUtils.roundedBorder(x, y, width, height, Theme.RADIUS + 2, Motion.fade(Theme.ACCENT, 0.8F));
-        }
+                active ? Theme.ACCENT_SOFT
+                        : canvas.hovered(x, y, width, CARD) ? Theme.SURFACE_HOVER : Theme.SURFACE);
         avatar(canvas, name, x + Theme.PADDING, y + (CARD - AVATAR) / 2);
 
         int more = canvas.buttonWidth("...");

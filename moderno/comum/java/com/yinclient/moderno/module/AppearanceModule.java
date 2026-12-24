@@ -51,6 +51,12 @@ public final class AppearanceModule extends YinModule {
         applyTheme();
     }
 
+    /** A cor própria só aparece quando é ela que vale. */
+    @Override
+    public boolean listed(com.yinclient.setting.Setting<?> setting) {
+        return setting != accent || PRESETS[PRESETS.length - 1].equals(preset.get());
+    }
+
     @Override
     public boolean hidden() {
         return true;

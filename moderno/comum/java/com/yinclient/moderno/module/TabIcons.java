@@ -68,6 +68,12 @@ final class TabIcons extends YinModule {
         }, line -> platform.runLater(() -> platform.tell(platform.line(line))), share.get());
     }
 
+    /** Base do sistema: um perfil pronto não pode desligar. */
+    @Override
+    public boolean locked() {
+        return true;
+    }
+
     @Override
     public boolean tabPingNumbers() {
         return pingNumbers.get();
@@ -226,7 +232,10 @@ final class TabIcons extends YinModule {
             }
         }
         if (picture != null) {
-            canvas.picture(picture, x, y, SIZE, SIZE);
+            // Um a menos que o espaço: fica da altura das letras.
+            canvas.push(x, y + 0.5F, 1);
+            canvas.picture(picture, 0, 0, SIZE - 1, SIZE - 1);
+            canvas.pop();
         }
     }
 }

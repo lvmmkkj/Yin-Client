@@ -25,7 +25,7 @@ final class ToggleSprint extends Hud {
 
     private final Platform platform;
     private final BooleanSetting sprint = register(new BooleanSetting("Correr automaticamente", true));
-    private final BooleanSetting sneak = register(new BooleanSetting("Agachar com um toque", true));
+    private final BooleanSetting sneak = register(new BooleanSetting("Agachar com um toque", false));
     private final BooleanSetting showText = register(new BooleanSetting("Mostrar texto na tela", true));
     private final ModeSetting format = register(new ModeSetting("Formato", BRACKETS, BRACKETS, PLAIN));
     private final StringSetting sprintText = register(

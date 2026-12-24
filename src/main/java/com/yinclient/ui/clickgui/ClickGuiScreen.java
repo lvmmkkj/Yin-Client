@@ -424,7 +424,7 @@ public class ClickGuiScreen extends YinScreen implements HidesHud {
     private List<Module> visible(Category category) {
         List<Module> result = new ArrayList<Module>();
         for (Module module : category == null ? modules.getModules() : modules.getByCategory(category)) {
-            if (module.isVisible()) {
+            if (module.isVisible() && module.inMenu()) {
                 result.add(module);
             }
         }

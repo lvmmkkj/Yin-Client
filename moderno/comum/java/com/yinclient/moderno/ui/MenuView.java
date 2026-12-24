@@ -35,6 +35,7 @@ public final class MenuView implements View {
     private static final int CONTROL = Theme.CONTROL_HEIGHT;
     private static final int CARD = 52;
     private static final int ROW = 22;
+    private static final int PROFILE_ROW = 28;
     private static final int[] COLORS = {0xFFFFFFFF, 0xFF7C6CFF, 0xFF6C8CFF, 0xFF5FD38D, 0xFFF2C94C, 0xFFE5636B};
 
     private final YinCore core;
@@ -62,7 +63,6 @@ public final class MenuView implements View {
     private static final String DELETE = "Excluir o atual";
     private static final String CONFIRM = "Clique de novo para excluir";
     private boolean profiles;
-    private String profileHint = "";
     private String warning = "";
     private long lastFrame;
     /** Opção de texto recebendo digitação, ou de tecla esperando uma. */
@@ -137,7 +137,7 @@ public final class MenuView implements View {
         int listWidth = split ? (panelWidth - 3 * PAD) * 63 / 100 : panelWidth - 2 * PAD;
         sideLeft = split ? left + 2 * PAD + listWidth : Integer.MAX_VALUE;
         if (profiles) {
-            visibleRows = Math.max(1, (bodyHeight + GAP) / ROW);
+            visibleRows = Math.max(1, (bodyHeight + GAP) / PROFILE_ROW);
             drawProfiles(canvas, left + PAD, bodyTop, listWidth - 6, mouseX, mouseY);
         } else if (selected != null) {
             visibleRows = Math.max(1, (bodyHeight + GAP) / ROW);
@@ -152,7 +152,7 @@ public final class MenuView implements View {
             drawSide(canvas, sideLeft, bodyTop, panelWidth - listWidth - 3 * PAD, bodyHeight, mouseX, mouseY);
         }
         String footer = !warning.isEmpty() ? warning : capturing != null ? "Aperte uma tecla (Esc limpa)"
-                : profiles && !profileHint.isEmpty() ? profileHint : "Perfil: " + core.profile();
+                : "Perfil: " + core.profile();
         canvas.text(fit(canvas, footer, panelWidth - 2 * PAD), left + PAD, top + panelHeight - FOOTER + 4,
                 warning.isEmpty() ? Theme.TEXT_MUTED : Theme.DANGER, false);
     }
@@ -425,7 +425,10 @@ public final class MenuView implements View {
         MenuBackground.panel(canvas, x, y, width, CARD, 8, split && module == focused || hover);
         int switchX = x + width - 7 - Theme.SWITCH_WIDTH;
         // A chave vem antes do cartão: o primeiro registro sob o cursor é o que age.
-        hits.add(new Hit(switchX, y + 6, Theme.SWITCH_WIDTH, CONTROL, b -> module.setEnabled(!module.isEnabled())));
+        if (!module.locked()) {
+            hits.add(new Hit(switchX, y + 6, Theme.SWITCH_WIDTH, CONTROL,
+                    b -> module.setEnabled(!module.isEnabled())));
+        }
         hits.add(new Hit(x, y, width, CARD, b -> {
             if (split) {
                 focused = module;
@@ -440,9 +443,14 @@ public final class MenuView implements View {
         int textWidth = switchX - GAP - (x + 7);
         canvas.text(fit(canvas, module.name(), textWidth), x + 7, y + 8, Theme.TEXT, false);
         canvas.text(shortName(module.category()), x + 7, y + 19, Theme.TEXT_MUTED, false);
-        pill(canvas, switchX, y + 7, now);
+        if (!module.locked()) {
+            pill(canvas, switchX, y + 7, now);
+        }
         canvas.fill(x + 7, y + 33, width - 14, 1, MenuBackground.BORDER);
-        String label = has ? "Config" : "Sem opções";
+        String bound = module.shortcutCode() == KeySetting.NONE ? "Sem tecla"
+                : "Tecla " + core.platform().codeName(module.shortcutCode());
+        canvas.text(fit(canvas, bound, width - 62), x + 7, y + 39, Theme.TEXT_MUTED, false);
+        String label = has ? "Config" : "";
         canvas.text(label, x + width - 7 - canvas.textWidth(label), y + 39,
                 hover && has ? Theme.TEXT : Theme.TEXT_MUTED, false);
     }
@@ -486,6 +494,9 @@ public final class MenuView implements View {
         return lines;
     }
 
+    private static final int[] AVATARS = {0xFF6C8CFF, 0xFF9B7BFF, 0xFF4CC3F0, 0xFFF272B6, 0xFFF2B35C,
+            0xFF5FD38D, 0xFFD9625C};
+
     private void drawProfiles(Canvas canvas, int x, int top, int width, int mouseX, int mouseY) {
         Preset[] presets = Preset.values();
         List<String> names = new ArrayList<>();
@@ -509,14 +520,13 @@ public final class MenuView implements View {
         }
         rows = names.size() + actions.size();
         clampOffset();
-        String hint = warning;
-        profileHint = "";
+        int high = PROFILE_ROW - GAP;
         for (int i = offset; i < rows && i < offset + visibleRows; i++) {
-            int y = top + (i - offset) * ROW;
+            int y = top + (i - offset) * PROFILE_ROW;
             if (i >= names.size()) {
                 String action = actions.get(i - names.size());
-                Hit hit = new Hit(x, y, width, ROW - 2, b -> profileAction(action));
-                Shapes.rounded(canvas, x, y, width, ROW - 2, Theme.RADIUS,
+                Hit hit = new Hit(x, y, width, high, b -> profileAction(action));
+                Shapes.rounded(canvas, x, y, width, high, Theme.RADIUS + 2,
                         hit.contains(mouseX, mouseY) ? Theme.SURFACE_HOVER : Theme.SURFACE);
                 String label = action;
                 if (action.equals(NAME)) {
@@ -524,37 +534,39 @@ public final class MenuView implements View {
                     String typed = typing ? profileName.get() + "_" : profileName.get();
                     label = typed.isEmpty() ? NAME : typed;
                     if (typing) {
-                        canvas.fill(x + 4, y + ROW - 4, width - 8, 1, Theme.ACCENT);
+                        canvas.fill(x + 6, y + high - 3, width - 12, 1, Theme.ACCENT);
                     }
                 }
-                canvas.text(fit(canvas, label, width - 16), x + 8, y + 6,
-                        action.equals(CONFIRM) ? Theme.ACCENT : Theme.TEXT, false);
+                canvas.text(fit(canvas, label, width - 20), x + 10, y + (high - 8) / 2,
+                        action.equals(CONFIRM) ? Theme.DANGER : Theme.TEXT, false);
                 hits.add(hit);
                 continue;
             }
             String name = names.get(i);
             boolean active = name.equals(core.profile());
-            Hit hit = new Hit(x, y, width, ROW - 2, b -> {
+            Hit hit = new Hit(x, y, width, high, b -> {
                 deleteAsked = false;
                 warning = core.useProfile(name) ? "" : "O perfil atual não pôde ser salvo.";
             });
-            boolean hover = hit.contains(mouseX, mouseY);
-            Shapes.rounded(canvas, x, y, width, ROW - 2, Theme.RADIUS, hover ? Theme.SURFACE_HOVER : Theme.SURFACE);
-            if (active) {
-                Shapes.rounded(canvas, x + 1, y + 4, 2, ROW - 10, 1, Theme.ACCENT);
-            }
-            canvas.text(fit(canvas, name, width - 70), x + 8, y + 6, active ? Theme.ACCENT : Theme.TEXT, false);
+            Shapes.rounded(canvas, x, y, width, high, Theme.RADIUS + 2,
+                    active ? Theme.ACCENT_SOFT : hit.contains(mouseX, mouseY) ? Theme.SURFACE_HOVER : Theme.SURFACE);
+            // Avatar com a inicial, na cor do nome, como na 1.8.9.
+            int icon = high - 6;
+            Shapes.rounded(canvas, x + 4, y + 3, icon, icon, 5,
+                    AVATARS[Math.floorMod(name.toLowerCase(java.util.Locale.ROOT).hashCode(), AVATARS.length)]);
+            String initial = name.substring(0, 1).toUpperCase(java.util.Locale.ROOT);
+            canvas.text(initial, x + 4 + (icon - canvas.textWidth(initial)) / 2, y + 3 + (icon - 8) / 2, 0xFFFFFFFF,
+                    false);
             String state = active ? "Em uso" : "Usar";
-            canvas.text(state, x + width - 6 - canvas.textWidth(state), y + 6, Theme.TEXT_MUTED, false);
-            if (hint.isEmpty() && hover) {
-                hint = i == 0 ? "Os seus módulos e posições."
-                        : i <= presets.length ? presets[i - 1].summary() : "Perfil criado por você.";
-            }
+            int textX = x + icon + 12;
+            int room = x + width - 16 - canvas.textWidth(state) - textX;
+            canvas.text(fit(canvas, name, room), textX, y + 3, active ? Theme.ACCENT : Theme.TEXT, false);
+            String detail = i == 0 ? "Os seus módulos e posições."
+                    : i <= presets.length ? presets[i - 1].summary() : "Perfil criado por você.";
+            canvas.text(fit(canvas, detail, room), textX, y + 13, Theme.TEXT_MUTED, false);
+            canvas.text(state, x + width - 8 - canvas.textWidth(state), y + (high - 8) / 2,
+                    active ? Theme.ACCENT : Theme.TEXT, false);
             hits.add(hit);
-        }
-        if (warning.isEmpty()) {
-            // Fica no rodapé, para não cair em cima da lista.
-            profileHint = hint;
         }
     }
 
@@ -602,7 +614,11 @@ public final class MenuView implements View {
                 hits.add(new Hit(x, y, width, ROW - 2, b -> editing = (StringSetting) setting));
                 continue;
             }
-            canvas.text(fit(canvas, setting.getName(), setting instanceof BooleanSetting ? width - 40 : width - 96), x + 8, y + 6, Theme.TEXT, false);
+            // O nome usa o que o valor não ocupa, para não cortar à toa.
+            int taken = setting instanceof BooleanSetting ? 40 : setting instanceof NumberSetting ? 96
+                    : setting instanceof ColorSetting ? 60
+                    : setting instanceof ModeSetting ? canvas.textWidth(((ModeSetting) setting).get()) + 24 : 96;
+            canvas.text(fit(canvas, setting.getName(), width - Math.min(taken, 110)), x + 8, y + 6, Theme.TEXT, false);
             if (setting instanceof BooleanSetting) {
                 BooleanSetting flag = (BooleanSetting) setting;
                 pill(canvas, right - Theme.SWITCH_WIDTH, y + 4, flag.get() ? 1 : 0);

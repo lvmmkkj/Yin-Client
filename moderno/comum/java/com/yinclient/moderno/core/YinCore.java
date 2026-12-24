@@ -39,6 +39,8 @@ public final class YinCore {
     private boolean iconSet;
     private final com.yinclient.moderno.ui.Toasts toasts = new com.yinclient.moderno.ui.Toasts();
     private String lastServer;
+    /** Perfil recém-montado: os elementos são arrumados no primeiro quadro em que der para medi-los. */
+    private boolean arrangePending;
 
     public YinCore(Platform platform) {
         this.platform = platform;
@@ -48,6 +50,7 @@ public final class YinCore {
         profile = activeProfile();
         config = configOf(profile);
         modules = Collections.unmodifiableList(Modules.create(platform));
+        arrangePending = !config.exists();
         config.load(modules);
         applyAppearance();
         Hooks.attach(this);
@@ -215,6 +218,7 @@ public final class YinCore {
             applyAppearance();
         } else if (preset != null) {
             build(preset);
+            arrangePending = true;
         }
         config = next;
         profile = name;
@@ -328,9 +332,6 @@ public final class YinCore {
             if (module.isEnabled()) {
                 module.tick();
             }
-            if (module instanceof com.yinclient.moderno.module.CustomFont) {
-                ((com.yinclient.moderno.module.CustomFont) module).sync();
-            }
         }
         if (saveIn > 0 && --saveIn == 0) {
             save();
@@ -375,6 +376,16 @@ public final class YinCore {
     /** Chamado a cada quadro do HUD. */
     public void renderHud(Canvas canvas, int width, int height) {
         boolean visible = platform.inWorld() && !platform.hudHidden();
+        if (visible && arrangePending) {
+            arrangePending = false;
+            List<Hud> huds = new ArrayList<>();
+            for (YinModule module : modules) {
+                if (module instanceof Hud) {
+                    huds.add((Hud) module);
+                }
+            }
+            Hud.arrange(huds, canvas, width, height);
+        }
         for (YinModule module : modules) {
             if (module.isEnabled()) {
                 module.frame();

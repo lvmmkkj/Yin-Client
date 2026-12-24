@@ -10,7 +10,6 @@ import com.yinclient.account.SessionSwitcher;
 import com.yinclient.skin.OfflineSkins;
 import com.yinclient.update.AutoUpdate;
 import net.minecraftforge.fml.common.Loader;
-import com.yinclient.module.impl.visual.CustomFont;
 import com.yinclient.module.impl.visual.cosmetics.CosmeticAccess;
 import com.yinclient.module.impl.visual.cosmetics.Cosmetics;
 import com.yinclient.module.ModuleManager;
@@ -108,7 +107,6 @@ public final class ClientCore {
     private final DiscordRpc discord = new DiscordRpc();
     private final TabEditor tabEditor = new TabEditor(this::isClientUser);
     private final GlobalChatModule chatModule = new GlobalChatModule();
-    private final CustomFont customFont = new CustomFont();
     private final List<ChatWindow> chatWindows = new ArrayList<ChatWindow>();
     private StaffService staff;
     private Badges badges;
@@ -277,7 +275,6 @@ public final class ClientCore {
     private void registerModules() {
         modules.register(new ToggleSneakSprint());
         modules.register(new Fullbright());
-        modules.register(customFont);
         modules.register(new Keystrokes());
         modules.register(new CpsCounter());
         modules.register(new Coordinates());
@@ -327,7 +324,7 @@ public final class ClientCore {
         modules.register(tabEditor);
         modules.register(chatModule);
         for (int number = 1; number <= 3; number++) {
-            ChatWindow window = new ChatWindow(number, this::yinLines);
+            ChatWindow window = chatModule.window(number, this::yinLines);
             chatWindows.add(window);
             modules.register(window);
         }
@@ -362,10 +359,12 @@ public final class ClientCore {
     /** Todo tick, inclusive nos menus. */
     public void onClientTick() {
         followServer();
-        customFont.apply();
         staff.setListed(tabEditor.sharesPresence());
         staff.tick();
         globalChat.configure(chatModule.isEnabled());
+        for (ChatWindow window : chatWindows) {
+            window.setEnabled(window.chosen());
+        }
         globalChat.style(chatModule.showDiscord(), chatModule.showTime());
         globalChat.tick();
         // Duas vezes por segundo, para ficar longe do limite de pedidos do servidor.

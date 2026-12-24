@@ -2,12 +2,18 @@ package com.yinclient.moderno.module;
 
 import com.yinclient.moderno.core.Canvas;
 import com.yinclient.module.Category;
+import com.yinclient.module.hud.HudLayout;
 import com.yinclient.module.hud.HudPosition;
 import com.yinclient.setting.BooleanSetting;
 import com.yinclient.setting.ColorSetting;
 import com.yinclient.setting.ModeSetting;
 import com.yinclient.setting.NumberSetting;
 import com.yinclient.setting.Setting;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /** Módulo com um elemento na tela, com posição, escala e aparência gravadas no perfil. */
 public abstract class Hud extends YinModule {
@@ -81,6 +87,67 @@ public abstract class Hud extends YinModule {
         positionY.set(HudPosition.toPercent(y, screenHeight, height(canvas)));
     }
 
+    /** A tabela do HudArranger do 1.8.9, com os nomes daqui, na ordem em que os elementos são empilhados. */
+    private static final Map<String, HudLayout.Zone> PLACES = new LinkedHashMap<>();
+
+    static {
+        put(HudLayout.Zone.LEFT, "Coordinates", "World Info", "CPS Counter", "Toggle Sprint",
+                "Keystrokes", "Mouse Strokes");
+        put(HudLayout.Zone.RIGHT, "FPS Display", "Ping Display", "Session Timer", "PotionStatus",
+                "Spotify Integration", "Janela de chat 1", "Janela de chat 2", "Janela de chat 3");
+        put(HudLayout.Zone.RIGHT_BOTTOM, "ArmorStatus");
+        put(HudLayout.Zone.TOP, "Direction HUD", "Server Address", "Biome Display");
+        put(HudLayout.Zone.LOW, "Combo Counter", "Reach Display", "Health Tags", "Cooldowns");
+        put(HudLayout.Zone.FIXED, "Bossbar", "Scoreboard");
+    }
+
+    private static void put(HudLayout.Zone zone, String... names) {
+        for (String name : names) {
+            PLACES.put(name, zone);
+        }
+    }
+
+    /**
+     * Distribui os elementos ligados sem um cobrir o outro, com as mesmas regras e a mesma conta do 1.8.9
+     * ({@link HudLayout}). O placar e a barra de chefe ficam onde estão.
+     */
+    public static void arrange(List<Hud> huds, Canvas canvas, int width, int height) {
+        List<Hud> moved = new ArrayList<>();
+        List<HudLayout.Item> items = new ArrayList<>();
+        List<HudLayout.Item> fixed = new ArrayList<>();
+        for (Map.Entry<String, HudLayout.Zone> place : PLACES.entrySet()) {
+            for (Hud hud : huds) {
+                if (!hud.isEnabled() || !hud.name().equals(place.getKey())) {
+                    continue;
+                }
+                // Mede com o conteúdo de exemplo, para reservar lugar ao que ainda não apareceu.
+                hud.editing(true);
+                if (place.getValue() != HudLayout.Zone.FIXED) {
+                    hud.scaleTo(1);
+                }
+                int wide = hud.width(canvas);
+                int tall = hud.height(canvas);
+                if (place.getValue() == HudLayout.Zone.FIXED) {
+                    fixed.add(HudLayout.Item.fixed(hud.x(canvas, width), hud.y(canvas, height), wide, tall));
+                } else if (wide > 0 && tall > 0) {
+                    moved.add(hud);
+                    items.add(new HudLayout.Item(place.getValue(), wide, tall));
+                }
+                hud.editing(false);
+            }
+        }
+        List<HudLayout.Item> all = new ArrayList<>(items);
+        all.addAll(fixed);
+        double scale = HudLayout.arrange(all, width, height);
+        for (int i = 0; i < moved.size(); i++) {
+            Hud hud = moved.get(i);
+            hud.editing(true);
+            hud.scaleTo(scale);
+            hud.moveTo(canvas, items.get(i).x, items.get(i).y, width, height);
+            hud.editing(false);
+        }
+    }
+
     public final int scalePercent() {
         return (int) Math.round(scale.get() * 100);
     }
@@ -120,6 +187,14 @@ public abstract class Hud extends YinModule {
             canvas.fill(x, y + 1, 1, height - 2, line);
             canvas.fill(x + width - 1, y + 1, 1, height - 2, line);
         }
+    }
+
+    /** Uma tecla apertada: cheia, com os mesmos cantos do fundo. */
+    protected final void pressedBox(Canvas canvas, int x, int y, int width, int height, int argb) {
+        int fill = faded(argb);
+        canvas.fill(x + 1, y, width - 2, 1, fill);
+        canvas.fill(x, y + 1, width, height - 2, fill);
+        canvas.fill(x + 1, y + height - 1, width - 2, 1, fill);
     }
 
     protected final void fill(Canvas canvas, int x, int y, int width, int height, int argb) {

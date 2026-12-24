@@ -22,25 +22,52 @@ import java.util.function.Function;
  */
 final class ChatWindow extends Hud {
 
+    private static final String OFF = "Desligada";
     private static final String SERVER = "Filtro do servidor";
     private static final String GLOBAL = "Yin Global";
     private static final String STAFF = "Staff";
     private static final int MAX_KEPT = 50;
     private static final int PADDING = 3;
 
-    private final ModeSetting source = register(new ModeSetting("Mostra", SERVER, SERVER, GLOBAL, STAFF));
-    private final StringSetting words = register(new StringSetting("Palavras (separe com vírgula)", "", 100));
-    private final BooleanSetting hide = register(new BooleanSetting("Tirar do chat principal", false));
+    private final ModeSetting source;
+    private final StringSetting words;
+    private final BooleanSetting hide;
     private final NumberSetting rows = register(new NumberSetting("Linhas", 6, 3, 15, 1));
     private final NumberSetting boxWidth = register(new NumberSetting("Largura da janela", 200, 120, 400, 10));
     private final List<String> kept = new ArrayList<>();
     private final Platform platform;
     private final Function<String, List<String>> yin;
 
-    ChatWindow(int number, Platform platform, Function<String, List<String>> yin) {
-        super("Chat Separado " + number, Category.UTILITY, 99, 20 + 20 * number);
+    static ModeSetting source(int number) {
+        return new ModeSetting("Janela " + number, OFF, OFF, GLOBAL, STAFF, SERVER);
+    }
+
+    static StringSetting words(int number) {
+        return new StringSetting("Janela " + number + ": palavras", "", 100);
+    }
+
+    static BooleanSetting hide(int number) {
+        return new BooleanSetting("Janela " + number + ": tirar do chat", false);
+    }
+
+    ChatWindow(int number, Platform platform, Function<String, List<String>> yin, ModeSetting source,
+               StringSetting words, BooleanSetting hide) {
+        super("Janela de chat " + number, Category.UTILITY, 99, 20 + 20 * number);
+        this.source = source;
+        this.words = words;
+        this.hide = hide;
         this.platform = platform;
         this.yin = yin;
+    }
+
+    /** Aparece só no editor de HUD; liga e desliga pelas opções do Global Chat. */
+    @Override
+    public boolean hidden() {
+        return true;
+    }
+
+    boolean chosen() {
+        return !OFF.equals(source.get());
     }
 
     @Override

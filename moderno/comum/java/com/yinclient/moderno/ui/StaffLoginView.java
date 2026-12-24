@@ -31,7 +31,7 @@ public final class StaffLoginView implements View {
         int y = height / 2 - 36;
         MenuBackground.panel(canvas, x, y, WIDTH, 72, 8, false);
         canvas.text("Senha da equipe", x + 10, y + 10, Theme.TEXT, false);
-        canvas.fill(x + 10, y + 24, WIDTH - 20, 16, Theme.CONTROL);
+        Shapes.rounded(canvas, x + 10, y + 24, WIDTH - 20, 16, 6, Theme.CONTROL);
         StringBuilder mask = new StringBuilder();
         for (int i = 0; i < Math.min(password.length(), 28); i++) {
             mask.append('*');

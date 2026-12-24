@@ -103,39 +103,6 @@ public abstract class GameBase implements Platform {
         UiSound.click();
     }
 
-    private Boolean fontApplied;
-    private int fontWait = 100;
-
-    @Override
-    public void customFont(boolean on) {
-        // Espera a tela de carregamento inicial sair antes de mexer nos pacotes.
-        if (fontWait > 0) {
-            fontWait--;
-            return;
-        }
-        Minecraft mc = Minecraft.getInstance();
-        if (Boolean.valueOf(on).equals(fontApplied)) {
-            return;
-        }
-        net.minecraft.server.packs.repository.PackRepository packs = mc.getResourcePackRepository();
-        String id = null;
-        for (String each : packs.getAvailableIds()) {
-            if (each.contains("yinclient") && each.endsWith("fonte")) {
-                id = each;
-            }
-        }
-        fontApplied = on;
-        if (id == null || packs.getSelectedIds().contains(id) == on) {
-            return;
-        }
-        if (on) {
-            packs.addPack(id);
-        } else {
-            packs.removePack(id);
-        }
-        mc.options.updateResourcePacks(packs);
-    }
-
     @Override
     public int windowHeight() {
         return Minecraft.getInstance().getWindow().getHeight();
@@ -194,11 +161,6 @@ public abstract class GameBase implements Platform {
     @Override
     public Path gameDirectory() {
         return FabricLoader.getInstance().getGameDir();
-    }
-
-    @Override
-    public com.yinclient.moderno.core.Servers servers() {
-        return new ServerBrowser();
     }
 
     @Override
@@ -560,7 +522,6 @@ public abstract class GameBase implements Platform {
             case "Discord RPC": return Items.JUKEBOX;
             case "Spotify Integration": return Items.MUSIC_DISC_CAT;
             case "Main Menu": return Items.OAK_DOOR;
-            case "Custom Font": return Items.WRITABLE_BOOK;
             default: return Items.PAPER;
         }
     }

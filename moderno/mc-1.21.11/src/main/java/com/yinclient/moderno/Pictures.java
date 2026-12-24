@@ -53,7 +53,13 @@ public final class Pictures {
     public static Picture load(byte[] png) throws IOException {
         NativeImage image = NativeImage.read(new ByteArrayInputStream(png));
         Identifier id = Identifier.fromNamespaceAndPath("yinclient", "captura/" + ++count);
-        Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(() -> "yin captura", image));
+        Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(() -> "yin captura", image) {
+            {
+                // Sem o filtro, imagem reduzida ou ampliada serrilha.
+                sampler = com.mojang.blaze3d.systems.RenderSystem.getSamplerCache()
+                        .getClampToEdge(com.mojang.blaze3d.textures.FilterMode.LINEAR);
+            }
+        });
         return new Loaded(id, image.getWidth(), image.getHeight());
     }
 

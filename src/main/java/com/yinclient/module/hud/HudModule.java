@@ -221,6 +221,11 @@ public abstract class HudModule extends Module {
         }
     }
 
+    /** Uma tecla apertada: cheia, com os mesmos cantos do fundo. */
+    protected void pressedBox(int x, int y, int width, int height, int argb) {
+        RenderUtils.roundedRect(x, y, width, height, radius.get().intValue(), faded(argb));
+    }
+
     /** Fundo redondo conforme o estilo escolhido. */
     protected void disc(float centerX, float centerY, float size) {
         int soft = background.current();
