@@ -209,3 +209,8 @@ O Yin Client é de graça e sem anúncios. Se ele te ajudou e você quiser dar u
 
 Projeto independente, sem vínculo com a Mojang ou a Microsoft. Base de build adaptada de
 [nea89o/Forge1.8.9Template](https://github.com/nea89o/Forge1.8.9Template).
+
+---
+
+<!-- assinatura -->
+Feito por **Lucas Vinicius de Moura Medeiros** ([lvmmkkj](https://github.com/lvmmkkj) · yngs_ · yngskkj · yangss666 · lucas.vmm) · [yngs.dev](https://yngs.dev)
