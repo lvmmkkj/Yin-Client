@@ -21,6 +21,7 @@ public final class ServerProfileTest {
         profiles.delete("duelos");
         check(open(dir).profileFor("mc.exemplo.com") == null, "excluir deixou o vínculo");
         System.out.println("Perfil por servidor: ok");
+        ProfileRecoveryTest.run();
     }
 
     private static ProfileManager open(File dir) {

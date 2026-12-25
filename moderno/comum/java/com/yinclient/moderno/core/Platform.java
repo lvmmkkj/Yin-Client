@@ -32,6 +32,9 @@ public interface Platform extends Performance, Gameplay, Scene, Social, Menus {
     /** Bioma sob o jogador, como nome do registro ("plains"), ou {@code null} sem dado. */
     String biome();
 
+    /** Identifica a dimensão atual; vazio fora de um mundo. */
+    String dimension();
+
     /** Tempo do mundo em ticks; 0 corresponde às 6h. */
     long worldTime();
 

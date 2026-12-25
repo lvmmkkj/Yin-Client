@@ -93,6 +93,8 @@ sourceSets.main {
         include 'com/yinclient/module/impl/pvp/CooldownTracker.java'
         include 'com/yinclient/module/impl/visual/FovMath.java'
         include 'com/yinclient/module/impl/utility/EndOfGame.java'
+        include 'com/yinclient/module/impl/utility/WaypointList.java'
+        include 'com/yinclient/module/impl/utility/HypixelAddress.java'
         include 'com/yinclient/module/impl/utility/NameMask.java'
         include 'com/yinclient/discord/**'
         include 'com/yinclient/spotify/**'

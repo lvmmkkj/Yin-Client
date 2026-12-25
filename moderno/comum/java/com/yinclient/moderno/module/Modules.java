@@ -81,6 +81,10 @@ public final class Modules {
                 "Sessão", "00:00:00", time, time));
         modules.add(new AutoGG(platform));
         modules.add(new AutoText(platform));
+        modules.add(new AutoTip(platform));
+        modules.add(new AutoWho(platform));
+        modules.add(new QuickPlay(platform));
+        modules.add(new Waypoints(platform));
         modules.add(new NickHider(platform));
         modules.add(new DiscordRpc(platform));
         modules.add(new SpotifyHud(platform));

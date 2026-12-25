@@ -539,6 +539,12 @@ public abstract class GameBase implements Platform {
     private final java.util.Map<String, com.yinclient.moderno.core.Picture> iconPictures = new java.util.HashMap<>();
 
     @Override
+    public String dimension() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.level == null ? "" : mc.level.dimension().toString();
+    }
+
+    @Override
     public com.yinclient.moderno.core.Picture moduleIconPicture(String module) {
         if (iconPictures.containsKey(module)) {
             return iconPictures.get(module);
@@ -574,6 +580,10 @@ public abstract class GameBase implements Platform {
             case "PotionStatus": return Items.POTION;
             case "Ping Display": return Items.REPEATER;
             case "Session Timer": return Items.CLOCK;
+            case "Waypoints": return Items.FILLED_MAP;
+            case "AutoTip": return Items.GOLD_INGOT;
+            case "AutoWho": return Items.NAME_TAG;
+            case "QuickPlay": return Items.ENDER_PEARL;
             case "FOV Changer": return Items.ITEM_FRAME;
             case "Flight Speed": return Items.FIREWORK_STAR;
             case "Screenshot Uploader": return Items.PAINTING;

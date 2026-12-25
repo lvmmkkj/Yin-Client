@@ -43,6 +43,11 @@ public final class ModuleIcons {
             case "Toggle Sprint": return "run";
             case "AutoGG": return "trophy";
             case "AutoText": return "text";
+            case "AutoTip": return "trophy";
+            case "AutoWho": return "user";
+            case "QuickPlay": return "run";
+            case "Waypoints": return "pin";
+            case "Old Animations": return "walk";
             case "Biome Display": return "tree";
             case "Coordinates": return "pin";
             case "Direction HUD": return "compass";
