@@ -31,7 +31,7 @@ final class Keystrokes extends Hud {
     private final Cps right = new Cps();
 
     Keystrokes(Platform platform) {
-        super("Keystrokes", Category.PVP, 1, 44);
+        super("Keystrokes", Category.PVP, 1, 47);
         this.platform = platform;
     }
 

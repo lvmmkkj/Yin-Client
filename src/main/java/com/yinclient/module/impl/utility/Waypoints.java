@@ -2,6 +2,7 @@ package com.yinclient.module.impl.utility;
 
 import com.yinclient.module.Category;
 import com.yinclient.module.hud.HudModule;
+import com.yinclient.setting.BooleanSetting;
 import com.yinclient.setting.ColorSetting;
 import com.yinclient.setting.KeybindSetting;
 import com.yinclient.setting.Setting;
@@ -13,6 +14,7 @@ import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.WorldRenderer;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.entity.Entity;
+import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.MathHelper;
 import org.lwjgl.opengl.GL11;
 
@@ -30,8 +32,60 @@ public class Waypoints extends HudModule {
     private final ColorSetting beam = register(new ColorSetting("Cor do feixe", 0xFF55FFFF));
     private final StringSetting data = register(new StringSetting("Marcações", "", WaypointList.MAX_LENGTH));
 
-    public Waypoints() {
-        super("Waypoints", "Marca lugares e mostra a distância até eles.", Category.UTILITY, 1, 55);
+    private static Waypoints instance;
+
+    private final BooleanSetting death = register(new BooleanSetting("Marcar onde morrer", true));
+    private final WaypointStore store;
+    private boolean dead;
+
+    public Waypoints(java.io.File folder) {
+        super("Waypoints", "Marca lugares e mostra a distância até eles.", Category.UTILITY, 1, 18);
+        store = new WaypointStore(folder);
+        instance = this;
+    }
+
+    /** As marcações daqui, para o minimapa; vazio com o módulo desligado. */
+    static List<WaypointList.Point> shown() {
+        return instance == null || !instance.isEnabled() || Minecraft.getMinecraft().thePlayer == null
+                ? new ArrayList<WaypointList.Point>() : WaypointList.at(instance.store.data(), place());
+    }
+
+    static int color() {
+        return instance == null ? 0 : instance.beam.current();
+    }
+
+    /** @return verdadeiro se a mensagem era um /wp e não deve ir ao servidor. */
+    public boolean handleCommand(String message) {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (!isEnabled() || mc.thePlayer == null) {
+            return false;
+        }
+        String reply = store.command(message, place(), MathHelper.floor_double(mc.thePlayer.posX),
+                MathHelper.floor_double(mc.thePlayer.posY), MathHelper.floor_double(mc.thePlayer.posZ));
+        if (reply != null) {
+            for (String line : ("§9[Yin]§r " + reply).split("\n")) {
+                mc.thePlayer.addChatMessage(new ChatComponentText(line));
+            }
+        }
+        return reply != null;
+    }
+
+    @Override
+    protected void onTick() {
+        // O lugar da 0.24 caía em cima do Mouse Strokes.
+        leave(1, 30);
+        leave(1, 55);
+        Minecraft mc = Minecraft.getMinecraft();
+        // Marcações que as versões 0.24 e 0.25 guardavam no perfil.
+        if (!data.get().isEmpty() && store.set(WaypointList.merge(store.data(), data.get()))) {
+            data.set("");
+        }
+        boolean now = mc.thePlayer != null && mc.thePlayer.getHealth() <= 0;
+        if (now && !dead && death.get()) {
+            store.set(WaypointList.put(store.data(), place(), "Morte", MathHelper.floor_double(mc.thePlayer.posX),
+                    MathHelper.floor_double(mc.thePlayer.posY), MathHelper.floor_double(mc.thePlayer.posZ)));
+        }
+        dead = now;
     }
 
     @Override
@@ -52,50 +106,60 @@ public class Waypoints extends HudModule {
             return;
         }
         if (code == mark.get()) {
-            data.set(WaypointList.add(data.get(), place(), MathHelper.floor_double(mc.thePlayer.posX),
+            store.set(WaypointList.add(store.data(), place(), MathHelper.floor_double(mc.thePlayer.posX),
                     MathHelper.floor_double(mc.thePlayer.posY), MathHelper.floor_double(mc.thePlayer.posZ)));
         } else if (code == remove.get()) {
-            data.set(WaypointList.removeNearest(data.get(), place(), mc.thePlayer.posX, mc.thePlayer.posZ));
+            store.set(WaypointList.removeNearest(store.data(), place(), mc.thePlayer.posX, mc.thePlayer.posZ));
         }
     }
 
-    private List<String> lines() {
+    private static final int ROWS = 5;
+    /** Quadrado da cor, espaço até o nome e entre o nome e a distância. */
+    private static final int DOT = 8;
+    private static final int GAP = 12;
+
+    /** Cada linha: nome à esquerda, distância e direção à direita. */
+    private List<String[]> rows() {
         Minecraft mc = Minecraft.getMinecraft();
-        List<String> lines = new ArrayList<String>();
+        List<String[]> rows = new ArrayList<String[]>();
         if (mc.thePlayer != null) {
-            for (WaypointList.Point p : WaypointList.at(data.get(), place())) {
-                if (lines.size() == 8) {
-                    break;
-                }
-                lines.add(WaypointList.describe(p, mc.thePlayer.posX, mc.thePlayer.posZ, mc.thePlayer.rotationYaw));
+            double px = mc.thePlayer.posX;
+            double pz = mc.thePlayer.posZ;
+            for (WaypointList.Point p : WaypointList.nearest(WaypointList.at(store.data(), place()), px, pz, ROWS)) {
+                rows.add(new String[]{p.name, WaypointList.distance(p, px, pz) + "m "
+                        + WaypointList.arrow(p, px, pz, mc.thePlayer.rotationYaw)});
             }
         }
-        if (lines.isEmpty()) {
-            lines.add("Sem marcações");
-        }
-        return lines;
+        return rows;
     }
 
     @Override
     protected int contentWidth(FontRenderer font) {
-        int widest = 60;
-        for (String line : lines()) {
-            widest = Math.max(widest, font.getStringWidth(line));
+        int widest = Math.max(70, font.getStringWidth("Sem marcações"));
+        for (String[] row : rows()) {
+            widest = Math.max(widest, DOT + font.getStringWidth(row[0]) + GAP + font.getStringWidth(row[1]));
         }
         return widest + 2 * PADDING;
     }
 
     @Override
     protected int contentHeight(FontRenderer font) {
-        return lines().size() * LINE + 2 * PADDING - 1;
+        return Math.max(1, rows().size()) * LINE + 2 * PADDING - 1;
     }
 
     @Override
     protected void drawContent(FontRenderer font) {
-        box(0, 0, contentWidth(font), contentHeight(font));
-        List<String> lines = lines();
-        for (int i = 0; i < lines.size(); i++) {
-            text(font, lines.get(i), PADDING, PADDING + i * LINE);
+        int width = contentWidth(font);
+        box(0, 0, width, contentHeight(font));
+        List<String[]> rows = rows();
+        if (rows.isEmpty()) {
+            text(font, "Sem marcações", PADDING, PADDING);
+        }
+        for (int i = 0; i < rows.size(); i++) {
+            int y = PADDING + i * LINE;
+            fill(PADDING, y + 2, 4, 4, beam.current());
+            text(font, rows.get(i)[0], PADDING + DOT, y);
+            text(font, rows.get(i)[1], width - PADDING - font.getStringWidth(rows.get(i)[1]), y);
         }
     }
 
@@ -106,7 +170,7 @@ public class Waypoints extends HudModule {
         if (mc.thePlayer == null || viewer == null) {
             return;
         }
-        List<WaypointList.Point> points = WaypointList.at(data.get(), place());
+        List<WaypointList.Point> points = WaypointList.at(store.data(), place());
         if (points.isEmpty()) {
             return;
         }

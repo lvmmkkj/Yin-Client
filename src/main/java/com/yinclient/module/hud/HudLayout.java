@@ -52,6 +52,9 @@ public final class HudLayout {
         }
     }
 
+    /** A escala da interface do jogo; 0 nas contas sem jogo. */
+    public static double gui;
+
     private static final int MARGIN = 3;
     private static final int GAP = 3;
     /** Faixa de baixo, onde ficam o chat e a barra de itens. */
@@ -110,6 +113,8 @@ public final class HudLayout {
     }
 
     private static void place(List<Item> items, int screenWidth, int screenHeight, double scale) {
+        // O mesmo arredondamento do desenho, ou o espaço reservado não bate com o ocupado.
+        scale = HudPosition.crisp(scale, gui);
         for (Item item : items) {
             if (item.zone != Zone.FIXED) {
                 item.width = (int) Math.ceil(item.naturalWidth * scale);

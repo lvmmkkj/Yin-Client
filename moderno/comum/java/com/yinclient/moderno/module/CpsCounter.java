@@ -16,7 +16,7 @@ final class CpsCounter extends Hud {
     private final Cps rightClicks = new Cps();
 
     CpsCounter(Platform platform) {
-        super("CPS Counter", Category.PVP, 1, 24);
+        super("CPS Counter", Category.PVP, 1, 32);
         this.platform = platform;
     }
 

@@ -43,7 +43,7 @@ final class ToggleSprint extends Hud {
     private boolean keyWasDown;
 
     ToggleSprint(Platform platform) {
-        super("Toggle Sprint", Category.PVP, 1, 99);
+        super("ToggleSneak / Sprint", Category.PVP, 22, 1);
         this.platform = platform;
         this.toggleSneak = platform.toggleSneak(current -> true);
     }

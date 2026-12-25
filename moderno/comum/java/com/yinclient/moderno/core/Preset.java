@@ -8,18 +8,18 @@ import java.util.Set;
 /** Perfis prontos para quem só quer entrar e jogar. */
 public enum Preset {
 
-    PVP("PvP", "Teclas, CPS, armadura, poções, alcance e combo.", "Toggle Sprint", "Keystrokes", "CPS Counter",
+    PVP("PvP", "Teclas, CPS, armadura, poções, alcance e combo.", "ToggleSneak / Sprint", "Keystrokes", "CPS Counter",
             "ArmorStatus", "PotionStatus", "Ping Display", "Combo Counter", "Reach Display", "Crosshair",
             "Hurt Cam", "Fullbright", "Zoom", "FPS Boost", "FPS Display", "Entity Culling", "Screenshot Uploader"),
-    BEDWARS("BedWars", "Bloco marcado, direção e menos partículas.", "Toggle Sprint", "Keystrokes", "CPS Counter",
+    BEDWARS("BedWars", "Bloco marcado, direção e menos partículas.", "ToggleSneak / Sprint", "Keystrokes", "CPS Counter",
             "ArmorStatus", "PotionStatus", "Ping Display", "Block Overlay", "Direction HUD", "Fullbright", "Zoom",
             "FPS Boost", "FPS Display", "Entity Culling", "Particle Limiter", "Screenshot Uploader"),
     DESEMPENHO("Desempenho", "O máximo de FPS, para computadores modestos.", "FPS Boost", "FPS Display",
-            "Entity Culling", "Particle Limiter", "Render Distance", "Toggle Sprint", "Zoom"),
-    SOBREVIVENCIA("Sobrevivência", "Coordenadas, direção e armadura.", "Toggle Sprint", "Coordinates",
+            "Entity Culling", "Particle Limiter", "Render Distance Limiter", "ToggleSneak / Sprint", "Zoom"),
+    SOBREVIVENCIA("Sobrevivência", "Coordenadas, direção e armadura.", "ToggleSneak / Sprint", "Coordinates",
             "Direction HUD", "ArmorStatus", "PotionStatus", "Session Timer", "Zoom", "Fullbright",
             "Screenshot Uploader"),
-    LIMPO("Minimalista", "Tela limpa, só com o essencial.", "Toggle Sprint", "Zoom", "Screenshot Uploader");
+    LIMPO("Minimalista", "Tela limpa, só com o essencial.", "ToggleSneak / Sprint", "Zoom", "Screenshot Uploader");
 
     /** Escolhas pessoais que um perfil pronto nunca altera. */
     static final Set<String> PERSONAL = Collections.unmodifiableSet(new HashSet<>(

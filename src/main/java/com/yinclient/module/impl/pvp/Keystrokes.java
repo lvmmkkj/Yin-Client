@@ -34,7 +34,7 @@ public class Keystrokes extends HudModule {
     private final ClickTracker right = new ClickTracker();
 
     public Keystrokes() {
-        super("Keystrokes", "Mostra as teclas e os botões pressionados.", Category.PVP, 1, 44);
+        super("Keystrokes", "Mostra as teclas e os botões pressionados.", Category.PVP, 1, 47);
     }
 
     @Override

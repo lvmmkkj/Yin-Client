@@ -28,7 +28,7 @@ final class Bossbar extends Hud {
     private final Platform platform;
 
     Bossbar(Platform platform) {
-        super("Bossbar", Category.PVP, 50, 3);
+        super("Bossbar", Category.PVP, 50, 30);
         this.platform = platform;
     }
 

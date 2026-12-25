@@ -25,16 +25,16 @@ public abstract class Hud extends YinModule {
     private boolean editing;
     private final NumberSetting positionX;
     private final NumberSetting positionY;
-    private final NumberSetting scale = register(new NumberSetting("Escala", 1.0, 0.5, 3.0, 0.1));
+    private final NumberSetting scale = register(new NumberSetting("Escala", 0.8, 0.5, 3.0, 0.1));
     private final NumberSetting widthPercent = register(new NumberSetting("Largura (%)", 100, 100, 300, 5));
     private final ModeSetting alignment = register(
             new ModeSetting("Alinhamento", "Centro", "Centro", "Esquerda", "Direita"));
     private final NumberSetting opacity = register(new NumberSetting("Opacidade (%)", 100, 10, 100, 5));
     private final ModeSetting style = register(new ModeSetting("Estilo", FILL, FILL, BORDER, TEXT));
     private final ColorSetting color = register(new ColorSetting("Cor", 0xFFFFFFFF));
-    private final ColorSetting background = register(new ColorSetting("Cor do fundo", 0x90000000));
+    private final ColorSetting background = register(new ColorSetting("Cor do fundo", 0x66000000));
     private final ColorSetting borderColor = register(new ColorSetting("Cor da borda", 0x80FFFFFF));
-    private final NumberSetting radius = register(new NumberSetting("Cantos arredondados", 3, 0, 8, 1));
+    private final NumberSetting radius = register(new NumberSetting("Cantos arredondados", 2, 0, 8, 1));
     /** Largura natural do quadro que está sendo desenhado, e quanto a caixa sobra para os lados. */
     private int natural;
     private int extra;
@@ -44,6 +44,14 @@ public abstract class Hud extends YinModule {
         super(name, category);
         positionX = register(new NumberSetting("X (%)", defaultX, 0, 100, 0.01));
         positionY = register(new NumberSetting("Y (%)", defaultY, 0, 100, 0.01));
+    }
+
+    /** Quem ainda está no lugar de fábrica de uma versão anterior vai para o novo. */
+    protected final void leave(double oldX, double oldY) {
+        if (positionX.get() == oldX && positionY.get() == oldY) {
+            positionX.reset();
+            positionY.reset();
+        }
     }
 
     /** No editor, elementos vazios mostram um exemplo. */
@@ -75,7 +83,7 @@ public abstract class Hud extends YinModule {
     protected abstract void drawContent(Canvas canvas);
 
     public final int width(Canvas canvas) {
-        return (int) Math.ceil(stretched(contentWidth(canvas)) * scale.get());
+        return (int) Math.ceil(stretched(contentWidth(canvas)) * drawnScale());
     }
 
     /** Aplica a largura escolhida a uma medida natural. */
@@ -84,7 +92,7 @@ public abstract class Hud extends YinModule {
     }
 
     public final int height(Canvas canvas) {
-        return (int) Math.ceil(contentHeight(canvas) * scale.get());
+        return (int) Math.ceil(contentHeight(canvas) * drawnScale());
     }
 
     public final int x(Canvas canvas, int screenWidth) {
@@ -104,12 +112,12 @@ public abstract class Hud extends YinModule {
     private static final Map<String, HudLayout.Zone> PLACES = new LinkedHashMap<>();
 
     static {
-        put(HudLayout.Zone.LEFT, "Coordinates", "World Info", "CPS Counter", "Toggle Sprint",
+        put(HudLayout.Zone.LEFT, "Coordinates", "Waypoints", "World Info", "CPS Counter", "ToggleSneak / Sprint",
                 "Keystrokes", "Mouse Strokes");
-        put(HudLayout.Zone.RIGHT, "FPS Display", "Ping Display", "Session Timer", "PotionStatus",
+        put(HudLayout.Zone.RIGHT, "FPS Display", "Ping Display", "Session Timer", "Pack Display", "PotionStatus",
                 "Spotify Integration", "Janela de chat 1", "Janela de chat 2", "Janela de chat 3",
                 "Janela de chat 4", "Janela de chat 5", "Janela de chat 6");
-        put(HudLayout.Zone.RIGHT_BOTTOM, "ArmorStatus");
+        put(HudLayout.Zone.RIGHT_BOTTOM, "ArmorStatus", "Minimap");
         put(HudLayout.Zone.TOP, "Direction HUD", "Server Address", "Biome Display");
         put(HudLayout.Zone.LOW, "Combo Counter", "Reach Display", "Health Tags", "Cooldowns");
         put(HudLayout.Zone.FIXED, "Bossbar", "Scoreboard");
@@ -152,6 +160,7 @@ public abstract class Hud extends YinModule {
         }
         List<HudLayout.Item> all = new ArrayList<>(items);
         all.addAll(fixed);
+        HudLayout.gui = gui;
         double scale = HudLayout.arrange(all, width, height);
         for (int i = 0; i < moved.size(); i++) {
             Hud hud = moved.get(i);
@@ -169,6 +178,13 @@ public abstract class Hud extends YinModule {
     /** Escala livre, para a alça de canto do editor; fica dentro dos limites da opção. */
     public final void scaleTo(double value) {
         scale.set(value);
+    }
+
+    /** A escala da interface do jogo, informada a cada quadro. */
+    public static float gui;
+
+    private double drawnScale() {
+        return com.yinclient.module.hud.HudPosition.crisp(scale.get(), gui);
     }
 
     public final double scale() {
@@ -189,8 +205,8 @@ public abstract class Hud extends YinModule {
         extra = stretched(natural) - natural;
         // Espaço à esquerda do conteúdo dentro da caixa alargada, como na 1.8.9.
         int inset = "Esquerda".equals(alignment.get()) ? 0 : "Direita".equals(alignment.get()) ? extra : extra / 2;
-        canvas.push(x(canvas, screenWidth) + Math.round(inset * scale.getFloat()), y(canvas, screenHeight),
-                scale.getFloat());
+        canvas.push(x(canvas, screenWidth) + Math.round(inset * (float) drawnScale()), y(canvas, screenHeight),
+                (float) drawnScale());
         try {
             drawContent(canvas);
         } finally {
@@ -246,7 +262,15 @@ public abstract class Hud extends YinModule {
         canvas.pop();
     }
 
-    private int faded(int argb) {
+    protected final void centered(Canvas canvas, String text, int x, int y, int width, int argb) {
+        int wide = Math.max(1, canvas.textWidth(text));
+        float shrink = Math.min(1.0F, (width - 2) / (float) wide);
+        canvas.push(x + (width - wide * shrink) / 2.0F, y, shrink);
+        canvas.text(text, 0, 0, faded(argb), shadow.get());
+        canvas.pop();
+    }
+
+    protected final int faded(int argb) {
         int alpha = (int) Math.round((argb >>> 24) * opacity.get() / 100.0);
         return argb & 0x00FFFFFF | Math.max(4, alpha) << 24;
     }

@@ -330,10 +330,6 @@ public final class Screenshots extends YinModule {
             releasePreview();
             return;
         }
-        // A prévia não cobre os menus.
-        if (platform.screenOpen()) {
-            return;
-        }
         int tall = Math.round(POPUP_WIDTH * preview.height() / (float) preview.width());
         int wide = POPUP_WIDTH + 8;
         float shown = Math.min(1, Math.min(left, POPUP_MILLIS - left) / 220.0F);

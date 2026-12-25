@@ -5,7 +5,7 @@ import com.yinclient.module.Category;
 /** Módulo sem opções cujo efeito é decidido por um dos ganchos do jogo. */
 final class OptionFlag extends YinModule {
 
-    enum Effect { OWN_NAME, MINIMAL_BOBBING, WATER_OVERLAY }
+    enum Effect { OWN_NAME, MINIMAL_BOBBING, WATER_OVERLAY, OLD_SWING, ITEM_PHYSICS }
 
     private final Effect effect;
 

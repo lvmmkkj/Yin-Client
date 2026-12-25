@@ -1,5 +1,6 @@
 package com.yinclient.moderno.ui;
 
+import com.yinclient.moderno.core.Hooks;
 import com.yinclient.moderno.core.Canvas;
 import com.yinclient.moderno.core.Picture;
 import com.yinclient.moderno.core.Platform;
@@ -94,6 +95,7 @@ public final class CosmeticsView implements View {
 
     @Override
     public void render(Canvas canvas, int width, int height, int mouseX, int mouseY) {
+        Hooks.menuDrawn();
         factor = Scale.factor(platform);
         // Fora de um mundo não há jogo por baixo: usa o fundo da tela inicial, em vez de um preto sólido.
         if (!platform.inWorld()) {

@@ -50,6 +50,16 @@ public final class Config {
         }
     }
 
+    /** Como o módulo se chamava aqui antes de ganhar o nome da 1.8.9. */
+    private static String oldName(String name) {
+        switch (name) {
+            case "ToggleSneak / Sprint": return "Toggle Sprint";
+            case "Tab Editor": return "Tab Icons";
+            case "Render Distance Limiter": return "Render Distance";
+            default: return name;
+        }
+    }
+
     private static boolean read(Path source, List<YinModule> modules) {
         if (!Files.isRegularFile(source)) {
             return false;
@@ -57,9 +67,14 @@ public final class Config {
         try {
             JsonObject saved = JsonParser.parseString(
                     new String(Files.readAllBytes(source), StandardCharsets.UTF_8)).getAsJsonObject();
+            boolean old = !saved.has("_versao");
             for (YinModule module : modules) {
-                JsonElement entry = saved.get(module.name());
+                JsonElement entry = saved.has(module.name()) ? saved.get(module.name())
+                        : saved.get(oldName(module.name()));
                 if (entry != null && entry.isJsonObject()) {
+                    if (old) {
+                        com.yinclient.module.hud.OldLooks.forget(module.name(), entry.getAsJsonObject());
+                    }
                     apply(module, entry.getAsJsonObject());
                 }
             }
@@ -86,6 +101,7 @@ public final class Config {
 
     public boolean save(List<YinModule> modules) {
         JsonObject root = new JsonObject();
+        root.addProperty("_versao", 2);
         for (YinModule module : modules) {
             JsonObject entry = new JsonObject();
             entry.addProperty("ligado", module.isEnabled());

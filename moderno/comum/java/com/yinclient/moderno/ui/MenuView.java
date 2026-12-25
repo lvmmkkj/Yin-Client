@@ -36,7 +36,7 @@ public final class MenuView implements View {
     private static final int GAP = Theme.GAP;
     private static final int CONTROL = Theme.CONTROL_HEIGHT;
     private static final int CARD = 52;
-    private static final int ROW = 22;
+    private static final int ROW = 32;
     private static final int PROFILE_ROW = 28;
     private static final int[] COLORS = {0xFFFFFFFF, 0xFF7C6CFF, 0xFF6C8CFF, 0xFF5FD38D, 0xFFF2C94C, 0xFFE5636B};
 
@@ -121,6 +121,7 @@ public final class MenuView implements View {
     }
 
     private void draw(Canvas canvas, int width, int height, int mouseX, int mouseY) {
+        core.menuDrawn();
         hits.clear();
         long now = System.nanoTime();
         float dt = lastFrame == 0 ? 0.016F : Math.min(0.1F, (now - lastFrame) / 1.0E9F);
@@ -496,8 +497,13 @@ public final class MenuView implements View {
         }
         int textX = x + 27;
         int textWidth = switchX - GAP - textX;
-        canvas.text(fit(canvas, module.name(), textWidth), textX, y + 8, Theme.TEXT, false);
-        canvas.text(shortName(module.category()), textX, y + 19, Theme.TEXT_MUTED, false);
+        // Nome comprido passa para a segunda linha, como na 1.8.9.
+        List<String> name = wrap(canvas, module.name(), textWidth);
+        int line = name.size() > 1 ? y + 4 : y + 8;
+        for (int i = 0; i < Math.min(2, name.size()); i++) {
+            canvas.text(fit(canvas, name.get(i), textWidth), textX, line + i * 9, Theme.TEXT, false);
+        }
+        canvas.text(shortName(module.category()), textX, name.size() > 1 ? y + 23 : y + 19, Theme.TEXT_MUTED, false);
         if (!module.locked()) {
             pill(canvas, switchX, y + 7, now);
         }
@@ -779,8 +785,8 @@ public final class MenuView implements View {
         for (int i = from; i < settings.size() && i < from + visible; i++) {
             Setting<?> setting = settings.get(i);
             int y = top + (i - from) * ROW;
-            boolean hover = mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + ROW - 2;
-            Shapes.rounded(canvas, x, y, width, ROW - 2, Theme.RADIUS, hover ? Theme.SURFACE_HOVER : Theme.SURFACE);
+            boolean hover = mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + ROW - 4;
+            Shapes.rounded(canvas, x, y, width, ROW - 4, Theme.RADIUS, hover ? Theme.SURFACE_HOVER : Theme.SURFACE);
             int right = x + width - 6;
             if (setting == editing) {
                 // Enquanto se digita, a linha inteira mostra o fim do texto.
@@ -788,9 +794,9 @@ public final class MenuView implements View {
                 while (typed.length() > 1 && canvas.textWidth(typed) > width - 12) {
                     typed = typed.substring(1);
                 }
-                canvas.fill(x + 4, y + ROW - 4, width - 8, 1, Theme.ACCENT);
-                canvas.text(typed, x + 6, y + 6, Theme.TEXT, false);
-                hits.add(new Hit(x, y, width, ROW - 2, b -> editing = (StringSetting) setting));
+                canvas.fill(x + 4, y + ROW - 6, width - 8, 1, Theme.ACCENT);
+                canvas.text(typed, x + 6, y + 10, Theme.TEXT, false);
+                hits.add(new Hit(x, y, width, ROW - 4, b -> editing = (StringSetting) setting));
                 continue;
             }
             // O nome usa o que o valor não ocupa, para não cortar à toa.
@@ -798,28 +804,28 @@ public final class MenuView implements View {
                     : setting instanceof ColorSetting ? 60
                     : setting instanceof ModeSetting ? canvas.textWidth(((ModeSetting) setting).get()) + 24 : 96;
             canvas.text(fit(canvas, isShortcut(setting) ? "Atalho" : setting.getName(), width - Math.min(taken, 110)),
-                    x + 8, y + 6, Theme.TEXT, false);
+                    x + 8, y + 10, Theme.TEXT, false);
             if (setting instanceof BooleanSetting) {
                 BooleanSetting flag = (BooleanSetting) setting;
-                pill(canvas, right - Theme.SWITCH_WIDTH, y + 4, Motion.progress(flag, flag.get()));
-                hits.add(new Hit(x, y, width, ROW - 2, b -> flag.toggle()));
+                pill(canvas, right - Theme.SWITCH_WIDTH, y + 8, Motion.progress(flag, flag.get()));
+                hits.add(new Hit(x, y, width, ROW - 4, b -> flag.toggle()));
             } else if (setting instanceof ModeSetting) {
                 ModeSetting mode = (ModeSetting) setting;
                 String value = fit(canvas, mode.get(), 84);
-                canvas.text(value, right - canvas.textWidth(value), y + 6, Theme.ACCENT, false);
-                hits.add(new Hit(x, y, width, ROW - 2, b -> mode.cycle()));
+                chip(canvas, value, right, y);
+                hits.add(new Hit(x, y, width, ROW - 4, b -> mode.cycle()));
             } else if (setting instanceof NumberSetting) {
                 NumberSetting number = (NumberSetting) setting;
                 int track = Math.min(60, width / 3);
                 int trackX = right - track - 4;
                 String value = format(number.get());
-                canvas.text(value, trackX - 6 - canvas.textWidth(value), y + 6, Theme.TEXT, false);
+                canvas.text(value, trackX - 6 - canvas.textWidth(value), y + 10, Theme.TEXT, false);
                 double fraction = (number.get() - number.getMin()) / Math.max(1.0E-9, number.getMax() - number.getMin());
                 int filled = (int) Math.round(track * fraction);
-                Shapes.rounded(canvas, trackX, y + 8, track, 4, 2, Theme.CONTROL_HOVER);
-                Shapes.rounded(canvas, trackX, y + 8, Math.max(2, filled), 4, 2, Theme.ACCENT);
-                Shapes.circle(canvas, trackX + filled, y + 10, 4, Theme.TEXT);
-                hits.add(new Hit(trackX - 4, y, track + 8, ROW - 2, button -> {
+                Shapes.rounded(canvas, trackX, y + 12, track, 4, 2, Theme.CONTROL_HOVER);
+                Shapes.rounded(canvas, trackX, y + 12, Math.max(2, filled), 4, 2, Theme.ACCENT);
+                Shapes.circle(canvas, trackX + filled, y + 14, 4, Theme.TEXT);
+                hits.add(new Hit(trackX - 4, y, track + 8, ROW - 4, button -> {
                     sliding = number;
                     slideX = trackX;
                     slideWidth = track;
@@ -828,24 +834,31 @@ public final class MenuView implements View {
             } else if (setting instanceof StringSetting) {
                 StringSetting text = (StringSetting) setting;
                 String value = fit(canvas, text.get().isEmpty() ? "(vazio)" : text.get(), 96);
-                canvas.text(value, right - canvas.textWidth(value), y + 6, Theme.ACCENT, false);
-                hits.add(new Hit(x, y, width, ROW - 2, b -> editing = text));
+                canvas.text(value, right - canvas.textWidth(value), y + 10, Theme.ACCENT, false);
+                hits.add(new Hit(x, y, width, ROW - 4, b -> editing = text));
             } else if (setting instanceof KeySetting) {
                 KeySetting key = (KeySetting) setting;
                 String value = key == capturing ? "Aperte..." : key.get() == KeySetting.NONE ? "Nenhuma"
                         : core.platform().codeName(key.get());
                 value = fit(canvas, value, 96);
-                canvas.text(value, right - canvas.textWidth(value), y + 6, Theme.ACCENT, false);
-                hits.add(new Hit(x, y, width, ROW - 2, b -> capturing = key));
+                chip(canvas, value, right, y);
+                hits.add(new Hit(x, y, width, ROW - 4, b -> capturing = key));
             } else if (setting instanceof ColorSetting) {
                 ColorSetting color = (ColorSetting) setting;
-                Shapes.rounded(canvas, right - 24, y + 4, 24, 12, 3, 0xFF000000 | color.current());
+                Shapes.rounded(canvas, right - 24, y + 8, 24, 12, 3, 0xFF000000 | color.current());
                 if (color.isRainbow()) {
-                    canvas.text("RGB", right - 48, y + 6, Theme.TEXT_MUTED, false);
+                    canvas.text("RGB", right - 48, y + 10, Theme.TEXT_MUTED, false);
                 }
-                hits.add(new Hit(x, y, width, ROW - 2, b -> nextColor(color, b)));
+                hits.add(new Hit(x, y, width, ROW - 4, b -> nextColor(color, b)));
             }
         }
+    }
+
+    /** O valor num botão, como na 1.8.9. */
+    private static void chip(Canvas canvas, String value, int right, int y) {
+        int wide = Math.max(24, canvas.textWidth(value) + 14);
+        Shapes.rounded(canvas, right - wide, y + 7, wide, CONTROL, Theme.RADIUS, Theme.CONTROL);
+        canvas.text(value, right - (wide + canvas.textWidth(value)) / 2, y + 10, Theme.TEXT, false);
     }
 
     private void slide(int mouseX) {

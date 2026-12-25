@@ -105,6 +105,11 @@ public interface Platform extends Performance, Gameplay, Scene, Social, Menus {
     /** O código do Shift direito nesta versão, a tecla do menu de fábrica. */
     int rightShiftCode();
 
+    /** Falso onde a versão do jogo ainda não tem o Old Animations. */
+    default boolean hasOldAnimations() {
+        return true;
+    }
+
     /** Procura uma versão nova do client em segundo plano. @return o aviso a mostrar, vazio sem novidade */
     java.util.function.Supplier<String> startUpdate(java.util.function.BooleanSupplier enabled);
 

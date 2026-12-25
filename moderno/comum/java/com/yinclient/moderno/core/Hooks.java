@@ -60,6 +60,13 @@ public final class Hooks {
         }
     }
 
+    /** Telas do client que escondem o HUD avisam a cada quadro. */
+    public static void menuDrawn() {
+        if (core != null) {
+            core.menuDrawn();
+        }
+    }
+
     static void attach(YinCore attached) {
         core = attached;
         entityDeciders = null;
@@ -613,6 +620,29 @@ public final class Hooks {
         if (core != null && message != null) {
             for (YinModule module : core.modules()) {
                 if (module.typed(message, ownMessage)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    public static boolean allowsClick(int button) {
+        if (core != null) {
+            for (YinModule module : core.modules()) {
+                if (module.isEnabled() && !module.allowsClick(button)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /** Se um módulo sem opções próprias está ligado. */
+    public static boolean enabled(String name) {
+        if (core != null) {
+            for (YinModule module : core.modules()) {
+                if (module.isEnabled() && module.name().equals(name)) {
                     return true;
                 }
             }

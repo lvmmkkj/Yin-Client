@@ -12,7 +12,7 @@ public class CpsCounter extends TextHudModule {
     private final ClickTracker right = new ClickTracker();
 
     public CpsCounter() {
-        super("CPS Counter", "Mostra os cliques por segundo.", Category.PVP, 1, 23, "CPS");
+        super("CPS Counter", "Mostra os cliques por segundo.", Category.PVP, 1, 32, "CPS");
     }
 
     @Override

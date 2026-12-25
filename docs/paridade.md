@@ -30,3 +30,12 @@ Os módulos são quase os mesmos; faltam sistemas e opções nas versões novas.
 - [x] Health Tags: alcance dos corações
 - [x] Bossbar: nome personalizado
 - [x] Cosmetics: imagem da capa (grade 30x48, menos nítida que na 1.8.9)
+
+## Módulos que faltam (conferido em 2026-12-25, com fotos da 1.8.9 e da 1.21.8 lado a lado)
+- [x] CPS Limiter
+- [x] Old Animations (falta na 26.4, que refez o balanço da mão)
+- [x] Item Physics
+- [x] Chunk Animator
+- [x] Glint Colorizer
+- [x] Motion Blur
+- [x] Prévia da captura de tela no HUD Editor

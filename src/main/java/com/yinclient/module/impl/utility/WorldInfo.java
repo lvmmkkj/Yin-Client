@@ -36,7 +36,7 @@ public class WorldInfo extends HudModule {
     private int cachedRest = -1;
 
     public WorldInfo() {
-        super("World Info", "Dia, horário e dados do mundo.", Category.UTILITY, 23, 36);
+        super("World Info", "Dia, horário e dados do mundo.", Category.UTILITY, 1, 67);
     }
 
     /** Relógio do jogo: o tick 0 corresponde às 6h. */

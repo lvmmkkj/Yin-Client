@@ -34,6 +34,13 @@ public abstract class YinModule {
         }
     }
 
+    /** A tecla que o módulo já traz, como na 1.8.9; "Restaurar" volta a ela. */
+    final void defaultShortcut(int code) {
+        int at = settings.indexOf(shortcut);
+        shortcut = new KeySetting("Atalho para ligar", code);
+        settings.set(at, shortcut);
+    }
+
     /** A tecla de ligar e desligar, ou {@link KeySetting#NONE}. */
     public final int shortcutCode() {
         return shortcut == null ? KeySetting.NONE : shortcut.get();
@@ -118,6 +125,11 @@ public abstract class YinModule {
 
     /** Falso para não desenhar a entidade, vista de uma câmera no ponto dado. */
     public boolean rendersEntity(Object entity, double cameraX, double cameraY, double cameraZ) {
+        return true;
+    }
+
+    /** @return falso para descartar o clique; 0 é o esquerdo, 1 o direito. */
+    public boolean allowsClick(int button) {
         return true;
     }
 

@@ -30,7 +30,7 @@ public abstract class HudModule extends Module {
 
     private final NumberSetting positionX;
     private final NumberSetting positionY;
-    private final NumberSetting scale = register(new NumberSetting("Escala", 1.0, 0.5, 3.0, 0.1));
+    private final NumberSetting scale = register(new NumberSetting("Escala", 0.8, 0.5, 3.0, 0.1));
     private final NumberSetting widthPercent = register(new NumberSetting("Largura (%)", 100, 100, 300, 5));
     private final ModeSetting alignment = register(
             new ModeSetting("Alinhamento", CENTER, CENTER, LEFT, RIGHT));
@@ -38,9 +38,9 @@ public abstract class HudModule extends Module {
     private final ModeSetting style = register(
             new ModeSetting("Estilo", STYLE_FILL, STYLE_FILL, STYLE_BORDER, STYLE_TEXT));
     private final ColorSetting color = register(new ColorSetting("Cor", 0xFFFFFFFF));
-    private final ColorSetting background = register(new ColorSetting("Cor do fundo", 0x90000000));
+    private final ColorSetting background = register(new ColorSetting("Cor do fundo", 0x66000000));
     private final ColorSetting borderColor = register(new ColorSetting("Cor da borda", 0x80FFFFFF));
-    private final NumberSetting radius = register(new NumberSetting("Cantos arredondados", 3, 0, 8, 1));
+    private final NumberSetting radius = register(new NumberSetting("Cantos arredondados", 2, 0, 8, 1));
     private final BooleanSetting shadow = register(new BooleanSetting("Sombra no texto", true));
     /** Quantas configurações iniciais são comuns a todo elemento de HUD. */
     private final int commonCount;
@@ -73,7 +73,7 @@ public abstract class HudModule extends Module {
     protected abstract void drawContent(FontRenderer font);
 
     public int getWidth() {
-        return (int) Math.ceil(outerWidth(Minecraft.getMinecraft().fontRendererObj) * scale.get());
+        return (int) Math.ceil(outerWidth(Minecraft.getMinecraft().fontRendererObj) * drawnScale());
     }
 
     /**
@@ -116,7 +116,7 @@ public abstract class HudModule extends Module {
     }
 
     public int getHeight() {
-        return (int) Math.ceil(contentHeight(Minecraft.getMinecraft().fontRendererObj) * scale.get());
+        return (int) Math.ceil(contentHeight(Minecraft.getMinecraft().fontRendererObj) * drawnScale());
     }
 
     public int getX(int screenWidth) {
@@ -144,6 +144,13 @@ public abstract class HudModule extends Module {
         return (int) Math.round(scale.get() * 100);
     }
 
+    /** Quem ainda está no lugar de fábrica de uma versão anterior vai para o novo. */
+    protected final void leave(double oldX, double oldY) {
+        if (positionX.get() == oldX && positionY.get() == oldY) {
+            resetPosition();
+        }
+    }
+
     /** Volta o elemento ao lugar de fábrica, sem mexer na aparência. */
     public void resetPosition() {
         positionX.reset();
@@ -168,11 +175,15 @@ public abstract class HudModule extends Module {
         }
     }
 
+    private double drawnScale() {
+        return HudPosition.crisp(scale.get(), Screen.of(Minecraft.getMinecraft()).getScaleFactor());
+    }
+
     public void draw(int screenWidth, int screenHeight) {
         FontRenderer font = Minecraft.getMinecraft().fontRendererObj;
         GlStateManager.pushMatrix();
         GlStateManager.translate(getX(screenWidth), getY(screenHeight), 0);
-        GlStateManager.scale(scale.getFloat(), scale.getFloat(), 1);
+        GlStateManager.scale((float) drawnScale(), (float) drawnScale(), 1);
         GlStateManager.translate(inset(font), 0, 0);
         drawContent(font);
         GlStateManager.color(1, 1, 1, 1);

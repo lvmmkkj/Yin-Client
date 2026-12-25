@@ -40,7 +40,7 @@ final class HealthTags extends Hud {
     private long hitAt;
 
     HealthTags(Platform platform) {
-        super("Health Tags", Category.VISUAL, 50, 36);
+        super("Health Tags", Category.VISUAL, 50, 70);
         this.platform = platform;
     }
 

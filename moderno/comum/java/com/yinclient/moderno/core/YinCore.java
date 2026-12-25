@@ -529,9 +529,18 @@ public final class YinCore {
         openMenu();
     }
 
+    private long menuDrawnAt;
+
+    /** O menu avisa a cada quadro; com ele aberto o HUD sai da frente, como na 1.8.9. */
+    public void menuDrawn() {
+        menuDrawnAt = System.nanoTime();
+    }
+
     /** Chamado a cada quadro do HUD. */
     public void renderHud(Canvas canvas, int width, int height) {
-        boolean visible = platform.inWorld() && !platform.hudHidden();
+        Hud.gui = platform.guiScale();
+        boolean visible = platform.inWorld() && !platform.hudHidden()
+                && !(platform.screenOpen() && System.nanoTime() - menuDrawnAt < 500_000_000L);
         if (visible && arrangePending) {
             arrangePending = false;
             List<Hud> huds = new ArrayList<>();

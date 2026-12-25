@@ -341,4 +341,9 @@ final class GamePlatform extends GameBase {
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
         return mc.services().sessionService();
     }
+
+    @Override
+    public boolean hasOldAnimations() {
+        return false;
+    }
 }

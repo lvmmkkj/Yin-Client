@@ -14,7 +14,13 @@ public final class FriendRequest {
 
     /** @return o nome de quem pediu, ou {@code null}. */
     public static String sender(String line) {
-        Matcher found = LINE.matcher(line.trim());
-        return found.matches() ? found.group(1) : null;
+        // O Hypixel pode mandar o aviso com os botões na mesma mensagem; jogador não digita quebra de linha.
+        for (String part : line.split("\n")) {
+            Matcher found = LINE.matcher(part.trim());
+            if (found.matches()) {
+                return found.group(1);
+            }
+        }
+        return null;
     }
 }

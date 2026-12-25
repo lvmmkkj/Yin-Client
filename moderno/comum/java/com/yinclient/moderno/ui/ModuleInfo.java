@@ -14,10 +14,16 @@ final class ModuleInfo {
         TEXTS.put("Smart Animations", "Pausa animações fora da vista.");
         TEXTS.put("Entity Culling", "Não desenha entidades escondidas atrás de paredes.");
         TEXTS.put("Particle Limiter", "Limita a quantidade de partículas.");
-        TEXTS.put("Render Distance", "Reduz a distância de renderização.");
+        TEXTS.put("Item Physics", "Itens caídos ficam deitados no chão.");
+        TEXTS.put("Chunk Animator", "Pedaços novos sobem em vez de piscar na tela.");
+        TEXTS.put("Glint Colorizer", "Muda a cor do brilho dos itens encantados.");
+        TEXTS.put("Motion Blur", "Deixa um rastro leve no movimento.");
+        TEXTS.put("CPS Limiter", "Ignora cliques acima do limite.");
+        TEXTS.put("Old Animations", "Balanço da mão do 1.7 ao bloquear, comer ou mirar.");
+        TEXTS.put("Render Distance Limiter", "Reduz a distância de renderização.");
         TEXTS.put("Keystrokes", "Mostra as teclas de movimento apertadas.");
         TEXTS.put("CPS Counter", "Mostra os cliques por segundo.");
-        TEXTS.put("Toggle Sprint", "Corre e agacha sem segurar as teclas.");
+        TEXTS.put("ToggleSneak / Sprint", "Corre e agacha sem segurar as teclas.");
         TEXTS.put("Ping Display", "Mostra o ping até o servidor.");
         TEXTS.put("ArmorStatus", "Mostra a durabilidade da armadura.");
         TEXTS.put("PotionStatus", "Mostra o tempo restante das poções.");
@@ -44,7 +50,7 @@ final class ModuleInfo {
         for (int i = 1; i <= 6; i++) {
             TEXTS.put("Chat Separado " + i, "Janela de chat à parte: Yin Chat ou mensagens filtradas.");
         }
-        TEXTS.put("Tab Icons", "Mostra ícones de equipe na lista do Tab.");
+        TEXTS.put("Tab Editor", "Mostra ícones de equipe na lista do Tab.");
         TEXTS.put("Skins", "Troca a sua skin.");
         TEXTS.put("Coordinates", "Mostra as suas coordenadas.");
         TEXTS.put("Direction HUD", "Mostra para qual lado você está virado.");

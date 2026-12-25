@@ -257,8 +257,9 @@ public final class HudEditorView implements View {
         int tidy = buttonWidth("Organizar");
         int menu = buttonWidth("Voltar ao menu");
         int lines = buttonWidth("Grade");
+        int mods = buttonWidth("Mods");
         int back = buttonWidth("Desfazer");
-        int barWidth = list + align + tidy + menu + lines + back + 7 * Theme.GAP;
+        int barWidth = list + align + tidy + menu + lines + mods + back + 8 * Theme.GAP;
         int screen = uiWidth();
         int x = (screen - barWidth) / 2;
         if (listing) {
@@ -288,6 +289,9 @@ public final class HudEditorView implements View {
         at += menu + Theme.GAP;
         button(at, y + Theme.GAP, lines, "Grade", grid, mouseX, mouseY, () -> grid = !grid);
         at += lines + Theme.GAP;
+        button(at, y + Theme.GAP, mods, "Mods", false, mouseX, mouseY,
+                () -> core.platform().open(new MenuView(core)));
+        at += mods + Theme.GAP;
         button(at, y + Theme.GAP, back, "Desfazer", false, mouseX, mouseY, this::undo);
     }
 

@@ -1,5 +1,6 @@
 package com.yinclient.moderno.ui;
 
+import com.yinclient.moderno.core.Hooks;
 import com.yinclient.moderno.core.Canvas;
 import com.yinclient.moderno.core.Picture;
 import com.yinclient.moderno.core.Platform;
@@ -71,6 +72,7 @@ public final class ShotsView implements View {
 
     @Override
     public void render(Canvas canvas, int width, int height, int mouseX, int mouseY) {
+        Hooks.menuDrawn();
         hits.clear();
         int panelWidth = Math.min(380, width - 16);
         int panelHeight = Math.min(224, height - 16);

@@ -1,5 +1,6 @@
 package com.yinclient.moderno.module;
 
+import com.yinclient.moderno.ui.Shapes;
 import com.yinclient.moderno.core.Canvas;
 import com.yinclient.moderno.core.GameKey;
 import com.yinclient.moderno.core.Platform;
@@ -63,7 +64,7 @@ final class MouseStrokes extends Hud {
     private long lastFrame;
 
     MouseStrokes(Platform platform) {
-        super("Mouse Strokes", Category.PVP, 50, 60);
+        super("Mouse Strokes", Category.PVP, 1, 100);
         this.platform = platform;
     }
 
@@ -152,17 +153,16 @@ final class MouseStrokes extends Hud {
     }
 
     private void modern(Canvas canvas, int side) {
+        box(canvas, 0, 0, side, side);
+        float middle = side / 2.0F;
         if (round()) {
-            float r = side / 2.0F;
-            for (int y = 0; y < side; y++) {
-                float dy = y + 0.5F - r;
-                float half = (float) Math.sqrt(Math.max(0, r * r - dy * dy));
-                fill(canvas, Math.round(r - half), y, Math.round(2 * half), 1, 0x90000000);
+            Shapes.circle(canvas, middle, middle, middle - 2, faded(0x66000000));
+            if (guides.get()) {
+                Shapes.ring(canvas, middle, middle, middle - 2.5F, 1, faded(0x40FFFFFF));
+                Shapes.ring(canvas, middle, middle, middle / 2, 1, faded(0x1CFFFFFF));
+                Shapes.circle(canvas, middle, middle, 1, faded(0x70FFFFFF));
             }
-        } else {
-            box(canvas, 0, 0, side, side);
-        }
-        if (guides.get()) {
+        } else if (guides.get()) {
             fill(canvas, side / 2, 2, 1, side - 4, 0x30FFFFFF);
             fill(canvas, 2, side / 2, side - 4, 1, 0x30FFFFFF);
         }
@@ -188,9 +188,10 @@ final class MouseStrokes extends Hud {
         }
         if (!LINE.equals(pointer.get())) {
             if (halo.get()) {
-                fill(canvas, Math.round(x - dot), Math.round(y - dot), 2 * dot, 2 * dot, 0x30000000 | color & 0xFFFFFF);
+                Shapes.glow(canvas, x, y, dot * 1.3F, faded(0x80000000 | color & 0xFFFFFF));
             }
-            fill(canvas, Math.round(x - dot / 2.0F), Math.round(y - dot / 2.0F), dot, dot, color);
+            Shapes.circle(canvas, x, y, dot / 2.0F, faded(color));
+            Shapes.circle(canvas, x, y, dot / 5.0F, faded(0xE0FFFFFF));
         }
     }
 

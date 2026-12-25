@@ -9,6 +9,14 @@ public final class HudPosition {
     private HudPosition() {
     }
 
+    /**
+     * A escala que dá um número inteiro de pixels da janela por pixel da interface; com fração,
+     * a fonte do jogo sai serrilhada. {@code gui} é a escala da interface.
+     */
+    public static double crisp(double scale, double gui) {
+        return gui <= 0 ? scale : Math.max(1, Math.round(gui * scale)) / gui;
+    }
+
     public static int toPixels(double percent, int screen, int size) {
         return (int) Math.round(Math.max(0, screen - size) * percent / 100.0);
     }

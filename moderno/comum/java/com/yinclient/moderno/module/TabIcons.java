@@ -48,7 +48,7 @@ final class TabIcons extends YinModule {
     }
 
     TabIcons(Platform platform) {
-        super("Tab Icons", Category.VISUAL);
+        super("Tab Editor", Category.VISUAL);
         this.platform = platform;
         setEnabled(true);
         team = new TeamList(setting("lista"));

@@ -30,6 +30,32 @@ sourceSets.main {
                 srcDir rootProject.file('comum/java-121-mundo')
             }
         }
+        // O item caído: desenhado da entidade, de um estado extraído ou enviado para desenho.
+        def item = minecraft_version in ['1.20.1', '1.20.4', '1.21', '1.21.1'] ? 'entidade'
+                : minecraft_version in ['1.21.4', '1.21.6', '1.21.7', '1.21.8'] ? 'estado'
+                : minecraft_version.startsWith('26') ? '26' : 'envio'
+        srcDir rootProject.file("comum/java-item-$item")
+        // Onde o jogo lê a posição de cada pedaço do terreno ao desenhar.
+        def pedaco = minecraft_version == '1.20.1' ? '1201' : minecraft_version == '1.20.4' ? '1204'
+                : minecraft_version in ['1.21', '1.21.1', '1.21.4'] ? 'camada'
+                : minecraft_version == '26.4' ? '264' : 'preparo'
+        srcDir rootProject.file("comum/java-pedaco-$pedaco")
+        // A leitura das texturas mudou na 1.21.4; o desenhista do brilho, na 26.
+        def brilho = minecraft_version in ['1.20.1', '1.20.4', '1.21', '1.21.1'] ? 'brilho-velho' : 'brilho'
+        srcDir rootProject.file("comum/java-$brilho")
+        if (minecraft_version.startsWith('26')) {
+            srcDir rootProject.file('comum/java-brilho-26')
+        }
+        // Efeito de tela do Motion Blur: como se liga e em que formato se escreve.
+        def antiga = minecraft_version in ['1.20.1', '1.20.4', '1.21', '1.21.1']
+        def tela = antiga ? 'velha' : minecraft_version == '26.4' ? '264'
+                : minecraft_version in ['1.21.11', '26.1'] ? 'nova' : 'id'
+        srcDir rootProject.file("comum/java-tela-$tela")
+        def blur = antiga ? 'velho' : minecraft_version == '1.21.4' ? '1214' : minecraft_version == '26.4' ? '264'
+                : minecraft_version in ['1.21.6', '1.21.7', '1.21.8'] ? '1216' : '1219'
+        resources.srcDir rootProject.file("comum/resources-blur-$blur")
+        def quadro = minecraft_version == '1.21.4' ? '1214' : 'vazio'
+        srcDir rootProject.file("comum/java-quadro-$quadro")
         // Os cosméticos entram como uma camada do modelo do jogador, e a camada mudou com a versão.
         if (minecraft_version in ['1.21', '1.21.1']) {
             srcDir rootProject.file('comum/java-camada-1211')
@@ -81,6 +107,7 @@ sourceSets.main {
         include 'com/yinclient/module/hud/ClickTracker.java'
         include 'com/yinclient/module/hud/HudPosition.java'
         include 'com/yinclient/module/hud/HudLayout.java'
+        include 'com/yinclient/module/hud/OldLooks.java'
         include 'com/yinclient/module/hud/TextFormat.java'
         include 'com/yinclient/render/Theme.java'
         include 'com/yinclient/render/ModuleIcons.java'
@@ -95,6 +122,7 @@ sourceSets.main {
         include 'com/yinclient/module/impl/utility/EndOfGame.java'
         include 'com/yinclient/module/impl/utility/FriendRequest.java'
         include 'com/yinclient/module/impl/utility/WaypointList.java'
+        include 'com/yinclient/module/impl/utility/WaypointStore.java'
         include 'com/yinclient/module/impl/utility/HypixelAddress.java'
         include 'com/yinclient/module/impl/utility/NameMask.java'
         include 'com/yinclient/discord/**'

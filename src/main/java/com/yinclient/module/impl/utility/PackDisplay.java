@@ -11,7 +11,7 @@ import java.util.List;
 public class PackDisplay extends TextHudModule {
 
     public PackDisplay() {
-        super("Pack Display", "Mostra o pacote de texturas em uso.", Category.VISUAL, 99, 30, "Pacote");
+        super("Pack Display", "Mostra o pacote de texturas em uso.", Category.VISUAL, 99, 27, "Pacote");
     }
 
     @Override
@@ -23,6 +23,11 @@ public class PackDisplay extends TextHudModule {
         }
         String name = packs.get(packs.size() - 1).getResourcePackName().replaceAll("(?i)\\.zip$|§.", "");
         return name.length() > 32 ? name.substring(0, 32) : name;
+    }
+
+    @Override
+    protected String standard(String label, String value) {
+        return label + ": " + value;
     }
 
     @Override

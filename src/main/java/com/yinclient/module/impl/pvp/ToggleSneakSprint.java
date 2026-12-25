@@ -40,7 +40,7 @@ public class ToggleSneakSprint extends HudModule {
     private Entity player;
 
     public ToggleSneakSprint() {
-        super("ToggleSneak / Sprint", "Corre e agacha sem segurar as teclas.", Category.PVP, 24, 54,
+        super("ToggleSneak / Sprint", "Corre e agacha sem segurar as teclas.", Category.PVP, 22, 1,
                 Keyboard.KEY_V);
     }
 

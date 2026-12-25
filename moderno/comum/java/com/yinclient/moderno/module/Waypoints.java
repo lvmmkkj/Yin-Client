@@ -6,6 +6,8 @@ import com.yinclient.moderno.core.Platform;
 import com.yinclient.moderno.core.WorldPainter;
 import com.yinclient.module.Category;
 import com.yinclient.module.impl.utility.WaypointList;
+import com.yinclient.module.impl.utility.WaypointStore;
+import com.yinclient.setting.BooleanSetting;
 import com.yinclient.setting.ColorSetting;
 import com.yinclient.setting.Setting;
 import com.yinclient.setting.StringSetting;
@@ -27,9 +29,37 @@ final class Waypoints extends Hud {
     private final KeyWatch removeEdge = new KeyWatch();
     private final Platform platform;
 
+    private final BooleanSetting death = register(new BooleanSetting("Marcar onde morrer", true));
+    private final WaypointStore store;
+    private boolean dead;
+
     Waypoints(Platform platform) {
-        super("Waypoints", Category.UTILITY, 1, 55);
+        super("Waypoints", Category.UTILITY, 1, 18);
         this.platform = platform;
+        store = new WaypointStore(platform.gameDirectory().resolve("config").resolve("yinclient").toFile());
+    }
+
+    /** As marcações daqui, para o minimapa; vazio com o módulo desligado. */
+    List<WaypointList.Point> shown() {
+        return isEnabled() && platform.inWorld() ? WaypointList.at(store.data(), place()) : new ArrayList<>();
+    }
+
+    int color() {
+        return beam.current();
+    }
+
+    @Override
+    public boolean typed(String message, boolean own) {
+        if (own || !isEnabled() || !platform.inWorld()) {
+            return false;
+        }
+        String reply = store.command(message, place(), floor(platform.x()), floor(platform.y()), floor(platform.z()));
+        if (reply != null) {
+            for (String line : ("[Yin] " + reply).split("\n")) {
+                platform.tell(platform.line(line));
+            }
+        }
+        return reply != null;
     }
 
     @Override
@@ -47,51 +77,74 @@ final class Waypoints extends Hud {
 
     @Override
     public void tick() {
+        // O lugar da 0.24 caía em cima do Mouse Strokes.
+        leave(1, 30);
+        leave(1, 55);
+        // Marcações que as versões 0.24 e 0.25 guardavam no perfil.
+        if (!data.get().isEmpty() && store.set(WaypointList.merge(store.data(), data.get()))) {
+            data.set("");
+        }
+        boolean now = platform.canRespawn();
+        if (now && !dead && death.get()) {
+            store.set(WaypointList.put(store.data(), place(), "Morte", floor(platform.x()), floor(platform.y()),
+                    floor(platform.z())));
+        }
+        dead = now;
         if (mark.get() != KeySetting.NONE && markEdge.pressed(platform, mark.get())) {
-            data.set(WaypointList.add(data.get(), place(), floor(platform.x()), floor(platform.y()),
+            store.set(WaypointList.add(store.data(), place(), floor(platform.x()), floor(platform.y()),
                     floor(platform.z())));
         }
         if (remove.get() != KeySetting.NONE && removeEdge.pressed(platform, remove.get())) {
-            data.set(WaypointList.removeNearest(data.get(), place(), platform.x(), platform.z()));
+            store.set(WaypointList.removeNearest(store.data(), place(), platform.x(), platform.z()));
         }
     }
 
-    private List<String> lines() {
-        List<String> lines = new ArrayList<>();
+    private static final int ROWS = 5;
+    /** Quadrado da cor, espaço até o nome e entre o nome e a distância. */
+    private static final int DOT = 8;
+    private static final int GAP = 12;
+
+    /** Cada linha: nome à esquerda, distância e direção à direita. */
+    private List<String[]> rows() {
+        List<String[]> rows = new ArrayList<>();
         if (platform.inWorld()) {
-            for (WaypointList.Point p : WaypointList.at(data.get(), place())) {
-                if (lines.size() == 8) {
-                    break;
-                }
-                lines.add(WaypointList.describe(p, platform.x(), platform.z(), platform.yaw()));
+            double px = platform.x();
+            double pz = platform.z();
+            for (WaypointList.Point p : WaypointList.nearest(WaypointList.at(store.data(), place()), px, pz, ROWS)) {
+                rows.add(new String[]{p.name, WaypointList.distance(p, px, pz) + "m "
+                        + WaypointList.arrow(p, px, pz, platform.yaw())});
             }
         }
-        if (lines.isEmpty()) {
-            lines.add("Sem marcações");
-        }
-        return lines;
+        return rows;
     }
 
     @Override
     protected int contentWidth(Canvas canvas) {
-        int widest = 60;
-        for (String line : lines()) {
-            widest = Math.max(widest, canvas.textWidth(line));
+        int widest = Math.max(70, canvas.textWidth("Sem marcações"));
+        for (String[] row : rows()) {
+            widest = Math.max(widest, DOT + canvas.textWidth(row[0]) + GAP + canvas.textWidth(row[1]));
         }
         return widest + 2 * PADDING;
     }
 
     @Override
     protected int contentHeight(Canvas canvas) {
-        return lines().size() * LINE + 2 * PADDING - 1;
+        return Math.max(1, rows().size()) * LINE + 2 * PADDING - 1;
     }
 
     @Override
     protected void drawContent(Canvas canvas) {
-        box(canvas, 0, 0, contentWidth(canvas), contentHeight(canvas));
-        List<String> lines = lines();
-        for (int i = 0; i < lines.size(); i++) {
-            text(canvas, lines.get(i), PADDING, PADDING + i * LINE);
+        int width = contentWidth(canvas);
+        box(canvas, 0, 0, width, contentHeight(canvas));
+        List<String[]> rows = rows();
+        if (rows.isEmpty()) {
+            text(canvas, "Sem marcações", PADDING, PADDING);
+        }
+        for (int i = 0; i < rows.size(); i++) {
+            int y = PADDING + i * LINE;
+            fill(canvas, PADDING, y + 2, 4, 4, beam.current());
+            text(canvas, rows.get(i)[0], PADDING + DOT, y);
+            text(canvas, rows.get(i)[1], width - PADDING - canvas.textWidth(rows.get(i)[1]), y);
         }
     }
 
@@ -100,7 +153,7 @@ final class Waypoints extends Hud {
         if (!platform.inWorld()) {
             return;
         }
-        for (WaypointList.Point p : WaypointList.at(data.get(), place())) {
+        for (WaypointList.Point p : WaypointList.at(store.data(), place())) {
             painter.line(p.x + 0.5, p.y, p.z + 0.5, p.x + 0.5, p.y + 256, p.z + 0.5, beam.current(), 3.0F);
         }
     }

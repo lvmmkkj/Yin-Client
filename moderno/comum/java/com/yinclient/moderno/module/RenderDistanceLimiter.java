@@ -20,7 +20,7 @@ final class RenderDistanceLimiter extends OptionModule {
     private int ticks;
 
     RenderDistanceLimiter(Platform platform) {
-        super("Render Distance", Category.PERFORMANCE);
+        super("Render Distance Limiter", Category.PERFORMANCE);
         this.platform = platform;
         option(() -> true, platform.renderDistance(current -> Math.min(current,
                 automatic.get() && chosen > 0 ? chosen : view.get().intValue())));

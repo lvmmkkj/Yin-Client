@@ -1,6 +1,7 @@
 package com.yinclient.module.hud;
 
 import com.yinclient.module.Module;
+import com.yinclient.render.Screen;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -19,11 +20,11 @@ public final class HudArranger {
     private static final Map<String, HudLayout.Zone> PLACES = new LinkedHashMap<String, HudLayout.Zone>();
 
     static {
-        put(HudLayout.Zone.LEFT, "Coordinates", "World Info", "CPS Counter", "ToggleSneak / Sprint",
+        put(HudLayout.Zone.LEFT, "Coordinates", "Waypoints", "World Info", "CPS Counter", "ToggleSneak / Sprint",
                 "Keystrokes", "Mouse Strokes");
-        put(HudLayout.Zone.RIGHT, "FPS Display", "Ping Display", "Session Timer", "PotionStatus",
+        put(HudLayout.Zone.RIGHT, "FPS Display", "Ping Display", "Session Timer", "Pack Display", "PotionStatus",
                 "Spotify Integration");
-        put(HudLayout.Zone.RIGHT_BOTTOM, "ArmorStatus");
+        put(HudLayout.Zone.RIGHT_BOTTOM, "ArmorStatus", "Minimap");
         put(HudLayout.Zone.TOP, "Direction HUD", "Server Address", "Biome Display");
         put(HudLayout.Zone.LOW, "Combo Counter", "Reach Display", "Health Tags", "Cooldowns");
     }
@@ -64,6 +65,7 @@ public final class HudArranger {
                             element.getWidth(), element.getHeight()));
                 }
             }
+            HudLayout.gui = Screen.of(net.minecraft.client.Minecraft.getMinecraft()).getScaleFactor();
             double scale = HudLayout.arrange(items, screenWidth, screenHeight);
             for (int i = 0; i < elements.size(); i++) {
                 elements.get(i).setScale(scale);

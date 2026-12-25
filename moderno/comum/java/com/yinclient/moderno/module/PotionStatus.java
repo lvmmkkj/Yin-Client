@@ -22,7 +22,7 @@ final class PotionStatus extends Hud {
     private final BooleanSetting showIcons = register(new BooleanSetting("Ícones", true));
 
     PotionStatus(Platform platform) {
-        super("PotionStatus", Category.PVP, 99, 30);
+        super("PotionStatus", Category.PVP, 99, 38);
         this.platform = platform;
     }
 

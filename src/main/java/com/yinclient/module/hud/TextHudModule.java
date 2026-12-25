@@ -46,8 +46,9 @@ public abstract class TextHudModule extends HudModule {
 
     @Override
     protected int contentWidth(FontRenderer font) {
-        return Math.max(font.getStringWidth(compose(widestValue())), font.getStringWidth(compose(value())))
-                + 2 * PADDING;
+        // Largura mínima: FPS, ping e cronômetro ficam com caixas do mesmo tamanho.
+        return Math.max(56, Math.max(font.getStringWidth(compose(widestValue())),
+                font.getStringWidth(compose(value()))) + 2 * PADDING);
     }
 
     @Override

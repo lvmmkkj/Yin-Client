@@ -119,6 +119,7 @@ public final class ClientCore {
     private final Toasts toasts = new Toasts();
     private final ScreenshotUploader screenshots = new ScreenshotUploader();
     private final DiscordRpc discord = new DiscordRpc();
+    private Waypoints waypoints;
     private final TabEditor tabEditor = new TabEditor(this::isClientUser);
     private final GlobalChatModule chatModule = new GlobalChatModule();
     private boolean hadWorld;
@@ -332,7 +333,8 @@ public final class ClientCore {
         modules.register(new AutoTip());
         modules.register(new AutoWho());
         modules.register(new QuickPlay());
-        modules.register(new Waypoints());
+        waypoints = new Waypoints(new File(Minecraft.getMinecraft().mcDataDir, "yinclient"));
+        modules.register(waypoints);
         modules.register(new OldAnimations());
         modules.register(new AutoFriend());
         modules.register(new CpsLimiter());
@@ -450,7 +452,7 @@ public final class ClientCore {
 
     /** @return verdadeiro se a mensagem era um comando do client e não deve ser enviada. */
     public boolean onChatCommand(String message) {
-        if (screenshots.handleCommand(message)) {
+        if (screenshots.handleCommand(message) || waypoints.handleCommand(message)) {
             return true;
         }
         return StaffCommands.handle(message, new StaffCommands.Actions() {

@@ -29,7 +29,7 @@ final class WorldInfo extends Hud {
     private final Platform platform;
 
     WorldInfo(Platform platform) {
-        super("World Info", Category.UTILITY, 23, 36);
+        super("World Info", Category.UTILITY, 1, 67);
         this.platform = platform;
     }
 

@@ -632,7 +632,7 @@ public abstract class GameBase implements Platform {
 
     private static net.minecraft.world.item.Item iconItem(String name) {
         switch (name) {
-            case "Toggle Sprint": return Items.IRON_BOOTS;
+            case "ToggleSneak / Sprint": return Items.IRON_BOOTS;
             case "Fullbright": return Items.TORCH;
             case "Keystrokes": return Items.OAK_SIGN;
             case "CPS Counter": return Items.WOODEN_SWORD;
@@ -665,7 +665,7 @@ public abstract class GameBase implements Platform {
             case "Particle Limiter": return Items.BLAZE_POWDER;
             case "Entity Culling": return Items.BRICKS;
             case "Smart Animations": return Items.LAVA_BUCKET;
-            case "Render Distance": return Items.PAINTING;
+            case "Render Distance Limiter": return Items.PAINTING;
             case "Reach Display": return Items.FISHING_ROD;
             case "Combo Counter": return Items.IRON_SWORD;
             case "Hitboxes": return Items.GLASS;
@@ -687,7 +687,7 @@ public abstract class GameBase implements Platform {
             case "Freelook": return Items.SPYGLASS;
             case "Nick Hider": return Items.PLAYER_HEAD;
             case "Skins": return Items.PLAYER_HEAD;
-            case "Tab Icons": return Items.GOLDEN_HELMET;
+            case "Tab Editor": return Items.GOLDEN_HELMET;
             case "Discord RPC": return Items.JUKEBOX;
             case "Spotify Integration": return Items.MUSIC_DISC_CAT;
             default: return Items.PAPER;
