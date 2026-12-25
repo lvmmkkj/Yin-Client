@@ -539,6 +539,67 @@ public abstract class GameBase implements Platform {
     private final java.util.Map<String, com.yinclient.moderno.core.Picture> iconPictures = new java.util.HashMap<>();
 
     @Override
+    public boolean canRespawn() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.level != null && mc.player != null && mc.player.isDeadOrDying()
+                && !mc.level.getLevelData().isHardcore();
+    }
+
+    @Override
+    public void respawn() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null) {
+            mc.player.respawn();
+        }
+    }
+
+    @Override
+    public void mapColors(int left, int top, int size, int[] out) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) {
+            return;
+        }
+        // No Nether o teto esconderia tudo: procura a partir da altura do jogador.
+        boolean nether = dimension().contains("the_nether");
+        int[] above = new int[size];
+        net.minecraft.core.BlockPos.MutableBlockPos probe = new net.minecraft.core.BlockPos.MutableBlockPos();
+        for (int row = -1; row < size; row++) {
+            for (int column = 0; column < size; column++) {
+                int x = left + column;
+                int z = top + row;
+                int y = 0;
+                int color = 0;
+                if (mc.level.getChunkSource().hasChunk(x >> 4, z >> 4)) {
+                    y = nether ? (int) Math.floor(mc.player.getY()) + 1 : mc.level.getHeight(
+                            net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, x, z);
+                    // shortcut: no máximo 48 blocos para baixo; um vão mais fundo fica vazio no mapa.
+                    for (int depth = 0; depth < 48 && color == 0; depth++, y--) {
+                        probe.set(x, y - 1, z);
+                        color = mc.level.getBlockState(probe).getMapColor(mc.level, probe).col;
+                    }
+                }
+                if (row >= 0) {
+                    int factor = y > above[column] ? 255 : y < above[column] ? 180 : 220;
+                    out[row * size + column] = color == 0 ? 0 : 0xFF000000 | (color >> 16 & 255) * factor / 255 << 16
+                            | (color >> 8 & 255) * factor / 255 << 8 | (color & 255) * factor / 255;
+                }
+                above[column] = y;
+            }
+        }
+    }
+
+    @Override
+    public String resourcePack() {
+        String name = "Padrão";
+        for (var pack : Minecraft.getInstance().getResourcePackRepository().getSelectedPacks()) {
+            if (pack.getId().startsWith("file/")) {
+                name = pack.getTitle().getString().replaceAll("(?i)\\.zip$", "");
+            }
+        }
+        return name.length() > 32 ? name.substring(0, 32) : name;
+    }
+
+    @Override
     public String dimension() {
         Minecraft mc = Minecraft.getInstance();
         return mc.level == null ? "" : mc.level.dimension().toString();
@@ -582,6 +643,10 @@ public abstract class GameBase implements Platform {
             case "Session Timer": return Items.CLOCK;
             case "Waypoints": return Items.FILLED_MAP;
             case "AutoTip": return Items.GOLD_INGOT;
+            case "AutoFriend": return Items.EMERALD;
+            case "Auto Respawn": return Items.TOTEM_OF_UNDYING;
+            case "Minimap": return Items.COMPASS;
+            case "Pack Display": return Items.BOOK;
             case "AutoWho": return Items.NAME_TAG;
             case "QuickPlay": return Items.ENDER_PEARL;
             case "FOV Changer": return Items.ITEM_FRAME;

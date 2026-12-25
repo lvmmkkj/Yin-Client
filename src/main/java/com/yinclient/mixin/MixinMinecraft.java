@@ -1,6 +1,7 @@
 package com.yinclient.mixin;
 
 import com.yinclient.core.ClientCore;
+import com.yinclient.module.impl.utility.CpsLimiter;
 import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -25,6 +26,20 @@ public class MixinMinecraft {
             ci.cancel();
         }
         yinclient$lastShot = now;
+    }
+
+    @Inject(method = "clickMouse", at = @At("HEAD"), cancellable = true)
+    private void yinclient$leftLimit(CallbackInfo ci) {
+        if (!CpsLimiter.allow(0)) {
+            ci.cancel();
+        }
+    }
+
+    @Inject(method = "rightClickMouse", at = @At("HEAD"), cancellable = true)
+    private void yinclient$rightLimit(CallbackInfo ci) {
+        if (!CpsLimiter.allow(1)) {
+            ci.cancel();
+        }
     }
 
     @Inject(method = "shutdownMinecraftApplet", at = @At("HEAD"))

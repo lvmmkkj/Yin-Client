@@ -55,6 +55,10 @@ final class ModuleInfo {
         TEXTS.put("Nick Display", "Mostra o seu nick com cor.");
         TEXTS.put("Minimal View Bobbing", "Reduz o balanço da câmera ao andar.");
         TEXTS.put("Clear Water", "Tira a névoa da água.");
+        TEXTS.put("AutoFriend", "Aceita pedidos de amizade no Hypixel.");
+        TEXTS.put("Auto Respawn", "Renasce sozinho ao morrer.");
+        TEXTS.put("Minimap", "Mapa dos arredores, com o norte para cima.");
+        TEXTS.put("Pack Display", "Mostra o pacote de texturas em uso.");
         TEXTS.put("AutoTip", "Manda /tip all no Hypixel de tempos em tempos.");
         TEXTS.put("AutoWho", "Manda /who no começo da partida.");
         TEXTS.put("QuickPlay", "Entra em outra partida com uma tecla.");

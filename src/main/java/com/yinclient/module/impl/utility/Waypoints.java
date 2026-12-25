@@ -31,7 +31,7 @@ public class Waypoints extends HudModule {
     private final StringSetting data = register(new StringSetting("Marcações", "", WaypointList.MAX_LENGTH));
 
     public Waypoints() {
-        super("Waypoints", "Marca lugares e mostra a distância até eles.", Category.UTILITY, 1, 30);
+        super("Waypoints", "Marca lugares e mostra a distância até eles.", Category.UTILITY, 1, 55);
     }
 
     @Override

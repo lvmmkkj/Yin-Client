@@ -35,6 +35,17 @@ public interface Platform extends Performance, Gameplay, Scene, Social, Menus {
     /** Identifica a dimensão atual; vazio fora de um mundo. */
     String dimension();
 
+    /** Verdadeiro na tela de morte de um mundo que não é hardcore. */
+    boolean canRespawn();
+
+    void respawn();
+
+    /** Cores do topo de um quadrado de {@code size} blocos a partir de (left, top); 0 onde não há nada. */
+    void mapColors(int left, int top, int size, int[] out);
+
+    /** Nome do pacote de recursos do jogador, ou "Padrão". */
+    String resourcePack();
+
     /** Tempo do mundo em ticks; 0 corresponde às 6h. */
     long worldTime();
 

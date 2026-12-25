@@ -46,6 +46,10 @@ final class ProfileRecoveryTest {
 
         check(HypixelAddress.matches("mc.hypixel.net:25565"), "Hypixel não reconhecido");
         check(!HypixelAddress.matches("hypixel.net.falso.com"), "endereço falso aceito");
+        check("Ana_1".equals(com.yinclient.module.impl.utility.FriendRequest.sender("Friend request from [VIP+] Ana_1")),
+                "pedido de amizade não reconhecido");
+        check(com.yinclient.module.impl.utility.FriendRequest.sender("Bob: Friend request from Eve") == null,
+                "fala no chat aceita como pedido");
         System.out.println("Recuperação de perfil e marcações: ok");
     }
 

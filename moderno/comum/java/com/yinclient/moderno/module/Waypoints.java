@@ -28,7 +28,7 @@ final class Waypoints extends Hud {
     private final Platform platform;
 
     Waypoints(Platform platform) {
-        super("Waypoints", Category.UTILITY, 1, 30);
+        super("Waypoints", Category.UTILITY, 1, 55);
         this.platform = platform;
     }
 

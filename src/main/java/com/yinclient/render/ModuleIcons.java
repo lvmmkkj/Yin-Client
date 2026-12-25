@@ -44,6 +44,15 @@ public final class ModuleIcons {
             case "AutoGG": return "trophy";
             case "AutoText": return "text";
             case "AutoTip": return "trophy";
+            case "AutoFriend": return "user";
+            case "CPS Limiter": return "run";
+            case "Pack Display": return "image";
+            case "Minimap": return "compass";
+            case "Auto Respawn": return "heart";
+            case "Item Physics": return "box";
+            case "Glint Colorizer": return "sparkle";
+            case "Motion Blur": return "wing";
+            case "Chunk Animator": return "expand";
             case "AutoWho": return "user";
             case "QuickPlay": return "run";
             case "Waypoints": return "pin";

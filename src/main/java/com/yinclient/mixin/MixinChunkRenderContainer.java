@@ -1,5 +1,7 @@
 package com.yinclient.mixin;
 
+import com.yinclient.module.impl.performance.ChunkAnimator;
+import net.minecraft.client.renderer.GlStateManager;
 import com.yinclient.render.RenderBudget;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ChunkRenderContainer;
@@ -25,6 +27,14 @@ public class MixinChunkRenderContainer {
         BlockPos pos = chunk.getPosition();
         if (viewer != null && !RenderBudget.draws(pos.getX() + 8, pos.getZ() + 8, viewer.posX, viewer.posZ)) {
             ci.cancel();
+        }
+    }
+
+    @Inject(method = "preRenderChunk", at = @At("TAIL"))
+    private void yinclient$rise(RenderChunk chunk, CallbackInfo ci) {
+        float offset = ChunkAnimator.offset(chunk.getPosition().toLong());
+        if (offset > 0) {
+            GlStateManager.translate(0.0F, -offset, 0.0F);
         }
     }
 }

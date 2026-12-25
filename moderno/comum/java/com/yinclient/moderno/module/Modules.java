@@ -85,6 +85,11 @@ public final class Modules {
         modules.add(new AutoWho(platform));
         modules.add(new QuickPlay(platform));
         modules.add(new Waypoints(platform));
+        modules.add(new AutoFriend(platform));
+        modules.add(new AutoRespawn(platform));
+        modules.add(new Minimap(platform));
+        Supplier<String> pack = platform::resourcePack;
+        modules.add(new TextHud("Pack Display", Category.VISUAL, 99, 30, "Pacote", "Padrão", pack, pack));
         modules.add(new NickHider(platform));
         modules.add(new DiscordRpc(platform));
         modules.add(new SpotifyHud(platform));
