@@ -213,4 +213,4 @@ Projeto independente, sem vínculo com a Mojang ou a Microsoft. Base de build ad
 ---
 
 <!-- assinatura -->
-Feito por **lucas.vmm** (yngs_) · [yngs.dev](https://yngs.dev)
+Feito por **lucas.vmm** (yngs_) · [yngs.dev](https://yngs.dev) · [Yin Client](https://lvmmkkj.github.io/Yin-Client/) · [Poin](https://poin.yngs.dev)
