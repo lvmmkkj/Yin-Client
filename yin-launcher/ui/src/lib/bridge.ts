@@ -508,7 +508,7 @@ class PreviewApi implements LauncherApi {
     return server;
   }
   async removeServer(id: string) { this.servers = this.servers.filter((s) => s.id !== id); }
-  async yinOnline() { return { online: 12, recorde: 30 }; }
+  async yinOnline() { return null; }
   async openSupport() { window.open("https://livepix.gg/lvmmkkj", "_blank"); }
   async news(): Promise<NewsResult> {
     return { items: [], error: "Prévia no navegador: as novidades vêm do GitHub dentro do launcher." };
@@ -569,7 +569,7 @@ class PreviewApi implements LauncherApi {
   }
   async releases() {
     return {
-      items: [{ version: "0.18.0", title: "Yin Client 0.18.0 (exemplo)", date: new Date().toISOString(), body: "## Novidades\n\n- Texto de exemplo: dentro do launcher as notas vêm do GitHub.\n- **Cosméticos** com miniatura de cada item." }],
+      items: [{ version: "0.26.0", title: "Yin Client 0.26.0", date: new Date().toISOString(), body: "## Novidades\n\n- **Minimap** com seta de direção, norte e coordenadas.\n- **Waypoints** marca sozinho o lugar onde você morre.\n- **Versões novas** com os mesmos módulos da 1.8.9." }],
     };
   }
   async updateInstance(instanceId: string, changes: { name?: string; maxMemoryMb?: number; jvmArgs?: string; useYin?: boolean }) {

@@ -423,3 +423,9 @@ h3 { margin: 0 0 .4em; font-size: 1.08rem; }
   .tilt-l, .tilt-r, .tilt-l2 { rotate: 0deg; }
 }
 @media (prefers-reduced-motion: reduce) { .card, .polaroid { transition: none; } }
+
+/* A tabela das notas rola dentro do cartão, sem alargar a página no celular */
+.timeline { grid-template-columns: minmax(0, 1fr); }
+.release { min-width: 0; }
+.notes code { overflow-wrap: anywhere; }
+@media (min-width: 1000px) { #instalar .install-extra { grid-template-columns: 1fr 1fr; } }
