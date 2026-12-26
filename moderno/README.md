@@ -25,7 +25,7 @@ Edição em **Fabric** para as versões recentes do Minecraft, separada do clien
   alça do canto ou use a roda do mouse para mudar o tamanho, ajuste com as setas (`Shift` + setas anda 10 px) e
   escolha vários de uma vez com `Ctrl` + clique ou arrastando uma caixa no vazio.
 - Desempenho: **FPS Boost** (ajustes gráficos desfeitos ao desligar, sem mexer no que você salvou nas opções),
-  **Entity Culling**, **Particle Limiter** e **Render Distance**.
+  **Entity Culling**, **Particle Limiter**, **Render Distance Limiter** e **Chunk Animator** (pedaços novos sobem em vez de piscar).
 - PvP: Keystrokes, CPS, **ToggleSneak / Sprint** (corre e agacha sem segurar as teclas; `V` pausa), Ping,
   **ArmorStatus**, **PotionStatus** (com os ícones dos efeitos), **Combo Counter**, **Health Tags** (corações ao lado
   do nome sobre a cabeça e aviso de vida ao bater),
@@ -38,16 +38,18 @@ Edição em **Fabric** para as versões recentes do Minecraft, separada do clien
   sua tela. A espessura das linhas de Hitboxes e Block Overlay só pode ser ajustada na 1.21.11, na 26.1 e na 26.4.
 - FPS, Coordenadas, Bússola, Bioma, Informações do mundo (dia, horário, dificuldade), Velocidade do voo, Endereço do servidor e Tempo de sessão.
 - Nick Display (seu nome em terceira pessoa), Minimal View Bobbing (a câmera não balança, a mão sim) e Clear Water (sem a textura azul debaixo d'água; a névoa continua a do jogo).
-- Cooldowns (recarga da pérola do Ender), Mouse Strokes (modelos Moderno, Clássico, Retrô, Setas e Minimalista, rastro, botões, CPS e velocidade do giro) Smart Animations (água, lava e fogo atualizam menos) Chat Background (cor, transparência ou nenhum fundo nas linhas do chat) e Clear Glass (vidro só com a moldura; recarrega as texturas ao ligar e desligar).
+- Cooldowns (recarga da pérola do Ender), Mouse Strokes (modelos Moderno, Clássico, Retrô, Setas e Minimalista, rastro, botões, CPS e velocidade do giro), Smart Animations (água, lava e fogo atualizam menos), Chat Background (cor, transparência ou nenhum fundo nas linhas do chat) e Clear Glass (vidro só com a moldura; recarrega as texturas ao ligar e desligar).
 - Utilidades: **AutoGG** (manda `gg` quando o servidor anuncia o fim da partida), **AutoText** (cinco mensagens
   ou comandos por atalho), **Nick Hider** (troca o seu nick e, se quiser, o dos outros no que aparece na tela),
   **Discord RPC**, **Spotify Integration** (Windows) e **Screenshot Uploader** (prévia, botões no chat e a tela
   de capturas no `F4`; copiar a imagem não funciona no macOS). Um link só é gerado depois de você confirmar:
   a imagem vai para o catbox.moe e quem tiver o link consegue vê-la.
+- **Minimap**, **Waypoints** (`/wp add Nome`), **Pack Display**, **Auto Respawn**, **Item Physics**, **Glint Colorizer**, **Motion Blur**,
+  **Old Animations** (menos na 26.4), **CPS Limiter**, **AutoTip**, **AutoWho**, **AutoFriend** e **QuickPlay**.
 - Textos e teclas são trocados no próprio menu: clique na opção e digite (`Ctrl+V` cola) ou aperte a tecla.
-- **Tela inicial do Yin** (módulo Main Menu, ligado por padrão): paisagem de fundo, marca no centro, Singleplayer, Multiplayer, Yin Mods, Opções,
-  Idioma, Sair e links das redes. Desligue o módulo para voltar à tela inicial do Minecraft.
-- **Tab Icons** (ligado por padrão; o cargo e o texto da equipe também aparecem escritos antes do nome sobre a cabeça): ícone ao lado do nick na lista do Tab (e, se quiser, o ping em números) com o cargo da equipe, o X de quem perdeu o
+- **Tela inicial do Yin** (ligada por padrão, em **Aparência**): paisagem de fundo, marca no centro, Singleplayer, Multiplayer, Yin Mods, Opções,
+  Idioma, Sair e links das redes. Desligue a opção para voltar à tela inicial do Minecraft.
+- **Tab Editor** (ligado por padrão; o cargo e o texto da equipe também aparecem escritos antes do nome sobre a cabeça): ícone ao lado do nick na lista do Tab (e, se quiser, o ping em números) com o cargo da equipe, o X de quem perdeu o
   acesso aos cosméticos e o selo de quem usa o Yin Client (cor e exibição ajustáveis).
 - **Skins** para contas offline (módulo Skins): clique na conta na tela inicial, ou escolha uma tecla no módulo, e use um
   PNG da pasta `config/yinclient/skins`, copie a skin de um nick original ou troque o formato dos braços. Quem usa o
@@ -63,7 +65,7 @@ Edição em **Fabric** para as versões recentes do Minecraft, separada do clien
 
 Os módulos vêm desligados (menos o Screenshot Uploader): ligue os que quiser no menu.
 
-Diferenças em relação ao client 1.8.9: o Clear Water não mexe na névoa debaixo d'água e não há capa com imagem própria.
+Diferenças em relação ao client 1.8.9: o Clear Water não mexe na névoa debaixo d'água, a capa com imagem própria fica menos nítida e o Old Animations falta na 26.4.
 
 ## Instalar
 

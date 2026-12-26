@@ -122,12 +122,12 @@ public final class Modules {
             "Session Timer", "Zoom", "Biome Display", "Direction HUD", "Server Address", "Time Changer",
             "Weather Changer", "Hurt Cam", "Block Overlay", "FPS Boost", "FPS Display", "Particle Limiter",
             "Entity Culling", "Smart Animations", "Render Distance Limiter", "Reach Display", "Combo Counter",
-            "Hitboxes", "Crosshair", "Bossbar", "Scoreboard", "Mouse Strokes", "Clear Water", "Clear Glass",
+            "Hitboxes", "Crosshair", "Bossbar", "Scoreboard", "Health Tags", "Mouse Strokes", "Clear Water", "Clear Glass",
             "Minimal View Bobbing", "World Info", "AutoGG", "AutoText", "AutoTip", "AutoWho", "QuickPlay",
-            "Old Animations", "AutoFriend", "CPS Limiter", "Pack Display", "Minimap", "AutoRespawn",
+            "Waypoints", "Old Animations", "AutoFriend", "CPS Limiter", "Pack Display", "Minimap", "Auto Respawn",
             "Item Physics", "Glint Colorizer", "Motion Blur", "Chunk Animator", "Cooldowns", "Freelook",
             "Nick Hider", "Nick Display", "Chat Background", "FOV Changer", "Flight Speed",
-            "Spotify Integration");
+            "Screenshot Uploader", "Discord RPC", "Spotify Integration", "Tab Editor", "Global Chat");
 
     private static void defaultKey(List<YinModule> modules, String name, int code) {
         for (YinModule module : modules) {

@@ -25,6 +25,14 @@
 
 ![HUD no jogo](docs/hud.png)
 
+| Minimap e Waypoints | HUD Editor |
+| --- | --- |
+| ![Minimap e Waypoints](docs/novidades.png) | ![HUD Editor](docs/editor.png) |
+
+| Yin Launcher | Perfis |
+| --- | --- |
+| ![Yin Launcher](docs/launcher.png) | ![Perfis](docs/perfis.png) |
+
 ## Recursos
 
 - **Tela inicial animada** com acesso direto aos cosméticos, e botão em destaque no menu de pausa.
@@ -51,16 +59,33 @@
 - **Discord Rich Presence** personalizável e **Spotify Tracker**.
 - **Capturas de tela** com copiar, abrir, excluir e gerar link.
 - **Tab** com ícones ao lado do nick e ping em números.
-- **Aparência**: temas, cores, transparência e cantos.
+- **Aparência**: visual azul de fábrica, com outros temas, cores, transparência e cantos.
+- **Minimap e Waypoints**: mapa dos arredores e lugares marcados, com `/wp add Nome` no chat.
+- **Perfil por servidor**: um perfil entra sozinho no servidor que você escolher.
 
 ## Módulos
 
+São 64, iguais no 1.8.9 e nas versões novas (o Old Animations ainda não chegou na 26.4).
+
 | Categoria | Módulos |
 | --- | --- |
-| Desempenho | FPS Boost, FPS Display, Entity Culling, Smart Animations, Particle Limiter, Render Distance Limiter |
-| PvP | ToggleSneak / Sprint, Keystrokes, Mouse Strokes, CPS Counter, ArmorStatus, PotionStatus, Ping Display, Reach Display, Combo Counter, Hitboxes, Hurt Cam, Block Overlay, Crosshair, Bossbar, Scoreboard, Cooldowns, Tab Editor |
-| Visuais | Fullbright, Zoom, FOV Changer, Time Changer, Weather Changer, Clear Water, Clear Glass, Minimal View Bobbing, Health Tags, Nick Display, Chat Background, Freelook |
-| Utilidades | Coordinates, Biome Display, Direction HUD, Server Address, Session Timer, World Info, AutoGG, AutoText, Nick Hider, Flight Speed, Screenshot Uploader, Discord RPC, Spotify Integration, Global Chat |
+| Desempenho | FPS Boost, FPS Display, Entity Culling, Smart Animations, Particle Limiter, Render Distance Limiter, Chunk Animator |
+| PvP | ToggleSneak / Sprint, Keystrokes, Mouse Strokes, CPS Counter, ArmorStatus, PotionStatus, Ping Display, Reach Display, Combo Counter, Hitboxes, Hurt Cam, Block Overlay, Crosshair, Bossbar, Scoreboard, Cooldowns, Auto Respawn, Item Physics, Tab Editor |
+| Visuais | Fullbright, Zoom, FOV Changer, Time Changer, Weather Changer, Clear Water, Clear Glass, Minimal View Bobbing, Health Tags, Nick Display, Chat Background, Freelook, Old Animations, Glint Colorizer, Motion Blur, Pack Display, Cosmetics |
+| Utilidades | Coordinates, Biome Display, Direction HUD, Server Address, Session Timer, World Info, Waypoints, Minimap, AutoGG, AutoText, AutoTip, AutoWho, AutoFriend, QuickPlay, CPS Limiter, Nick Hider, Flight Speed, Screenshot Uploader, Discord RPC, Spotify Integration, Global Chat |
+
+<details>
+<summary><b>Fotos dos módulos</b></summary>
+
+| Desempenho | PvP |
+| --- | --- |
+| ![Desempenho](docs/menu-desempenho.png) | ![PvP](docs/menu-pvp.png) |
+
+| Visuais | Utilidades |
+| --- | --- |
+| ![Visuais](docs/menu-visuais.png) | ![Utilidades](docs/menu-utilidades.png) |
+
+</details>
 
 ## Instalação
 
