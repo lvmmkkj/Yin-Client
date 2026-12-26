@@ -12,7 +12,7 @@ public class ChatBackground extends Module {
     private static final int VANILLA_ALPHA = 127;
 
     private final BooleanSetting visible = register(new BooleanSetting("Exibir fundo", true));
-    private final ColorSetting color = register(new ColorSetting("Cor e transparência", 0x80101218));
+    private final ColorSetting color = register(new ColorSetting("Cor e transparência", 0x80101A3C));
 
     public ChatBackground() {
         super("Chat Background", "Cor, transparência ou nenhum fundo no chat do jogo.", Category.VISUAL);

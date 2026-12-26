@@ -15,9 +15,9 @@ namespace YinInstalador
 {
     public sealed class Janela : Form
     {
-        private static readonly Color Fundo = Color.FromArgb(10, 12, 18);
-        private static readonly Color Superficie = Color.FromArgb(27, 31, 43);
-        private static readonly Color Destaque = Color.FromArgb(226, 232, 240);
+        private static readonly Color Fundo = Color.FromArgb(11, 14, 21);
+        private static readonly Color Superficie = Color.FromArgb(27, 33, 48);
+        private static readonly Color Destaque = Color.FromArgb(108, 140, 255);
         private static readonly Color Texto = Color.FromArgb(236, 238, 244);
         private static readonly Color Apagado = Color.FromArgb(150, 156, 176);
 
@@ -110,9 +110,9 @@ namespace YinInstalador
             Controls.Add(versoes);
             instalar = Botao("Instalar", 24, 336, 472, Destaque, delegate { Comecar(); });
             instalar.Height = 40;
-            ComIcone(instalar, Icones.Baixar(Color.FromArgb(12, 14, 22)));
+            ComIcone(instalar, Icones.Baixar(Color.FromArgb(11, 14, 21)));
             instalar.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
-            instalar.ForeColor = Color.FromArgb(12, 14, 22);
+            instalar.ForeColor = Color.FromArgb(11, 14, 21);
             aviso.SetBounds(24, 386, 472, 48);
             aviso.ForeColor = Apagado;
             Controls.Add(aviso);

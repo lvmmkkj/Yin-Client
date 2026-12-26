@@ -44,7 +44,7 @@
 
   const me = $derived($accounts?.find((a) => a.uuid === $chosenAccount));
   const selected = $derived($instances?.find((i) => i.id === $chosenInstance));
-  const theme = $derived(themeOf($settings?.accent ?? "mono"));
+  const theme = $derived(themeOf($settings?.accent ?? "blue"));
   const ram = $derived(Math.round((selected?.maxMemoryMb ?? $settings?.defaultMemoryMb ?? 2048) / 102.4) / 10);
 
   // O tour abre sozinho só até ser concluído ou pulado uma vez.
@@ -110,15 +110,15 @@
   }
 </script>
 
-<div class="h-full flex flex-col" style="background: rgba(10, 12, 18, 0.88)">
-  <header class="h-11 pl-4 pr-2 border-b border-white/[0.08] bg-[#080a0f]/90 flex items-center justify-between gap-3 shrink-0 select-none" data-tauri-drag-region>
+<div class="h-full flex flex-col" style="background: rgba(11, 14, 21, 0.80)">
+  <header class="h-11 pl-4 pr-2 border-b border-white/[0.08] bg-[#0b0e15]/90 flex items-center justify-between gap-3 shrink-0 select-none" data-tauri-drag-region>
     <div class="flex items-center gap-2.5" data-tauri-drag-region>
       <Logo />
       <span class="text-xs font-extrabold tracking-[0.2em] uppercase text-white pointer-events-none">Yin Launcher</span>
       <span class="text-[10px] font-mono-num px-1.5 py-0.5 rounded bg-white/10 text-slate-300">v{__APP_VERSION__}</span>
       {#if online !== null}
-        <span class="hidden md:flex items-center gap-1.5 text-[11px] ml-2 {online ? 'text-emerald-400' : 'text-slate-500'}">
-          <span class="w-1.5 h-1.5 rounded-full {online ? 'bg-emerald-400' : 'bg-slate-500'}"></span>
+        <span class="hidden md:flex items-center gap-1.5 text-[11px] ml-2 {online ? 'text-[#8ea6ff]' : 'text-slate-500'}">
+          <span class="w-1.5 h-1.5 rounded-full {online ? 'bg-[#8ea6ff]' : 'bg-slate-500'}"></span>
           <span>{online ? "Servidores online" : "Servidor do Yin fora do ar"}</span>
         </span>
       {/if}
@@ -140,7 +140,7 @@
   </header>
 
   <div class="flex-1 flex min-h-0">
-    <aside class="w-[228px] bg-[#090b10]/85 border-r border-white/[0.08] p-3 flex flex-col justify-between gap-3 shrink-0" aria-label="Navegação">
+    <aside class="w-[228px] bg-[#0f131c]/85 border-r border-white/[0.08] p-3 flex flex-col justify-between gap-3 shrink-0" aria-label="Navegação">
       <nav class="flex flex-col gap-1 min-h-0 overflow-y-auto">
         <div class="px-2.5 pt-1 pb-2 text-[10px] font-mono-num uppercase tracking-widest text-slate-500">Navegação</div>
         {#each TABS as tab (tab.id)}
@@ -148,7 +148,7 @@
             aria-current={$route.page === tab.id ? "page" : undefined} onclick={() => go(tab.id)}>
             <tab.icon class="w-4 h-4 shrink-0" />
             <span>{tab.label}</span>
-            {#if tab.id === "friends" && $friends.length > 0}<span class="ml-auto text-[10px] font-mono-num text-emerald-400">{$friends.length}</span>{/if}
+            {#if tab.id === "friends" && $friends.length > 0}<span class="ml-auto text-[10px] font-mono-num text-[#8ea6ff]">{$friends.length}</span>{/if}
           </button>
         {/each}
       </nav>
@@ -191,7 +191,7 @@
     </main>
   </div>
 
-  <footer class="h-10 px-4 border-t border-white/[0.08] bg-[#07090d]/95 flex items-center justify-between gap-2 text-[11px] text-slate-400 shrink-0">
+  <footer class="h-10 px-4 border-t border-white/[0.08] bg-[#0b0e15]/95 flex items-center justify-between gap-2 text-[11px] text-slate-400 shrink-0">
     <span class="truncate">
       {#if selected}
         Selecionado: <strong class="text-white font-mono-num">{selected.minecraftVersion}</strong> ({LOADER_LABEL[selected.loader]} · {selected.name})
@@ -207,7 +207,7 @@
 </div>
 
 <div class="fixed bottom-14 right-5 z-50 pointer-events-none transition-all duration-200 {$toast.shown ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'}" role="status">
-  <div class="bg-[#0e111a]/95 border border-white/15 backdrop-blur-xl rounded-xl px-4 py-2.5 flex items-center gap-2.5 text-xs text-white shadow-2xl max-w-sm">
+  <div class="bg-[#151a25]/95 border border-white/15 backdrop-blur-xl rounded-xl px-4 py-2.5 flex items-center gap-2.5 text-xs text-white shadow-2xl max-w-sm">
     <span class="w-2 h-2 rounded-full shrink-0" style="background: var(--accent)"></span>
     <span>{$toast.text}</span>
   </div>

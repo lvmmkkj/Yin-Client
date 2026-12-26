@@ -17,9 +17,9 @@ public final class AppearanceModule extends YinModule {
 
     public static final String NAME = "Aparência";
 
-    private static final String[] PRESETS = {"Yin Mono", "Moonlight Cyan", "Void Amethyst", "Crimson Eclipse", "Índigo", "Violeta", "Ciano", "Rosa", "Âmbar", "Coral", "Prata",
+    private static final String[] PRESETS = {"Yin Azul", "Mono", "Moonlight Cyan", "Void Amethyst", "Crimson Eclipse", "Violeta", "Ciano", "Rosa", "Âmbar", "Coral", "Prata",
             "Personalizada"};
-    private static final int[] PRESET_COLORS = {0xFFE2E8F0, 0xFF38BDF8, 0xFFA78BFA, 0xFFFB7185, 0xFF6C8CFF, 0xFF9B7BFF, 0xFF4CC3F0, 0xFFF272B6, 0xFFF2B35C,
+    private static final int[] PRESET_COLORS = {0xFF6C8CFF, 0xFFE2E8F0, 0xFF38BDF8, 0xFFA78BFA, 0xFFFB7185, 0xFF9B7BFF, 0xFF4CC3F0, 0xFFF272B6, 0xFFF2B35C,
             0xFFF0746E, 0xFFD5D9E4};
 
     private final ModeSetting palette = register(new ModeSetting("Tema", Theme.DARK, Theme.DARK, Theme.BLACK,

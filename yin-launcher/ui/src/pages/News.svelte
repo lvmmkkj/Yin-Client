@@ -29,7 +29,7 @@
 
   <div class="relative rounded-2xl overflow-hidden border border-white/10 h-40">
     <img src={banner} alt="" class="w-full h-full object-cover" />
-    <div class="absolute inset-0 bg-gradient-to-t from-[#0d0f16] to-transparent"></div>
+    <div class="absolute inset-0 bg-gradient-to-t from-[#0f131c] to-transparent"></div>
     {#if releases?.items[0]}
       <div class="absolute left-5 bottom-4">
         <div class="text-[10px] font-mono-num uppercase tracking-widest accent-text">Última versão</div>
@@ -52,7 +52,7 @@
             {#each blocks(r.body) as b}
               {#if b.kind === "ul"}
                 <ul class="space-y-1.5">
-                  {#each b.items as parts}<li class="flex gap-2"><span class="text-emerald-400 font-bold">+</span><span>{#each parts as p}{#if p.bold}<strong>{p.text}</strong>{:else}{p.text}{/if}{/each}</span></li>{/each}
+                  {#each b.items as parts}<li class="flex gap-2"><span class="text-[#8ea6ff] font-bold">+</span><span>{#each parts as p}{#if p.bold}<strong>{p.text}</strong>{:else}{p.text}{/if}{/each}</span></li>{/each}
                 </ul>
               {:else}
                 <p class={b.kind === "h" ? "text-white font-bold" : ""}>{#each b.parts as p}{#if p.bold}<strong>{p.text}</strong>{:else}{p.text}{/if}{/each}</p>
@@ -69,7 +69,7 @@
       {#each commits?.items ?? [] as item (item.sha)}
         {@const c = change(item.message)}
         <div class="glass-card rounded-xl p-3.5 flex items-center gap-3 text-xs">
-          <span class="font-bold {c.fix ? 'text-amber-400' : 'text-emerald-400'}">{c.fix ? "!" : "+"}</span>
+          <span class="font-bold {c.fix ? 'text-amber-400' : 'text-[#8ea6ff]'}">{c.fix ? "!" : "+"}</span>
           <span class="flex-1 text-slate-200 select-text">{c.text}</span>
           <span class="text-[10px] font-mono-num text-slate-500 shrink-0">{ago(item.date)}</span>
         </div>

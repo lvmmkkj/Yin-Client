@@ -25,7 +25,7 @@ public class Keystrokes extends HudModule {
     private final BooleanSetting showMouse = register(new BooleanSetting("Mouse", true));
     private final BooleanSetting showCps = register(new BooleanSetting("CPS no mouse", true));
     private final BooleanSetting showSpace = register(new BooleanSetting("Espaço", true));
-    private final ColorSetting pressedColor = register(new ColorSetting("Cor ao pressionar", 0xB07C6CFF));
+    private final ColorSetting pressedColor = register(new ColorSetting("Cor ao pressionar", 0xB06C8CFF));
     private final StringSetting textLeft = register(new StringSetting("Texto botão esquerdo", "LMB", 16));
     private final StringSetting textRight = register(new StringSetting("Texto botão direito", "RMB", 16));
     private final StringSetting textCps = register(new StringSetting("Texto do CPS", "CPS", 16));

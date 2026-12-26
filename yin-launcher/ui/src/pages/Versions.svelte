@@ -103,7 +103,7 @@
               <div class="text-lg font-mono-num font-bold text-white">{v.id}</div>
               <span class="text-[10px] font-mono-num uppercase tracking-wider accent-text">{info.tag}</span>
             </div>
-            <span class="text-[10px] px-2 py-0.5 rounded-full border {mine ? 'bg-emerald-400/15 text-emerald-300 border-emerald-400/30' : 'bg-white/5 text-slate-400 border-white/10'}">{mine ? "Instalada" : "Disponível"}</span>
+            <span class="text-[10px] px-2 py-0.5 rounded-full border {mine ? 'bg-[#8ea6ff]/15 text-[#8ea6ff] border-[#8ea6ff]/30' : 'bg-white/5 text-slate-400 border-white/10'}">{mine ? "Instalada" : "Disponível"}</span>
           </div>
           <p class="text-xs text-slate-300 mt-2.5 leading-relaxed">{info.desc}</p>
           <div class="flex flex-wrap gap-1.5 mt-3">

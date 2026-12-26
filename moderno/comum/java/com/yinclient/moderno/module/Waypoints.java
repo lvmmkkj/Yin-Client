@@ -23,7 +23,7 @@ final class Waypoints extends Hud {
 
     private final KeySetting mark = register(new KeySetting("Marcar aqui", KeySetting.NONE));
     private final KeySetting remove = register(new KeySetting("Apagar a mais perto", KeySetting.NONE));
-    private final ColorSetting beam = register(new ColorSetting("Cor do feixe", 0xFF55FFFF));
+    private final ColorSetting beam = register(new ColorSetting("Cor do feixe", 0xFF6C8CFF));
     private final StringSetting data = register(new StringSetting("Marcações", "", WaypointList.MAX_LENGTH));
     private final KeyWatch markEdge = new KeyWatch();
     private final KeyWatch removeEdge = new KeyWatch();

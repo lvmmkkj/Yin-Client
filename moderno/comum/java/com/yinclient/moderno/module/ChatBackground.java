@@ -11,7 +11,7 @@ final class ChatBackground extends YinModule {
     private static final int VANILLA_ALPHA = 127;
 
     private final BooleanSetting visible = register(new BooleanSetting("Exibir fundo", true));
-    private final ColorSetting color = register(new ColorSetting("Cor e transparência", 0x80101218));
+    private final ColorSetting color = register(new ColorSetting("Cor e transparência", 0x80101A3C));
 
     ChatBackground() {
         super("Chat Background", Category.VISUAL);

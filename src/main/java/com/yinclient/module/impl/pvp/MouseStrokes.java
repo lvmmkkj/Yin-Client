@@ -53,7 +53,7 @@ public class MouseStrokes extends HudModule {
     private final NumberSetting sensitivity = register(new NumberSetting("Sensibilidade", 1.0, 0.2, 3.0, 0.2));
     private final NumberSetting response = register(new NumberSetting("Resposta", 18, 6, 40, 2));
     private final NumberSetting dotSize = register(new NumberSetting("Tamanho do ponto", 5, 2, 10, 1));
-    private final ColorSetting pointerColor = register(new ColorSetting("Cor do ponteiro", 0xFF8B9CFF));
+    private final ColorSetting pointerColor = register(new ColorSetting("Cor do ponteiro", 0xFF8EA6FF));
     private final BooleanSetting halo = register(new BooleanSetting("Brilho no ponteiro", true));
     private final BooleanSetting trail = register(new BooleanSetting("Rastro", true));
     private final NumberSetting trailLength = register(
@@ -65,7 +65,7 @@ public class MouseStrokes extends HudModule {
     private final StringSetting textLeft = register(new StringSetting("Texto botão esquerdo", "LMB", 16));
     private final StringSetting textRight = register(new StringSetting("Texto botão direito", "RMB", 16));
     private final StringSetting textCps = register(new StringSetting("Texto do CPS", "CPS", 16));
-    private final ColorSetting pressedColor = register(new ColorSetting("Cor ao pressionar", 0xB07C6CFF));
+    private final ColorSetting pressedColor = register(new ColorSetting("Cor ao pressionar", 0xB06C8CFF));
 
     private final ClickTracker left = new ClickTracker();
     private final ClickTracker right = new ClickTracker();

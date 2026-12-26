@@ -29,7 +29,7 @@ public class Cooldowns extends HudModule {
 
     private final NumberSetting duration = register(new NumberSetting("Recarga da pérola (s)", 15, 1, 60, 1));
     private final BooleanSetting bar = register(new BooleanSetting("Barra de progresso", true));
-    private final ColorSetting barColor = register(new ColorSetting("Cor da barra", 0xFF5CE0C0));
+    private final ColorSetting barColor = register(new ColorSetting("Cor da barra", 0xFF6C8CFF));
     private final StringSetting text = register(new StringSetting("Texto do tempo", "{valor} s", 32));
     private final CooldownTracker tracker = new CooldownTracker();
     /** Muda ao renascer ou trocar de mundo. */

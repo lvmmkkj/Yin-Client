@@ -82,13 +82,13 @@
 <section class="space-y-5">
   <div class="relative rounded-2xl overflow-hidden border border-white/10 min-h-[320px] flex flex-col justify-end p-7">
     <img src={hero} alt="" class="absolute inset-0 w-full h-full object-cover" />
-    <div class="absolute inset-0" style="background: linear-gradient(180deg, rgba(8,10,16,0.20) 0%, rgba(8,10,16,0.68) 55%, rgba(8,10,16,0.95) 100%);"></div>
+    <div class="absolute inset-0" style="background: linear-gradient(180deg, rgba(28,42,104,0.38) 0%, rgba(15,21,48,0.70) 55%, rgba(11,14,21,0.95) 100%);"></div>
 
     <div class="relative z-10 flex flex-col md:flex-row md:items-end justify-between gap-5">
       <div class="max-w-lg">
         {#if clientVersion}
           <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 backdrop-blur border border-white/15 text-[10px] font-mono-num uppercase tracking-widest accent-text mb-3">
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+            <span class="w-1.5 h-1.5 rounded-full bg-[#8ea6ff]"></span>
             <span>Yin Client {clientVersion}</span>
           </div>
         {/if}
@@ -109,7 +109,7 @@
       <div class="w-full md:w-[270px] space-y-2.5 shrink-0" data-tour="play">
         <div class="relative">
           <select aria-label="Perfil" bind:value={$chosenInstance} disabled={!$instances?.length}
-            class="w-full appearance-none bg-[#0b0e16]/90 border border-white/15 hover:border-white/30 rounded-xl px-3.5 py-2.5 pr-9 text-xs font-semibold text-white outline-none cursor-pointer transition">
+            class="w-full appearance-none bg-[#0f131c]/90 border border-white/15 hover:border-white/30 rounded-xl px-3.5 py-2.5 pr-9 text-xs font-semibold text-white outline-none cursor-pointer transition">
             {#each $instances ?? [] as i (i.id)}<option value={i.id}>{instanceLabel(i)}</option>{/each}
             {#if $instances?.length === 0}<option value="">Nenhum perfil ainda</option>{/if}
           </select>
@@ -154,7 +154,7 @@
     </div>
     <div class="glass-card rounded-xl p-3.5">
       <div class="text-[10px] uppercase tracking-wider text-slate-400">Jogadores Online</div>
-      <div class="text-lg font-mono-num font-bold text-emerald-400 mt-0.5">{online ?? "—"}</div>
+      <div class="text-lg font-mono-num font-bold text-[#8ea6ff] mt-0.5">{online ?? "—"}</div>
     </div>
   </div>
 
@@ -162,7 +162,7 @@
     <div class="glass-card rounded-2xl overflow-hidden flex flex-col">
       <div class="relative h-40">
         <img src={banner} alt="" class="w-full h-full object-cover" />
-        <div class="absolute inset-0 bg-gradient-to-t from-[#0d0f16] via-transparent to-transparent"></div>
+        <div class="absolute inset-0 bg-gradient-to-t from-[#0f131c] via-transparent to-transparent"></div>
         <span class="absolute top-3 left-3 text-[10px] font-mono-num uppercase px-2 py-0.5 rounded bg-black/60 backdrop-blur border border-white/15 accent-text">Destaque</span>
       </div>
       <div class="p-4 flex-1 flex flex-col justify-between gap-3">
@@ -189,7 +189,7 @@
         </div>
         <ul class="space-y-2.5 text-xs text-slate-300 leading-relaxed">
           {#each items as item}
-            <li class="flex gap-2"><span class="text-emerald-400 font-bold">+</span><span class="line-clamp-2">{#if item.title}<strong>{item.title}</strong>{" "}{/if}{item.text}</span></li>
+            <li class="flex gap-2"><span class="text-[#8ea6ff] font-bold">+</span><span class="line-clamp-2">{#if item.title}<strong>{item.title}</strong>{" "}{/if}{item.text}</span></li>
           {:else}
             <li class="text-slate-500">As notas aparecem quando houver conexão.</li>
           {/each}

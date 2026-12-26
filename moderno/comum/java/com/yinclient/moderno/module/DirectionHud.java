@@ -53,10 +53,10 @@ final class DirectionHud extends Hud {
                 }
                 fill(canvas, x, PADDING + 11, 1, 3, 0xFFFFFFFF);
             } else {
-                fill(canvas, x, PADDING + 12, 1, 2, 0x80FFFFFF);
+                fill(canvas, x, PADDING + 12, 1, 2, 0x806C8CFF);
             }
         }
-        fill(canvas, total / 2, 0, 1, PADDING, 0xFF7C6CFF);
+        fill(canvas, total / 2, 0, 1, PADDING, 0xFF6C8CFF);
         if (degrees.get()) {
             centered(canvas, Math.round(heading) % 360 + "°", 0, 18, total);
         }

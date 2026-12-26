@@ -21,7 +21,7 @@ public final class MenuBackground {
 
     static final int BORDER = 0x1CFFFFFF;
     private static final float RATIO = 16.0F / 9.0F;
-    private static final int DARK = 0xFF0B0D14;
+    private static final int DARK = 0xFF0B0E15;
     private static final int LOGO_SIZE = 192;
 
     private static Picture landscape;
@@ -44,8 +44,8 @@ public final class MenuBackground {
             canvas.picture(picture, (width - wide) / 2, (height - tall) / 2, wide, tall);
         }
         int middle = height * 2 / 5;
-        canvas.gradient(0, 0, width, middle, 0x99050609, 0x2E07080E);
-        canvas.gradient(0, middle, width, height - middle, 0x2E07080E, 0xE0040508);
+        canvas.gradient(0, 0, width, middle, 0x990A1026, 0x40101A3C);
+        canvas.gradient(0, middle, width, height - middle, 0x40101A3C, 0xE0080B14);
     }
 
     private static Picture landscape(Platform platform) {

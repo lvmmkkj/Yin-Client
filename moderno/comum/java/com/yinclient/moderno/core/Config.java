@@ -68,12 +68,16 @@ public final class Config {
             JsonObject saved = JsonParser.parseString(
                     new String(Files.readAllBytes(source), StandardCharsets.UTF_8)).getAsJsonObject();
             boolean old = !saved.has("_versao");
+            boolean oldColors = old || saved.get("_versao").getAsInt() < 3;
             for (YinModule module : modules) {
                 JsonElement entry = saved.has(module.name()) ? saved.get(module.name())
                         : saved.get(oldName(module.name()));
                 if (entry != null && entry.isJsonObject()) {
                     if (old) {
                         com.yinclient.module.hud.OldLooks.forget(module.name(), entry.getAsJsonObject());
+                    }
+                    if (oldColors) {
+                        com.yinclient.module.hud.OldLooks.recolor(entry.getAsJsonObject());
                     }
                     apply(module, entry.getAsJsonObject());
                 }
@@ -101,7 +105,7 @@ public final class Config {
 
     public boolean save(List<YinModule> modules) {
         JsonObject root = new JsonObject();
-        root.addProperty("_versao", 2);
+        root.addProperty("_versao", 3);
         for (YinModule module : modules) {
             JsonObject entry = new JsonObject();
             entry.addProperty("ligado", module.isEnabled());

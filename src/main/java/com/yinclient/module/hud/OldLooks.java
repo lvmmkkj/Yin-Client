@@ -69,6 +69,29 @@ public final class OldLooks {
         }
     }
 
+    /** Cores padrão antigas: {opção, valor}. */
+    private static final Object[][] OLD_COLORS = {{"Cor do fundo", 0x66000000}, {"Cor da borda", 0x80FFFFFF},
+            {"Cor ao pressionar", 0xB07C6CFF}, {"Cor do contorno", 0xFF7C6CFF}, {"Cor do preenchimento", 0x337C6CFF},
+            {"Cor do ponteiro", 0xFF8B9CFF}, {"Cor da barra", 0xFF5CE0C0}, {"Cor da barra", 0xFFB45CE0},
+            {"Cor do feixe", 0xFF55FFFF}, {"Cor da aba ativa", 0xFF8E44AD}, {"Cor e transparência", 0x80101218},
+            {"Cor", 0xFFCC3333}};
+
+    /** Perfis gravados antes do visual azul: só o que ainda está na cor padrão antiga passa à nova. */
+    public static void recolor(JsonObject settings) {
+        for (Object[] old : OLD_COLORS) {
+            String name = (String) old[0];
+            JsonElement saved = settings.get(name);
+            if (saved != null && saved.equals(new ColorSetting(name, (Integer) old[1]).toJson())) {
+                settings.remove(name);
+            }
+        }
+        JsonElement accent = settings.get("Cor de destaque");
+        if (accent != null && accent.isJsonPrimitive()
+                && ("Yin Mono".equals(accent.getAsString()) || "Índigo".equals(accent.getAsString()))) {
+            settings.remove("Cor de destaque");
+        }
+    }
+
     private static void move(JsonObject settings, double x, double y) {
         if (is(settings, "X (%)", x) && is(settings, "Y (%)", y)) {
             settings.remove("X (%)");

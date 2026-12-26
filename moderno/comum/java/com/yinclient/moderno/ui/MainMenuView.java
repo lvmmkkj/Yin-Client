@@ -203,7 +203,7 @@ public final class MainMenuView implements View {
                 int tint = item.color & 0x00FFFFFF;
                 Shapes.rounded(canvas, linkX, menuHeight - 32, wide, 17, 7, tint | 0xB0000000);
                 Shapes.rounded(canvas, linkX + 1, menuHeight - 31, wide - 2, 15, 6,
-                        Shapes.mix(0xFF0C0E14, item.color, hovered ? 0.3F : 0.16F));
+                        Shapes.mix(0xFF0B0E15, item.color, hovered ? 0.3F : 0.16F));
                 canvas.text("Apoie", linkX + 19, menuHeight - 27, item.color, false);
             } else if (hovered) {
                 Shapes.rounded(canvas, linkX, menuHeight - 32, wide, 17, 5, 0x30FFFFFF);

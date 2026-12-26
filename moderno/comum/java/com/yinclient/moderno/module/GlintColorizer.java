@@ -8,7 +8,7 @@ public final class GlintColorizer extends YinModule {
 
     private static GlintColorizer instance;
 
-    private final ColorSetting color = register(new ColorSetting("Cor", 0xFFCC3333));
+    private final ColorSetting color = register(new ColorSetting("Cor", 0xFF6C8CFF));
     private int applied;
     private int wait;
 

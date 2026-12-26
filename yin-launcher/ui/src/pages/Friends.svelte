@@ -121,7 +121,7 @@
           {:else}<div class="w-10 h-10 rounded-xl bg-slate-800 border border-white/15 flex items-center justify-center shrink-0 font-extrabold text-xs accent-text">{s.name.slice(0, 2).toUpperCase()}</div>{/if}
           <div class="min-w-0">
             <div class="text-sm font-bold text-white truncate">{s.name} <span class="text-[10px] font-mono-num text-slate-400">{s.host}{s.port === 25565 ? "" : `:${s.port}`}</span></div>
-            <div class="text-xs truncate {st?.reachable ? 'text-emerald-400' : 'text-slate-400'}">{st ? (st.reachable ? `${st.online}/${st.max} jogando` : "Sem resposta") : "Consultando..."}</div>
+            <div class="text-xs truncate {st?.reachable ? 'text-[#8ea6ff]' : 'text-slate-400'}">{st ? (st.reachable ? `${st.online}/${st.max} jogando` : "Sem resposta") : "Consultando..."}</div>
           </div>
         </div>
         <div class="flex items-center gap-2 shrink-0">

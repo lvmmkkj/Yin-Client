@@ -79,6 +79,13 @@ final class ProfileRecoveryTest {
         com.yinclient.module.hud.OldLooks.forget("CPS Counter", old);
         check(!old.has("Escala") && !old.has("X (%)") && old.has("Cantos arredondados"),
                 "perfil antigo ganha o visual novo sem perder escolhas");
+        com.google.gson.JsonObject colors = new com.google.gson.JsonObject();
+        colors.addProperty("Cor de destaque", "Yin Mono");
+        colors.addProperty("Cor do fundo", "#66000000");
+        colors.addProperty("Cor do feixe", "#FF112233");
+        com.yinclient.module.hud.OldLooks.recolor(colors);
+        check(!colors.has("Cor de destaque") && !colors.has("Cor do fundo") && colors.has("Cor do feixe"),
+                "perfil antigo fica azul sem perder a cor escolhida");
         check(Math.abs(com.yinclient.module.hud.HudPosition.crisp(0.8, 3) * 3 - 2) < 1e-9, "escala em pixels inteiros");
         System.out.println("Recuperação de perfil e marcações: ok");
     }

@@ -32,7 +32,7 @@ public final class GlobalChatHud extends YinModule {
     private final BooleanSetting time = register(new BooleanSetting("Mostrar horário", false));
     private final NumberSetting chatWidth = register(new NumberSetting("Largura do chat", 330, 200, 500, 10));
     private final NumberSetting opacity = register(new NumberSetting("Opacidade do fundo (%)", 50, 0, 100, 5));
-    private final ColorSetting accent = register(new ColorSetting("Cor da aba ativa", 0xFF8E44AD));
+    private final ColorSetting accent = register(new ColorSetting("Cor da aba ativa", 0xFF6C8CFF));
     private final BooleanSetting sound = register(new BooleanSetting("Som ao ser mencionado", true));
     private final NumberSetting volume = register(new NumberSetting("Volume da menção (%)", 70, 0, 100, 5));
 

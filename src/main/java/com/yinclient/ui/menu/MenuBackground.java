@@ -16,7 +16,7 @@ public final class MenuBackground {
     private static final ResourceLocation PICTURE = new ResourceLocation("yinclient", "textures/menu.jpg");
     /** Proporção da imagem, para cobrir a janela sem esticar. */
     private static final float RATIO = 16.0F / 9.0F;
-    private static final int DARK = 0xFF0B0D14;
+    private static final int DARK = 0xFF0B0E15;
 
     private MenuBackground() {
     }
@@ -42,8 +42,8 @@ public final class MenuBackground {
         tessellator.draw();
         // Vinheta: clara no meio e escura nas bordas, para o texto aparecer.
         int middle = height * 2 / 5;
-        gradient(0, 0, width, middle, 0x99050609, 0x99050609, 0x2E07080E, 0x2E07080E);
-        gradient(0, middle, width, height - middle, 0x2E07080E, 0x2E07080E, 0xE0040508, 0xE0040508);
+        gradient(0, 0, width, middle, 0x990A1026, 0x990A1026, 0x40101A3C, 0x40101A3C);
+        gradient(0, middle, width, height - middle, 0x40101A3C, 0x40101A3C, 0xE0080B14, 0xE0080B14);
     }
 
     /** O símbolo yin-yang dos protótipos, na cor de destaque. */

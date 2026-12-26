@@ -152,7 +152,7 @@ export interface SettingsView {
   networkTimeoutSec: number;
   retries: number;
   defaultJvmArgs: string;
-  accent: "violet" | "mono" | "ember" | "jade" | "sky" | "rose" | "ruby" | "custom";
+  accent: "blue" | "white" | "violet" | "mono" | "ember" | "jade" | "sky" | "rose" | "ruby" | "custom";
   /** Cor escolhida quando o acento é "custom". */
   accentColor: string;
   theme: "system" | "dark" | "light";
@@ -399,7 +399,7 @@ export async function subscribeLauncherEvents(onEvent: (event: string, data: unk
 /** Prévia no navegador: estado só em memória, sem rede e sem autenticação real. */
 const PREVIEW_SETTINGS_KEY = "yin-launcher:settings";
 const PREVIEW_DEFAULTS: SettingsView = {
-  downloadConcurrency: 8, networkTimeoutSec: 30, retries: 3, defaultJvmArgs: "", accent: "mono", uiScale: 100, reduceMotion: false, smoothJava: true,
+  downloadConcurrency: 8, networkTimeoutSec: 30, retries: 3, defaultJvmArgs: "", accent: "blue", uiScale: 100, reduceMotion: false, smoothJava: true,
   accentColor: "#22D3EE", theme: "system", background: "glow", backgroundImage: "", corners: "soft", font: "launcher",
   showBanners: true, gameWidth: 854, gameHeight: 480, fullscreen: false, defaultMemoryMb: 2048,
   minimizeOnPlay: false, consoleOnPlay: false, installYin: true, performanceMods: true,

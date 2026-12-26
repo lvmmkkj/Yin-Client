@@ -10,7 +10,7 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 pub const HOME_SECTIONS: [&str; 4] = ["stats", "news", "recent", "servers"];
-const ACCENTS: [&str; 8] = ["violet", "mono", "ember", "jade", "sky", "rose", "ruby", "custom"];
+const ACCENTS: [&str; 9] = ["blue", "white", "violet", "ember", "jade", "sky", "rose", "ruby", "custom"];
 
 /// Pasta de dados: `YIN_DATA_DIR` se existir, senão a pasta de aplicativos do sistema
 /// (`%APPDATA%`, `~/Library/Application Support` ou `~/.local/share`) + `YinLauncher`.
@@ -101,8 +101,8 @@ impl Default for Settings {
             network_timeout_sec: 30,
             retries: 3,
             default_jvm_args: String::new(),
-            accent: "mono".into(),
-            accent_color: "#E2E8F0".into(),
+            accent: "blue".into(),
+            accent_color: "#6C8CFF".into(),
             theme: "system".into(),
             background: "glow".into(),
             background_image: String::new(),
@@ -215,6 +215,7 @@ pub fn sanitize(raw: &Value) -> Settings {
         network_timeout_sec: clamp_int(get("networkTimeoutSec"), 5, 300, d.network_timeout_sec),
         retries: clamp_int(get("retries"), 0, 10, d.retries),
         default_jvm_args: text(get("defaultJvmArgs"), 500, false),
+        // "mono" era o padrão antigo: fora da lista, cai no azul. Branco agora é "white".
         accent: one_of(get("accent"), &ACCENTS, &d.accent),
         accent_color: match get("accentColor").and_then(Value::as_str) {
             Some(c) if is_hex_color(c) => c.to_string(),
@@ -285,7 +286,7 @@ mod tests {
     fn vazio_usa_os_padroes() {
         let s = sanitize(&json!({}));
         assert_eq!(s, Settings::default());
-        assert_eq!(s.accent, "mono");
+        assert_eq!(s.accent, "blue");
     }
 
     #[test]
@@ -299,8 +300,8 @@ mod tests {
     #[test]
     fn valores_invalidos_voltam_ao_padrao() {
         let s = sanitize(&json!({ "accent": "neon", "accentColor": "azul", "theme": 3, "corners": "x" }));
-        assert_eq!(s.accent, "mono");
-        assert_eq!(s.accent_color, "#E2E8F0");
+        assert_eq!(s.accent, "blue");
+        assert_eq!(s.accent_color, "#6C8CFF");
         assert_eq!(s.theme, "system");
         assert_eq!(s.corners, "soft");
     }

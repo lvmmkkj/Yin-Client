@@ -17,7 +17,7 @@ public class Bossbar extends HudModule {
 
     private final BooleanSetting hidden = register(new BooleanSetting("Ocultar", false));
     private final StringSetting customName = register(new StringSetting("Nome (& = cor)", "", 64));
-    private final ColorSetting barColor = register(new ColorSetting("Cor da barra", 0xFFB45CE0));
+    private final ColorSetting barColor = register(new ColorSetting("Cor da barra", 0xFF6C8CFF));
 
     public Bossbar() {
         super("Bossbar", "Move, renomeia ou oculta a barra de chefe.", Category.PVP, 50, 30);

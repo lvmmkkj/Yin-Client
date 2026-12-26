@@ -13,10 +13,10 @@ final class BlockOverlay extends YinModule {
     /** Folga que evita a disputa de profundidade com as faces do bloco. */
     private static final double MARGIN = 0.002;
 
-    private final ColorSetting outline = register(new ColorSetting("Cor do contorno", 0xFF7C6CFF));
+    private final ColorSetting outline = register(new ColorSetting("Cor do contorno", 0xFF6C8CFF));
     private final NumberSetting thickness = new NumberSetting("Espessura", 2.0, 1.0, 6.0, 0.5);
     private final BooleanSetting filled = register(new BooleanSetting("Preenchimento", false));
-    private final ColorSetting fill = register(new ColorSetting("Cor do preenchimento", 0x337C6CFF));
+    private final ColorSetting fill = register(new ColorSetting("Cor do preenchimento", 0x336C8CFF));
 
     private final Platform platform;
 

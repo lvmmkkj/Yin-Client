@@ -82,7 +82,7 @@
     <div class="absolute inset-0 bg-black/70"></div>
   {/if}
 
-  <div bind:this={card} class="absolute rounded-2xl border border-white/15 bg-[#0e111a] p-4 shadow-2xl" style="left:{pos.x}px; top:{pos.y}px; width:{CARD}px">
+  <div bind:this={card} class="absolute rounded-2xl border border-white/15 bg-[#151a25] p-4 shadow-2xl" style="left:{pos.x}px; top:{pos.y}px; width:{CARD}px">
     <div class="text-[10px] font-mono-num text-slate-500">{index + 1} / {STEPS.length}</div>
     <h2 id="tour-title" class="text-sm font-bold text-white mt-1">{step.title}</h2>
     <p id="tour-text" class="text-xs text-slate-300 leading-relaxed mt-1.5" aria-live="polite">{step.text}</p>

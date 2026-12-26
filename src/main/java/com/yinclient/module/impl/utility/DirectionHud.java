@@ -72,10 +72,10 @@ public class DirectionHud extends HudModule {
                 }
                 fill(x, PADDING + 11, 1, 3, 0xFFFFFFFF);
             } else {
-                fill(x, PADDING + 12, 1, 2, 0x80FFFFFF);
+                fill(x, PADDING + 12, 1, 2, 0x806C8CFF);
             }
         }
-        fill(total / 2, 0, 1, PADDING, 0xFF7C6CFF);
+        fill(total / 2, 0, 1, PADDING, 0xFF6C8CFF);
 
         if (showDegrees.get()) {
             String degrees = (Math.round(heading) % 360) + "°";

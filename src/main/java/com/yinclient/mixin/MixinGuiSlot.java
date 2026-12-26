@@ -49,7 +49,7 @@ public class MixinGuiSlot {
                         mc.currentScreen == null ? height : mc.currentScreen.height);
             }
         } else {
-            Gui.drawRect(left, startY, left + width, endY, 0xFF11141C);
+            Gui.drawRect(left, startY, left + width, endY, 0xFF0B0E15);
         }
         GlStateManager.enableBlend();
         GlStateManager.color(1, 1, 1, 1);

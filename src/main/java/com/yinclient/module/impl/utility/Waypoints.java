@@ -29,7 +29,7 @@ public class Waypoints extends HudModule {
 
     private final KeybindSetting mark = register(new KeybindSetting("Marcar aqui", KeybindSetting.NONE));
     private final KeybindSetting remove = register(new KeybindSetting("Apagar a mais perto", KeybindSetting.NONE));
-    private final ColorSetting beam = register(new ColorSetting("Cor do feixe", 0xFF55FFFF));
+    private final ColorSetting beam = register(new ColorSetting("Cor do feixe", 0xFF6C8CFF));
     private final StringSetting data = register(new StringSetting("Marcações", "", WaypointList.MAX_LENGTH));
 
     private static Waypoints instance;

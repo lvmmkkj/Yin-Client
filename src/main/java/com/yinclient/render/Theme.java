@@ -13,13 +13,13 @@ public final class Theme {
     public static final String PLUM = "Ameixa";
 
     public static int OVERLAY = 0x66000000;
-    public static int PANEL = 0xF5161A24;
-    public static int SIDEBAR = 0xFF11141C;
-    public static int SURFACE = 0xFF1C2130;
-    public static int SURFACE_HOVER = 0xFF242A3B;
-    public static int CONTROL = 0xFF282F42;
-    public static int CONTROL_HOVER = 0xFF353E57;
-    public static int BORDER = 0xFF2F3648;
+    public static int PANEL = 0xF50F131C;
+    public static int SIDEBAR = 0xFF0B0E15;
+    public static int SURFACE = 0xFF151A25;
+    public static int SURFACE_HOVER = 0xFF1B2130;
+    public static int CONTROL = 0xFF1F2638;
+    public static int CONTROL_HOVER = 0xFF2B3550;
+    public static int BORDER = 0xFF252C3B;
     public static final int TEXT = 0xFFECEEF4;
     public static final int TEXT_MUTED = 0xFF8D94A8;
     /** Reservada a estados ativos, seleção e foco. */
@@ -27,7 +27,7 @@ public final class Theme {
     /** Fundo discreto de um item ativo ou selecionado. */
     public static int ACCENT_SOFT = 0x336C8CFF;
     /** Texto sobre a cor de destaque. */
-    public static int ON_ACCENT = 0xFFFFFFFF;
+    public static int ON_ACCENT = 0xFF0B0E15;
     public static final int DANGER = 0xFFE5636B;
 
     public static final int PADDING = 7;
@@ -67,7 +67,7 @@ public final class Theme {
         } else if (PLUM.equals(palette)) {
             colors = new int[]{0x15101A, 0x1B1522, 0x211A2A, 0x2B2236, 0x352A43, 0x453757, 0x352B42};
         } else {
-            colors = new int[]{0x161A24, 0x11141C, 0x1C2130, 0x242A3B, 0x282F42, 0x353E57, 0x2F3648};
+            colors = new int[]{0x0F131C, 0x0B0E15, 0x151A25, 0x1B2130, 0x1F2638, 0x2B3550, 0x252C3B};
         }
         PANEL = alpha(colors[0], opacityPercent);
         SIDEBAR = 0xFF000000 | colors[1];
@@ -90,6 +90,6 @@ public final class Theme {
     /** Texto escuro sobre destaques claros, para continuar legível. */
     static int readableOn(int rgb) {
         double light = 0.299 * (rgb >> 16 & 0xFF) + 0.587 * (rgb >> 8 & 0xFF) + 0.114 * (rgb & 0xFF);
-        return light > 165 ? 0xFF101216 : 0xFFFFFFFF;
+        return light > 140 ? 0xFF0B0E15 : 0xFFFFFFFF;
     }
 }

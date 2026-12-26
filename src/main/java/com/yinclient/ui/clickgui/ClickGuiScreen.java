@@ -280,9 +280,9 @@ public class ClickGuiScreen extends YinScreen implements HidesHud {
         String state = module.isEnabled() ? "ON" : "OFF";
         int badge = fontRendererObj.getStringWidth(state) + 8;
         RenderUtils.roundedRect(x + width - PAD - badge, y + PAD, badge, 12, 6,
-                module.isEnabled() ? 0x3334D399 : 0x1CFFFFFF);
+                module.isEnabled() ? Theme.ACCENT_SOFT : 0x1CFFFFFF);
         fontRendererObj.drawString(state, x + width - PAD - badge + 4, y + PAD + 2,
-                module.isEnabled() ? 0xFF6EE7B7 : Theme.TEXT_MUTED);
+                module.isEnabled() ? Theme.ACCENT : Theme.TEXT_MUTED);
         fontRendererObj.drawString(shortName(module.getCategory()).toUpperCase(Locale.ROOT), x + PAD, y + PAD, Theme.ACCENT);
         int headerY = y + PAD + 11;
         headerY += canvas.text(module.getName(), x + PAD, headerY, inner, Theme.TEXT) + 2;

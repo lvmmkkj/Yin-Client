@@ -16,6 +16,6 @@
   <span class="rounded-lg shrink-0 bg-no-repeat" aria-hidden="true"
     style="width:{size}px;height:{size}px;image-rendering:pixelated;background-image:url({url}),url({url});background-size:{size * 8}px auto;background-position:{-size * 5}px {-size}px,{-size}px {-size}px"></span>
 {:else}
-  <span class="rounded-lg shrink-0 bg-gradient-to-br from-slate-200 to-slate-500 text-slate-900 text-xs font-bold flex items-center justify-center" aria-hidden="true"
+  <span class="rounded-lg shrink-0 bg-gradient-to-br from-[#8ea6ff] to-[#4a63c9] text-[#0b0e15] text-xs font-bold flex items-center justify-center" aria-hidden="true"
     style="width:{size}px;height:{size}px">{name.slice(0, 2).toUpperCase()}</span>
 {/if}

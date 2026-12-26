@@ -38,7 +38,7 @@ public final class MenuView implements View {
     private static final int CARD = 52;
     private static final int ROW = 32;
     private static final int PROFILE_ROW = 28;
-    private static final int[] COLORS = {0xFFFFFFFF, 0xFF7C6CFF, 0xFF6C8CFF, 0xFF5FD38D, 0xFFF2C94C, 0xFFE5636B};
+    private static final int[] COLORS = {0xFFFFFFFF, 0xFF8EA6FF, 0xFF6C8CFF, 0xFF5FD38D, 0xFFF2C94C, 0xFFE5636B};
 
     private final YinCore core;
     private final List<Hit> hits = new ArrayList<>();
@@ -528,9 +528,9 @@ public final class MenuView implements View {
         String state = module.isEnabled() ? "ON" : "OFF";
         int badge = canvas.textWidth(state) + 8;
         Shapes.rounded(canvas, x + width - PAD - badge, y + PAD, badge, 12, 6,
-                module.isEnabled() ? 0x3334D399 : 0x1CFFFFFF);
+                module.isEnabled() ? Theme.ACCENT_SOFT : 0x1CFFFFFF);
         canvas.text(state, x + width - PAD - badge + 4, y + PAD + 2,
-                module.isEnabled() ? 0xFF6EE7B7 : Theme.TEXT_MUTED, false);
+                module.isEnabled() ? Theme.ACCENT : Theme.TEXT_MUTED, false);
         canvas.text(shortName(module.category()).toUpperCase(java.util.Locale.ROOT), x + PAD, y + PAD, Theme.ACCENT, false);
         canvas.text(fit(canvas, module.name(), inner), x + PAD, y + PAD + 11, Theme.TEXT, false);
         int top = y + PAD + 24;

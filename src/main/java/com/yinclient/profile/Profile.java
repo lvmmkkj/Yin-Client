@@ -12,7 +12,7 @@ import java.util.Map;
 /** Conteúdo de um perfil e sua conversão de/para o estado dos módulos. */
 public final class Profile {
 
-    private static final int FORMAT_VERSION = 2;
+    private static final int FORMAT_VERSION = 3;
     /** Nome atual para o nome em português usado na versão 0.4. */
     private static final Map<String, String> OLD_NAMES = new HashMap<String, String>();
     /** Nomes ainda mais antigos que não coincidem com os atuais. */
@@ -120,8 +120,12 @@ public final class Profile {
             JsonObject settings = object(entry.get("settings"));
 
             com.yinclient.module.impl.visual.cosmetics.Slot.migrateStyles(settings);
-            if (!data.has("version") || data.get("version").getAsInt() < 2) {
+            int version = data.has("version") ? data.get("version").getAsInt() : 0;
+            if (version < 2) {
                 com.yinclient.module.hud.OldLooks.forget(module.getName(), settings);
+            }
+            if (version < 3) {
+                com.yinclient.module.hud.OldLooks.recolor(settings);
             }
             restore(module.getKeybind(), entry.get("keybind"));
             for (Setting<?> setting : module.getSettings()) {

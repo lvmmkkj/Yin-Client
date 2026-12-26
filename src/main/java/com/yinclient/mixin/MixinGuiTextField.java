@@ -17,6 +17,6 @@ public class MixinGuiTextField {
 
     @ModifyConstant(method = "drawTextBox", constant = @Constant(intValue = -16777216))
     private int yinclient$fill(int color) {
-        return 0xFF141824;
+        return 0xFF151A25;
     }
 }

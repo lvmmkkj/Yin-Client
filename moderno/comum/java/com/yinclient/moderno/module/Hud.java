@@ -32,8 +32,8 @@ public abstract class Hud extends YinModule {
     private final NumberSetting opacity = register(new NumberSetting("Opacidade (%)", 100, 10, 100, 5));
     private final ModeSetting style = register(new ModeSetting("Estilo", FILL, FILL, BORDER, TEXT));
     private final ColorSetting color = register(new ColorSetting("Cor", 0xFFFFFFFF));
-    private final ColorSetting background = register(new ColorSetting("Cor do fundo", 0x66000000));
-    private final ColorSetting borderColor = register(new ColorSetting("Cor da borda", 0x80FFFFFF));
+    private final ColorSetting background = register(new ColorSetting("Cor do fundo", 0x80101A3C));
+    private final ColorSetting borderColor = register(new ColorSetting("Cor da borda", 0x806C8CFF));
     private final NumberSetting radius = register(new NumberSetting("Cantos arredondados", 2, 0, 8, 1));
     /** Largura natural do quadro que está sendo desenhado, e quanto a caixa sobra para os lados. */
     private int natural;
