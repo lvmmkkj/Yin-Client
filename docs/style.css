@@ -429,3 +429,4 @@ h3 { margin: 0 0 .4em; font-size: 1.08rem; }
 .release { min-width: 0; }
 .notes code { overflow-wrap: anywhere; }
 @media (min-width: 1000px) { #instalar .install-extra { grid-template-columns: 1fr 1fr; } }
+.socials { flex-wrap: wrap; }
